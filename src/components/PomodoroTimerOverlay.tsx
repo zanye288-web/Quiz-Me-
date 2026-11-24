@@ -101,9 +101,9 @@ export const PomodoroTimerOverlay: React.FC = () => {
     return (
       <div
         id="pomodoro-compact-pill"
-        className="fixed bottom-5 right-5 z-40 animate-in fade-in slide-in-from-bottom-3 duration-200"
+        className="fixed bottom-[calc(7.75rem+env(safe-area-inset-bottom))] right-2.5 sm:right-3 md:bottom-[72px] md:right-5 z-40 max-w-[calc(100vw-1.5rem)] animate-in fade-in slide-in-from-bottom-3 duration-200"
       >
-        <div className="flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/80 dark:border-slate-800/80 shadow-xl hover:shadow-2xl transition-all">
+        <div className="flex items-center gap-2 sm:gap-2.5 px-3 sm:px-3.5 py-2 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/80 dark:border-slate-800/80 shadow-xl hover:shadow-2xl transition-all">
           <button
             type="button"
             onClick={toggleCompact}
@@ -117,7 +117,7 @@ export const PomodoroTimerOverlay: React.FC = () => {
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                 {modeConfig.label}
               </span>
-              <span className="font-mono font-black text-sm tracking-tight text-slate-800 dark:text-slate-100">
+              <span className="font-mono font-extrabold text-sm tracking-tight text-slate-800 dark:text-slate-100 tabular-nums">
                 {formatTime(timeLeft)}
               </span>
             </div>
@@ -129,7 +129,7 @@ export const PomodoroTimerOverlay: React.FC = () => {
           <button
             type="button"
             onClick={isRunning ? pauseTimer : startTimer}
-            className={`p-1.5 rounded-xl text-white transition-transform active:scale-95 cursor-pointer ${
+            className={`p-1.5 rounded-xl text-white transition-colors cursor-pointer ${
               isRunning
                 ? 'bg-amber-500 hover:bg-amber-600'
                 : 'bg-indigo-600 hover:bg-indigo-700'
@@ -167,7 +167,7 @@ export const PomodoroTimerOverlay: React.FC = () => {
   return (
     <div
       id="pomodoro-overlay-card"
-      className="fixed bottom-5 right-5 z-40 w-80 rounded-3xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-slate-200/90 dark:border-slate-800/90 shadow-2xl overflow-hidden transition-all animate-in fade-in zoom-in-95 duration-200"
+      className="fixed bottom-[calc(7.75rem+env(safe-area-inset-bottom))] right-2.5 sm:right-3 md:bottom-[72px] md:right-5 z-40 w-[calc(100vw-1.25rem)] max-w-80 max-h-[calc(100dvh-9rem)] overflow-y-auto rounded-3xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-slate-200/90 dark:border-slate-800/90 shadow-2xl transition-all animate-in fade-in zoom-in-95 duration-200"
     >
       {/* Top Banner & Mode Selector */}
       <div className={`p-4 bg-gradient-to-br ${modeConfig.bgGlow} border-b border-slate-100 dark:border-slate-800/80`}>
@@ -178,10 +178,7 @@ export const PomodoroTimerOverlay: React.FC = () => {
               <span>{modeConfig.label}</span>
             </span>
             {isRunning && (
-              <span className="flex h-2 w-2 relative">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-              </span>
+              <span className="inline-flex rounded-full h-2 w-2 bg-emerald-500 ring-2 ring-emerald-400/40" />
             )}
           </div>
 
@@ -355,7 +352,7 @@ export const PomodoroTimerOverlay: React.FC = () => {
               </svg>
 
               <div className="absolute flex flex-col items-center justify-center text-center">
-                <span className="font-mono font-black text-3xl tracking-tight text-slate-900 dark:text-white">
+                <span className="font-mono font-extrabold text-3xl tracking-tight text-slate-900 dark:text-white tabular-nums">
                   {formatTime(timeLeft)}
                 </span>
                 <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300 mt-0.5">
@@ -378,14 +375,14 @@ export const PomodoroTimerOverlay: React.FC = () => {
                       isCompleted
                         ? 'w-4 bg-amber-500'
                         : isCurrent
-                        ? 'w-6 bg-amber-400 animate-pulse'
+                        ? 'w-6 bg-amber-500 ring-2 ring-amber-400/30'
                         : 'w-2 bg-slate-200 dark:bg-slate-700'
                     }`}
                     title={`Session ${step} of 4`}
                   />
                 );
               })}
-              <span className="ml-1.5 text-[10px] font-bold text-slate-600 dark:text-slate-300">
+              <span className="ml-1.5 text-[10px] font-bold text-slate-600 dark:text-slate-300 tabular-nums">
                 {completedSessions} sessions done
               </span>
             </div>
@@ -395,7 +392,7 @@ export const PomodoroTimerOverlay: React.FC = () => {
               <button
                 type="button"
                 onClick={resetTimer}
-                className="p-2.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-all cursor-pointer"
+                className="p-2.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer"
                 title="Reset current interval"
               >
                 <RotateCcw className="w-4 h-4" />
@@ -405,10 +402,10 @@ export const PomodoroTimerOverlay: React.FC = () => {
                 type="button"
                 id="pomodoro-main-toggle-btn"
                 onClick={isRunning ? pauseTimer : startTimer}
-                className={`flex-1 flex items-center justify-center gap-2 py-3 px-5 rounded-2xl text-white font-bold text-sm shadow-md hover:shadow-lg transition-all active:scale-98 cursor-pointer ${
+                className={`flex-1 flex items-center justify-center gap-2 py-3 px-5 rounded-2xl text-white font-bold text-sm shadow-sm transition-colors cursor-pointer whitespace-nowrap ${
                   isRunning
-                    ? 'bg-amber-500 hover:bg-amber-600 shadow-amber-500/20'
-                    : 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-600/20'
+                    ? 'bg-amber-500 hover:bg-amber-600'
+                    : 'bg-indigo-600 hover:bg-indigo-700'
                 }`}
               >
                 {isRunning ? (

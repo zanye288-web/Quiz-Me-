@@ -36,38 +36,49 @@ interface RateLimitRecord {
   timestamps: number[];
 }
 
+export function escapeXml(input: unknown): string {
+  return String(input ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function getTrustedClientKey(req: Request): string {
+  const uid = (req as Request & { user?: { uid?: string } }).user?.uid;
+  if (uid) return `uid:${uid}`;
+  const ip = req.ip || req.socket.remoteAddress || 'unknown-ip';
+  return `ip:${ip}`;
+}
+
 export function createRateLimiter(options: {
   windowMs: number; // e.g. 60,000 ms (1 minute)
   maxRequests: number; // max requests within windowMs
   name: string;
 }) {
-  const ipStore = new Map<string, RateLimitRecord>();
+  const clientStore = new Map<string, RateLimitRecord>();
 
   // Cleanup old records periodically every 2 minutes
   setInterval(() => {
     const now = Date.now();
-    for (const [ip, record] of ipStore.entries()) {
+    for (const [key, record] of clientStore.entries()) {
       record.timestamps = record.timestamps.filter((t) => now - t < options.windowMs);
       if (record.timestamps.length === 0) {
-        ipStore.delete(ip);
+        clientStore.delete(key);
       }
     }
   }, 120_000).unref();
 
   return (req: Request, res: Response, next: NextFunction): void => {
-    // Extract client IP (handle standard proxy headers)
-    const forwarded = req.headers['x-forwarded-for'];
-    const clientIp =
-      (typeof forwarded === 'string' ? forwarded.split(',')[0].trim() : '') ||
-      req.socket.remoteAddress ||
-      'unknown-ip';
+    const clientKey = getTrustedClientKey(req);
 
     const now = Date.now();
-    let record = ipStore.get(clientIp);
+    let record = clientStore.get(clientKey);
 
     if (!record) {
       record = { timestamps: [] };
-      ipStore.set(clientIp, record);
+      clientStore.set(clientKey, record);
     }
 
     // Keep timestamps within the active sliding window
@@ -97,22 +108,29 @@ export function createRateLimiter(options: {
   };
 }
 
+// Per-UID Daily AI Request Budget (Defense against automated API quota drain)
+export const aiDailyUserBudgetMiddleware = createRateLimiter({
+  windowMs: 24 * 60 * 60 * 1000, // 24-hour window
+  maxRequests: 600, // 600 generative AI requests per user per 24h
+  name: 'Daily AI Budget',
+});
+
 // Pre-configured rate limit tiers
 export const aiGenerationRateLimiter = createRateLimiter({
   windowMs: 60_000,
-  maxRequests: 120, // 120 AI generations per minute per client
+  maxRequests: 60, // 60 AI generations per minute per authenticated user
   name: 'AI Quiz Generation',
 });
 
 export const searchRateLimiter = createRateLimiter({
   windowMs: 60_000,
-  maxRequests: 240, // 240 visual/diagnostic requests per minute
-  name: 'Media Search',
+  maxRequests: 120, // 120 visual/tutor/diagnostic requests per minute
+  name: 'API Search & Tutor',
 });
 
 export const ttsRateLimiter = createRateLimiter({
   windowMs: 60_000,
-  maxRequests: 160, // 160 voice syntheses per minute
+  maxRequests: 100, // 100 voice syntheses per minute
   name: 'Speech Synthesis',
 });
 

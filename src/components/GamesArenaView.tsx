@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { apiFetch } from '../lib/apiClient';
 import {
   Gamepad2,
   Sparkles,
@@ -879,9 +880,8 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
       try {
         let validationData = validationCacheRef.current.get(cacheKey);
         if (!validationData) {
-          const response = await fetch('/api/word-chain/validate', {
+          const response = await apiFetch('/api/word-chain/validate', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               word: cleaned,
               requiredLetter: reqUpper.charAt(0),
@@ -1031,9 +1031,8 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
 
     const aiTimer = setTimeout(async () => {
       try {
-        const res = await fetch('/api/word-chain/ai-turn', {
+        const res = await apiFetch('/api/word-chain/ai-turn', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             requiredLetter: requiredLetter.charAt(0),
             subject: effectiveSubject,
@@ -1687,76 +1686,73 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
 
   return (
     <div className="space-y-6 pb-16">
-      {/* ===================================================================== */}
-      {/* TOP ARCADE HEADER & SOUND / VOICE ANNOUNCER CONTROLS                  */}
-      {/* ===================================================================== */}
-      <div className="rounded-3xl border-2 border-indigo-400/60 border-b-[6px] border-b-indigo-950 command-deck-hero command-deck-grid holo-shimmer-bar p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+      {/* TOP ARCADE HEADER & SOUND / VOICE ANNOUNCER CONTROLS */}
+      <div className="rounded-2xl border border-slate-800 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-950 p-6 sm:p-7 text-white shadow-sm">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="space-y-2.5 max-w-2xl">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-[11px] font-black uppercase tracking-wider bg-slate-950/35 text-white border border-white/25 shadow-2xs">
-                <Gamepad2 className="w-3.5 h-3.5 text-amber-300" />
-                <span>Official Arcade Study Arena</span>
+            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+              <span className="inline-flex items-center gap-1.5 text-amber-300">
+                <Gamepad2 className="w-4 h-4" />
+                <span>Arcade Study Arena</span>
               </span>
-
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-[11px] font-black uppercase tracking-wider bg-emerald-400 text-slate-950 border-b-2 border-emerald-700 shadow-2xs">
-                <ShieldCheck className="w-3.5 h-3.5 text-slate-950" />
-                <span>Anti-Cheese Shield Active · Verified XP</span>
+              <span className="text-slate-600">·</span>
+              <span className="inline-flex items-center gap-1.5 text-emerald-300">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>Verified XP</span>
               </span>
-
-              {/* Voice Callout Announcer Toggle ("Correct!", "Aw man!", "You're on a roll!") */}
+              <span className="text-slate-600">·</span>
               <button
                 type="button"
                 onClick={toggleVoiceCallouts}
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-[11px] font-black uppercase tracking-wider border transition-all cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
                   voiceCalloutsOn
-                    ? 'bg-white text-slate-950 border-white shadow-2xs'
-                    : 'bg-slate-950/40 text-white border-white/25'
+                    ? 'bg-white/15 text-white border-white/25'
+                    : 'bg-slate-950/40 text-slate-300 border-white/15'
                 }`}
-                title="Toggle Arcade Voice Callouts ('Correct!', 'Aw man!', 'You're on a roll!')"
+                title="Toggle Arcade Voice Callouts"
               >
                 {voiceCalloutsOn ? (
-                  <Volume2 className="w-3.5 h-3.5 text-emerald-600" />
+                  <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
                 ) : (
-                  <VolumeX className="w-3.5 h-3.5 text-white/80" />
+                  <VolumeX className="w-3.5 h-3.5 text-slate-400" />
                 )}
-                <span>Voice Callouts: {voiceCalloutsOn ? 'ON' : 'OFF'}</span>
+                <span>Voice: {voiceCalloutsOn ? 'On' : 'Off'}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => soundFx.playCorrect(3)}
-                className="px-3 py-1 rounded-xl text-[11px] font-black bg-amber-300 hover:bg-amber-200 text-slate-950 border-b-2 border-amber-600 cursor-pointer transition-all shadow-2xs"
-                title="Test 'You're on a roll!' Streak Sound"
+                className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-400/15 hover:bg-amber-400/25 text-amber-200 border border-amber-400/30 cursor-pointer transition-colors"
+                title="Test Streak Audio"
               >
-                🔊 Test "On a Roll!"
+                Test Audio
               </button>
             </div>
 
-            <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-white">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
               Interactive Educational Games Arena
             </h1>
-            <p className="text-xs sm:text-sm text-white/95 font-medium leading-relaxed">
-              Survive the ticking bomb table in <strong>Last Letter: One by One</strong>, defeat algebra &amp; calculus bosses under the clock in <strong>Math Boss Rush</strong>, or conquer roots on the <strong>Spelling Bee Championship</strong> stage — backed by anti-pause shields and verified-effort XP.
+            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+              Survive the bomb table in <strong>Last Letter</strong>, solve equations under pressure in <strong>Math Boss Rush</strong>, or master roots on the <strong>Spelling Bee</strong> stage — backed by anti-pause shields and verified XP.
             </p>
           </div>
 
           {/* Game Mode Switcher */}
-          <div className="flex flex-wrap items-center gap-2 bg-slate-950/45 p-1.5 rounded-2xl border-2 border-white/25 self-start">
+          <div className="flex flex-wrap items-center gap-1.5 bg-slate-950/60 p-1.5 rounded-xl border border-white/15 self-start">
             <button
               type="button"
               onClick={() => {
                 soundFx.playClick();
                 setActiveGameTab('one_by_one');
               }}
-              className={`px-4 py-2.5 rounded-xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer ${
+              className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${
                 activeGameTab === 'one_by_one'
-                  ? 'bg-white text-slate-950 border-b-3 border-slate-300 shadow-md'
-                  : 'text-white hover:bg-white/15'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-300 hover:text-white hover:bg-white/10'
               }`}
             >
               <Flame className="w-3.5 h-3.5 text-rose-500" />
-              <span>Last Letter (One by One)</span>
+              <span>Last Letter</span>
             </button>
 
             <button
@@ -1765,10 +1761,10 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
                 soundFx.playClick();
                 setActiveGameTab('math_quiz');
               }}
-              className={`px-4 py-2.5 rounded-xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer ${
+              className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${
                 activeGameTab === 'math_quiz'
-                  ? 'bg-emerald-400 text-slate-950 border-b-3 border-emerald-700 shadow-md'
-                  : 'text-white hover:bg-white/15'
+                  ? 'bg-emerald-500 text-slate-950 shadow-xs'
+                  : 'text-slate-300 hover:text-white hover:bg-white/10'
               }`}
             >
               <Swords className="w-3.5 h-3.5" />
@@ -1781,10 +1777,10 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
                 soundFx.playClick();
                 setActiveGameTab('spelling_bee');
               }}
-              className={`px-4 py-2.5 rounded-xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer ${
+              className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${
                 activeGameTab === 'spelling_bee'
-                  ? 'bg-amber-300 text-slate-950 border-b-3 border-amber-600 shadow-md'
-                  : 'text-white hover:bg-white/15'
+                  ? 'bg-amber-400 text-slate-950 shadow-xs'
+                  : 'text-slate-300 hover:text-white hover:bg-white/10'
               }`}
             >
               <Crown className="w-3.5 h-3.5" />
@@ -1795,37 +1791,34 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
       </div>
 
       {/* ===================================================================== */}
-      {/* MODE 1: ROBLOX "LAST LETTER" / ONE BY ONE BOMB TABLE ARENA            */}
+      {/* MODE 1: LAST LETTER BOMB TABLE ARENA                                  */}
       {/* ===================================================================== */}
       {activeGameTab === 'one_by_one' && (
         <>
           {/* 1A. SETUP SCREEN */}
           {gameState === 'setup' && (
-            <div className="comic-pop-card rounded-3xl border-2 border-slate-900 dark:border-slate-700 bg-white dark:bg-slate-900 overflow-hidden space-y-6">
-              <div className="pattern-halftone bg-indigo-50/70 dark:bg-indigo-950/30 border-b-2 border-slate-900 dark:border-slate-800 px-6 sm:px-8 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden space-y-6 shadow-2xs">
+              <div className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 px-6 sm:px-8 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <div className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
-                    <span className="comic-badge comic-badge-tilt-left px-2 py-0.5 rounded-md bg-rose-500 text-white text-[10px] font-black">
-                      BOMB TABLE!
-                    </span>
-                    <Flame className="w-4 h-4 text-rose-500" />
-                    <span>Inspired by Roblox Last Letter · Academic Bomb Table</span>
+                  <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                    <Flame className="w-3.5 h-3.5 text-rose-500" />
+                    <span>Word Chain · Academic Bomb Table</span>
                   </div>
-                  <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white mt-1">
-                    Configure Your Last Letter Bomb Table Match
+                  <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white mt-1">
+                    Configure Last Letter Match
                   </h2>
-                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 font-medium">
-                    Sit around the circular bomb table! Type a valid concept starting with the ending letter(s) of the previous word before the bomb fuse runs out. Every concept you play unlocks definitions &amp; builds a custom study quiz!
+                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
+                    Type a valid concept starting with the ending letter(s) of the previous word before the fuse expires. Every word unlocks definitions and builds a study quiz.
                   </p>
                 </div>
 
                 <button
                   type="button"
                   onClick={handleStartOneByOne}
-                  className="px-7 py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 border-2 border-slate-900 border-b-4 text-sm font-black flex items-center gap-2.5 shadow-lg cursor-pointer self-start shrink-0 transition-transform active:translate-y-0.5"
+                  className="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold flex items-center gap-2 shadow-sm cursor-pointer self-start shrink-0 transition-colors whitespace-nowrap"
                 >
                   <Play className="w-4 h-4 fill-current" />
-                  <span>Enter Bomb Table Arena</span>
+                  <span>Start Match</span>
                 </button>
               </div>
 
@@ -1941,7 +1934,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
                     <label className="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
                       4. Starting Bomb Fuse Timer
                     </label>
-                    <div className="grid grid-cols-4 gap-2">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                       {[8, 12, 15, 20].map((sec) => (
                         <button
                           key={sec}
@@ -2053,24 +2046,24 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
                       {players.map((p, idx) => {
                         const isTurn = idx === currentTurnIndex;
                         return (
-                          <div
+                            <div
                             key={p.id}
-                            className={`relative p-3.5 rounded-2xl border-2 transition-all ${
+                            className={`relative p-3.5 rounded-2xl border transition-colors ${
                               p.eliminated
                                 ? 'border-slate-800 bg-slate-900/40 opacity-45 grayscale'
                                 : isTurn
-                                ? 'border-amber-400 bg-gradient-to-br from-indigo-900/80 to-violet-900/80 shadow-lg shadow-amber-500/20 scale-[1.03]'
+                                ? 'border-amber-400 bg-indigo-900/70 shadow-md ring-1 ring-amber-400/30'
                                 : 'border-white/10 bg-white/5'
                             }`}
                           >
                             {isTurn && !p.eliminated && (
-                              <span className="absolute -top-2.5 left-3 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-amber-400 text-slate-950 shadow-xs">
-                                💣 Holding Bomb
+                              <span className="absolute -top-2.5 left-3 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-amber-400 text-slate-950">
+                                Active Turn
                               </span>
                             )}
                             {p.shieldActive && (
-                              <span className="absolute -top-2.5 right-2 px-2 py-0.5 rounded-full text-[9px] font-black bg-cyan-400 text-slate-950">
-                                🛡️ Shielded
+                              <span className="absolute -top-2.5 right-2 px-2 py-0.5 rounded-md text-[10px] font-bold bg-cyan-400 text-slate-950">
+                                Shielded
                               </span>
                             )}
 
@@ -2082,10 +2075,10 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
                                   {p.avatarEmoji}
                                 </span>
                                 <div className="min-w-0">
-                                  <div className="text-xs font-black text-white truncate">
+                                  <div className="text-xs font-bold text-white truncate">
                                     {p.name}
                                   </div>
-                                  <div className="text-[10px] font-bold text-indigo-300">
+                                  <div className="text-[11px] font-semibold text-indigo-300 tabular-nums">
                                     {p.score} PTS
                                   </div>
                                 </div>
@@ -2094,8 +2087,8 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
 
                             <div className="flex items-center justify-between mt-2.5 pt-2 border-t border-white/10 text-[11px]">
                               {p.eliminated ? (
-                                <span className="font-black text-rose-400 uppercase tracking-wider text-[10px]">
-                                  💀 ELIMINATED
+                                <span className="font-semibold text-rose-400 uppercase tracking-wider text-[10px]">
+                                  Eliminated
                                 </span>
                               ) : (
                                 <span className="tracking-tight">
@@ -2104,8 +2097,8 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
                                 </span>
                               )}
                               {p.streak >= 2 && !p.eliminated && (
-                                <span className="font-black text-amber-400 text-[10px]">
-                                  🔥 {p.streak}x
+                                <span className="font-bold text-amber-400 text-[10px] tabular-nums">
+                                  {p.streak}x Streak
                                 </span>
                               )}
                             </div>
@@ -2115,13 +2108,13 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
                     </div>
 
                     {/* CENTER TABLE: TICKING TIME BOMB + PREVIOUS WORD -> REQUIRED LETTER */}
-                    <div className="rounded-3xl border border-white/15 bg-slate-950/90 p-6 text-center space-y-5 shadow-inner relative overflow-hidden">
+                    <div className="rounded-2xl border border-white/15 bg-slate-950/90 p-6 text-center space-y-5 relative overflow-hidden">
                       {/* Bomb Fuse Progress Bar */}
                       <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
                         <div
-                          className={`h-full transition-all duration-500 rounded-full ${
+                          className={`h-full transition-all duration-300 rounded-full ${
                             timeLeft <= 4
-                              ? 'bg-gradient-to-r from-rose-600 to-amber-500 animate-pulse'
+                              ? 'bg-gradient-to-r from-rose-600 to-amber-500'
                               : timeLeft <= 8
                               ? 'bg-amber-400'
                               : 'bg-gradient-to-r from-emerald-400 to-indigo-500'
@@ -2135,10 +2128,10 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
                       <div className="flex flex-col sm:flex-row items-center justify-around gap-4">
                         {/* Previous Chained Word */}
                         <div className="px-5 py-3.5 rounded-2xl bg-white/5 border border-white/10 min-w-[175px]">
-                          <div className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                          <div className="text-[10px] font-semibold uppercase tracking-widest text-slate-400">
                             Previous Word
                           </div>
-                          <div className="text-xl sm:text-2xl font-black tracking-wider text-white mt-1">
+                          <div className="text-xl sm:text-2xl font-bold tracking-wider text-white mt-1">
                             {currentWord.slice(0, currentWord.length - requiredLetter.length)}
                             <span className="text-amber-400 underline decoration-2 underline-offset-4">
                               {currentWord.slice(currentWord.length - requiredLetter.length)}
@@ -2149,47 +2142,47 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
                         {/* Central Ticking Bomb Visualizer */}
                         <div className="flex flex-col items-center">
                           <div
-                            className={`w-24 h-24 rounded-full flex flex-col items-center justify-center border-4 transition-all shadow-2xl ${
+                            className={`w-24 h-24 rounded-full flex flex-col items-center justify-center border-2 transition-colors shadow-lg ${
                               bombExploding
-                                ? 'bg-rose-600 border-amber-300 scale-125'
+                                ? 'bg-rose-600 border-amber-300'
                                 : timeLeft <= 4
-                                ? 'bg-rose-950/90 border-rose-500 shadow-rose-500/40 animate-bounce'
-                                : 'bg-indigo-950/90 border-indigo-400 shadow-indigo-500/30'
+                                ? 'bg-rose-950/90 border-rose-500'
+                                : 'bg-indigo-950/90 border-indigo-400'
                             }`}
                           >
                             <span className="text-2xl">
                               {bombExploding ? '💥' : timeLeft <= 4 ? '🧨' : '💣'}
                             </span>
                             <span
-                              className={`text-xl font-black font-mono ${
+                              className={`text-xl font-bold font-mono tabular-nums ${
                                 timeLeft <= 4 ? 'text-rose-300' : 'text-white'
                               }`}
                             >
                               {timeLeft}s
                             </span>
                           </div>
-                          <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 mt-1.5">
+                          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mt-1.5">
                             {currentPlayer.isAi
                               ? `${currentPlayer.name} is typing...`
-                              : 'Your Turn! Pass the Bomb!'}
+                              : 'Your Turn'}
                           </span>
                         </div>
 
                         {/* Required Starting Letter(s) Badge */}
-                        <div className="px-6 py-3.5 rounded-2xl bg-gradient-to-br from-amber-400 via-orange-500 to-rose-500 text-slate-950 shadow-xl shadow-orange-500/25 min-w-[175px]">
-                          <div className="text-[10px] font-black uppercase tracking-widest text-slate-950/80">
+                        <div className="px-6 py-3.5 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-slate-950 min-w-[175px]">
+                          <div className="text-[10px] font-bold uppercase tracking-widest text-slate-950/80">
                             Must Start With
                           </div>
-                          <div className="text-3xl sm:text-4xl font-black tracking-widest mt-0.5">
+                          <div className="text-3xl sm:text-4xl font-bold tracking-widest mt-0.5">
                             {requiredLetter}
                           </div>
                         </div>
                       </div>
 
-                      {/* LIVE ROBLOX LAST LETTER 3D TILE PREVIEW */}
+                      {/* LIVE LETTER TILE PREVIEW */}
                       <div className="py-2">
-                        <div className="text-[10px] font-black uppercase tracking-widest text-indigo-300 mb-2">
-                          Live Table Letter Tiles
+                        <div className="text-[11px] font-semibold uppercase tracking-widest text-indigo-300 mb-2">
+                          Letter Tiles
                         </div>
                         <div className="flex flex-wrap items-center justify-center gap-1.5 min-h-[52px]">
                           {(activeDisplayedWord || requiredLetter).split('').map((ch, idx) => {
@@ -2198,19 +2191,19 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
                             return (
                               <span
                                 key={idx}
-                                className={`w-10 h-12 sm:w-11 sm:h-13 rounded-xl font-black text-lg sm:text-xl flex items-center justify-center border-b-4 transition-all transform ${
+                                className={`w-10 h-12 sm:w-11 sm:h-12 rounded-xl font-bold text-lg sm:text-xl flex items-center justify-center border border-b-2 transition-colors ${
                                   isPrefixChar
-                                    ? 'bg-amber-400 text-slate-950 border-amber-600 shadow-md shadow-amber-500/20 scale-105'
+                                    ? 'bg-amber-400 text-slate-950 border-amber-600'
                                     : isBonusChar
-                                    ? 'bg-emerald-500 text-slate-950 border-emerald-700 shadow-md'
-                                    : 'bg-slate-800 text-white border-slate-950'
+                                    ? 'bg-emerald-500 text-slate-950 border-emerald-700'
+                                    : 'bg-slate-800 text-white border-slate-700'
                                 }`}
                               >
                                 {ch}
                               </span>
                             );
                           })}
-                          <span className="w-3 h-8 bg-indigo-400 animate-pulse rounded-xs ml-1" />
+                          <span className="w-1.5 h-8 bg-indigo-400 rounded-xs ml-1 opacity-80" />
                         </div>
                       </div>
 
@@ -2524,32 +2517,27 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
       {activeGameTab === 'math_quiz' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left 8 Cols: Active Math Boss Battle */}
-          <div className="lg:col-span-8 comic-pop-card pattern-blueprint-grid rounded-3xl border-2 border-slate-900 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 sm:p-8 space-y-6">
+          <div className="lg:col-span-8 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-7 space-y-6 shadow-2xs">
             {/* Boss Header Banner */}
             <div
-              className={`rounded-2xl p-5 bg-gradient-to-r ${currentMathBoss.accent} text-white border-2 border-slate-900 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative overflow-hidden`}
+              className={`rounded-xl p-5 bg-gradient-to-r ${currentMathBoss.accent} text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4`}
             >
               <div className="flex items-center gap-3.5">
-                <div className="w-14 h-14 rounded-2xl bg-slate-950/40 backdrop-blur-xs flex items-center justify-center text-3xl border-2 border-white/30 shadow-md">
+                <div className="w-12 h-12 rounded-xl bg-slate-950/35 flex items-center justify-center text-2xl border border-white/20">
                   {currentMathBoss.emoji}
                 </div>
                 <div>
-                  <div className="flex items-center gap-2">
-                    <span className="comic-badge comic-badge-tilt-left px-2 py-0.5 rounded-md bg-amber-300 text-slate-950 text-[10px] font-black uppercase">
-                      VS BOSS!
-                    </span>
-                    <span className="text-[10px] font-black uppercase tracking-widest text-white/90">
-                      Active Math Boss · {currentMathBoss.topic}
-                    </span>
+                  <div className="text-xs font-semibold uppercase tracking-wider text-white/90">
+                    Active Boss · {currentMathBoss.topic}
                   </div>
-                  <h2 className="text-xl sm:text-2xl font-black mt-0.5">{currentMathBoss.name}</h2>
-                  <p className="text-xs text-white/95 font-medium">{currentMathBoss.title}</p>
+                  <h2 className="text-xl font-bold mt-0.5">{currentMathBoss.name}</h2>
+                  <p className="text-xs text-white/90">{currentMathBoss.title}</p>
                 </div>
               </div>
 
               <div className="min-w-[180px] space-y-1.5 bg-slate-950/30 p-3 rounded-xl border border-white/15">
-                <div className="flex items-center justify-between text-xs font-black">
-                  <span>BOSS HP</span>
+                <div className="flex items-center justify-between text-xs font-semibold tabular-nums">
+                  <span>Boss HP</span>
                   <span>
                     {mathBossHp} / {currentMathBoss.maxHp}
                   </span>
@@ -2642,30 +2630,30 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
                       <Timer
                         className={`w-4 h-4 ${
                           mathTimeLeft <= 5
-                            ? 'text-rose-500 animate-bounce'
+                            ? 'text-rose-500'
                             : mathTimeLeft <= 10
                             ? 'text-amber-500'
                             : 'text-emerald-500'
                         }`}
                       />
                       <span className="uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                        Boss Counter-Attack Timer
+                        Boss Timer
                       </span>
                       {mathTimeLeft <= 5 && !mathProblemResolved && (
-                        <span className="px-2 py-0.5 rounded-md bg-rose-500 text-white text-[10px] uppercase animate-pulse">
-                          Hurry!
+                        <span className="px-2 py-0.5 rounded-md bg-rose-500 text-white text-[10px] uppercase font-semibold">
+                          Hurry
                         </span>
                       )}
                     </div>
 
                     <div className="flex items-center gap-2">
                       <span
-                        className={`font-mono text-sm px-2.5 py-0.5 rounded-lg border ${
+                        className={`font-mono text-sm px-2.5 py-0.5 rounded-lg border tabular-nums ${
                           mathTimeLeft <= 5
-                            ? 'bg-rose-50 dark:bg-rose-950/70 border-rose-400 text-rose-600 dark:text-rose-300'
+                            ? 'bg-rose-50 dark:bg-rose-950/70 border-rose-300 dark:border-rose-700 text-rose-600 dark:text-rose-300'
                             : mathTimeLeft <= 10
-                            ? 'bg-amber-50 dark:bg-amber-950/70 border-amber-400 text-amber-700 dark:text-amber-300'
-                            : 'bg-emerald-50 dark:bg-emerald-950/70 border-emerald-400 text-emerald-700 dark:text-emerald-300'
+                            ? 'bg-amber-50 dark:bg-amber-950/70 border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300'
+                            : 'bg-emerald-50 dark:bg-emerald-950/70 border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300'
                         }`}
                       >
                         {mathTimeLeft.toFixed(1)}s
@@ -2680,7 +2668,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
                             return next;
                           });
                         }}
-                        className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 cursor-pointer flex items-center gap-1"
+                        className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 cursor-pointer flex items-center gap-1"
                         title="Pausing activates the Anti-Cheese Shield (cloaks equation & disables Speed Bonus)"
                       >
                         {mathTimerPaused ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
@@ -2689,7 +2677,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
                     </div>
                   </div>
 
-                  <div className="w-full h-2.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                  <div className="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
                     <div
                       className={`h-full transition-all duration-100 rounded-full ${
                         mathTimeLeft <= 5
@@ -2714,22 +2702,22 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
             </div>
 
             {/* Active Math Problem Display with Anti-Cheese Pause Shield */}
-            <div className="relative p-8 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border-2 border-slate-200 dark:border-slate-700 text-center space-y-5 overflow-hidden">
+            <div className="relative p-7 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-center space-y-5 overflow-hidden">
               {mathTimerPaused && !mathProblemResolved && (
                 <div className="absolute inset-0 z-20 pause-shield-overlay flex flex-col items-center justify-center p-6 text-center">
-                  <ShieldCheck className="w-9 h-9 text-amber-400 mb-2 animate-bounce" />
-                  <p className="text-xs sm:text-sm font-black uppercase tracking-widest text-amber-300">
-                    Anti-Cheese Pause Shield Active
+                  <ShieldCheck className="w-9 h-9 text-amber-400 mb-2" />
+                  <p className="text-xs sm:text-sm font-bold uppercase tracking-wider text-amber-300">
+                    Pause Shield Active
                   </p>
                   <p className="text-xs text-slate-300 max-w-md mt-1">
-                    Active math equations are cloaked while the battle clock is paused so solutions cannot be farmed offline.
+                    Active math equations are cloaked while paused to preserve fair scoring.
                   </p>
                   <button
                     type="button"
                     onClick={() => setMathTimerPaused(false)}
-                    className="mt-3.5 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer transition-all shadow-md"
+                    className="mt-3.5 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs cursor-pointer transition-colors"
                   >
-                    ▶ Resume Battle Clock
+                    Resume Clock
                   </button>
                 </div>
               )}
@@ -2897,48 +2885,43 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
       {activeGameTab === 'spelling_bee' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left 8 Cols: Interactive Letter-Slot Stage */}
-          <div className="lg:col-span-8 comic-pop-card pattern-stripes-amber rounded-3xl border-2 border-slate-900 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 sm:p-8 space-y-6">
-            <div className="flex flex-col gap-4 border-b-2 border-slate-200 dark:border-slate-800 pb-5">
+          <div className="lg:col-span-8 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-7 space-y-6 shadow-2xs">
+            <div className="flex flex-col gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <div className="flex items-center gap-2">
-                    <span className="comic-badge comic-badge-tilt-left px-2 py-0.5 rounded-md bg-amber-300 text-slate-950 text-[10px] font-black uppercase">
-                      SPELL IT!
-                    </span>
-                    <span className="text-xs font-black uppercase tracking-wider text-amber-700 dark:text-amber-400">
-                      Academic Spelling &amp; Etymology Championship
-                    </span>
-                  </div>
-                  <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white mt-1">
-                    Master Scientific &amp; Literary Terminology
+                  <span className="text-xs font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                    Academic Spelling &amp; Etymology
+                  </span>
+                  <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white mt-0.5">
+                    Scientific &amp; Literary Terminology
                   </h2>
                 </div>
 
-                <div className="flex items-center gap-2.5 text-xs font-black">
-                  <span className="px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400">
+                <div className="flex items-center gap-2 text-xs font-semibold tabular-nums">
+                  <span className="px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400">
                     {'❤️'.repeat(beeLives)}
                   </span>
-                  <span className="px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300">
-                    🏆 {beeScore} XP
+                  <span className="px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300">
+                    {beeScore} XP
                   </span>
-                  <span className="px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300">
-                    🔥 Streak: {beeStreak}
+                  <span className="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300">
+                    Streak: {beeStreak}
                   </span>
                 </div>
               </div>
 
               {/* Spelling Bee Stage Timer Controls & Progress Bar */}
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 dark:bg-slate-800/80 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-700">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 px-2 flex items-center gap-1">
+                <div className="flex flex-wrap items-center gap-1 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
+                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 px-2 flex items-center gap-1">
                     <Timer className="w-3.5 h-3.5 text-amber-500" />
-                    Stage Clock:
+                    Clock:
                   </span>
                   {[
-                    { label: '⚡ Speed Bee 15s', sec: 15 },
-                    { label: '🏆 Championship 25s', sec: 25 },
-                    { label: '🎓 Scholar 40s', sec: 40 },
-                    { label: '∞ Untimed', sec: 0 },
+                    { label: 'Speed 15s', sec: 15 },
+                    { label: 'Standard 25s', sec: 25 },
+                    { label: 'Scholar 40s', sec: 40 },
+                    { label: 'Untimed', sec: 0 },
                   ].map((preset) => (
                     <button
                       key={preset.sec}
@@ -2951,9 +2934,9 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
                         setBeeTimeLeft(getBeeMaxTime(preset.sec, currentBeeWord.word.length));
                         beeLastTickSecondRef.current = null;
                       }}
-                      className={`px-2.5 py-1 rounded-xl text-[11px] font-black transition-all cursor-pointer ${
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                         beeTimerPreset === preset.sec
-                          ? 'bg-amber-500 text-slate-950 shadow-xs'
+                          ? 'bg-amber-500 text-slate-950 shadow-2xs'
                           : 'text-slate-600 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-slate-700'
                       }`}
                     >
@@ -2972,10 +2955,10 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
                         setBeeExtensionUsed(true);
                         setBeeTimeLeft((t) => t + 12);
                       }}
-                      className="px-3 py-1.5 rounded-xl bg-cyan-50 dark:bg-cyan-950/60 border border-cyan-200 dark:border-cyan-800 text-cyan-700 dark:text-cyan-300 text-xs font-black cursor-pointer disabled:opacity-40 flex items-center gap-1"
+                      className="px-3 py-1.5 rounded-lg bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300 text-xs font-semibold cursor-pointer disabled:opacity-40 flex items-center gap-1"
                     >
                       <Snowflake className="w-3.5 h-3.5" />
-                      <span>{beeExtensionUsed ? '+12s Used' : '+12s Extra Time'}</span>
+                      <span>{beeExtensionUsed ? '+12s Used' : '+12s Extra'}</span>
                     </button>
 
                     <button
@@ -2988,8 +2971,8 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
                           return next;
                         });
                       }}
-                      className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 cursor-pointer flex items-center gap-1"
-                      title="Pausing activates the Anti-Cheese Shield (cloaks clues & disables Speed Bonus)"
+                      className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 cursor-pointer flex items-center gap-1"
+                      title="Pausing cloaks clues and disables speed bonus"
                     >
                       {beeTimerPaused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
                       <span>{beeTimerPaused ? 'Resume' : 'Pause'}</span>
@@ -2999,42 +2982,42 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
               </div>
 
               {beeTimerPreset > 0 && (
-                <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-3 space-y-2">
-                  <div className="flex items-center justify-between text-xs font-black">
+                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-3 space-y-2">
+                  <div className="flex items-center justify-between text-xs font-semibold">
                     <div className="flex items-center gap-2">
                       <Timer
                         className={`w-4 h-4 ${
                           beeTimeLeft <= 5
-                            ? 'text-rose-500 animate-bounce'
+                            ? 'text-rose-500'
                             : beeTimeLeft <= 10
                             ? 'text-amber-500'
                             : 'text-indigo-500'
                         }`}
                       />
                       <span className="uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                        Official Championship Stage Clock
+                        Stage Clock
                       </span>
                       {beeTimeLeft <= 5 && !beeWordResolved && (
-                        <span className="px-2 py-0.5 rounded-md bg-rose-500 text-white text-[10px] uppercase animate-pulse">
-                          Final Seconds!
+                        <span className="px-2 py-0.5 rounded-md bg-rose-500 text-white text-[10px] uppercase font-semibold">
+                          Final Seconds
                         </span>
                       )}
                     </div>
 
                     <span
-                      className={`font-mono text-sm px-2.5 py-0.5 rounded-lg border ${
+                      className={`font-mono text-sm px-2.5 py-0.5 rounded-lg border tabular-nums ${
                         beeTimeLeft <= 5
-                          ? 'bg-rose-50 dark:bg-rose-950/70 border-rose-400 text-rose-600 dark:text-rose-300'
+                          ? 'bg-rose-50 dark:bg-rose-950/70 border-rose-300 dark:border-rose-700 text-rose-600 dark:text-rose-300'
                           : beeTimeLeft <= 10
-                          ? 'bg-amber-50 dark:bg-amber-950/70 border-amber-400 text-amber-700 dark:text-amber-300'
-                          : 'bg-indigo-50 dark:bg-indigo-950/70 border-indigo-400 text-indigo-700 dark:text-indigo-300'
+                          ? 'bg-amber-50 dark:bg-amber-950/70 border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300'
+                          : 'bg-indigo-50 dark:bg-indigo-950/70 border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300'
                       }`}
                     >
                       {beeTimeLeft.toFixed(1)}s
                     </span>
                   </div>
 
-                  <div className="w-full h-2.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                  <div className="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
                     <div
                       className={`h-full transition-all duration-100 rounded-full ${
                         beeTimeLeft <= 5
@@ -3058,22 +3041,22 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
               )}
             </div>
 
-            <div className="relative p-6 sm:p-8 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-6 text-center overflow-hidden">
+            <div className="relative p-6 sm:p-7 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-6 text-center overflow-hidden">
               {beeTimerPaused && !beeWordResolved && (
                 <div className="absolute inset-0 z-20 pause-shield-overlay flex flex-col items-center justify-center p-6 text-center">
-                  <ShieldCheck className="w-9 h-9 text-amber-400 mb-2 animate-bounce" />
-                  <p className="text-xs sm:text-sm font-black uppercase tracking-widest text-amber-300">
-                    Stage Clock Paused · Clues &amp; Tiles Cloaked
+                  <ShieldCheck className="w-9 h-9 text-amber-400 mb-2" />
+                  <p className="text-xs sm:text-sm font-bold uppercase tracking-wider text-amber-300">
+                    Stage Clock Paused · Clues Cloaked
                   </p>
                   <p className="text-xs text-slate-300 max-w-md mt-1">
-                    Definitions, roots, and letter slots are cloaked while paused to prevent external lookup farming.
+                    Definitions, roots, and letter slots are hidden while paused to keep scoring fair.
                   </p>
                   <button
                     type="button"
                     onClick={() => setBeeTimerPaused(false)}
-                    className="mt-3.5 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer transition-all shadow-md"
+                    className="mt-3.5 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs cursor-pointer transition-colors"
                   >
-                    ▶ Resume Stage Clock
+                    Resume Clock
                   </button>
                 </div>
               )}

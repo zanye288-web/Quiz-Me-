@@ -35,10 +35,10 @@ import {
   BadgeDefinition,
   BadgeTier,
 } from '../types/badges';
-import { soundFx } from '../utils/audio';
+import { audioEngine } from '../utils/audioEngine';
 import { BadgeCelebrationModal } from './BadgeCelebrationModal';
 import { MasteryProgressPath } from './MasteryProgressPath';
-import { buildInterleavedMixQuiz } from '../utils/adaptiveLearningEngine';
+import { generateLiveInterleavedMixQuiz } from '../utils/adaptiveLearningEngine';
 
 interface AchievementsViewProps {
   stats: UserStats;
@@ -71,6 +71,22 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
   const [currentPage, setCurrentPage] = useState(1);
   const [copiedSummary, setCopiedSummary] = useState(false);
   const [previewBadge, setPreviewBadge] = useState<BadgeDefinition | null>(null);
+  const [isLaunchingMix, setIsLaunchingMix] = useState(false);
+  const [mixError, setMixError] = useState<string | null>(null);
+
+  const handleLaunchLiveMix = async () => {
+    if (!onStartQuiz) return;
+    setMixError(null);
+    setIsLaunchingMix(true);
+    try {
+      const quiz = await generateLiveInterleavedMixQuiz(persona || 'Student');
+      onStartQuiz(quiz);
+    } catch (err: any) {
+      setMixError(err?.message || 'Unable to generate interleaved mix right now. Please try again.');
+    } finally {
+      setIsLaunchingMix(false);
+    }
+  };
   const [claimedBadgeIds, setClaimedBadgeIds] = useState<string[]>(() => {
     try {
       const saved = localStorage.getItem('quizme_claimed_badge_xp_v2');
@@ -247,7 +263,7 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
 
   const handleClaimQuest = (quest: (typeof dailyQuests)[0]) => {
     if (claimedQuests.includes(quest.id) || quest.current < quest.target) return;
-    soundFx.playBadgeUnlock();
+    audioEngine.playEvent('ascension.quest_complete', { priority: 'high' });
     const updatedClaimed = [...claimedQuests, quest.id];
     setClaimedQuests(updatedClaimed);
     try {
@@ -268,7 +284,7 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
   const handleClaimBadgeXp = (e: React.MouseEvent, badge: BadgeDefinition) => {
     e.stopPropagation();
     if (claimedBadgeIds.includes(badge.id)) return;
-    soundFx.playBadgeUnlock();
+    audioEngine.playEvent('ascension.achievement', { priority: 'high' });
     const updated = [...claimedBadgeIds, badge.id];
     setClaimedBadgeIds(updated);
     try {
@@ -287,8 +303,8 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
   };
 
   const renderBadgeIcon = (iconName: BadgeDefinition['iconName'], unlocked: boolean) => {
-    const iconClass = `w-6 h-6 transition-transform duration-300 group-hover:scale-110 ${
-      unlocked ? 'text-white drop-shadow-xs' : 'text-slate-400 dark:text-slate-600'
+    const iconClass = `w-6 h-6 transition-colors duration-200 ${
+      unlocked ? 'text-white' : 'text-slate-400 dark:text-slate-600'
     }`;
 
     switch (iconName) {
@@ -324,7 +340,7 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
   };
 
   const handleShareAchievements = () => {
-    soundFx.playClick();
+    audioEngine.playEvent('ui.click');
     const summary = `🏆 Quiz Me! Grand Trophy Vault:\n• Unlocked: ${unlockedList.length}/${BADGE_CATALOG.length.toLocaleString()} Achievements\n• Scholar Level ${stats.level} (${stats.xp.toLocaleString()} XP)\n• Active Streak: ${stats.streak} Days 🔥\n• Bonus Achievement XP: +${totalBonusXpEarned.toLocaleString()} XP`;
     navigator.clipboard.writeText(summary);
     setCopiedSummary(true);
@@ -336,51 +352,47 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 animate-in fade-in duration-300 pb-12">
       {/* Top Hero Banner */}
-      <div className="comic-tab-hero rounded-3xl text-white p-6 sm:p-8">
+      <div className="rounded-3xl text-white p-6 sm:p-8 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 border border-indigo-900/60 shadow-lg">
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-3 max-w-2xl">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="comic-badge px-2.5 py-0.5 rounded-lg bg-amber-300 text-slate-950 border-2 border-slate-950 text-[10px] font-black uppercase tracking-wider">
-                ISSUE #10 · TROPHY VAULT
-              </span>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-slate-950/60 text-amber-300 border border-amber-400/40">
+            <div className="flex flex-wrap items-center gap-2.5 text-xs font-semibold">
+              <div className="inline-flex items-center gap-1.5 text-amber-300 font-bold">
                 <Trophy className="w-3.5 h-3.5 text-amber-400" />
-                <span>Grand Hall of 1,100+ Achievements</span>
+                <span>Trophy Vault · {BADGE_CATALOG.length.toLocaleString()} Achievements</span>
               </div>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-slate-950/50 text-cyan-200 border border-white/20">
-                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                <span>5 Prestige Tiers • Click Any Unlocked Trophy to Celebrate</span>
+              <span className="text-indigo-200/80">
+                · 5 Prestige Tiers
               </span>
               {onSelectTab && (
                 <button
                   type="button"
                   onClick={() => {
-                    soundFx.playClick();
+                    audioEngine.playEvent('ui.click');
                     onSelectTab('ascension');
                   }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-gradient-to-r from-amber-400 to-orange-400 text-slate-950 hover:opacity-95 cursor-pointer shadow-md transition-all"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-500/30 hover:bg-indigo-500/50 text-white border border-indigo-400/40 cursor-pointer transition-colors whitespace-nowrap shrink-0"
                 >
-                  <Crown className="w-3.5 h-3.5 text-slate-950" />
-                  <span>Launch Project Ascension (RPG Hub)</span>
+                  <Crown className="w-3.5 h-3.5 text-amber-300" />
+                  <span>Open Ascension Hub</span>
                 </button>
               )}
             </div>
 
-            <h1 className="text-2xl sm:text-4xl font-black tracking-tight drop-shadow-xs">
+            <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-balance">
               Scholar Achievements &amp; Trophy Vault
             </h1>
-            <p className="text-indigo-100 text-sm leading-relaxed font-medium">
-              Conquer over <span className="font-black text-amber-300">{BADGE_CATALOG.length.toLocaleString()}</span> milestones across Daily Streaks, Precision Mastery, Kahoot! Live Arena Battles, Scholar Levels, and Polymath Synergies.
+            <p className="text-indigo-100/90 text-sm leading-relaxed">
+              Conquer over <span className="font-bold text-white tabular-nums">{BADGE_CATALOG.length.toLocaleString()}</span> milestones across Daily Streaks, Precision Mastery, Live Arena Battles, Scholar Levels, and Polymath Synergies.
             </p>
           </div>
 
-          {/* Right Summary Stat Pills */}
+          {/* Right Summary Stat Cards */}
           <div className="grid grid-cols-3 gap-3 shrink-0">
             <div className="p-4 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 text-center">
               <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-200">
                 Unlocked
               </div>
-              <div className="text-xl sm:text-2xl font-black text-white mt-1">
+              <div className="text-xl sm:text-2xl font-black text-white mt-1 tabular-nums">
                 {unlockedList.length.toLocaleString()}
                 <span className="text-xs text-indigo-300 font-semibold">
                   /{BADGE_CATALOG.length.toLocaleString()}
@@ -392,7 +404,7 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
               <div className="text-[11px] font-bold uppercase tracking-wider text-amber-200">
                 Bonus XP
               </div>
-              <div className="text-xl sm:text-2xl font-black text-amber-400 mt-1">
+              <div className="text-xl sm:text-2xl font-black text-amber-400 mt-1 tabular-nums">
                 +{totalBonusXpEarned.toLocaleString()}
               </div>
             </div>
@@ -401,7 +413,7 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
               <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-200">
                 Vault Mastery
               </div>
-              <div className="text-xl sm:text-2xl font-black text-emerald-400 mt-1">
+              <div className="text-xl sm:text-2xl font-black text-emerald-400 mt-1 tabular-nums">
                 {completionPercentage}%
               </div>
             </div>
@@ -419,26 +431,26 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
                 key={tier}
                 type="button"
                 onClick={() => {
-                  soundFx.playClick();
+                  audioEngine.playEvent('ui.click');
                   setSelectedTier(isSelected ? 'all' : tier);
                   setCurrentPage(1);
                 }}
-                className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex items-center justify-between ${
+                className={`p-3 rounded-xl border text-left transition-colors cursor-pointer flex items-center justify-between ${
                   isSelected
-                    ? 'bg-white/20 border-white shadow-lg scale-[1.02]'
+                    ? 'bg-white/15 border-white/60 ring-1 ring-white/40'
                     : 'bg-white/5 hover:bg-white/10 border-white/10'
                 }`}
               >
                 <div className="flex items-center gap-2.5">
-                  <div className={`w-3.5 h-3.5 rounded-full bg-gradient-to-br ${tierCfg.gradient} shadow-xs`} />
+                  <div className={`w-3.5 h-3.5 rounded-full bg-gradient-to-br ${tierCfg.gradient}`} />
                   <div>
-                    <div className="text-xs font-black text-white">{tier}</div>
-                    <div className="text-[10px] text-slate-300 font-semibold">
+                    <div className="text-xs font-bold text-white">{tier}</div>
+                    <div className="text-[11px] text-slate-300 font-medium tabular-nums">
                       {info.unlocked} / {info.total}
                     </div>
                   </div>
                 </div>
-                <span className="text-[11px] font-black text-indigo-200">
+                <span className="text-[11px] font-bold text-indigo-200 tabular-nums">
                   {info.total > 0 ? Math.round((info.unlocked / info.total) * 100) : 0}%
                 </span>
               </button>
@@ -468,7 +480,7 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  soundFx.playClick();
+                  audioEngine.playEvent('ui.click');
                   onSelectTab('live');
                 }}
                 className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black transition-all cursor-pointer shadow-md"
@@ -498,12 +510,23 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
         </div>
       </div>
 
+      {isLaunchingMix && (
+        <div className="p-3 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-300 dark:border-indigo-700 text-indigo-800 dark:text-indigo-200 text-xs font-bold text-center">
+          Generating live interleaved practice mix...
+        </div>
+      )}
+      {mixError && (
+        <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-200 text-xs font-bold text-center">
+          {mixError}
+        </div>
+      )}
+
       {/* Fun Layer Tied to Learning: Mastery Progress Map & Unlockable Cosmetics */}
       <MasteryProgressPath
         streakDays={stats.streak}
-        onLaunchInterleavedQuiz={
-          onStartQuiz ? () => onStartQuiz(buildInterleavedMixQuiz('Student')) : undefined
-        }
+        persona={persona}
+        onLaunchCustomQuiz={onStartQuiz}
+        onLaunchInterleavedQuiz={onStartQuiz ? handleLaunchLiveMix : undefined}
         onOpenMyNotes={onSelectTab ? () => onSelectTab('notes') : undefined}
       />
 
@@ -560,7 +583,7 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
                             style={{ width: `${pct}%` }}
                           />
                         </div>
-                        <span className="text-[10px] font-bold text-slate-500">
+                        <span className="text-[10px] font-bold text-slate-500 tabular-nums">
                           {q.current}/{q.target}
                         </span>
                       </div>
@@ -569,7 +592,7 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
 
                   <div className="shrink-0">
                     {isClaimed ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-black">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold">
                         <Check className="w-3.5 h-3.5" />
                         Claimed
                       </span>
@@ -577,16 +600,16 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
                       <button
                         type="button"
                         onClick={() => handleClaimQuest(q)}
-                        className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white text-xs font-black shadow-md cursor-pointer animate-bounce"
+                        className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-xs cursor-pointer whitespace-nowrap shrink-0 tabular-nums transition-colors"
                       >
                         Claim +{q.xpReward} XP
                       </button>
                     ) : (
-                      <span className="inline-flex flex-col items-end text-[10px] font-bold text-slate-500 dark:text-slate-400">
-                        <span className="text-amber-600 dark:text-amber-400 font-black">
+                      <span className="inline-flex flex-col items-end text-[11px] font-bold text-slate-500 dark:text-slate-400 tabular-nums">
+                        <span className="text-amber-600 dark:text-amber-400 font-bold">
                           +{q.xpReward} XP
                         </span>
-                        <span>+{q.gemsReward} 💎</span>
+                        <span>+{q.gemsReward} Gems</span>
                       </span>
                     )}
                   </div>
@@ -616,7 +639,7 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  soundFx.playClick();
+                  audioEngine.playEvent('ui.click');
                   onSelectTab('studio');
                 }}
                 className="text-xs font-black text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
@@ -726,7 +749,7 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
                   key={st.id}
                   type="button"
                   onClick={() => {
-                    soundFx.playClick();
+                    audioEngine.playEvent('ui.click');
                     setStatusFilter(st.id);
                     setCurrentPage(1);
                   }}
@@ -746,7 +769,7 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
               <select
                 value={sortBy}
                 onChange={(e) => {
-                  soundFx.playClick();
+                  audioEngine.playEvent('ui.click');
                   setSortBy(e.target.value as any);
                   setCurrentPage(1);
                 }}
@@ -766,7 +789,7 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
           <button
             type="button"
             onClick={() => {
-              soundFx.playClick();
+              audioEngine.playEvent('ui.click');
               setSelectedCategory('all');
               setCurrentPage(1);
             }}
@@ -792,20 +815,19 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
                 key={cat}
                 type="button"
                 onClick={() => {
-                  soundFx.playClick();
+                  audioEngine.playEvent('ui.click');
                   setSelectedCategory(cat);
                   setCurrentPage(1);
                 }}
-                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer shrink-0 ${
+                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
                   active
-                    ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-500/30'
-                    : 'bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-400 border border-slate-200/80 dark:border-slate-700 hover:bg-slate-100'
+                    ? 'bg-indigo-600 text-white shadow-xs'
+                    : 'bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:bg-slate-100'
                 }`}
               >
-                <span>{meta.emoji}</span>
                 <span>{meta.shortLabel}</span>
                 <span
-                  className={`px-1.5 py-0.5 rounded-full text-[10px] ${
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] tabular-nums ${
                     active
                       ? 'bg-white/20 text-white'
                       : 'bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
@@ -837,7 +859,7 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
               type="button"
               disabled={safePage <= 1}
               onClick={() => {
-                soundFx.playClick();
+                audioEngine.playEvent('ui.click');
                 setCurrentPage((p) => Math.max(1, p - 1));
               }}
               className="p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 disabled:opacity-40 cursor-pointer hover:bg-slate-50"
@@ -851,7 +873,7 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
               type="button"
               disabled={safePage >= totalPages}
               onClick={() => {
-                soundFx.playClick();
+                audioEngine.playEvent('ui.click');
                 setCurrentPage((p) => Math.min(totalPages, p + 1));
               }}
               className="p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 disabled:opacity-40 cursor-pointer hover:bg-slate-50"
@@ -902,7 +924,7 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
                       setPreviewBadge(badge);
                     }
                   } else {
-                    soundFx.playClick();
+                    audioEngine.playEvent('ui.click');
                   }
                 }}
                 className={`group relative rounded-3xl p-5 border transition-all duration-300 flex flex-col justify-between overflow-hidden ${
@@ -921,9 +943,9 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
                   {/* Top Row: Icon Medallion + Tier & XP */}
                   <div className="flex items-start justify-between gap-2.5">
                     <div
-                      className={`w-12 h-12 rounded-2xl flex items-center justify-center shadow-md transition-transform group-hover:scale-105 ${
+                      className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-colors ${
                         unlocked
-                          ? `bg-gradient-to-br ${tierCfg.gradient} shadow-lg`
+                          ? `bg-gradient-to-br ${tierCfg.gradient} shadow-sm`
                           : 'bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700'
                       }`}
                     >
@@ -932,7 +954,7 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
 
                     <div className="flex flex-col items-end gap-1">
                       <span
-                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border ${tierCfg.badgeBg}`}
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider border ${tierCfg.badgeBg}`}
                       >
                         {unlocked ? (
                           <Sparkles className="w-2.5 h-2.5" />
@@ -946,14 +968,14 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
                         <button
                           type="button"
                           onClick={(e) => handleClaimBadgeXp(e, badge)}
-                          className="px-2 py-0.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[10px] font-black shadow-2xs cursor-pointer transition-transform hover:scale-105"
+                          className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[10px] font-bold cursor-pointer transition-colors tabular-nums"
                         >
                           Claim +{badge.xpBonus} XP
                         </button>
                       ) : (
-                        <span className="text-[11px] font-extrabold text-amber-600 dark:text-amber-400">
+                        <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 tabular-nums">
                           {unlocked && claimedBadgeIds.includes(badge.id)
-                            ? `✓ +${badge.xpBonus} XP`
+                            ? `Claimed +${badge.xpBonus} XP`
                             : `+${badge.xpBonus} XP`}
                         </span>
                       )}
@@ -1026,7 +1048,7 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
             type="button"
             disabled={safePage <= 1}
             onClick={() => {
-              soundFx.playClick();
+              audioEngine.playEvent('ui.click');
               setCurrentPage(1);
               window.scrollTo({ top: 300, behavior: 'smooth' });
             }}
@@ -1038,7 +1060,7 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
             type="button"
             disabled={safePage <= 1}
             onClick={() => {
-              soundFx.playClick();
+              audioEngine.playEvent('ui.click');
               setCurrentPage((p) => Math.max(1, p - 1));
               window.scrollTo({ top: 300, behavior: 'smooth' });
             }}
@@ -1056,7 +1078,7 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
             type="button"
             disabled={safePage >= totalPages}
             onClick={() => {
-              soundFx.playClick();
+              audioEngine.playEvent('ui.click');
               setCurrentPage((p) => Math.min(totalPages, p + 1));
               window.scrollTo({ top: 300, behavior: 'smooth' });
             }}
@@ -1069,7 +1091,7 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
             type="button"
             disabled={safePage >= totalPages}
             onClick={() => {
-              soundFx.playClick();
+              audioEngine.playEvent('ui.click');
               setCurrentPage(totalPages);
               window.scrollTo({ top: 300, behavior: 'smooth' });
             }}

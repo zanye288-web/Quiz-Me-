@@ -4,6 +4,7 @@ import {
   QuestionQualityAudit,
   ExamBoard,
 } from '../types/examinerIntelligence';
+import { apiFetch } from '../lib/apiClient';
 
 const API_BASE = '/api';
 
@@ -18,9 +19,8 @@ export async function evaluateWrittenAnswer(params: {
   maxMarks?: number;
   officialMarkScheme?: string;
 }): Promise<WrittenAnswerEvaluation> {
-  const res = await fetch(`${API_BASE}/examiner/evaluate-written`, {
+  const res = await apiFetch(`${API_BASE}/examiner/evaluate-written`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(params),
   });
 
@@ -54,9 +54,8 @@ export async function processOralExamTurn(params: {
   studentTranscript: string;
   conversationHistory?: Array<{ question: string; answer: string; score?: number }>;
 }): Promise<any> {
-  const res = await fetch(`${API_BASE}/examiner/oral-turn`, {
+  const res = await apiFetch(`${API_BASE}/examiner/oral-turn`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(params),
   });
 
@@ -77,9 +76,8 @@ export async function auditQuestionQuality(params: {
   topic?: string;
   examBoard?: ExamBoard;
 }): Promise<QuestionQualityAudit> {
-  const res = await fetch(`${API_BASE}/examiner/audit-question`, {
+  const res = await apiFetch(`${API_BASE}/examiner/audit-question`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(params),
   });
 

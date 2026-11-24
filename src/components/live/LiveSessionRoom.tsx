@@ -14,7 +14,6 @@ import {
   Crown,
   Zap,
   Award,
-  UserPlus,
   Volume2,
   VolumeX,
   Shield,
@@ -30,7 +29,6 @@ import {
   submitLiveAnswer,
   advanceToNextQuestion,
   calculateAnswerPoints,
-  addSimulatedParticipants,
   normalizeQuizForLiveBattle,
 } from '../../services/liveSession';
 import { soundFx } from '../../utils/audio';
@@ -145,7 +143,6 @@ export const LiveSessionRoom: React.FC<LiveSessionRoomProps> = ({
   const [waitingQuipIndex, setWaitingQuipIndex] = useState(0);
 
   const questionTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const botTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const rewardsAwardedRef = useRef(false);
 
   // Subscribe to real-time updates
@@ -301,67 +298,6 @@ export const LiveSessionRoom: React.FC<LiveSessionRoomProps> = ({
     };
   }, [session.status, session.questionStartTime, session.settings?.timePerQuestion, isHost, roomCode]);
 
-  // Simulate AI Challenger bot answers when question is in_progress
-  useEffect(() => {
-    botTimersRef.current.forEach((t) => clearTimeout(t));
-    botTimersRef.current = [];
-
-    if (session.status !== 'in_progress' || !isHost || !currentQuestion) return;
-
-    const bots = participantsList.filter(
-      (p) => p.id.startsWith('bot_') && !p.answers?.[currentQIndex]
-    );
-
-    if (bots.length === 0) return;
-
-    const opts =
-      currentQuestion.options && currentQuestion.options.length > 0
-        ? currentQuestion.options
-        : [currentQuestion.correct_answer, 'Option B', 'Option C', 'Option D'];
-
-    bots.forEach((bot, idx) => {
-      const delayMs = 2200 + idx * 1300 + Math.floor(Math.random() * 2800);
-      const timer = setTimeout(() => {
-        const isBotCorrect = Math.random() < 0.72;
-        const chosenAnswer = isBotCorrect
-          ? currentQuestion.correct_answer
-          : opts.find((o) => o !== currentQuestion.correct_answer) || opts[0];
-
-        const pts = calculateAnswerPoints(
-          chosenAnswer === currentQuestion.correct_answer,
-          delayMs,
-          session.settings?.timePerQuestion || 20,
-          bot.streak || 0,
-          session.settings?.streakBonusesEnabled ?? true
-        );
-
-        const nextScore = (bot.score || 0) + pts;
-        const nextStreak =
-          chosenAnswer === currentQuestion.correct_answer ? (bot.streak || 0) + 1 : 0;
-
-        submitLiveAnswer(
-          roomCode,
-          bot.id,
-          currentQIndex,
-          {
-            selectedAnswer: chosenAnswer,
-            isCorrect: chosenAnswer === currentQuestion.correct_answer,
-            responseTimeMs: delayMs,
-            pointsEarned: pts,
-          },
-          nextScore,
-          nextStreak
-        );
-      }, delayMs);
-
-      botTimersRef.current.push(timer);
-    });
-
-    return () => {
-      botTimersRef.current.forEach((t) => clearTimeout(t));
-    };
-  }, [session.status, currentQIndex, isHost, currentQuestion, participantsList.length, roomCode]);
-
   // Auto-transition to question_review once ALL active participants have answered
   const answeredCount = useMemo(() => {
     return participantsList.filter(
@@ -453,11 +389,6 @@ export const LiveSessionRoom: React.FC<LiveSessionRoomProps> = ({
   const handleStartGame = async () => {
     soundFx.playClick();
     await updateSessionStatus(roomCode, 'countdown');
-  };
-
-  const handleAddBots = async () => {
-    soundFx.playPop();
-    await addSimulatedParticipants(roomCode, participantsList.length);
   };
 
   const handleSelectOption = async (optionText: string) => {
@@ -610,7 +541,7 @@ export const LiveSessionRoom: React.FC<LiveSessionRoomProps> = ({
       </div>
 
       {/* ================= TOP CONTROL & GAME CODE BAR ================= */}
-      <div className="comic-panel-sm pattern-halftone flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 rounded-2xl bg-slate-900 text-white">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 rounded-2xl bg-slate-900 text-white border border-slate-800 shadow-sm">
         <div className="flex items-center gap-3">
           {/* Code Badge */}
           <button
@@ -749,17 +680,6 @@ export const LiveSessionRoom: React.FC<LiveSessionRoomProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
-              {isHost && (
-                <button
-                  type="button"
-                  onClick={handleAddBots}
-                  className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs border border-slate-200 dark:border-slate-700 transition-all cursor-pointer"
-                >
-                  <UserPlus className="w-4 h-4 text-indigo-500" />
-                  <span>+ Add 3 AI Players</span>
-                </button>
-              )}
-
               {isHost ? (
                 <button
                   type="button"
@@ -803,7 +723,7 @@ export const LiveSessionRoom: React.FC<LiveSessionRoomProps> = ({
                       )}
                     </div>
                     <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">
-                      {p.id.startsWith('bot_') ? '🤖 AI Player' : '✓ Ready'}
+                      ✓ Ready
                     </div>
                   </div>
                 </div>
@@ -821,7 +741,7 @@ export const LiveSessionRoom: React.FC<LiveSessionRoomProps> = ({
           </div>
           <div
             key={startingCount}
-            className="w-28 h-28 rounded-2xl bg-indigo-600 flex items-center justify-center text-5xl font-black text-white shadow-xl border-2 border-indigo-400/50"
+            className="w-28 h-28 rounded-2xl bg-indigo-600 flex items-center justify-center text-5xl font-black text-white shadow-xl border border-indigo-400/50 tabular-nums"
           >
             {startingCount > 0 ? startingCount : 'GO!'}
           </div>
@@ -907,8 +827,8 @@ export const LiveSessionRoom: React.FC<LiveSessionRoomProps> = ({
                 <div className="pt-1 flex flex-col sm:flex-row items-center justify-between gap-3">
                   {/* Left Circular Timer */}
                   <div
-                    className={`w-14 h-14 rounded-2xl flex flex-col items-center justify-center font-black text-white shadow-sm shrink-0 ${
-                      timeLeft <= 5 ? 'bg-rose-600 animate-pulse' : 'bg-indigo-600'
+                    className={`w-14 h-14 rounded-2xl flex flex-col items-center justify-center font-black text-white shadow-sm shrink-0 tabular-nums ${
+                      timeLeft <= 5 ? 'bg-rose-600 ring-2 ring-rose-400/50' : 'bg-indigo-600'
                     }`}
                   >
                     <span className="text-xl font-mono leading-none">{timeLeft}</span>
@@ -1438,8 +1358,8 @@ export const LiveSessionRoom: React.FC<LiveSessionRoomProps> = ({
                   <div className="text-[11px] font-mono font-bold text-indigo-200 mb-2">
                     {participantsList[1].score.toLocaleString()} pts
                   </div>
-                  <div className="w-full h-28 rounded-t-2xl bg-gradient-to-t from-slate-700 to-slate-500 border-t-2 border-slate-300 flex flex-col items-center justify-start pt-3">
-                    <span className="w-8 h-8 rounded-full bg-white text-slate-900 font-black text-base flex items-center justify-center">
+                  <div className="w-full h-28 rounded-t-2xl bg-gradient-to-t from-slate-700 to-slate-500 border-t border-slate-300 flex flex-col items-center justify-start pt-3">
+                    <span className="w-8 h-8 rounded-full bg-white text-slate-900 font-black text-base flex items-center justify-center tabular-nums">
                       2
                     </span>
                     <span className="text-[10px] font-bold uppercase tracking-wider text-white/90 mt-1">
@@ -1457,17 +1377,17 @@ export const LiveSessionRoom: React.FC<LiveSessionRoomProps> = ({
               {participantsList[0] && (
                 <>
                   <Crown className="w-8 h-8 text-amber-400 fill-amber-400 mb-1" />
-                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-amber-500 flex items-center justify-center text-slate-950 font-black text-2xl shadow-lg mb-1.5 border-2 border-amber-200">
+                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-amber-500 flex items-center justify-center text-slate-950 font-black text-2xl shadow-lg mb-1.5 border border-amber-200">
                     {participantsList[0].name.charAt(0).toUpperCase()}
                   </div>
                   <div className="font-black text-sm sm:text-base text-amber-300 truncate max-w-full mb-0.5">
                     {participantsList[0].name}
                   </div>
-                  <div className="text-xs font-mono font-black text-white mb-2">
+                  <div className="text-xs font-mono font-black text-white mb-2 tabular-nums">
                     {participantsList[0].score.toLocaleString()} pts
                   </div>
-                  <div className="w-full h-36 sm:h-40 rounded-t-2xl bg-gradient-to-t from-amber-600 via-amber-500 to-yellow-400 border-t-2 border-yellow-200 flex flex-col items-center justify-start pt-4 text-slate-950">
-                    <span className="w-10 h-10 rounded-full bg-slate-950 text-amber-400 font-black text-xl flex items-center justify-center">
+                  <div className="w-full h-36 sm:h-40 rounded-t-2xl bg-gradient-to-t from-amber-600 via-amber-500 to-yellow-400 border-t border-yellow-200 flex flex-col items-center justify-start pt-4 text-slate-950">
+                    <span className="w-10 h-10 rounded-full bg-slate-950 text-amber-400 font-black text-xl flex items-center justify-center tabular-nums">
                       1
                     </span>
                     <span className="text-[11px] font-black uppercase tracking-wider mt-1.5">
@@ -1488,10 +1408,10 @@ export const LiveSessionRoom: React.FC<LiveSessionRoomProps> = ({
                   <div className="font-bold text-xs sm:text-sm text-white truncate max-w-full mb-0.5">
                     {participantsList[2].name}
                   </div>
-                  <div className="text-[11px] font-mono font-bold text-indigo-200 mb-2">
+                  <div className="text-[11px] font-mono font-bold text-indigo-200 mb-2 tabular-nums">
                     {participantsList[2].score.toLocaleString()} pts
                   </div>
-                  <div className="w-full h-24 rounded-t-2xl bg-gradient-to-t from-amber-900 to-amber-700 border-t-2 border-amber-400 flex flex-col items-center justify-start pt-2.5">
+                  <div className="w-full h-24 rounded-t-2xl bg-gradient-to-t from-amber-900 to-amber-700 border-t border-amber-400 flex flex-col items-center justify-start pt-2.5">
                     <span className="w-7 h-7 rounded-full bg-white text-amber-950 font-black text-sm flex items-center justify-center">
                       3
                     </span>

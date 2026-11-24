@@ -10,6 +10,7 @@ import {
   onSnapshot,
 } from 'firebase/firestore';
 import { db, auth } from '../lib/firebase';
+import { apiFetch } from '../lib/apiClient';
 import { QuizResponse, Question } from '../types/quiz';
 import {
   LiveSessionData,
@@ -80,7 +81,7 @@ async function fetchJsonWithTimeout(url: string, options?: RequestInit, timeoutM
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(url, {
+    const res = await apiFetch(url, {
       ...options,
       signal: controller.signal,
     });
@@ -328,33 +329,6 @@ export async function fetchActiveLiveRooms(): Promise<ActiveLiveRoomSummary[]> {
   return Array.from(roomMap.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 }
 
-function createInitialBotsMap(now: number): Record<string, LiveParticipant> {
-  const simulatedNames = [
-    { name: 'Alex (Practice Bot)', color: 'rose', seed: 'alex' },
-    { name: 'Sophia (Practice Bot)', color: 'emerald', seed: 'sophia' },
-    { name: 'Marcus (Practice Bot)', color: 'amber', seed: 'marcus' },
-  ];
-  const bots: Record<string, LiveParticipant> = {};
-  for (const profile of simulatedNames) {
-    const botId = `bot_${profile.seed}_${Math.random().toString(36).substring(2, 6)}`;
-    bots[botId] = {
-      id: botId,
-      name: profile.name,
-      avatarSeed: profile.seed,
-      avatarColor: profile.color,
-      role: 'student',
-      score: 0,
-      streak: 0,
-      answers: {},
-      hasAnsweredCurrent: false,
-      isReady: true,
-      joinedAt: now,
-      lastActive: now,
-    };
-  }
-  return bots;
-}
-
 /**
  * Host creates a new live quiz session room.
  * Enforces authenticated user UID as hostId when authenticated with Firebase.
@@ -363,7 +337,7 @@ export async function createLiveSession(
   quiz: QuizResponse,
   host: { id: string; name: string; avatar?: string },
   settings?: Partial<LiveSessionSettings>,
-  options?: { customRoomCode?: string; includeAiClassmates?: boolean }
+  options?: { customRoomCode?: string }
 ): Promise<{ roomCode: string; session: LiveSessionData }> {
   const roomCode = (options?.customRoomCode || generateRoomCode()).trim().toUpperCase();
   const normalizedQuiz = normalizeQuizForLiveBattle(quiz);
@@ -393,7 +367,6 @@ export async function createLiveSession(
       joinedAt: now,
       lastActive: now,
     },
-    ...(options?.includeAiClassmates ? createInitialBotsMap(now) : {}),
   };
 
   const initialData: LiveSessionData = stripUndefined({
@@ -522,11 +495,6 @@ export async function joinLiveSession(
       updatedAt: now,
     });
     saveLocalSessionCache(cleanCode, updatedSession);
-    fetchJsonWithTimeout('/api/live/create', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ session: updatedSession }),
-    }).catch(() => {});
     return { success: true, session: updatedSession };
   }
 
@@ -558,11 +526,6 @@ export async function joinLiveSession(
 
       saveLocalSessionCache(cleanCode, updatedSession);
       setDoc(sessionRef, updatedSession, { merge: true }).catch(() => {});
-      fetchJsonWithTimeout('/api/live/create', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ session: updatedSession }),
-      }).catch(() => {});
 
       return { success: true, session: updatedSession };
     }
@@ -892,90 +855,6 @@ export async function advanceToNextQuestion(
       updatedAt: now,
       ...participantUpdates,
     }).catch(() => {});
-  } catch {
-    // ignore
-  }
-}
-
-/**
- * Add AI challenger scholars to a room for solo host practice or competitive warm-up
- */
-export async function addSimulatedParticipants(
-  roomCode: string,
-  existingCount = 0
-): Promise<void> {
-  const cleanCode = roomCode.trim().toUpperCase();
-  const simulatedNames = [
-    { name: 'Alex (Practice Bot)', color: 'rose', seed: 'alex' },
-    { name: 'Sophia (Practice Bot)', color: 'indigo', seed: 'sophia' },
-    { name: 'Marcus (Practice Bot)', color: 'amber', seed: 'marcus' },
-    { name: 'Elena (Practice Bot)', color: 'teal', seed: 'elena' },
-    { name: 'Devon (Practice Bot)', color: 'emerald', seed: 'devon' },
-  ];
-
-  const newBots: Record<string, LiveParticipant> = {};
-  const now = Date.now();
-
-  for (let i = 0; i < 3; i++) {
-    const profile = simulatedNames[(existingCount + i) % simulatedNames.length];
-    const botId = `bot_${profile.seed}_${Math.random().toString(36).substring(2, 6)}`;
-    newBots[botId] = {
-      id: botId,
-      name: profile.name,
-      avatarSeed: profile.seed,
-      avatarColor: profile.color,
-      role: 'student',
-      score: 0,
-      streak: 0,
-      answers: {},
-      hasAnsweredCurrent: false,
-      isReady: true,
-      joinedAt: now,
-      lastActive: now,
-    };
-  }
-
-  // 1. Update local cache immediately
-  const cached = getLocalSessionCache(cleanCode);
-  let updatedSession: LiveSessionData | null = null;
-  if (cached) {
-    updatedSession = {
-      ...cached,
-      participants: {
-        ...(cached.participants || {}),
-        ...newBots,
-      },
-      updatedAt: now,
-    };
-    saveLocalSessionCache(cleanCode, updatedSession);
-  }
-
-  // 2. Update server store
-  const res = await fetchJsonWithTimeout(
-    '/api/live/update',
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        roomCode: cleanCode,
-        updates: { participants: newBots },
-        fallbackSession: updatedSession || cached || undefined,
-      }),
-    },
-    1500
-  );
-  if (res?.ok && res.data?.session) {
-    saveLocalSessionCache(cleanCode, res.data.session);
-  }
-
-  // 3. Update Firestore in background
-  try {
-    const sessionRef = doc(db, COLLECTION_NAME, cleanCode);
-    const firestoreUpdates: Record<string, any> = { updatedAt: now };
-    Object.entries(newBots).forEach(([botId, botData]) => {
-      firestoreUpdates[`participants.${botId}`] = botData;
-    });
-    updateDoc(sessionRef, firestoreUpdates).catch(() => {});
   } catch {
     // ignore
   }

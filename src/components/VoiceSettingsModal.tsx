@@ -165,7 +165,7 @@ export const VoiceSettingsModal: React.FC<VoiceSettingsModalProps> = ({
     >
       <div
         id="voice-settings-modal-card"
-        className="w-full max-w-xl bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200 flex flex-col max-h-[90vh]"
+        className="w-full max-w-xl bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200 flex flex-col max-h-[90dvh]"
       >
         {/* Header */}
         <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-slate-900/50">
@@ -423,7 +423,7 @@ export const VoiceSettingsModal: React.FC<VoiceSettingsModalProps> = ({
               <Sparkles className="w-3.5 h-3.5 text-indigo-500" />
               <span>Tone & Pace Presets</span>
             </label>
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-1.5">
               {VOICE_PRESETS.map((preset) => {
                 const isSelected = settings.preset === preset.id;
                 return (
@@ -538,14 +538,14 @@ export const VoiceSettingsModal: React.FC<VoiceSettingsModalProps> = ({
               </button>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
               <input
                 type="text"
                 value={sampleText}
                 onChange={(e) => setSampleText(e.target.value)}
                 placeholder="Type sample text to audition..."
                 dir={currentLangObj.direction}
-                className="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="min-w-0 flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
               <button
                 type="button"

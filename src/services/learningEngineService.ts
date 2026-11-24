@@ -72,7 +72,7 @@ export function generateUnifiedLearningDiagnostic(attempts: DomainAssessmentAtte
   const averageMastery =
     signals.length > 0
       ? Math.round(signals.reduce((acc, curr) => acc + curr.estimatedMastery, 0) / signals.length)
-      : 75;
+      : 0;
 
   // Identify priority gaps
   const priorityGaps: ComprehensiveLearningDiagnostic['priorityGaps'] = [];

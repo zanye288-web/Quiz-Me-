@@ -103,7 +103,7 @@ export const LevelRoadmapModal: React.FC<LevelRoadmapModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 animate-in fade-in duration-200">
-      <div className="w-full max-w-4xl max-h-[90vh] bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
+      <div className="w-full max-w-4xl max-h-[90dvh] bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
         {/* Top Hero Header */}
         <div className="p-5 sm:p-6 bg-gradient-to-r from-slate-900 via-indigo-950 to-purple-950 text-white border-b border-indigo-500/30 shrink-0">
           <div className="flex items-start justify-between gap-4">
@@ -182,7 +182,7 @@ export const LevelRoadmapModal: React.FC<LevelRoadmapModalProps> = ({
         )}
 
         {/* Navigation Tabs */}
-        <div className="px-5 pt-3 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2 shrink-0">
+        <div className="px-4 sm:px-5 pt-3 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2 shrink-0 overflow-x-auto scrollbar-none">
           {[
             { id: 'roadmap', label: 'Prestige Rank Ladder', icon: Crown },
             {
@@ -211,7 +211,7 @@ export const LevelRoadmapModal: React.FC<LevelRoadmapModalProps> = ({
                   soundFx.playClick();
                   setActiveTab(tab.id as any);
                 }}
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-t-2xl text-xs font-extrabold border-b-2 transition-all cursor-pointer ${
+                className={`flex items-center gap-2 px-3 sm:px-4 py-2.5 rounded-t-2xl text-xs font-extrabold border-b-2 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                   active
                     ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400 bg-indigo-50/50 dark:bg-indigo-950/30'
                     : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'

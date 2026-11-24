@@ -29,6 +29,7 @@ import {
   OPEN_ACCESS_RESOURCES_INDEX,
 } from '../../data/openAccessRepositories';
 import { soundFx } from '../../utils/audio';
+import { apiFetch } from '../../lib/apiClient';
 
 interface OpenAccessHubViewProps {
   persona: PersonaType;
@@ -83,9 +84,8 @@ export const OpenAccessHubView: React.FC<OpenAccessHubViewProps> = ({
     const timer = setTimeout(async () => {
       setIsSearchingLive(true);
       try {
-        const resp = await fetch('/api/oer/search', {
+        const resp = await apiFetch('/api/oer/search', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             query: trimmed,
             repositoryId: selectedRepo,
@@ -186,9 +186,8 @@ export const OpenAccessHubView: React.FC<OpenAccessHubViewProps> = ({
     soundFx.playClick();
 
     try {
-      const resp = await fetch('/api/oer/convert-to-paper', {
+      const resp = await apiFetch('/api/oer/convert-to-paper', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           resourceId: targetResourceToConvert.id,
           chapterId: activeReadingChapter?.id,
@@ -289,7 +288,7 @@ export const OpenAccessHubView: React.FC<OpenAccessHubViewProps> = ({
         </div>
 
         {/* 9 Repositories Visual Ribbon */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8 gap-2.5 pt-4 border-t border-slate-100 dark:border-slate-800">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 pt-4 border-t border-slate-100 dark:border-slate-800">
           {OPEN_ACCESS_REPOSITORIES.map((repo) => {
             const isSelected = selectedRepo === repo.id;
             return (
@@ -343,9 +342,9 @@ export const OpenAccessHubView: React.FC<OpenAccessHubViewProps> = ({
           <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
             {[
               { id: 'all', label: 'All Regions' },
-              { id: 'west_africa', label: '🇳🇬 West Africa (WAEC · NECO · JAMB · BECE)' },
-              { id: 'uk_international', label: '🇬🇧 UK & International (Cambridge · GCSE)' },
-              { id: 'us_admissions', label: '🇺🇸 US & Admissions (SAT · ACT · AP · IB)' },
+              { id: 'west_africa', label: 'West Africa (WAEC · NECO · JAMB · BECE)' },
+              { id: 'uk_international', label: 'UK & International (Cambridge · GCSE)' },
+              { id: 'us_admissions', label: 'US & Admissions (SAT · ACT · AP · IB)' },
             ].map((reg) => {
               const active = priorityRegion === reg.id;
               return (
@@ -434,8 +433,9 @@ export const OpenAccessHubView: React.FC<OpenAccessHubViewProps> = ({
             </span>
           </div>
           {isSearchingLive && (
-            <span className="text-xs text-indigo-600 dark:text-indigo-400 animate-pulse font-medium">
-              Querying external repositories...
+            <span className="inline-flex items-center gap-1.5 text-xs text-indigo-600 dark:text-indigo-400 font-medium">
+              <RotateCcw className="w-3.5 h-3.5 animate-spin" />
+              <span>Querying external repositories...</span>
             </span>
           )}
         </div>
@@ -615,8 +615,8 @@ export const OpenAccessHubView: React.FC<OpenAccessHubViewProps> = ({
 
       {/* ==================== VERBATIM PASSAGE & PROVENANCE READER MODAL ==================== */}
       {activeReadingResource && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-slate-950/70 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-4xl w-full max-h-[90dvh] flex flex-col shadow-2xl overflow-hidden">
             {/* Modal Header */}
             <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-4">
               <div className="space-y-1">
@@ -798,8 +798,8 @@ export const OpenAccessHubView: React.FC<OpenAccessHubViewProps> = ({
 
       {/* ==================== CONVERT TO BOARD PRACTICE EXAM MODAL ==================== */}
       {convertModalOpen && targetResourceToConvert && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-slate-950/75 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-2xl w-full max-h-[90dvh] flex flex-col shadow-2xl overflow-hidden">
             {/* Header */}
             <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-4">
               <div className="space-y-1">

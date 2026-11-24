@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { X, Sun, Moon, Monitor, Sliders, Volume2, VolumeX, ShieldCheck, Check, Clock, Sparkles, Zap, Timer, Flame, Headphones, ChevronRight, Save, Music } from 'lucide-react';
 import { useTheme, ANIMATION_STYLE_CATALOG, PARTICLE_PRESET_CATALOG, GRAPHICS_MODE_CATALOG } from '../context/ThemeContext';
 import { AssessmentConfig } from '../types/quiz';
-import { soundFx, SOUND_PROFILES, SoundProfileType } from '../utils/audio';
+import { audioEngine, soundFx, SOUND_PROFILES, SoundProfileType } from '../utils/audioEngine';
 import { VoiceSettingsModal } from './VoiceSettingsModal';
 import {
   MascotAvatar,
@@ -43,6 +43,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setGraphicsMode,
     rtxEnabled,
     setRtxEnabled,
+    glowEnabled,
+    setGlowEnabled,
     fpsCounterEnabled,
     setFpsCounterEnabled,
   } = useTheme();
@@ -62,10 +64,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const challengeTimer = assessmentConfig.challengeTimerSeconds ?? 15;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200">
-      <div className="w-full max-w-md bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden animate-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-50 overflow-hidden bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4 animate-in fade-in duration-200">
+      <div className="w-full max-w-md max-h-[90dvh] flex flex-col bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden animate-in zoom-in-95 duration-200">
         {/* Header */}
-        <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/60 dark:bg-slate-900/60">
+        <div className="shrink-0 p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/60 dark:bg-slate-900/60">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800">
               <Sliders className="w-5 h-5" />
@@ -115,7 +117,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         )}
 
         {/* Content Body */}
-        <div className="p-6 space-y-6 max-h-[75vh] overflow-y-auto">
+        <div className="p-4 sm:p-6 space-y-6 flex-1 min-h-0 overflow-y-auto">
           {/* Challenge Mode Section */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
@@ -181,7 +183,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <span className="font-mono text-amber-600 dark:text-amber-400 font-extrabold">{challengeTimer}s per question</span>
                   </div>
 
-                  <div className="grid grid-cols-4 gap-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {[10, 15, 20, 30].map((secs) => (
                       <button
                         key={secs}
@@ -236,7 +238,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     soundFx.playPop();
                     const next = !rtxEnabled;
                     setRtxEnabled(next);
-                    if (next && graphicsMode === 'simple') setGraphicsMode('ultra');
+                    if (next && graphicsMode === 'simple') setGraphicsMode('performance');
                   }}
                   className={`px-2.5 py-0.5 rounded-lg text-[10px] font-black cursor-pointer transition-colors ${
                     rtxEnabled && graphicsMode !== 'simple'
@@ -246,9 +248,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 >
                   {rtxEnabled && graphicsMode !== 'simple' ? 'RTX: ON' : 'RTX: OFF'}
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.playPop();
+                    const next = !glowEnabled;
+                    setGlowEnabled(next);
+                    if (next && graphicsMode === 'simple') setGraphicsMode('medium');
+                  }}
+                  className={`px-2.5 py-0.5 rounded-lg text-[10px] font-black cursor-pointer transition-colors ${
+                    glowEnabled && graphicsMode !== 'simple'
+                      ? 'bg-gradient-to-r from-indigo-500 to-violet-500 text-white shadow-2xs'
+                      : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  {glowEnabled && graphicsMode !== 'simple' ? 'Glow: ON' : 'Glow: OFF'}
+                </button>
               </div>
             </div>
-            <div className="grid grid-cols-4 gap-1.5">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
               {GRAPHICS_MODE_CATALOG.map((gm) => (
                 <button
                   key={gm.id}
@@ -374,7 +392,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 {animationStyle}
               </span>
             </div>
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {ANIMATION_STYLE_CATALOG.map((anim) => {
                 const isSelected = animationStyle === anim.id;
                 return (
@@ -412,7 +430,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
 
             <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 space-y-3.5">
-              <div className="grid grid-cols-5 gap-2">
+              <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
                 {MASCOT_CATALOG.map((m) => {
                   const isSelected = mascotCharacter === m.id;
                   return (
@@ -425,7 +443,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       }}
                       className={`flex flex-col items-center p-2 rounded-2xl border transition-all cursor-pointer ${
                         isSelected
-                          ? 'border-indigo-500 bg-white dark:bg-slate-900 ring-2 ring-indigo-500/20 scale-105 shadow-xs'
+                          ? 'border-indigo-500 bg-white dark:bg-slate-900 ring-2 ring-indigo-500/20 shadow-xs'
                           : 'border-slate-200/80 dark:border-slate-700/80 hover:bg-white dark:hover:bg-slate-800 opacity-80 hover:opacity-100'
                       }`}
                       title={`${m.title} — ${m.species}`}
@@ -506,7 +524,29 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
 
                 {soundEnabled && (
-                  <div className="pt-3 border-t border-slate-200/80 dark:border-slate-700/80 space-y-2">
+                  <div className="pt-3 border-t border-slate-200/80 dark:border-slate-700/80 space-y-3">
+                    {/* Master Volume */}
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                        <span>Volume Level</span>
+                        <span className="font-mono text-indigo-600 dark:text-indigo-400 font-extrabold">
+                          {Math.round(soundFx.volumes.master * 100)}%
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min="0"
+                        max="1"
+                        step="0.05"
+                        defaultValue={soundFx.volumes.master}
+                        onChange={(e) => {
+                          const val = parseFloat(e.target.value);
+                          soundFx.setVolume(val);
+                        }}
+                        className="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                      />
+                    </div>
+
                     <div className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
                       Sound Palette Profile:
                     </div>
@@ -532,6 +572,33 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           </button>
                         );
                       })}
+                    </div>
+
+                    {/* Quick Exam Quiet Filter */}
+                    <div className="flex items-center justify-between pt-1">
+                      <div>
+                        <div className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                          Exam Quiet Mode
+                        </div>
+                        <div className="text-[10px] text-slate-400">
+                          Silences decorative clicks during timed tests
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = !soundFx.examModeQuiet;
+                          soundFx.setExamModeQuiet(next);
+                          soundFx.playClick();
+                        }}
+                        className={`px-2.5 py-1 rounded-lg text-[10px] font-extrabold cursor-pointer transition-colors ${
+                          soundFx.examModeQuiet
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        {soundFx.examModeQuiet ? 'Active' : 'Off'}
+                      </button>
                     </div>
                   </div>
                 )}
@@ -669,7 +736,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <label className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Entire Assessment Time Limit
             </label>
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {[0, 5, 10, 15].map((mins) => (
                 <button
                   key={mins}
@@ -692,7 +759,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 flex items-center justify-between gap-3">
+        <div className="shrink-0 p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 flex flex-wrap items-center justify-between gap-3">
           <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
             {savedNotice ? '✓ Changes saved to profile & device!' : 'Auto-saves locally as you adjust'}
           </span>

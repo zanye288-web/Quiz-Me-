@@ -38,12 +38,10 @@ export const CandidateWellnessModal: React.FC<CandidateWellnessModalProps> = ({
   const [wakeHour, setWakeHour] = useState<number>(6);
   const [wakeMinute, setWakeMinute] = useState<number>(0);
 
-  // Post-Exam Journal State
-  const [debriefSubject, setDebriefSubject] = useState<string>('General Mathematics Paper 2');
+  // Post-Exam Journal State (persisted locally if user enters notes)
+  const [debriefSubject, setDebriefSubject] = useState<string>('');
   const [debriefPacing, setDebriefPacing] = useState<'rushed' | 'perfect' | 'idle'>('perfect');
-  const [debriefNotes, setDebriefNotes] = useState<string>(
-    'Time management on Section B was solid. The circle theorem question took 8 minutes instead of 5, but recovered time on the statistics question.'
-  );
+  const [debriefNotes, setDebriefNotes] = useState<string>('');
 
   // Box breathing 4-4-4-4 interval loop
   useEffect(() => {
@@ -95,22 +93,17 @@ export const CandidateWellnessModal: React.FC<CandidateWellnessModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/70 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-5xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/70 dark:bg-slate-850/70">
+        <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/70 dark:bg-slate-800/60">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-500/20">
+            <div className="w-10 h-10 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-500/20 shrink-0">
               <Heart className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h2 className="font-editorial text-lg sm:text-xl font-black text-slate-900 dark:text-white">
-                  Candidate Wellness &amp; Peak Performance Coach
-                </h2>
-                <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-bold border border-emerald-200 dark:border-emerald-800">
-                  Stress Control · Sleep · Nutrition
-                </span>
-              </div>
+              <h2 className="font-editorial text-lg sm:text-xl font-black text-slate-900 dark:text-white">
+                Candidate Wellness &amp; Peak Performance Coach
+              </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Box Breathing Pacer, 90-Min REM Sleep Calculator, 48-Hour Exam Countdown &amp; Somatic Blank-Mind Protocol
+                Stress Control · Sleep · Nutrition · Box Breathing Pacer &amp; 90-Min REM Sleep Calculator
               </p>
             </div>
           </div>
@@ -165,7 +158,7 @@ export const CandidateWellnessModal: React.FC<CandidateWellnessModalProps> = ({
           {/* TAB 1: BOX BREATHING */}
           {activeTab === 'box_breathing' && (
             <div className="space-y-6">
-              <div className="p-6 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 text-center space-y-5 max-w-lg mx-auto">
+              <div className="p-6 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 text-center space-y-5 max-w-lg mx-auto">
                 <div>
                   <h3 className="text-base font-black text-slate-900 dark:text-white">
                     4-4-4-4 Autonomic Nervous System Regulator
@@ -178,24 +171,24 @@ export const CandidateWellnessModal: React.FC<CandidateWellnessModalProps> = ({
                 {/* Animated Breathing Circle */}
                 <div className="relative w-48 h-48 mx-auto flex items-center justify-center">
                   <div
-                    className={`absolute inset-0 rounded-full transition-all duration-1000 ${
+                    className={`rounded-full transition-all duration-1000 ${
                       breathPhase === 'Inhale'
-                        ? 'scale-110 bg-emerald-500/20 border-4 border-emerald-500'
+                        ? 'w-48 h-48 bg-emerald-500/20 border-2 border-emerald-500'
                         : breathPhase === 'Hold'
-                        ? 'scale-110 bg-teal-500/20 border-4 border-teal-500'
+                        ? 'w-48 h-48 bg-teal-500/20 border-2 border-teal-500'
                         : breathPhase === 'Exhale'
-                        ? 'scale-75 bg-indigo-500/20 border-4 border-indigo-500'
-                        : 'scale-75 bg-slate-500/20 border-4 border-slate-400'
+                        ? 'w-36 h-36 bg-indigo-500/20 border-2 border-indigo-500'
+                        : 'w-36 h-36 bg-slate-500/20 border-2 border-slate-400'
                     }`}
                   />
-                  <div className="relative z-10 text-center">
+                  <div className="absolute inset-0 flex flex-col items-center justify-center z-10 text-center">
                     <div className="text-sm font-bold uppercase tracking-wider text-slate-500">
                       {breathPhase}
                     </div>
-                    <div className="text-4xl font-black font-mono text-slate-900 dark:text-white my-1">
+                    <div className="text-4xl font-black font-mono tabular-nums text-slate-900 dark:text-white my-1">
                       {breathSeconds}
                     </div>
-                    <div className="text-[11px] font-mono text-slate-400">Cycle #{cycleCount}</div>
+                    <div className="text-[11px] font-mono tabular-nums text-slate-400">Cycle #{cycleCount}</div>
                   </div>
                 </div>
 
@@ -233,7 +226,7 @@ export const CandidateWellnessModal: React.FC<CandidateWellnessModalProps> = ({
           {/* TAB 2: SLEEP CYCLE */}
           {activeTab === 'sleep_cycle' && (
             <div className="space-y-6">
-              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-5">
+              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-5">
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="text-sm font-bold text-slate-900 dark:text-white">
@@ -303,7 +296,7 @@ export const CandidateWellnessModal: React.FC<CandidateWellnessModalProps> = ({
           {/* TAB 3: 48-HOUR TIMETABLE */}
           {activeTab === 'countdown_48h' && (
             <div className="space-y-6">
-              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-4">
+              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-4">
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                   Last 48 Hours Strategic Exam Preparation Schedule
                 </h3>
@@ -337,7 +330,7 @@ export const CandidateWellnessModal: React.FC<CandidateWellnessModalProps> = ({
           {/* TAB 4: BRAIN NUTRITION */}
           {activeTab === 'brain_nutrition' && (
             <div className="space-y-6">
-              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-4 text-xs">
+              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-4 text-xs">
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                   Science-Backed Nutrition &amp; Hydration Protocol
                 </h3>
@@ -374,7 +367,7 @@ export const CandidateWellnessModal: React.FC<CandidateWellnessModalProps> = ({
           {/* TAB 5: BLANK MIND RECOVERY */}
           {activeTab === 'blank_mind_recovery' && (
             <div className="space-y-6">
-              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-4 text-xs">
+              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-4 text-xs">
                 <div>
                   <h3 className="text-sm font-bold text-rose-600 dark:text-rose-400 flex items-center gap-1.5">
                     <ShieldAlert className="w-4 h-4" />
@@ -414,7 +407,7 @@ export const CandidateWellnessModal: React.FC<CandidateWellnessModalProps> = ({
           {/* TAB 6: POST-EXAM DEBRIEF JOURNAL */}
           {activeTab === 'exam_debrief' && (
             <div className="space-y-6">
-              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-4 text-xs">
+              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-4 text-xs">
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                   Post-Examination Reflection &amp; Pacing Debrief Journal
                 </h3>
@@ -426,6 +419,7 @@ export const CandidateWellnessModal: React.FC<CandidateWellnessModalProps> = ({
                       type="text"
                       value={debriefSubject}
                       onChange={(e) => setDebriefSubject(e.target.value)}
+                      placeholder="e.g. Mathematics Paper 2"
                       className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 font-bold"
                     />
                   </div>
@@ -449,13 +443,16 @@ export const CandidateWellnessModal: React.FC<CandidateWellnessModalProps> = ({
                     rows={3}
                     value={debriefNotes}
                     onChange={(e) => setDebriefNotes(e.target.value)}
+                    placeholder="Record pacing notes, tricky questions, or topics to revise before your next paper..."
                     className="w-full p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"
                   />
                 </div>
 
-                <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300 font-medium">
-                  ✓ Reflection saved to local study progress log. Growth mindset transforms past exams into future distinctions!
-                </div>
+                {(debriefSubject.trim() || debriefNotes.trim()) && (
+                  <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300 font-medium">
+                    Reflection captured for your session debrief.
+                  </div>
+                )}
               </div>
             </div>
           )}

@@ -167,22 +167,17 @@ export const MathematicsSandboxModal: React.FC<MathematicsSandboxModalProps> = (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/70 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-5xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/70 dark:bg-slate-850/70">
+        <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/70 dark:bg-slate-800/60">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center border border-indigo-500/20">
+            <div className="w-10 h-10 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center border border-indigo-500/20 shrink-0">
               <Sigma className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h2 className="font-editorial text-lg sm:text-xl font-black text-slate-900 dark:text-white">
-                  Mathematical Analysis &amp; Statistics Sandbox
-                </h2>
-                <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold border border-indigo-200 dark:border-indigo-800">
-                  WAEC · JAMB · IGCSE · SAT Math
-                </span>
-              </div>
+              <h2 className="font-editorial text-lg sm:text-xl font-black text-slate-900 dark:text-white">
+                Mathematical Analysis &amp; Statistics Sandbox
+              </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Quadratic &amp; Matrix Solvers, Descriptive Statistics, Z-Score CDF, Circle Theorems, AP/GP &amp; Venn Engine
+                WAEC · JAMB · IGCSE · SAT Math · Quadratic &amp; Matrix Solvers, Statistics, Z-Score CDF &amp; Venn Engine
               </p>
             </div>
           </div>
@@ -239,7 +234,7 @@ export const MathematicsSandboxModal: React.FC<MathematicsSandboxModalProps> = (
           {/* TAB 1: QUADRATIC SOLVER */}
           {activeTab === 'quadratic_solver' && (
             <div className="space-y-6">
-              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-5">
+              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-5">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                     General Quadratic Equation: ax² + bx + c = 0
@@ -316,7 +311,7 @@ export const MathematicsSandboxModal: React.FC<MathematicsSandboxModalProps> = (
           {/* TAB 2: SIMULTANEOUS EQUATIONS */}
           {activeTab === 'simultaneous_equations' && (
             <div className="space-y-6">
-              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-5">
+              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-5">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                     Simultaneous Linear System (2 Equations in 2 Unknowns)
@@ -409,7 +404,7 @@ export const MathematicsSandboxModal: React.FC<MathematicsSandboxModalProps> = (
           {/* TAB 3: DESCRIPTIVE STATISTICS */}
           {activeTab === 'statistics' && (
             <div className="space-y-6">
-              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-5">
+              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-5">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                     Descriptive Statistics &amp; Dispersion Analyzer
@@ -456,7 +451,7 @@ export const MathematicsSandboxModal: React.FC<MathematicsSandboxModalProps> = (
           {/* TAB 4: NORMAL DISTRIBUTION */}
           {activeTab === 'normal_distribution' && (
             <div className="space-y-6">
-              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-5">
+              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-5">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                     Standard Normal Distribution &amp; Z-Score Lookup
@@ -519,7 +514,7 @@ export const MathematicsSandboxModal: React.FC<MathematicsSandboxModalProps> = (
           {/* TAB 5: CIRCLE THEOREMS */}
           {activeTab === 'circle_theorems' && (
             <div className="space-y-6">
-              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-4">
+              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-4">
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                   Euclidean Circle Theorems &amp; High-Yield Mark Scheme Proofs
                 </h3>
@@ -549,7 +544,7 @@ export const MathematicsSandboxModal: React.FC<MathematicsSandboxModalProps> = (
           {/* TAB 6: SEQUENCES (AP/GP) */}
           {activeTab === 'sequences' && (
             <div className="space-y-6">
-              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-5">
+              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-5">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                     Arithmetic &amp; Geometric Progression Series Solver
@@ -635,7 +630,7 @@ export const MathematicsSandboxModal: React.FC<MathematicsSandboxModalProps> = (
           {/* TAB 7: COMBINATORICS (nPr/nCr) */}
           {activeTab === 'combinatorics' && (
             <div className="space-y-6">
-              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-5">
+              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-5">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                     Permutations &amp; Combinations (Arrangements &amp; Selections)
@@ -690,7 +685,7 @@ export const MathematicsSandboxModal: React.FC<MathematicsSandboxModalProps> = (
           {/* TAB 8: SET THEORY & VENN */}
           {activeTab === 'set_theory' && (
             <div className="space-y-6">
-              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-5">
+              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-5">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                     2-Set Venn Diagram &amp; Inclusion-Exclusion Principle

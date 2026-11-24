@@ -72,6 +72,8 @@ export async function fetchCommunityQuizzes(): Promise<any[]> {
 }
 
 export async function saveUserQuizAttempt(attempt: {
+  id?: string;
+  userId?: string;
   quizId: string;
   quizTitle: string;
   score: number;
@@ -81,36 +83,50 @@ export async function saveUserQuizAttempt(attempt: {
   xpEarned: number;
   mistakesCount: number;
 }): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return false;
+  }
+
+  const recordId = attempt.id || `hist_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
   const supabase = getSupabaseClient();
 
-  if (supabase) {
+  if (supabase && isSupabaseConfigured()) {
     try {
       const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
-      if (user) {
-        await supabase.from('quiz_history').insert({
-          id: `hist_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-          user_id: user.id,
-          quiz_id: attempt.quizId,
-          quiz_title: attempt.quizTitle,
-          score: attempt.score,
-          total_questions: attempt.totalQuestions,
-          accuracy: attempt.accuracy,
-          time_spent_seconds: attempt.timeSpentSeconds,
-          xp_earned: attempt.xpEarned,
-          mistakes_count: attempt.mistakesCount,
-          created_at: new Date().toISOString(),
-        });
+      const targetUserId = user?.id || attempt.userId;
+      if (targetUserId) {
+        const { error } = await supabase.from('quiz_history').upsert(
+          {
+            id: recordId,
+            user_id: targetUserId,
+            quiz_id: attempt.quizId,
+            quiz_title: attempt.quizTitle,
+            score: attempt.score,
+            total_questions: attempt.totalQuestions,
+            accuracy: attempt.accuracy,
+            time_spent_seconds: attempt.timeSpentSeconds,
+            xp_earned: attempt.xpEarned,
+            mistakes_count: attempt.mistakesCount,
+            created_at: new Date().toISOString(),
+          },
+          { onConflict: 'id' }
+        );
+        if (error) {
+          console.warn('Supabase quiz_history upsert error:', error.message);
+          return false;
+        }
         return true;
       }
     } catch (err) {
-      console.warn('Supabase attempt save fallback to relational API:', err);
+      console.warn('Supabase attempt save error:', err);
+      return false;
     }
   }
 
-  // Fallback to Cloud SQL PostgreSQL REST API
+  // Fallback to Cloud SQL PostgreSQL REST API when Supabase is not configured
   try {
-    await relationalDb.saveRelationalHistory({
-      id: `hist_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+    const ok = await relationalDb.saveRelationalHistory({
+      id: recordId,
       quizTitle: attempt.quizTitle,
       date: new Date().toISOString(),
       score: attempt.score,
@@ -127,7 +143,7 @@ export async function saveUserQuizAttempt(attempt: {
         questions: [],
       },
     });
-    return true;
+    return ok;
   } catch {
     return false;
   }

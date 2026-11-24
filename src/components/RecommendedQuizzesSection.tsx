@@ -33,6 +33,7 @@ import { QuizTrackDetailDrawer, SelectedTrackInfo } from './QuizTrackDetailDrawe
 import { MascotAvatar, MascotMood } from './MascotAvatar';
 import { soundFx } from '../utils/audio';
 import { getActiveGenericGoal } from './DailyLearningGoalTracker';
+import { apiFetch } from '../lib/apiClient';
 
 interface RecommendedQuizzesSectionProps {
   persona: PersonaType;
@@ -241,9 +242,8 @@ export const RecommendedQuizzesSection: React.FC<RecommendedQuizzesSectionProps>
         };
       });
 
-      const response = await fetch('/api/recommended-quizzes', {
+      const response = await apiFetch('/api/recommended-quizzes', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           persona,
           stats: {
@@ -289,7 +289,7 @@ export const RecommendedQuizzesSection: React.FC<RecommendedQuizzesSectionProps>
             suggestedTypes: ['multiple_choice', 'fill_in_blank'],
             estimatedMinutes: 4,
             xpReward: 140,
-            icon: '🎯',
+            icon: 'target',
             samplePrompt: `Remediation quiz on ${wt.topic}. Address missed concepts: "${sampleQ}". Focus on clear explanations and step-by-step reasoning.`,
           });
         });
@@ -325,9 +325,8 @@ export const RecommendedQuizzesSection: React.FC<RecommendedQuizzesSectionProps>
     setErrorNotice(null);
 
     try {
-      const response = await fetch('/api/generate-quiz', {
+      const response = await apiFetch('/api/generate-quiz', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           inputText: rec.samplePrompt,
           persona,
@@ -398,21 +397,16 @@ export const RecommendedQuizzesSection: React.FC<RecommendedQuizzesSectionProps>
             className="shrink-0"
           />
           <div className="space-y-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight">
-                Recommended for You
-              </h3>
-              <span className="flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-                <Sparkles className="w-3 h-3 text-indigo-500" />
-                Adaptive AI
-              </span>
-              <span className="flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/80">
-                <Cloud className="w-3 h-3 text-emerald-500" />
-                Firestore Synced
-              </span>
+            <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
+              <span className="text-indigo-600 dark:text-indigo-400">Adaptive Engine</span>
+              <span aria-hidden="true">·</span>
+              <span className="text-emerald-600 dark:text-emerald-400">Cloud Synced</span>
             </div>
+            <h3 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">
+              Recommended for You
+            </h3>
             <p className="text-xs text-slate-600 dark:text-slate-400 max-w-2xl leading-relaxed">
-              Tailored quizzes targeting your lowest-scoring topics and conceptual gaps from your Firestore performance history.
+              Tailored quizzes targeting your lowest-scoring topics and conceptual gaps from your performance history.
             </p>
           </div>
         </div>
@@ -423,8 +417,8 @@ export const RecommendedQuizzesSection: React.FC<RecommendedQuizzesSectionProps>
             id="refresh-ai-recommendations-btn"
             disabled={isLoading || isRefreshing}
             onClick={() => fetchRecommendations(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 transition-all cursor-pointer shadow-2xs"
-            title="Refresh recommendations based on your latest Firestore assessments"
+            className="flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            title="Refresh recommendations based on your latest assessments"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-indigo-500 ${isRefreshing ? 'animate-spin' : ''}`} />
             <span>{isRefreshing ? 'Analyzing history...' : 'Refresh Suggestions'}</span>
@@ -433,7 +427,7 @@ export const RecommendedQuizzesSection: React.FC<RecommendedQuizzesSectionProps>
       </div>
 
       {/* Quizzie Mascot Diagnostic Callout Banner */}
-      <div className="p-3.5 sm:p-4 rounded-2xl bg-white/90 dark:bg-slate-850/90 border border-indigo-100/90 dark:border-indigo-900/60 shadow-2xs flex items-center justify-between gap-3">
+      <div className="p-3.5 sm:p-4 rounded-2xl bg-white/90 dark:bg-slate-800/70 border border-indigo-100/90 dark:border-indigo-900/60 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-8 h-8 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0 border border-indigo-100 dark:border-indigo-900">
             <Bot className="w-4 h-4" />
@@ -510,7 +504,7 @@ export const RecommendedQuizzesSection: React.FC<RecommendedQuizzesSectionProps>
       {!compact && recommendations.length > 0 && (
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
           {[
-            { id: 'LOWEST', label: `🎯 Lowest Scoring Topics (${remediationCount})` },
+            { id: 'LOWEST', label: `Lowest Scoring Topics (${remediationCount})` },
             { id: 'ALL', label: `All Quizzes (${recommendations.length})` },
             { id: 'Remediation', label: 'Needs Review' },
             { id: 'Progression', label: 'Next Level' },
@@ -525,9 +519,9 @@ export const RecommendedQuizzesSection: React.FC<RecommendedQuizzesSectionProps>
                   soundFx.playClick();
                   setActiveFilter(tab.id as 'LOWEST' | 'ALL' | 'Remediation' | 'Progression' | 'Reinforcement');
                 }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                className={`px-3.5 py-2 min-h-[38px] rounded-xl text-xs font-semibold tabular-nums whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   isSelected
-                    ? 'bg-indigo-600 text-white shadow-xs'
+                    ? 'bg-indigo-600 text-white'
                     : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
                 }`}
               >
@@ -581,43 +575,36 @@ export const RecommendedQuizzesSection: React.FC<RecommendedQuizzesSectionProps>
               <div
                 key={rec.id}
                 id={`rec-card-${rec.id}`}
-                className="comic-panel animate-24fps-deal rounded-3xl p-5 bg-white dark:bg-slate-900 flex flex-col justify-between gap-4 transition-all relative overflow-hidden"
+                className="rounded-2xl border border-slate-200 dark:border-slate-800 p-5 bg-white dark:bg-slate-900 flex flex-col justify-between gap-4 transition-colors"
               >
-                {/* Luminous Aurora Top Strip */}
-                <div className="absolute top-0 left-0 right-0 h-2 pattern-speed-stripes bg-gradient-to-r from-blue-600 via-indigo-500 to-cyan-400 border-b border-slate-950/30" />
-
                 <div className="space-y-3">
-                  {/* Top Badges & Meta (No App Thumbnail) */}
-                  <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-lg border flex items-center gap-1 ${
-                          isRemediation
-                            ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
-                            : isProgression
-                            ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800'
-                            : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                        }`}
-                      >
-                        {isRemediation ? (
-                          <>
-                            <AlertTriangle className="w-3 h-3 text-rose-500" />
-                            <span>Lowest Scoring Remediation</span>
-                          </>
-                        ) : isProgression ? (
-                          <span>Growth Level-Up</span>
-                        ) : (
-                          <span>Core Retention</span>
-                        )}
-                      </span>
-                    </div>
+                  {/* Inline Metadata Header */}
+                  <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
+                    <span
+                      className={`font-semibold flex items-center gap-1 ${
+                        isRemediation
+                          ? 'text-rose-600 dark:text-rose-400'
+                          : isProgression
+                          ? 'text-indigo-600 dark:text-indigo-400'
+                          : 'text-emerald-600 dark:text-emerald-400'
+                      }`}
+                    >
+                      {isRemediation ? (
+                        <>
+                          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                          <span>Lowest Scoring Remediation</span>
+                        </>
+                      ) : isProgression ? (
+                        <span>Growth Level-Up</span>
+                      ) : (
+                        <span>Core Retention</span>
+                      )}
+                    </span>
 
-                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500">
-                      <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                        {rec.difficulty}
-                      </span>
-                      <span className="text-slate-300 dark:text-slate-700">•</span>
-                      <span className="text-indigo-600 dark:text-indigo-400 font-semibold">{rec.targetDomain}</span>
+                    <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 font-medium">
+                      <span>{rec.difficulty}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="text-indigo-600 dark:text-indigo-400">{rec.targetDomain}</span>
                     </div>
                   </div>
 
@@ -660,7 +647,7 @@ export const RecommendedQuizzesSection: React.FC<RecommendedQuizzesSectionProps>
 
                 {/* Card Footer: Metrics & Action Buttons */}
                 <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
-                  <div className="flex items-center justify-between text-xs text-slate-500 font-bold">
+                  <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 font-semibold tabular-nums">
                     <div className="flex items-center gap-3">
                       <span className="flex items-center gap-1">
                         <Clock className="w-3.5 h-3.5 text-slate-400" />
@@ -671,7 +658,7 @@ export const RecommendedQuizzesSection: React.FC<RecommendedQuizzesSectionProps>
                         <span>{rec.suggestedQuestionCount} questions</span>
                       </span>
                     </div>
-                    <span className="text-indigo-600 dark:text-indigo-400 font-extrabold">
+                    <span className="text-indigo-600 dark:text-indigo-400 font-bold tabular-nums">
                       +{rec.xpReward} XP
                     </span>
                   </div>

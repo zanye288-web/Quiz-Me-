@@ -32,6 +32,7 @@ import {
 import { EXAM_FORMAT_CATALOG, getExamFormatSpec } from '../utils/examFormats';
 import { resolveThematicVisual } from '../utils/thematicImages';
 import { soundFx } from '../utils/audio';
+import { apiFetch } from '../lib/apiClient';
 
 interface IntelligentNotesHubViewProps {
   persona: PersonaType;
@@ -42,168 +43,6 @@ interface IntelligentNotesHubViewProps {
 }
 
 const STORAGE_KEY = 'quizme_intelligent_notes_library';
-
-const SEED_NOTES: IntelligentNote[] = [
-  {
-    id: 'seed_note_mitosis',
-    title: 'Cell Division: Mitosis vs Meiosis Mastery',
-    subject: 'Biology',
-    topic: 'Cellular Division & Genetics',
-    sourceType: 'topic',
-    topicIntroduction: 'Mitosis produces two genetically identical diploid somatic cells for growth and tissue repair, while Meiosis produces four genetically diverse haploid gametes for sexual reproduction.',
-    keyConcepts: [
-      {
-        title: 'Diploid vs Haploid Ploidy',
-        explanation: 'Somatic human cells possess 46 chromosomes (2n), whereas mature gametes (sperm/egg) carry 23 chromosomes (1n).',
-      },
-      {
-        title: 'Homologous Recombination (Crossing Over)',
-        explanation: 'Occurs exclusively during Prophase I of Meiosis, exchanging non-sister chromatid segments to generate genetic variability.',
-      },
-      {
-        title: 'Spindle Checkpoint (Metaphase-to-Anaphase)',
-        explanation: 'Ensures all kinetochores are securely bound to spindle microtubules before sister chromatids are cleaved by separase.',
-      },
-    ],
-    detailedExplanation: [
-      'Step 1: Interphase duplication. During the S-phase, every chromosome is replicated into two identical sister chromatids held by cohesin rings.',
-      'Step 2: Prophase compaction. Chromatin condenses into visible X-shaped structures, centrosomes migrate to opposite poles, and the nuclear envelope disintegrates.',
-      'Step 3: Metaphase alignment. Chromosomes line up along the metaphase equatorial plate under tension from bipolar spindle microtubules.',
-      'Step 4: Anaphase separation. Cohesin degrades, and sister chromatids are pulled toward opposite centrosome poles.',
-      'Step 5: Telophase & Cytokinesis. Nuclear membranes reform around two new nuclei, and actin-myosin contractile rings pinch the cytoplasm.',
-    ],
-    examples: [
-      {
-        scenario: 'Skin Cut Healing',
-        explanation: 'Epithelial cells undergo rapid mitotic division to replace damaged tissue with genetically identical cells.',
-      },
-      {
-        scenario: 'Gamete Production',
-        explanation: 'Germ cells in reproductive organs undergo meiosis to halve chromosome counts, preventing doubled ploidy upon fertilization.',
-      },
-    ],
-    commonMistakes: [
-      {
-        mistake: 'Assuming DNA replicates between Meiosis I and Meiosis II',
-        whyItHappens: 'Learners assume every division requires an S-phase.',
-        correction: 'Interkinesis occurs without chromosome duplication, which is why chromosome numbers halve from diploid to haploid.',
-      },
-      {
-        mistake: 'Confusing sister chromatids with homologous chromosomes',
-        whyItHappens: 'Both terms describe paired genetic structures.',
-        correction: 'Sister chromatids are identical copies of one chromosome; homologous chromosomes are maternal and paternal pairs.',
-      },
-    ],
-    rememberThis: [
-      'Mitosis = 1 division, 2 identical diploid cells (2n).',
-      'Meiosis = 2 divisions, 4 unique haploid cells (1n).',
-      'Crossing over happens in Prophase I, NOT in Mitosis.',
-    ],
-    quickRevision: [
-      'Verify ploidy changes before and after each phase.',
-      'Check for genetic recombination markers.',
-      'Remember PMAT: Prophase, Metaphase, Anaphase, Telophase.',
-    ],
-    selfCheckQuestions: [
-      {
-        question: 'Which stage of meiosis is directly responsible for generating new combinations of genetic alleles?',
-        options: ['Prophase I', 'Metaphase II', 'Anaphase I', 'Telophase II'],
-        answer: 'Prophase I',
-        explanation: 'Synapsis and crossing over occur during Prophase I, exchanging maternal and paternal chromatid segments.',
-      },
-      {
-        question: 'If a human skin cell with 46 chromosomes divides by mitosis, how many chromosomes will each daughter cell contain?',
-        options: ['46', '23', '92', '12'],
-        answer: '46',
-        explanation: 'Mitosis maintains exact diploid chromosome count (2n = 46).',
-      },
-    ],
-    visualAsset: {
-      url: 'https://images.unsplash.com/photo-1530026405186-ed1f139313f8?w=1200&auto=format&fit=crop&q=80',
-      caption: 'Microscopic cellular structures and chromatin architecture during division.',
-      imageType: 'Biology',
-    },
-    tags: ['#Biology', '#Mitosis', '#Genetics', '#CellDivision'],
-    createdAt: new Date(Date.now() - 86400000).toISOString(),
-    updatedAt: new Date(Date.now() - 86400000).toISOString(),
-  },
-  {
-    id: 'seed_note_bigo',
-    title: 'Algorithmic Complexity & Big-O Foundations',
-    subject: 'Computer Science',
-    topic: 'Algorithms & Data Structures',
-    sourceType: 'topic',
-    topicIntroduction: 'Big-O notation mathematically describes how an algorithm runtime or memory footprint scales asymptotically as input size N grows toward infinity.',
-    keyConcepts: [
-      {
-        title: 'Asymptotic Growth Orders',
-        explanation: 'O(1) Constant < O(log N) Logarithmic < O(N) Linear < O(N log N) Linearithmic < O(N^2) Quadratic < O(2^N) Exponential.',
-      },
-      {
-        title: 'Worst-case vs Amortized Time',
-        explanation: 'Dynamic arrays have O(1) amortized insertion, despite occasional O(N) array resizing copies.',
-      },
-      {
-        title: 'Space Complexity Tradeoffs',
-        explanation: 'Memoization trades auxiliary memory (hash maps or cache tables) to reduce exponential recursive time to polynomial.',
-      },
-    ],
-    detailedExplanation: [
-      'Step 1: Identify the primary input variable N that drives loop iterations or recursive branches.',
-      'Step 2: Drop non-dominant terms (e.g. O(N^2 + 5N + 100) simplifies directly to O(N^2)).',
-      'Step 3: Drop constant coefficients (e.g. 7N operations is still asymptotically O(N)).',
-      'Step 4: Analyze branching factors. A binary recursion with depth D and 2 calls per level runs in O(2^D) unless memoized.',
-    ],
-    examples: [
-      {
-        scenario: 'Searching a Sorted Phone Directory',
-        explanation: 'Binary Search halves the remaining search space every step, requiring only log2(1,000,000) ≈ 20 comparisons.',
-      },
-      {
-        scenario: 'Comparing All Pairs in an Array',
-        explanation: 'A nested loop over N elements executes N*(N-1)/2 iterations, resulting in quadratic O(N^2) performance.',
-      },
-    ],
-    commonMistakes: [
-      {
-        mistake: 'Assuming fewer lines of code means faster Big-O execution',
-        whyItHappens: 'High-level syntactic sugar hides inner loops (e.g. array.includes inside a loop is O(N^2)).',
-        correction: 'Analyze the underlying operation count of built-in methods rather than line length.',
-      },
-      {
-        mistake: 'Confusing O(log N) with O(N)',
-        whyItHappens: 'Both grow slower than quadratic curves on small inputs.',
-        correction: 'Logarithmic algorithms cut problem sizes in half at each step (trees, binary search).',
-      },
-    ],
-    rememberThis: [
-      'Big-O measures scalability as N approaches infinity, not exact milliseconds on one CPU.',
-      'Hash table lookups are O(1) average, O(N) worst-case under hash collisions.',
-      'Merge Sort is guaranteed O(N log N) time; Quick Sort is O(N log N) average, O(N^2) worst.',
-    ],
-    quickRevision: [
-      'Drop constants and low-order terms.',
-      'Recognize divide-and-conquer logarithmic signatures.',
-      'Count maximum stack frame depth for recursive space complexity.',
-    ],
-    selfCheckQuestions: [
-      {
-        question: 'What is the worst-case time complexity of searching for an item in an unsorted array of size N?',
-        options: ['O(N)', 'O(1)', 'O(log N)', 'O(N^2)'],
-        answer: 'O(N)',
-        explanation: 'You may have to inspect all N items sequentially if the target is at the end or absent.',
-      },
-    ],
-    visualAsset: {
-      url: 'https://images.unsplash.com/photo-1518770660439-4636190af475?w=1200&auto=format&fit=crop&q=80',
-      caption: 'Algorithmic logic and computing hardware execution pathways.',
-      imageType: 'Computer Science',
-    },
-    tags: ['#ComputerScience', '#Algorithms', '#BigO', '#DataStructures'],
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-];
 
 export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = ({
   persona,
@@ -217,12 +56,21 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) {
+          // Purge any legacy seed notes
+          const authenticNotes = parsed.filter(
+            (n: IntelligentNote) => !n.id.startsWith('seed_note_')
+          );
+          if (authenticNotes.length !== parsed.length) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(authenticNotes));
+          }
+          return authenticNotes;
+        }
       }
     } catch {
       // fallback
     }
-    return SEED_NOTES;
+    return [];
   });
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -269,9 +117,8 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
       : inlineCustomContext;
 
     try {
-      const response = await fetch('/api/intelligent-notes', {
+      const response = await apiFetch('/api/intelligent-notes', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           topic: examSpec ? `${examSpec.shortName}: ${targetTopic}` : targetTopic,
           subject: inlineSubject,
@@ -307,6 +154,13 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
       soundFx.playComplete();
       setNotes((prev) => [createdNote, ...prev]);
       setSelectedNote(createdNote);
+      try {
+        window.dispatchEvent(
+          new CustomEvent('quizme-notes-studied', {
+            detail: { subject: inlineSubject, topic: targetTopic },
+          })
+        );
+      } catch {}
     } catch {
       const visual = resolveThematicVisual(targetTopic);
       const fallbackNote: IntelligentNote = {
@@ -394,6 +248,13 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
       soundFx.playComplete();
       setNotes((prev) => [fallbackNote, ...prev]);
       setSelectedNote(fallbackNote);
+      try {
+        window.dispatchEvent(
+          new CustomEvent('quizme-notes-studied', {
+            detail: { subject: inlineSubject, topic: targetTopic },
+          })
+        );
+      } catch {}
     } finally {
       setIsGeneratingInline(false);
     }
@@ -461,27 +322,24 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 animate-in fade-in duration-300">
       {/* Hub Hero Banner */}
-      <div className="comic-tab-hero rounded-3xl p-6 sm:p-8 text-white">
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 p-6 sm:p-8 text-white shadow-sm">
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative z-10">
           <div className="space-y-2 max-w-2xl">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="comic-badge px-2.5 py-0.5 rounded-lg bg-amber-300 text-slate-950 border-2 border-slate-950 text-[10px] font-black uppercase tracking-wider">
-                ISSUE #07 · STUDY GUIDES
+            <div className="flex items-center gap-2 flex-wrap text-xs">
+              <span className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider text-indigo-300 text-[11px]">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>AI Intelligent Notes &amp; Knowledge Base</span>
               </span>
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-slate-950/55 text-cyan-200 border border-white/25">
-                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                <span>AI Intelligent Notes &amp; Academic Knowledge Base</span>
-              </div>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight drop-shadow-xs">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
               Intelligent Study Notes &amp; Concept Library
             </h1>
-            <p className="text-xs sm:text-sm text-indigo-100 leading-relaxed font-medium">
+            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
               Generate structured, high-yield study notes from topics, quizzes, or missed questions. Each note includes key concepts, progressive explanations, common cognitive mistakes, and interactive self-check questions.
             </p>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => {
@@ -490,9 +348,9 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
                 setTutorQuery('Can you recommend what academic concepts I should study next based on my learning profile?');
                 setIsTutorDrawerOpen(true);
               }}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-slate-950/60 hover:bg-slate-950/80 border-2 border-slate-950 text-white text-xs font-black transition-all cursor-pointer shadow-xs"
+              className="min-h-[40px] flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
             >
-              <Bot className="w-4 h-4 text-cyan-300" />
+              <Bot className="w-4 h-4 text-indigo-300" />
               <span>Ask AI Tutor</span>
             </button>
 
@@ -502,7 +360,7 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
                 soundFx.playClick();
                 setIsGeneratorModalOpen(true);
               }}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-amber-300 hover:bg-amber-200 text-slate-950 border-2 border-slate-950 text-xs font-black shadow-lg transition-all cursor-pointer"
+              className="min-h-[40px] flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-4 h-4" />
               <span>Create Notes</span>
@@ -511,25 +369,26 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
         </div>
       </div>
 
-      {/* INLINE AI NOTES GENERATOR STUDIO (1-Click Topic & Exam Board Notes Synthesizer) */}
-      <div className="comic-panel rounded-3xl bg-white dark:bg-slate-900 p-5 sm:p-6 border-2 border-indigo-300 dark:border-indigo-800 space-y-4">
+      {/* INLINE AI NOTES GENERATOR STUDIO */}
+      <div className="rounded-2xl bg-white dark:bg-slate-900 p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800">
           <div>
-            <div className="flex items-center gap-2">
-              <span className="comic-badge px-2.5 py-0.5 rounded-lg bg-indigo-600 text-white text-[10px] font-black uppercase tracking-wider">
-                ✨ AI NOTES GENERATOR
+            <div className="flex items-center flex-wrap gap-2 text-xs">
+              <span className="font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 text-[11px]">
+                AI Notes Generator
               </span>
-              <span className="text-xs font-extrabold text-emerald-600 dark:text-emerald-400">
-                Supports General Topics + Checkpoint • WAEC • JAMB • IGCSE • SAT
+              <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+              <span className="font-medium text-emerald-600 dark:text-emerald-400">
+                Supports General Topics · Checkpoint · WAEC · JAMB · IGCSE · SAT
               </span>
             </div>
-            <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white mt-1">
-              Generate Structured Study Notes &amp; Exam Cram Sheets Instantly
+            <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white mt-1">
+              Generate Structured Study Notes &amp; Exam Cram Sheets
             </h2>
           </div>
 
           {/* Academic Level Pills */}
-          <div className="flex items-center gap-1 self-start sm:self-center">
+          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 self-start sm:self-center">
             {(['Beginner', 'Intermediate', 'Advanced'] as const).map((lvl) => (
               <button
                 key={lvl}
@@ -538,10 +397,10 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
                   soundFx.playSelect();
                   setInlineLevel(lvl);
                 }}
-                className={`px-2.5 py-1 rounded-lg text-xs font-black border cursor-pointer ${
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
                   inlineLevel === lvl
-                    ? 'bg-indigo-600 text-white border-indigo-700'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                    ? 'bg-indigo-600 text-white shadow-2xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 {lvl}
@@ -552,8 +411,8 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
 
         {/* Exam Format Lens Selector */}
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mr-1">
-            Exam Format Lens:
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mr-1">
+            Exam Lens:
           </span>
           <button
             type="button"
@@ -561,13 +420,13 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
               soundFx.playSelect();
               setInlineExamLens('general');
             }}
-            className={`px-2.5 py-1 rounded-xl text-xs font-extrabold border cursor-pointer ${
+            className={`px-2.5 py-1 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${
               inlineExamLens === 'general'
-                ? 'bg-indigo-600 text-white border-indigo-700 shadow-2xs'
+                ? 'bg-indigo-600 text-white border-indigo-600'
                 : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
             }`}
           >
-            🧠 General Mastery
+            General Mastery
           </button>
           {EXAM_FORMAT_CATALOG.slice(0, 7).map((fmt) => (
             <button
@@ -580,9 +439,9 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
                   setInlineTopic(fmt.sampleTopics[0]);
                 }
               }}
-              className={`px-2.5 py-1 rounded-xl text-xs font-extrabold border cursor-pointer ${
+              className={`px-2.5 py-1 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${
                 inlineExamLens === fmt.id
-                  ? 'bg-amber-300 text-slate-950 border-slate-950 font-black shadow-2xs'
+                  ? 'bg-indigo-600 text-white border-indigo-600'
                   : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
               }`}
             >
@@ -598,7 +457,7 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
               value={inlineSubject}
               onChange={(e) => setInlineSubject(e.target.value)}
               aria-label="Note Subject Category"
-              className="lg:w-52 px-3 py-3 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-extrabold text-slate-800 dark:text-slate-200 focus:outline-none focus:border-indigo-500"
+              className="lg:w-52 px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:border-indigo-500"
             >
               <option value="Biology & Life Sciences">🧬 Biology &amp; Life Sciences</option>
               <option value="Mathematics & Calculus">📐 Mathematics &amp; Calculus</option>
@@ -614,14 +473,14 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
               type="text"
               value={inlineTopic}
               onChange={(e) => setInlineTopic(e.target.value)}
-              placeholder="Enter any topic, chapter, or syllabus concept to generate full study notes (e.g., Electrolysis, Mitosis, Quadratic Equations, Photosynthesis)..."
-              className="flex-1 px-4 py-3 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
+              placeholder="Enter any topic, chapter, or syllabus concept to generate full study notes..."
+              className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
             />
 
             <button
               type="submit"
               disabled={isGeneratingInline || !inlineTopic.trim()}
-              className="arcade-btn px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white border-2 border-emerald-800 font-black text-xs sm:text-sm shadow-md cursor-pointer flex items-center justify-center gap-2 shrink-0"
+              className="min-h-[42px] px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold text-xs sm:text-sm transition-colors cursor-pointer flex items-center justify-center gap-2 shrink-0 whitespace-nowrap"
             >
               {isGeneratingInline ? (
                 <>
@@ -630,7 +489,7 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
                 </>
               ) : (
                 <>
-                  <Sparkles className="w-4 h-4 text-amber-300" />
+                  <Sparkles className="w-4 h-4" />
                   <span>Generate Study Notes</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
@@ -675,18 +534,19 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
       </div>
 
       {/* My Notes: Saved One-Line Takeaways & Own-Words Reflections */}
-      <div className="comic-panel pattern-halftone rounded-3xl bg-white dark:bg-slate-900 p-5 sm:p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b-2 border-slate-200 dark:border-slate-800">
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
           <div className="space-y-0.5">
-            <div className="flex items-center gap-2">
-              <span className="comic-badge px-2.5 py-0.5 rounded-lg bg-amber-300 text-slate-950 border-2 border-slate-950 text-[10px] font-black uppercase tracking-wider">
-                MY NOTES · ONE-LINE TAKEAWAYS
+            <div className="flex items-center gap-2 text-xs">
+              <span className="font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 text-[11px]">
+                My Notes · Takeaways
               </span>
-              <span className="text-xs font-extrabold text-indigo-600 dark:text-indigo-400">
+              <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+              <span className="font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
                 {takeaways.length} Saved {takeaways.length === 1 ? 'Takeaway' : 'Takeaways'}
               </span>
             </div>
-            <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
+            <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
               Personal Session Takeaways &amp; “In My Own Words” Reflections
             </h2>
           </div>
@@ -699,7 +559,7 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
             value={newTakeawayTopic}
             onChange={(e) => setNewTakeawayTopic(e.target.value)}
             placeholder="Topic (e.g. Biology, Algorithms)..."
-            className="sm:w-52 px-3.5 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-extrabold text-indigo-700 dark:text-indigo-300 focus:border-indigo-500 focus:outline-none"
+            className="sm:w-52 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold text-indigo-700 dark:text-indigo-300 focus:border-indigo-500 focus:outline-none"
           />
           <input
             type="text"
@@ -707,12 +567,12 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
             value={newTakeawayText}
             onChange={(e) => setNewTakeawayText(e.target.value)}
             placeholder="Save a one-line takeaway from your study session or topic..."
-            className="flex-1 px-4 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs sm:text-sm font-semibold text-slate-900 dark:text-white focus:border-indigo-500 focus:outline-none"
+            className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs sm:text-sm font-medium text-slate-900 dark:text-white focus:border-indigo-500 focus:outline-none"
           />
           <button
             type="submit"
             disabled={!newTakeawayText.trim()}
-            className="comic-panel-sm px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-black cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
+            className="min-h-[40px] px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-semibold cursor-pointer flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap"
           >
             <Plus className="w-4 h-4" />
             <span>Save Takeaway</span>
@@ -725,18 +585,19 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
             {takeaways.map((item) => (
               <div
                 key={item.id}
-                className="comic-panel-sm p-3.5 rounded-2xl bg-indigo-50/40 dark:bg-slate-800/70 flex items-start justify-between gap-3"
+                className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 flex items-start justify-between gap-3"
               >
                 <div className="space-y-1 min-w-0 flex-1">
-                  <div className="flex items-center flex-wrap gap-1.5">
-                    <span className="px-2 py-0.5 rounded bg-indigo-600 text-white text-[10px] font-black uppercase">
+                  <div className="flex items-center flex-wrap gap-1.5 text-[11px]">
+                    <span className="font-semibold uppercase text-indigo-600 dark:text-indigo-400">
                       {item.topic}
                     </span>
-                    <span className="text-[10px] font-bold text-slate-400">
-                      {new Date(item.createdAt).toLocaleDateString()} • {item.quizTitle}
+                    <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+                    <span className="font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+                      {new Date(item.createdAt).toLocaleDateString()} · {item.quizTitle}
                     </span>
                   </div>
-                  <p className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white leading-snug">
+                  <p className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white leading-snug">
                     “{item.oneLineTakeaway}”
                   </p>
                   {item.ownWordsExplanations && item.ownWordsExplanations.length > 0 && (
@@ -744,10 +605,10 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
                       {item.ownWordsExplanations.map((ow, idx) => (
                         <div
                           key={idx}
-                          className="text-[11px] p-2 rounded-lg bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-slate-700 dark:text-slate-300"
+                          className="text-[11px] p-2 rounded-lg bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 text-slate-700 dark:text-slate-300"
                         >
-                          <span className="font-black text-amber-800 dark:text-amber-300">
-                            Explained in my own words:
+                          <span className="font-semibold text-amber-800 dark:text-amber-300">
+                            In my own words:
                           </span>{' '}
                           {ow.userExplanation}
                         </div>
@@ -850,19 +711,19 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
                   soundFx.playClick();
                   setSelectedNote(note);
                 }}
-                className="rounded-3xl border-2 border-b-4 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs hover:border-indigo-400 dark:hover:border-indigo-500 transition-all cursor-pointer flex flex-col justify-between overflow-hidden group"
+                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs hover:border-indigo-400 dark:hover:border-indigo-500 transition-colors cursor-pointer flex flex-col justify-between overflow-hidden group"
               >
                 <div className="p-5 space-y-3 flex-1">
-                  <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-                    <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-indigo-600 text-white">
-                      STUDY GUIDE · {note.subject}
+                  <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800 text-[11px]">
+                    <span className="font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                      Study Guide · {note.subject}
                     </span>
-                    <span className="text-[10px] font-bold text-slate-400">
+                    <span className="font-medium text-slate-400 tabular-nums">
                       {new Date(note.createdAt).toLocaleDateString()}
                     </span>
                   </div>
 
-                  <h3 className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white leading-snug group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                  <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white leading-snug group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
                     {note.title}
                   </h3>
 

@@ -264,7 +264,7 @@ export const KnowledgeDependencyGraphView: React.FC<KnowledgeDependencyGraphView
           bg: 'bg-red-50 dark:bg-red-950/40',
           border: 'border-red-500 shadow-red-200/50 dark:shadow-red-900/30 shadow-md',
           badge: 'text-red-700 dark:text-red-300',
-          dot: 'bg-red-500 animate-pulse',
+          dot: 'bg-red-500 ring-2 ring-red-400/40',
         };
       case 'in_progress':
         return {
@@ -402,7 +402,7 @@ export const KnowledgeDependencyGraphView: React.FC<KnowledgeDependencyGraphView
                       </div>
                     </div>
 
-                    <div className="text-right shrink-0">
+                    <div className="text-right shrink-0 tabular-nums">
                       <div className="font-mono font-bold text-xs text-slate-800 dark:text-slate-200">
                         {node.masteryScore}%
                       </div>
@@ -476,7 +476,7 @@ export const KnowledgeDependencyGraphView: React.FC<KnowledgeDependencyGraphView
                         )}
                         <span className="font-semibold text-slate-800 dark:text-slate-200">{anc.title}</span>
                       </div>
-                      <span className="text-[11px] font-mono text-slate-500">{anc.masteryScore}%</span>
+                      <span className="text-[11px] font-mono text-slate-500 tabular-nums">{anc.masteryScore}%</span>
                     </div>
                   ))}
                 </div>

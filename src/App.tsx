@@ -1,40 +1,11 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, Suspense, lazy } from 'react';
 import { DashboardSidebar, DashboardTab } from './components/DashboardSidebar';
 import { DashboardTopbar } from './components/DashboardTopbar';
 import { IngestStudio } from './components/IngestStudio';
-import { CurriculumCatalog } from './components/CurriculumCatalog';
-import { CommunityFeed } from './components/CommunityFeed';
-import { AnalyticsDashboard } from './components/AnalyticsDashboard';
-import { HistoryView, QuizHistoryRecord } from './components/HistoryView';
-import { QuestionAuthoringStudio } from './components/QuestionAuthoringStudio';
 import { QuizRunner } from './components/QuizRunner';
 import { QuizComplete } from './components/QuizComplete';
 import { AskTutorDrawer } from './components/AskTutorDrawer';
-import { RawJsonModal } from './components/RawJsonModal';
-import { SettingsModal } from './components/SettingsModal';
-import { SettingsView } from './components/SettingsView';
-import { BadgeCelebrationModal } from './components/BadgeCelebrationModal';
-import { CommandPalette } from './components/CommandPalette';
-import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
-import { ExamWorksheetModal } from './components/ExamWorksheetModal';
 import { LoginGate } from './components/LoginGate';
-import { ProfileCustomizationModal } from './components/ProfileCustomizationModal';
-import { FlashcardStudio } from './components/FlashcardStudio';
-import { GammaWorkspace } from './components/GammaWorkspace';
-import { AchievementsView } from './components/AchievementsView';
-import { GlobalScholarsLeaderboard } from './components/GlobalScholarsLeaderboard';
-import { QuizUploadModal } from './components/QuizUploadModal';
-import { LiveSessionHub } from './components/live/LiveSessionHub';
-import { LiveSessionRoom } from './components/live/LiveSessionRoom';
-import { PomodoroTimerOverlay } from './components/PomodoroTimerOverlay';
-import { LiveSessionData } from './types/liveSession';
-import { IntelligentNotesHubView } from './components/IntelligentNotesHubView';
-import { ExamModeHubView } from './components/ExamModeHubView';
-import { PastPapersHubView } from './components/PastPapersHubView';
-import { SuggestionsHubView } from './components/SuggestionsHubView';
-import { MusicStudioView } from './components/MusicStudioView';
-import { QuizSearcherView } from './components/QuizSearcherView';
-import { GamesArenaView } from './components/GamesArenaView';
 import { QuizzieCompanionWidget } from './components/QuizzieCompanionWidget';
 import {
   calculateQuizMascotCoinsEarned,
@@ -42,10 +13,9 @@ import {
   getSavedMascotPreferences,
   syncMascotFaviconAndDesktopIcon,
 } from './components/MascotAvatar';
-import { StarterTutorialModal, STARTER_TUTORIAL_STORAGE_KEY } from './components/StarterTutorialModal';
+import { STARTER_TUTORIAL_STORAGE_KEY } from './components/StarterTutorialModal';
 import { ParticleBackgroundCanvas } from './components/ParticleBackgroundCanvas';
 import { RtxLightingOverlay } from './components/RtxLightingOverlay';
-import { LevelRoadmapModal } from './components/LevelRoadmapModal';
 import {
   LEVEL_SYSTEM_VERSION,
   LEVEL_RESET_STORAGE_KEY,
@@ -54,15 +24,25 @@ import {
 } from './utils/levelingSystem';
 import { verifyAndCalculateQuizRewards } from './utils/xpIntegrity';
 import { useTheme } from './context/ThemeContext';
-import { GraduationCap, Sparkles, BookOpen, Layers, BarChart3, Menu, Share2, Play, X, FileText } from 'lucide-react';
+import { Home, GraduationCap, Sparkles, BookOpen, Layers, BarChart3, Menu, Share2, Play, X, FileText } from 'lucide-react';
 import { PersonaType, QuizResponse, Question, UserStats, AssessmentConfig, ExamFormatId } from './types/quiz';
+import type { AcademicProfile, DifficultyTier } from './types/academicProfile';
+import type { StudentRetentionState } from './types/retention';
+import type { QuizHistoryRecord } from './components/HistoryView';
+import type { ToolboxTab } from './components/superpowers/ExamToolboxModal';
+import type { LiveSessionData } from './types/liveSession';
+import {
+  getSavedAcademicProfile,
+  saveAcademicProfile,
+  recordQuizOutcomesToPersonalProfile,
+} from './utils/personalLearningIntelligence';
 import { BadgeDefinition, BADGE_CATALOG } from './types/badges';
-import { soundFx } from './utils/audio';
+import { audioEngine, soundFx } from './utils/audioEngine';
 import { speechEngine } from './utils/speech';
 import { useAuth } from './context/AuthContext';
+import { apiFetch } from './lib/apiClient';
 import {
   subscribeQuizHistory,
-  saveQuizHistoryToFirestore,
   deleteQuizHistoryFromFirestore,
   clearAllQuizHistoryFromFirestore,
   subscribeQuizzes,
@@ -70,53 +50,301 @@ import {
   deleteQuizFromFirestore,
   getQuizFromFirestore,
   resetAllSignedInUsersLevelsInFirestore,
+  saveRetentionStateToFirestore,
+  fetchRetentionStateFromFirestore,
   SavedQuizDocument,
 } from './services/firestore';
+import {
+  loadRetentionState,
+  saveRetentionState,
+  subscribeRetentionState,
+  mergeCloudAndLocalRetentionState,
+  ensureTodayMissions,
+  ensureWeeklyChallenges,
+  updateTopicMasteryFromSession,
+  recordFlexibleStreakActivity,
+  progressDailyMissions,
+  progressWeeklyChallenges,
+  evaluateSmartNotifications,
+  pushMilestoneOrGoalNotification,
+  logRetentionEvent,
+  getLocalDateKey,
+  TopicOutcomeInput,
+} from './services/retentionEngine';
+import { LearningHomeDashboard } from './components/LearningHomeDashboard';
 import { detectSharedQuizInUrl, clearSharedQuizParamsFromUrl } from './utils/shareUtils';
-import { ExamToolboxModal, ToolboxTab } from './components/superpowers/ExamToolboxModal';
-import { DiagnosticMasteryHeatmapModal } from './components/superpowers/DiagnosticMasteryHeatmapModal';
-import { AudioRevisionPodcastPlayer } from './components/superpowers/AudioRevisionPodcastPlayer';
-import { PrintableCheatSheetModal } from './components/superpowers/PrintableCheatSheetModal';
-import { DataBackupSyncModal } from './components/superpowers/DataBackupSyncModal';
 import { FloatingExamToolkitDock } from './components/superpowers/FloatingExamToolkitDock';
-import { STEMLaboratoryModal } from './components/superpowers/STEMLaboratoryModal';
-import { HumanitiesLiteratureModal } from './components/superpowers/HumanitiesLiteratureModal';
-import { MathematicsSandboxModal } from './components/superpowers/MathematicsSandboxModal';
-import { ExamSimulationSuiteModal } from './components/superpowers/ExamSimulationSuiteModal';
-import { CandidateWellnessModal } from './components/superpowers/CandidateWellnessModal';
-import { MnemonicsMemoryVaultModal } from './components/superpowers/MnemonicsMemoryVaultModal';
-import { LearningIntelligenceHubView } from './components/LearningIntelligenceHubView';
 import { MistakeNotebookView, saveMistakeToNotebook } from './components/MistakeNotebookView';
-import { AdaptiveStudyPlannerView } from './components/AdaptiveStudyPlannerView';
-import { SmartWorksheetScannerView } from './components/SmartWorksheetScannerView';
-import { InteractiveLearningLabView } from './components/InteractiveLearningLabView';
-import { SyllabusTrackerView } from './components/SyllabusTrackerView';
-import { WrittenAnswerExaminer } from './components/WrittenAnswerExaminer';
-import { KnowledgeDependencyGraphView } from './components/KnowledgeDependencyGraphView';
-import { ClassroomWorkspaceView } from './components/ClassroomWorkspaceView';
-import { OralExaminationStudio } from './components/OralExaminationStudio';
-import { QuestionIntelligenceView } from './components/QuestionIntelligenceView';
-import { LearningTimelineView } from './components/LearningTimelineView';
 import { FoundationProvider } from './context/FoundationContext';
-import { FoundationExplorerModal } from './components/superpowers/FoundationExplorerModal';
-import { SupabaseSyncModal } from './components/SupabaseSyncModal';
-import { saveRelationalHistory } from './services/relationalDb';
-import { AscensionDashboardView } from './components/ascension/AscensionDashboardView';
 import { recordProgressionEvent } from './services/ascensionEngine';
 import { subscribeRealtimeProgression } from './services/supabaseService';
+import { isPerformanceModeActive, applyPerformanceModeClass } from './utils/deviceOptimization';
+
+// Code-split heavy views and on-demand modals so initial bundle stays lean and fast
+const CurriculumCatalog = lazy(() => import('./components/CurriculumCatalog').then((m) => ({ default: m.CurriculumCatalog })));
+const CommunityFeed = lazy(() => import('./components/CommunityFeed').then((m) => ({ default: m.CommunityFeed })));
+const AnalyticsDashboard = lazy(() => import('./components/AnalyticsDashboard').then((m) => ({ default: m.AnalyticsDashboard })));
+const HistoryView = lazy(() => import('./components/HistoryView').then((m) => ({ default: m.HistoryView })));
+const QuestionAuthoringStudio = lazy(() => import('./components/QuestionAuthoringStudio').then((m) => ({ default: m.QuestionAuthoringStudio })));
+const RawJsonModal = lazy(() => import('./components/RawJsonModal').then((m) => ({ default: m.RawJsonModal })));
+const SettingsModal = lazy(() => import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal })));
+const SettingsView = lazy(() => import('./components/SettingsView').then((m) => ({ default: m.SettingsView })));
+const BadgeCelebrationModal = lazy(() => import('./components/BadgeCelebrationModal').then((m) => ({ default: m.BadgeCelebrationModal })));
+const CommandPalette = lazy(() => import('./components/CommandPalette').then((m) => ({ default: m.CommandPalette })));
+const KeyboardShortcutsModal = lazy(() => import('./components/KeyboardShortcutsModal').then((m) => ({ default: m.KeyboardShortcutsModal })));
+const ExamWorksheetModal = lazy(() => import('./components/ExamWorksheetModal').then((m) => ({ default: m.ExamWorksheetModal })));
+const ProfileCustomizationModal = lazy(() => import('./components/ProfileCustomizationModal').then((m) => ({ default: m.ProfileCustomizationModal })));
+const FlashcardStudio = lazy(() => import('./components/FlashcardStudio').then((m) => ({ default: m.FlashcardStudio })));
+const GammaWorkspace = lazy(() => import('./components/GammaWorkspace').then((m) => ({ default: m.GammaWorkspace })));
+const AchievementsView = lazy(() => import('./components/AchievementsView').then((m) => ({ default: m.AchievementsView })));
+const GlobalScholarsLeaderboard = lazy(() => import('./components/GlobalScholarsLeaderboard').then((m) => ({ default: m.GlobalScholarsLeaderboard })));
+const QuizUploadModal = lazy(() => import('./components/QuizUploadModal').then((m) => ({ default: m.QuizUploadModal })));
+const LiveSessionHub = lazy(() => import('./components/live/LiveSessionHub').then((m) => ({ default: m.LiveSessionHub })));
+const LiveSessionRoom = lazy(() => import('./components/live/LiveSessionRoom').then((m) => ({ default: m.LiveSessionRoom })));
+const PomodoroTimerOverlay = lazy(() => import('./components/PomodoroTimerOverlay').then((m) => ({ default: m.PomodoroTimerOverlay })));
+const IntelligentNotesHubView = lazy(() => import('./components/IntelligentNotesHubView').then((m) => ({ default: m.IntelligentNotesHubView })));
+const ExamModeHubView = lazy(() => import('./components/ExamModeHubView').then((m) => ({ default: m.ExamModeHubView })));
+const PastPapersHubView = lazy(() => import('./components/PastPapersHubView').then((m) => ({ default: m.PastPapersHubView })));
+const SuggestionsHubView = lazy(() => import('./components/SuggestionsHubView').then((m) => ({ default: m.SuggestionsHubView })));
+const MusicStudioView = lazy(() => import('./components/MusicStudioView').then((m) => ({ default: m.MusicStudioView })));
+const QuizSearcherView = lazy(() => import('./components/QuizSearcherView').then((m) => ({ default: m.QuizSearcherView })));
+const GamesArenaView = lazy(() => import('./components/GamesArenaView').then((m) => ({ default: m.GamesArenaView })));
+const StarterTutorialModal = lazy(() => import('./components/StarterTutorialModal').then((m) => ({ default: m.StarterTutorialModal })));
+const LevelRoadmapModal = lazy(() => import('./components/LevelRoadmapModal').then((m) => ({ default: m.LevelRoadmapModal })));
+const AcademicProfileModal = lazy(() => import('./components/AcademicProfileModal').then((m) => ({ default: m.AcademicProfileModal })));
+const ExamToolboxModal = lazy(() => import('./components/superpowers/ExamToolboxModal').then((m) => ({ default: m.ExamToolboxModal })));
+const DiagnosticMasteryHeatmapModal = lazy(() => import('./components/superpowers/DiagnosticMasteryHeatmapModal').then((m) => ({ default: m.DiagnosticMasteryHeatmapModal })));
+const AudioRevisionPodcastPlayer = lazy(() => import('./components/superpowers/AudioRevisionPodcastPlayer').then((m) => ({ default: m.AudioRevisionPodcastPlayer })));
+const PrintableCheatSheetModal = lazy(() => import('./components/superpowers/PrintableCheatSheetModal').then((m) => ({ default: m.PrintableCheatSheetModal })));
+const DataBackupSyncModal = lazy(() => import('./components/superpowers/DataBackupSyncModal').then((m) => ({ default: m.DataBackupSyncModal })));
+const STEMLaboratoryModal = lazy(() => import('./components/superpowers/STEMLaboratoryModal').then((m) => ({ default: m.STEMLaboratoryModal })));
+const HumanitiesLiteratureModal = lazy(() => import('./components/superpowers/HumanitiesLiteratureModal').then((m) => ({ default: m.HumanitiesLiteratureModal })));
+const MathematicsSandboxModal = lazy(() => import('./components/superpowers/MathematicsSandboxModal').then((m) => ({ default: m.MathematicsSandboxModal })));
+const ExamSimulationSuiteModal = lazy(() => import('./components/superpowers/ExamSimulationSuiteModal').then((m) => ({ default: m.ExamSimulationSuiteModal })));
+const CandidateWellnessModal = lazy(() => import('./components/superpowers/CandidateWellnessModal').then((m) => ({ default: m.CandidateWellnessModal })));
+const MnemonicsMemoryVaultModal = lazy(() => import('./components/superpowers/MnemonicsMemoryVaultModal').then((m) => ({ default: m.MnemonicsMemoryVaultModal })));
+const LearningIntelligenceHubView = lazy(() => import('./components/LearningIntelligenceHubView').then((m) => ({ default: m.LearningIntelligenceHubView })));
+const AdaptiveStudyPlannerView = lazy(() => import('./components/AdaptiveStudyPlannerView').then((m) => ({ default: m.AdaptiveStudyPlannerView })));
+const SmartWorksheetScannerView = lazy(() => import('./components/SmartWorksheetScannerView').then((m) => ({ default: m.SmartWorksheetScannerView })));
+const InteractiveLearningLabView = lazy(() => import('./components/InteractiveLearningLabView').then((m) => ({ default: m.InteractiveLearningLabView })));
+const SyllabusTrackerView = lazy(() => import('./components/SyllabusTrackerView').then((m) => ({ default: m.SyllabusTrackerView })));
+const WrittenAnswerExaminer = lazy(() => import('./components/WrittenAnswerExaminer').then((m) => ({ default: m.WrittenAnswerExaminer })));
+const KnowledgeDependencyGraphView = lazy(() => import('./components/KnowledgeDependencyGraphView').then((m) => ({ default: m.KnowledgeDependencyGraphView })));
+const ClassroomWorkspaceView = lazy(() => import('./components/ClassroomWorkspaceView').then((m) => ({ default: m.ClassroomWorkspaceView })));
+const OralExaminationStudio = lazy(() => import('./components/OralExaminationStudio').then((m) => ({ default: m.OralExaminationStudio })));
+const QuestionIntelligenceView = lazy(() => import('./components/QuestionIntelligenceView').then((m) => ({ default: m.QuestionIntelligenceView })));
+const LearningTimelineView = lazy(() => import('./components/LearningTimelineView').then((m) => ({ default: m.LearningTimelineView })));
+const FoundationExplorerModal = lazy(() => import('./components/superpowers/FoundationExplorerModal').then((m) => ({ default: m.FoundationExplorerModal })));
+const SupabaseSyncModal = lazy(() => import('./components/SupabaseSyncModal').then((m) => ({ default: m.SupabaseSyncModal })));
+const AscensionDashboardView = lazy(() => import('./components/ascension/AscensionDashboardView').then((m) => ({ default: m.AscensionDashboardView })));
+const GoogleWorkspaceHub = lazy(() => import('./components/GoogleWorkspaceHub').then((m) => ({ default: m.GoogleWorkspaceHub })));
+const FunArcadeHub = lazy(() => import('./components/FunArcadeHub').then((m) => ({ default: m.FunArcadeHub })));
+
+const LazyViewFallback: React.FC = () => (
+  <div className="min-h-[45vh] w-full flex flex-col items-center justify-center gap-3 text-slate-500 dark:text-slate-400">
+    <div className="w-8 h-8 rounded-full border-2 border-indigo-200 dark:border-indigo-900 border-t-indigo-600 dark:border-t-indigo-400 animate-spin" />
+    <span className="text-xs font-bold tracking-wide">Loading workspace...</span>
+  </div>
+);
+import {
+  startBackgroundSyncService,
+  stopBackgroundSyncService,
+  notifyAuthReadyForSync,
+  enqueueQuizCompletionSync,
+  enqueueXpUpdateSync,
+  getPendingSyncItems,
+  removePendingQuizHistorySync,
+  XpUpdateSyncItem,
+  QuizCompletionSyncItem,
+} from './services/backgroundSyncService';
+import { deleteRelationalHistory, clearRelationalHistory } from './services/relationalDb';
+import { syncHistoryToOffline } from './utils/offlineDataSync';
+import { motion, useReducedMotion } from 'motion/react';
+import { getViewTransitionProps, getSpringTransition, shouldAnimateUI } from './utils/motionPresets';
 
 const STATS_STORAGE_KEY = 'quizme_assessment_stats_v3_revamped';
 const CONFIG_STORAGE_KEY = 'quizme_assessment_config_v1';
 const HISTORY_STORAGE_KEY = 'quizme_assessment_history_v1';
 
 export default function App() {
-  const { user, userProfile, isAuthLoading, syncStatsToCloud, syncAssessmentConfigToCloud } = useAuth();
-  const { ambientOrbsEnabled } = useTheme();
+  const {
+    user,
+    userProfile,
+    isAuthLoading,
+    syncStatsToCloud,
+    syncAssessmentConfigToCloud,
+    syncAcademicProfileToCloud,
+  } = useAuth();
+  const {
+    ambientOrbsEnabled,
+    glowEnabled,
+    rtxEnabled,
+    fpsCounterEnabled,
+    graphicsMode,
+    reducedMotion,
+    animationStyle,
+  } = useTheme();
+  const osReducedMotion = useReducedMotion();
+  const [isPerfMode, setIsPerfMode] = useState<boolean>(() => isPerformanceModeActive());
+  const canAnimate = shouldAnimateUI({
+    reducedMotion: reducedMotion || isPerfMode,
+    animationStyle,
+    graphicsMode,
+    osReducedMotion,
+  });
+  const viewTransitionProps = getViewTransitionProps({
+    reducedMotion: reducedMotion || isPerfMode,
+    animationStyle,
+    graphicsMode,
+    osReducedMotion,
+  });
+  const [academicProfile, setAcademicProfile] = useState<AcademicProfile | null>(() =>
+    getSavedAcademicProfile()
+  );
+  const [isAcademicModalOpen, setIsAcademicModalOpen] = useState<boolean>(false);
+
+  useEffect(() => {
+    applyPerformanceModeClass(isPerfMode);
+    const handlePerfChange = (e: any) => {
+      setIsPerfMode(Boolean(e.detail));
+    };
+    window.addEventListener('quizme-performance-mode-changed', handlePerfChange);
+    return () => window.removeEventListener('quizme-performance-mode-changed', handlePerfChange);
+  }, [isPerfMode]);
+
+  // Start Background Sync Service (offline outbox + online reconnect listener)
+  useEffect(() => {
+    startBackgroundSyncService();
+    return () => stopBackgroundSyncService();
+  }, []);
+
+  // Flush any pending offline quiz logs & XP updates once Firebase auth resolves
+  useEffect(() => {
+    if (user?.uid) {
+      notifyAuthReadyForSync();
+    }
+  }, [user?.uid]);
 
   // Navigation & Workspace View State
-  const [activeTab, setActiveTab] = useState<DashboardTab>('studio');
+  const [activeTab, setActiveTab] = useState<DashboardTab>('home');
   const [notesInitialTopic, setNotesInitialTopic] = useState<string>('');
   const [notesInitialExamFormat, setNotesInitialExamFormat] = useState<ExamFormatId | undefined>(undefined);
+  const [isGeneratingTargetedQuiz, setIsGeneratingTargetedQuiz] = useState<boolean>(false);
+  const [targetedQuizNotice, setTargetedQuizNotice] = useState<string | null>(null);
+  const [retentionState, setRetentionState] = useState<StudentRetentionState>(() => {
+    const base = loadRetentionState(academicProfile);
+    const synced = ensureWeeklyChallenges(ensureTodayMissions(base, academicProfile), academicProfile);
+    return synced;
+  });
+  const retentionStateRef = React.useRef<StudentRetentionState>(retentionState);
+  useEffect(() => {
+    retentionStateRef.current = retentionState;
+  }, [retentionState]);
+
+  const updateAndSyncRetentionState = useCallback(
+    (next: StudentRetentionState) => {
+      const saved = saveRetentionState(next);
+      retentionStateRef.current = saved;
+      setRetentionState(saved);
+      if (user?.uid && typeof navigator !== 'undefined' && navigator.onLine) {
+        saveRetentionStateToFirestore(user.uid, saved).catch(() => {});
+      }
+    },
+    [user?.uid]
+  );
+
+  // Initialize daily/weekly missions, session telemetry, notifications, and live listener
+  useEffect(() => {
+    let curr = loadRetentionState(academicProfile);
+    curr = ensureTodayMissions(curr, academicProfile);
+    curr = ensureWeeklyChallenges(curr, academicProfile);
+    curr = logRetentionEvent(curr, { type: 'session_active', feature: 'app_session' });
+    curr = evaluateSmartNotifications(curr);
+    saveRetentionState(curr);
+    setRetentionState(curr);
+
+    const unsub = subscribeRetentionState((updated) => {
+      retentionStateRef.current = updated;
+      setRetentionState(updated);
+    });
+    return unsub;
+  }, [academicProfile]);
+
+  // Merge cloud retention state when signed-in user changes
+  useEffect(() => {
+    if (!user?.uid) return;
+    let cancelled = false;
+    (async () => {
+      const cloud = await fetchRetentionStateFromFirestore(user.uid);
+      if (cancelled) return;
+      const local = loadRetentionState(academicProfile);
+      const merged = cloud ? mergeCloudAndLocalRetentionState(local, cloud) : local;
+      const ready = evaluateSmartNotifications(
+        ensureWeeklyChallenges(ensureTodayMissions(merged, academicProfile), academicProfile)
+      );
+      saveRetentionState(ready);
+      setRetentionState(ready);
+      if (typeof navigator !== 'undefined' && navigator.onLine) {
+        saveRetentionStateToFirestore(user.uid, ready).catch(() => {});
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.uid, academicProfile]);
+
+  // Progress missions/challenges automatically when mistakes are reviewed or notes studied
+  useEffect(() => {
+    const handleMistakeReviewed = (e: Event) => {
+      const detail = (e as CustomEvent).detail || {};
+      const base = ensureWeeklyChallenges(ensureTodayMissions(retentionStateRef.current, academicProfile), academicProfile);
+      const mRes = progressDailyMissions(base, {
+        actionType: 'mistake_review',
+        subject: detail.subject,
+        topic: detail.topic,
+        verifiedEffort: true,
+      });
+      const wcRes = progressWeeklyChallenges(mRes.updatedState, {
+        actionType: 'mistake_review',
+        subject: detail.subject,
+        verifiedEffort: true,
+      });
+      const logged = logRetentionEvent(wcRes.updatedState, {
+        type: 'mistake_reviewed',
+        feature: 'mistake_notebook',
+      });
+      updateAndSyncRetentionState(logged);
+    };
+
+    const handleNotesStudied = (e: Event) => {
+      const detail = (e as CustomEvent).detail || {};
+      const base = ensureWeeklyChallenges(ensureTodayMissions(retentionStateRef.current, academicProfile), academicProfile);
+      const mRes = progressDailyMissions(base, {
+        actionType: 'notes',
+        subject: detail.subject,
+        topic: detail.topic,
+        verifiedEffort: true,
+      });
+      const wcRes = progressWeeklyChallenges(mRes.updatedState, {
+        actionType: 'notes',
+        subject: detail.subject,
+        verifiedEffort: true,
+      });
+      const logged = logRetentionEvent(wcRes.updatedState, {
+        type: 'session_active',
+        feature: 'intelligent_notes',
+      });
+      updateAndSyncRetentionState(logged);
+    };
+
+    window.addEventListener('quizme-mistake-reviewed', handleMistakeReviewed);
+    window.addEventListener('quizme-notes-studied', handleNotesStudied);
+    return () => {
+      window.removeEventListener('quizme-mistake-reviewed', handleMistakeReviewed);
+      window.removeEventListener('quizme-notes-studied', handleNotesStudied);
+    };
+  }, [academicProfile, updateAndSyncRetentionState]);
+
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
   const [isFocusMode, setIsFocusMode] = useState<boolean>(false);
@@ -147,9 +375,19 @@ export default function App() {
     syncMascotFaviconAndDesktopIcon(prefs.character, prefs.theme, prefs.accessory);
   }, []);
 
-  // Optional profile prompt on first login
+  // Mandatory Academic Level onboarding on first login if unconfigured + cloud hydration
   useEffect(() => {
-    if (user && userProfile && !hasPromptedProfile) {
+    if (userProfile?.academicProfile?.isConfigured) {
+      setAcademicProfile(userProfile.academicProfile);
+      saveAcademicProfile(userProfile.academicProfile);
+    } else if (user && userProfile && !academicProfile?.isConfigured) {
+      setIsAcademicModalOpen(true);
+    }
+  }, [user, userProfile, academicProfile?.isConfigured]);
+
+  // Optional profile prompt on first login (only after academic calibration is configured)
+  useEffect(() => {
+    if (user && userProfile && academicProfile?.isConfigured && !hasPromptedProfile) {
       const sessionDismissed = sessionStorage.getItem(`quizme_profile_prompt_${user.uid}`);
       if (!userProfile.hasCustomizedProfile && !sessionDismissed) {
         setIsOptionalOnboarding(true);
@@ -158,7 +396,7 @@ export default function App() {
         sessionStorage.setItem(`quizme_profile_prompt_${user.uid}`, 'true');
       }
     }
-  }, [user, userProfile, hasPromptedProfile]);
+  }, [user, userProfile, hasPromptedProfile, academicProfile?.isConfigured]);
 
   // Active Assessment Context
   const [persona, setPersona] = useState<PersonaType>('Student');
@@ -226,6 +464,10 @@ export default function App() {
     }
     return createFreshResetStats();
   });
+  const latestStatsRef = React.useRef<UserStats>(stats);
+  useEffect(() => {
+    latestStatsRef.current = stats;
+  }, [stats]);
 
   // Assessment History Logs
   const [historyRecords, setHistoryRecords] = useState<QuizHistoryRecord[]>(() => {
@@ -450,6 +692,7 @@ export default function App() {
 
   useEffect(() => {
     localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(historyRecords));
+    void syncHistoryToOffline(historyRecords);
   }, [historyRecords]);
 
   // Sync state from cloud userProfile when authenticated & enforce V3 Level Reset
@@ -469,7 +712,10 @@ export default function App() {
           resetAllSignedInUsersLevelsInFirestore(user.uid).catch(() => {});
         }
       } else {
-        const cloudXp = userProfile.xp ?? 0;
+        const pendingXp = getPendingSyncItems()
+          .filter((item): item is XpUpdateSyncItem => item.type === 'xp_update' && item.userId === user?.uid)
+          .reduce((maxXp, item) => Math.max(maxXp, item.newTotalXp), 0);
+        const cloudXp = Math.max(userProfile.xp ?? 0, pendingXp);
         setStats((prev) => ({
           ...prev,
           streak: userProfile.streak ?? prev.streak,
@@ -490,11 +736,16 @@ export default function App() {
     }
   }, [userProfile, user]);
 
-  // Subscribe to real quiz history from Firestore
+  // Subscribe to real quiz history from Firestore (preserving pending offline records)
   useEffect(() => {
     if (!user) return;
     const unsubscribe = subscribeQuizHistory(user.uid, (records) => {
-      setHistoryRecords(records);
+      const pendingRecords = getPendingSyncItems()
+        .filter((item): item is QuizCompletionSyncItem => item.type === 'quiz_completion' && item.userId === user.uid)
+        .map((item) => item.record);
+      const remoteIds = new Set(records.map((r) => r.id));
+      const unsyncedOnly = pendingRecords.filter((r) => !remoteIds.has(r.id));
+      setHistoryRecords([...unsyncedOnly, ...records]);
     });
     return () => unsubscribe();
   }, [user]);
@@ -518,7 +769,7 @@ export default function App() {
       localStorage.setItem('quizme_active_uid', user.uid);
     }
     const unsubscribe = subscribeRealtimeProgression(activeUid, (remoteProg) => {
-      if (remoteProg.cumulativeXp !== undefined && remoteProg.cumulativeXp > stats.xp) {
+      if (remoteProg.cumulativeXp !== undefined && remoteProg.cumulativeXp > latestStatsRef.current.xp) {
         updateStats({
           xp: remoteProg.cumulativeXp,
           level: remoteProg.level,
@@ -527,7 +778,7 @@ export default function App() {
       }
     });
     return () => unsubscribe();
-  }, [user?.uid, stats.xp]);
+  }, [user?.uid]);
 
   // Detect shared quiz in URL (from peer share link)
   useEffect(() => {
@@ -567,19 +818,27 @@ export default function App() {
   }, []);
 
   const updateStats = (delta: Partial<UserStats>) => {
-    setStats((prev) => {
-      const newXp = delta.xp !== undefined ? delta.xp : prev.xp;
-      const newLevel = calculateLevelFromXp(newXp);
-      const updated = {
-        ...prev,
-        ...delta,
-        level: newLevel,
-      };
-      if (user) {
-        syncStatsToCloud(updated);
-      }
-      return updated;
-    });
+    const prev = latestStatsRef.current;
+    const newXp = delta.xp !== undefined ? delta.xp : prev.xp;
+    const xpDelta = Math.max(0, newXp - prev.xp);
+    const newLevel = calculateLevelFromXp(newXp);
+    const updated: UserStats = {
+      ...prev,
+      ...delta,
+      level: newLevel,
+    };
+    latestStatsRef.current = updated;
+    setStats(updated);
+
+    if (user) {
+      enqueueXpUpdateSync({
+        userId: user.uid,
+        xpDelta,
+        newTotalXp: newXp,
+        newLevel,
+        statsSnapshot: updated,
+      });
+    }
   };
 
   const handleToggleSound = () => {
@@ -587,6 +846,42 @@ export default function App() {
     setSoundEnabled(nextVal);
     soundFx.enabled = nextVal;
     if (nextVal) soundFx.playClick();
+  };
+
+  // Launch Targeted Calibrated Quiz via live /api/generate-quiz (replaces all hardcoded placeholder stubs)
+  const launchTargetedCalibratedQuiz = async (params: {
+    subject: string;
+    topic: string;
+    difficulty?: DifficultyTier;
+    questionCount?: number;
+  }) => {
+    setTargetedQuizNotice(null);
+    setIsGeneratingTargetedQuiz(true);
+    try {
+      const res = await apiFetch('/api/generate-quiz', {
+        method: 'POST',
+        body: JSON.stringify({
+          inputText: `Generate a focused ${params.questionCount || 8}-question assessment on "${params.topic}" in ${params.subject}. Ensure conceptual depth, varied question formats, and accurate mark-scheme explanations.`,
+          subject: params.subject,
+          difficulty: params.difficulty || 'Intermediate',
+          questionCount: params.questionCount || 8,
+          persona,
+          academicProfile: academicProfile || null,
+          enableQualityAssurance: true,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success || !data.quiz) {
+        throw new Error(data.error || 'Could not generate targeted practice quiz right now.');
+      }
+      handleStartQuiz(data.quiz);
+    } catch (err: any) {
+      setTargetedQuizNotice(
+        err?.message || 'Targeted quiz generation is currently unavailable. Check your connection or try Quiz Studio.'
+      );
+    } finally {
+      setIsGeneratingTargetedQuiz(false);
+    }
   };
 
   // Launch Assessment
@@ -602,6 +897,35 @@ export default function App() {
     if (quiz.language) {
       speechEngine.setLanguage(quiz.language);
     }
+
+    // Sync Timed Mode configuration from Quiz Forms Studio
+    if (quiz.timedMode) {
+      if (quiz.timerType === 'per_question') {
+        setAssessmentConfig((prev) => ({
+          ...prev,
+          challengeMode: true,
+          speedRoundMode: true,
+          challengeTimerSeconds: quiz.perQuestionSeconds || 30,
+        }));
+      } else if (quiz.timerType === 'total') {
+        const totalMins = quiz.timeLimitMinutes || 10;
+        setAssessmentConfig((prev) => ({
+          ...prev,
+          timeLimitMinutes: totalMins,
+          maxTimeMinutes: totalMins,
+          timerRangeEnabled: true,
+        }));
+      }
+    }
+
+    try {
+      const startedState = logRetentionEvent(retentionStateRef.current, {
+        type: 'quiz_started',
+        feature: 'quiz_runner',
+      });
+      updateAndSyncRetentionState(startedState);
+    } catch {}
+
     setActiveQuiz(updatedQuiz);
     setQuizResults(null);
     setActiveTab('runner');
@@ -626,36 +950,24 @@ export default function App() {
 
     // Record session history
     const percent = Math.round((results.score / results.total) * 100);
-    const newRecord: QuizHistoryRecord = {
-      id: `record_${Date.now()}`,
-      quizTitle: results.quiz.quiz_title,
-      date: new Date().toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-      }),
-      score: results.score,
-      total: results.total,
-      percentage: percent,
-      timeSpentSeconds: results.timeSpentSeconds,
-      xpEarned: results.xpEarned,
-      difficulty: results.quiz.difficulty,
-      persona,
-      quizData: results.quiz,
-      flaggedCount: results.flaggedIds ? results.flaggedIds.length : 0,
-      answers: results.answers,
-    };
+    const recordId = `record_${Date.now()}`;
 
-    setHistoryRecords((prev) => [newRecord, ...prev]);
-
-    // Save to Firestore & PostgreSQL Cloud SQL
-    if (user) {
-      saveQuizHistoryToFirestore(user.uid, newRecord).catch((err) => {
-        console.error('Error saving quiz history to Firestore:', err);
+    // Update unified Personal Learning Intelligence Profile (slips vs conceptual gaps & prerequisites)
+    try {
+      const outcomes = results.answers.map((ans) => {
+        const q = results.quiz.questions?.find((item) => item.id === ans.questionId);
+        return {
+          topic: q?.topic || results.quiz.quiz_title,
+          subject: q?.subject || results.quiz.subject || results.quiz.tags?.[0] || 'General',
+          question: q?.question || `Question ${ans.questionId}`,
+          userAnswer: ans.userAnswer || '',
+          correctAnswer: q?.correct_answer || '',
+          isCorrect: ans.isCorrect,
+        };
       });
-      saveRelationalHistory(newRecord).catch((err) => {
-        console.warn('Notice saving history to Cloud SQL:', err);
-      });
+      recordQuizOutcomesToPersonalProfile(outcomes);
+    } catch (e) {
+      console.warn('Notice updating personal learning profile:', e);
     }
 
     // Auto-save incorrect answers to Mistake Notebook for targeted remediation
@@ -666,7 +978,7 @@ export default function App() {
           if (matchedQ) {
             saveMistakeToNotebook({
               quizTitle: results.quiz.quiz_title,
-              subject: results.quiz.tags?.[0] || 'General Studies',
+              subject: results.quiz.subject || matchedQ.subject || results.quiz.tags?.[0] || 'General Studies',
               topic: matchedQ.topic || results.quiz.quiz_title,
               question: matchedQ.question,
               userAnswer: ans.userAnswer,
@@ -707,6 +1019,28 @@ export default function App() {
     const effectiveXpEarned = retentionRewards.totalXpEarned;
     const effectiveGemsEarned = retentionRewards.gemsEarned;
 
+    const newRecord: QuizHistoryRecord = {
+      id: recordId,
+      quizTitle: results.quiz.quiz_title,
+      date: new Date().toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      }),
+      score: results.score,
+      total: results.total,
+      percentage: percent,
+      timeSpentSeconds: results.timeSpentSeconds,
+      xpEarned: effectiveXpEarned,
+      difficulty: results.quiz.difficulty,
+      persona,
+      quizData: results.quiz,
+      flaggedCount: results.flaggedIds ? results.flaggedIds.length : 0,
+      answers: results.answers,
+    };
+
+    setHistoryRecords((prev) => [newRecord, ...prev]);
+
     // Award challenging Mascot Coins ONLY if verified effort and 80%+ quiz mastery
     const coinReward = retentionRewards.isVerifiedEffort
       ? calculateQuizMascotCoinsEarned(
@@ -743,9 +1077,17 @@ export default function App() {
       level: calculateLevelFromXp(newTotalXp),
     };
 
+    latestStatsRef.current = updatedNewStats;
     setStats(updatedNewStats);
-    if (user) {
-      syncStatsToCloud(updatedNewStats);
+
+    // Audio cue for quiz mastery
+    if (percent === 100) {
+      soundFx.playEvent('quiz.personal_best');
+    }
+
+    // Detect level up
+    if (updatedNewStats.level > stats.level) {
+      soundFx.queueReward('ascension.level_up', `Scholar Rank ${updatedNewStats.level}`);
     }
 
     // Detect newly unlocked badge
@@ -754,14 +1096,16 @@ export default function App() {
     );
 
     if (newlyUnlocked) {
+      soundFx.queueReward('ascension.achievement', newlyUnlocked.title);
       setTimeout(() => {
         setCelebratingBadge(newlyUnlocked);
       }, 700);
     }
 
     // Trigger Project Ascension authoritative progression engine
+    let updatedAscensionProfile: ReturnType<typeof recordProgressionEvent>['updatedProfile'] | undefined;
     try {
-      recordProgressionEvent({
+      const progressionResult = recordProgressionEvent({
         type: 'quiz_completed',
         quizTitle: results.quiz.quiz_title,
         subject: results.quiz.tags?.[0] || 'General Studies',
@@ -773,8 +1117,130 @@ export default function App() {
         difficulty: results.quiz.difficulty || 'Intermediate',
         answeredCount,
       });
+      updatedAscensionProfile = progressionResult.updatedProfile;
     } catch (e) {
       console.warn('Notice updating Project Ascension engine:', e);
+    }
+
+    // Update Unified Retention Engine (5-Stage Topic Mastery, Flexible Streak, Missions, Challenges & Outcomes)
+    try {
+      const primarySubject = results.quiz.subject || results.quiz.tags?.[0] || 'General Studies';
+      const topicOutcomes: TopicOutcomeInput[] = results.answers.map((ans) => {
+        const matchedQ = results.quiz.questions?.find((item) => item.id === ans.questionId);
+        return {
+          subject: matchedQ?.subject || primarySubject,
+          topic: matchedQ?.topic || results.quiz.quiz_title,
+          difficulty: (results.quiz.difficulty as DifficultyTier) || 'Intermediate',
+          isCorrect: ans.isCorrect,
+        };
+      });
+
+      const masteryRes = updateTopicMasteryFromSession(
+        ensureWeeklyChallenges(ensureTodayMissions(retentionStateRef.current, academicProfile), academicProfile),
+        topicOutcomes
+      );
+
+      const streakRes = recordFlexibleStreakActivity(masteryRes.updatedState);
+      const missionsRes = progressDailyMissions(streakRes.updatedState, {
+        actionType: 'quiz',
+        subject: primarySubject,
+        topic: results.quiz.questions?.[0]?.topic || results.quiz.quiz_title,
+        accuracyPercent: percent,
+        questionsCount: results.total,
+        verifiedEffort: retentionRewards.isVerifiedEffort,
+      });
+      const challengeRes = progressWeeklyChallenges(missionsRes.updatedState, {
+        actionType: 'quiz',
+        subject: primarySubject,
+        accuracyPercent: percent,
+        verifiedEffort: retentionRewards.isVerifiedEffort,
+      });
+
+      const todayKey = getLocalDateKey();
+      let nextRetState = challengeRes.updatedState;
+      if (effectiveXpEarned > 0) {
+        nextRetState = {
+          ...nextRetState,
+          weeklyXpByDate: {
+            ...nextRetState.weeklyXpByDate,
+            [todayKey]: (nextRetState.weeklyXpByDate[todayKey] || 0) + effectiveXpEarned,
+          },
+        };
+      }
+
+      nextRetState = logRetentionEvent(nextRetState, {
+        type: 'quiz_completed',
+        feature: 'quiz_runner',
+        studySeconds: results.timeSpentSeconds,
+        accuracyPercent: percent,
+      });
+
+      for (const imp of masteryRes.improvedTopics) {
+        nextRetState = logRetentionEvent(nextRetState, {
+          type: 'mastery_improved',
+          feature: 'topic_mastery',
+          masteryDelta: 1,
+        });
+        if (masteryRes.newlyMasteredTopics.includes(imp)) {
+          nextRetState = pushMilestoneOrGoalNotification(nextRetState, {
+            dedupKey: `mastered::${imp}`,
+            category: 'milestone',
+            title: 'Stage 5 Topic Mastered!',
+            message: `You achieved Mastered status on ${imp}.`,
+          });
+        }
+      }
+
+      if (streakRes.newMilestone) {
+        nextRetState = pushMilestoneOrGoalNotification(nextRetState, {
+          dedupKey: `streak_milestone::${streakRes.newMilestone}`,
+          category: 'milestone',
+          title: `${streakRes.newMilestone}-Day Consistency Milestone`,
+          message: `You reached a ${streakRes.newMilestone}-day active study milestone.`,
+        });
+      }
+
+      nextRetState = evaluateSmartNotifications(nextRetState);
+      updateAndSyncRetentionState(nextRetState);
+
+      if (nextRetState.streak.currentStreak > updatedNewStats.streak) {
+        updatedNewStats.streak = nextRetState.streak.currentStreak;
+        latestStatsRef.current = updatedNewStats;
+        setStats(updatedNewStats);
+      }
+    } catch (e) {
+      console.warn('Notice updating retention engine:', e);
+    }
+
+    // Push via Background Sync Outbox (immediately syncs to Firestore & Supabase if online, or queues until reconnect)
+    if (user) {
+      const mistakesCount = results.answers.filter((a) => !a.isCorrect).length;
+      enqueueQuizCompletionSync({
+        userId: user.uid,
+        record: newRecord,
+        attemptPayload: {
+          id: recordId,
+          userId: user.uid,
+          quizId: results.quiz.quiz_title,
+          quizTitle: results.quiz.quiz_title,
+          score: results.score,
+          totalQuestions: results.total,
+          accuracy: percent,
+          timeSpentSeconds: results.timeSpentSeconds,
+          xpEarned: effectiveXpEarned,
+          mistakesCount,
+        },
+        autoFlush: false,
+      });
+
+      enqueueXpUpdateSync({
+        userId: user.uid,
+        xpDelta: effectiveXpEarned,
+        newTotalXp,
+        newLevel: updatedNewStats.level,
+        statsSnapshot: updatedNewStats,
+        ascensionProfile: updatedAscensionProfile,
+      });
     }
 
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -843,21 +1309,29 @@ export default function App() {
     soundFx.playClick();
     setHistoryRecords((prev) => prev.filter((r) => r.id !== id));
     if (user) {
+      removePendingQuizHistorySync(user.uid, id);
       deleteQuizHistoryFromFirestore(user.uid, id).catch((err) => {
         console.error('Error deleting quiz history from Firestore:', err);
       });
+      void deleteRelationalHistory(id);
     }
   };
 
-  // Clear all history
-  const handleClearAllHistory = () => {
+  // Clear all history (purges pending sync outbox, Firestore, relational DB, and local/offline caches)
+  const handleClearAllHistory = async () => {
     soundFx.playClick();
-    setHistoryRecords([]);
     if (user) {
-      clearAllQuizHistoryFromFirestore(user.uid).catch((err) => {
-        console.error('Error clearing quiz history from Firestore:', err);
-      });
+      removePendingQuizHistorySync(user.uid);
+      await clearAllQuizHistoryFromFirestore(user.uid);
+      void clearRelationalHistory();
     }
+    setHistoryRecords([]);
+    try {
+      localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify([]));
+    } catch {
+      // ignore storage write errors
+    }
+    await syncHistoryToOffline([]);
   };
 
   // Custom Quiz library management in Firestore
@@ -917,10 +1391,11 @@ export default function App() {
   if (isAuthLoading) {
     return (
       <div className="min-h-screen w-full flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-300">
-        <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-indigo-600 via-purple-600 to-pink-500 flex items-center justify-center text-white shadow-lg animate-pulse mb-3">
+        <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-indigo-600 via-purple-600 to-pink-500 flex items-center justify-center text-white shadow-lg mb-3">
           <GraduationCap className="w-6 h-6" />
         </div>
-        <p className="text-xs font-bold text-slate-400 animate-pulse tracking-wide uppercase">
+        <div className="w-6 h-6 rounded-full border-2 border-indigo-200 dark:border-indigo-900 border-t-indigo-600 dark:border-t-indigo-400 animate-spin mb-2" />
+        <p className="text-xs font-bold text-slate-400 tracking-wide uppercase">
           Loading QuizMe...
         </p>
       </div>
@@ -931,8 +1406,8 @@ export default function App() {
   if (!user) {
     return (
       <>
-        <ParticleBackgroundCanvas />
-        <RtxLightingOverlay />
+        {!isPerfMode && <ParticleBackgroundCanvas />}
+        {(!isPerfMode || rtxEnabled || glowEnabled || fpsCounterEnabled) && <RtxLightingOverlay />}
         <LoginGate />
       </>
     );
@@ -940,17 +1415,17 @@ export default function App() {
 
   return (
     <FoundationProvider>
-      <div className="relative h-screen atelier-canvas-bg text-slate-900 dark:text-slate-100 flex flex-row transition-colors duration-200 antialiased selection:bg-violet-600 selection:text-white overflow-hidden">
-        {/* Interactive Particle Visual Effects & RTX Ray-Traced Lighting Layers */}
-        <ParticleBackgroundCanvas />
-        <RtxLightingOverlay />
+      <div className="relative h-dvh atelier-canvas-bg text-slate-900 dark:text-slate-100 flex flex-row transition-colors duration-200 antialiased selection:bg-violet-600 selection:text-white overflow-hidden">
+        {/* Interactive Particle Visual Effects & RTX/Glow Lighting Layers */}
+        {!isPerfMode && <ParticleBackgroundCanvas />}
+        {(!isPerfMode || rtxEnabled || glowEnabled || fpsCounterEnabled) && <RtxLightingOverlay />}
 
-      {/* Vibrant Aurora Ambient Illumination */}
-      {ambientOrbsEnabled && (
-        <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
-          <div className="absolute -top-40 -left-32 w-[520px] h-[520px] bg-gradient-to-br from-violet-500/12 via-fuchsia-500/8 to-transparent rounded-full blur-3xl animate-24fps-float" />
-          <div className="absolute top-1/4 -right-32 w-[520px] h-[520px] bg-gradient-to-bl from-cyan-500/12 via-indigo-500/8 to-emerald-400/8 rounded-full blur-3xl animate-24fps-float" />
-          <div className="absolute -bottom-36 left-1/4 w-[580px] h-[580px] bg-gradient-to-tr from-indigo-500/10 via-amber-400/8 to-transparent rounded-full blur-3xl animate-24fps-float" />
+      {/* Vibrant Aurora Ambient Illumination (Off by default; controlled via Glow / Ambient Orbs in Settings) */}
+      {(ambientOrbsEnabled || glowEnabled) && graphicsMode !== 'simple' && !isPerfMode && (
+        <div className="fixed inset-0 pointer-events-none overflow-hidden z-0" aria-hidden="true">
+          <div className="absolute -top-32 -left-24 w-72 h-72 sm:w-[520px] sm:h-[520px] bg-gradient-to-br from-violet-500/18 via-fuchsia-500/12 to-transparent rounded-full blur-3xl animate-24fps-float" />
+          <div className="absolute top-1/4 -right-24 w-72 h-72 sm:w-[520px] sm:h-[520px] bg-gradient-to-bl from-cyan-500/18 via-indigo-500/12 to-emerald-400/10 rounded-full blur-3xl animate-24fps-float" />
+          <div className="absolute -bottom-28 left-1/4 w-80 h-80 sm:w-[580px] sm:h-[580px] bg-gradient-to-tr from-indigo-500/16 via-amber-400/10 to-transparent rounded-full blur-3xl animate-24fps-float" />
         </div>
       )}
 
@@ -1005,7 +1480,7 @@ export default function App() {
       )}
 
       {/* Main Content Workspace */}
-      <div className="flex-1 flex flex-col min-w-0 max-w-full h-screen overflow-y-auto overflow-x-hidden">
+      <div className="flex-1 flex flex-col min-w-0 max-w-full h-dvh min-h-0 overflow-y-auto overflow-x-hidden">
         {/* Top Bar with Breadcrumbs & Fast Action Controls (Hidden in Focus Mode) */}
         {!isFocusModeActive && (
           <DashboardTopbar
@@ -1037,11 +1512,54 @@ export default function App() {
                 setActiveQuiz({ ...activeQuiz, persona: p });
               }
             }}
+            academicProfile={academicProfile}
+            onOpenAcademicProfileModal={() => setIsAcademicModalOpen(true)}
           />
         )}
 
         {/* Dashboard Dynamic Content Views */}
-        <main className={isFocusModeActive ? 'flex-1 w-full min-h-screen p-0' : activeTab === 'runner' ? 'flex-1 w-full max-w-full pb-3 overflow-x-hidden' : 'flex-1 w-full max-w-full pb-16 md:pb-6 overflow-x-hidden'}>
+        <main className={isFocusModeActive ? 'flex-1 w-full min-h-dvh p-0' : activeTab === 'runner' ? 'flex-1 w-full max-w-full pb-28 md:pb-20 overflow-x-hidden' : 'flex-1 w-full max-w-full px-3 sm:px-6 pt-3 sm:pt-4 pb-36 md:pb-20 overflow-x-hidden'}>
+          {targetedQuizNotice && (
+            <div className="max-w-7xl mx-auto mb-4 px-4 py-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs font-semibold flex items-center justify-between gap-3">
+              <span>{targetedQuizNotice}</span>
+              <button
+                type="button"
+                onClick={() => setTargetedQuizNotice(null)}
+                className="text-rose-600 dark:text-rose-300 underline cursor-pointer shrink-0"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
+          <Suspense fallback={<LazyViewFallback />}>
+          <motion.div key={activeTab} {...viewTransitionProps} className="w-full">
+          {activeTab === 'home' && (
+            <LearningHomeDashboard
+              stats={stats}
+              persona={persona}
+              academicProfile={academicProfile}
+              historyRecords={historyRecords}
+              retentionState={retentionState}
+              onUpdateRetentionState={updateAndSyncRetentionState}
+              onGrantRewards={(xpDelta, gemsDelta) => {
+                updateStats({
+                  xp: stats.xp + xpDelta,
+                  gems: stats.gems + gemsDelta,
+                });
+              }}
+              onNavigateTab={(tab, topic) => {
+                if (topic) setNotesInitialTopic(topic);
+                setActiveTab(tab);
+              }}
+              onLaunchCalibratedQuiz={(params) => {
+                void launchTargetedCalibratedQuiz(params);
+              }}
+              onOpenAcademicProfileModal={() => setIsAcademicModalOpen(true)}
+              isGeneratingQuiz={isGeneratingTargetedQuiz}
+            />
+          )}
+
           {activeTab === 'studio' && (
             <IngestStudio
               persona={persona}
@@ -1068,8 +1586,28 @@ export default function App() {
               }}
               onOpenLevelRoadmap={() => setIsLevelRoadmapOpen(true)}
               onNavigateTab={(tab) => setActiveTab(tab as DashboardTab)}
+              academicProfile={academicProfile}
+              onOpenAcademicProfileModal={() => setIsAcademicModalOpen(true)}
               stats={stats}
               historyRecords={historyRecords}
+            />
+          )}
+
+          {activeTab === 'fun_arcade' && (
+            <FunArcadeHub
+              userStats={stats}
+              onUpdateStats={updateStats}
+              onLaunchFullQuiz={handleStartQuiz}
+            />
+          )}
+
+          {activeTab === 'workspace' && (
+            <GoogleWorkspaceHub
+              currentQuiz={activeQuiz}
+              userStats={stats}
+              onLaunchQuizFromText={() => {
+                setActiveTab('studio');
+              }}
             />
           )}
 
@@ -1375,34 +1913,11 @@ export default function App() {
               history={historyRecords}
               onStartTargetedPractice={(topic, subject) => {
                 soundFx.playClick();
-                handleStartQuiz({
-                  app_name: 'Quiz Me!',
-                  quiz_title: `${subject}: ${topic} Remediation`,
-                  summary: `Targeted diagnostic practice on ${topic}`,
+                void launchTargetedCalibratedQuiz({
+                  subject,
+                  topic,
                   difficulty: 'Intermediate',
-                  persona,
-                  questions: [
-                    {
-                      id: 1,
-                      type: 'multiple_choice',
-                      question: `Explain the fundamental scientific or mathematical axiom underlying ${topic}.`,
-                      options: [
-                        `First-order conservation principle applicable to ${topic}`,
-                        `Empirical inverse variance relationship`,
-                        `Equilibrium balancing criterion`,
-                        `Limiting rate boundary constraint`,
-                      ],
-                      correct_answer: `First-order conservation principle applicable to ${topic}`,
-                      explanation: `In ${subject}, ${topic} is founded upon first-principles balancing laws.`,
-                      topic,
-                      difficulty: 'Intermediate',
-                      gamified_feedback: {
-                        success_quote: 'Concept reinforced!',
-                        hint: 'Think from first principles.',
-                      },
-                    },
-                  ],
-                  tags: [subject, topic, 'Adaptive Practice'],
+                  questionCount: 8,
                 });
               }}
               onOpenNotesForTopic={(topic) => {
@@ -1449,33 +1964,11 @@ export default function App() {
                 } else if (item.type === 'mistake_remediation') {
                   setActiveTab('mistakes');
                 } else {
-                  handleStartQuiz({
-                    app_name: 'Quiz Me!',
-                    quiz_title: `${item.subject} — ${item.topic}`,
-                    summary: `Scheduled spaced revision session (${item.durationMinutes} min)`,
+                  void launchTargetedCalibratedQuiz({
+                    subject: item.subject,
+                    topic: item.topic,
                     difficulty: 'Intermediate',
-                    persona,
-                    questions: [
-                      {
-                        id: 1,
-                        type: 'multiple_choice',
-                        question: `Which statement represents the core verified rule for ${item.topic}?`,
-                        options: [
-                          `Fundamental invariant relationship for ${item.topic}`,
-                          `Arbitrary constant variation`,
-                          `Discontinuous step function`,
-                          `Null hypothesis condition`,
-                        ],
-                        correct_answer: `Fundamental invariant relationship for ${item.topic}`,
-                        explanation: `Reviewing ${item.topic} reinforces retrieval pathways in long-term memory.`,
-                        topic: item.topic,
-                        difficulty: 'Intermediate',
-                        gamified_feedback: {
-                          success_quote: 'Spaced recall achieved!',
-                          hint: 'Connect to prior knowledge.',
-                        },
-                      },
-                    ],
+                    questionCount: 8,
                   });
                 }
               }}
@@ -1500,33 +1993,11 @@ export default function App() {
           {activeTab === 'syllabus' && (
             <SyllabusTrackerView
               onStartQuizOnTopic={(subj, top) => {
-                handleStartQuiz({
-                  app_name: 'Quiz Me!',
-                  quiz_title: `${subj} — ${top}`,
-                  summary: `Curriculum-aligned practice on ${top}`,
+                void launchTargetedCalibratedQuiz({
+                  subject: subj,
+                  topic: top,
                   difficulty: 'Intermediate',
-                  persona,
-                  questions: [
-                    {
-                      id: 1,
-                      type: 'multiple_choice',
-                      question: `Which verified principle underpins ${top}?`,
-                      options: [
-                        `Primary invariant relation in ${top}`,
-                        `Arbitrary empirical parameter`,
-                        `Discontinuous deviation state`,
-                        `External reference artifact`,
-                      ],
-                      correct_answer: `Primary invariant relation in ${top}`,
-                      explanation: `Deepening understanding of ${top} aligns with official examination standards.`,
-                      topic: top,
-                      difficulty: 'Intermediate',
-                      gamified_feedback: {
-                        success_quote: 'Syllabus mastery advancing!',
-                        hint: 'Focus on first principles.',
-                      },
-                    },
-                  ],
+                  questionCount: 8,
                 });
               }}
               onOpenNotesOnTopic={(subj, top) => {
@@ -1573,33 +2044,11 @@ export default function App() {
           {activeTab === 'dependency_graph' && (
             <KnowledgeDependencyGraphView
               onStartQuizOnTopic={(subj, top) => {
-                handleStartQuiz({
-                  app_name: 'Quiz Me!',
-                  quiz_title: `${subj} — ${top} Prerequisite Diagnostic`,
-                  summary: `Diagnostic assessment to verify foundational grasp of ${top}`,
+                void launchTargetedCalibratedQuiz({
+                  subject: subj,
+                  topic: top,
                   difficulty: 'Intermediate',
-                  persona,
-                  questions: [
-                    {
-                      id: 1,
-                      type: 'multiple_choice',
-                      question: `In ${subj}, which axiom forms the necessary prerequisite foundation for ${top}?`,
-                      options: [
-                        `Fundamental prerequisite axiom for ${top}`,
-                        `Secondary downstream corollary`,
-                        `External qualitative observation`,
-                        `Empirical approximation without proof`,
-                      ],
-                      correct_answer: `Fundamental prerequisite axiom for ${top}`,
-                      explanation: `Mastering this prerequisite unlocks higher-level concepts on the knowledge graph.`,
-                      topic: top,
-                      difficulty: 'Intermediate',
-                      gamified_feedback: {
-                        success_quote: 'Foundational gap repaired!',
-                        hint: 'Remember the core rule.',
-                      },
-                    },
-                  ],
+                  questionCount: 8,
                 });
               }}
               onOpenNotesOnTopic={(subj, top) => {
@@ -1612,33 +2061,11 @@ export default function App() {
           {activeTab === 'classroom' && (
             <ClassroomWorkspaceView
               onLaunchAssignmentQuiz={(title, subj) => {
-                handleStartQuiz({
-                  app_name: 'Quiz Me!',
-                  quiz_title: title,
-                  summary: `Teacher assignment: ${title} (${subj})`,
+                void launchTargetedCalibratedQuiz({
+                  subject: subj,
+                  topic: title,
                   difficulty: 'Intermediate',
-                  persona,
-                  questions: [
-                    {
-                      id: 1,
-                      type: 'multiple_choice',
-                      question: `For this assignment on ${subj}, evaluate the primary condition governing the system:`,
-                      options: [
-                        `Standard equilibrium and conservation law`,
-                        `Perturbation without restoring force`,
-                        `Spontaneous divergence`,
-                        `Inconsistent boundary condition`,
-                      ],
-                      correct_answer: `Standard equilibrium and conservation law`,
-                      explanation: `Satisfying teacher rubric requirements and demonstrating structured reasoning.`,
-                      topic: subj,
-                      difficulty: 'Intermediate',
-                      gamified_feedback: {
-                        success_quote: 'Assignment submission registered!',
-                        hint: 'Verify units and steps.',
-                      },
-                    },
-                  ],
+                  questionCount: 8,
                 });
               }}
             />
@@ -1749,6 +2176,8 @@ export default function App() {
                 setIsProfileModalOpen(true);
               }}
               onOpenStarterTutorial={() => setIsStarterTutorialOpen(true)}
+              academicProfile={academicProfile}
+              onOpenAcademicProfileModal={() => setIsAcademicModalOpen(true)}
             />
           )}
 
@@ -1758,6 +2187,7 @@ export default function App() {
               persona={persona}
               stats={stats}
               assessmentConfig={assessmentConfig}
+              academicProfile={academicProfile}
               isFocusMode={isFocusMode}
               onToggleFocusMode={setIsFocusMode}
               onUpdateStats={updateStats}
@@ -1825,6 +2255,8 @@ export default function App() {
               </button>
             </div>
           )}
+          </motion.div>
+          </Suspense>
         </main>
       </div>
 
@@ -1832,87 +2264,48 @@ export default function App() {
       {!isFocusModeActive && activeTab !== 'runner' && (
         <nav
           aria-label="Mobile Navigation"
-          className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-t border-slate-200/80 dark:border-slate-800/80 px-1.5 py-1 shadow-lg flex items-center justify-around"
+          className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-slate-950/95 backdrop-blur-xl border-t border-slate-200 dark:border-slate-800 px-1.5 pt-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] shadow-lg grid grid-cols-6 gap-1"
         >
-          <button
-            type="button"
-            onClick={() => {
-              soundFx.playClick();
-              setActiveTab('studio');
-            }}
-            className={`flex flex-col items-center justify-center py-1.5 px-2.5 rounded-2xl text-[10px] font-black transition-all cursor-pointer ${
-              activeTab === 'studio'
-                ? 'text-indigo-600 dark:text-indigo-400 bg-indigo-50/80 dark:bg-indigo-950/60'
-                : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-            }`}
-          >
-            <Sparkles className="w-4 h-4 mb-0.5" />
-            <span>Studio</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              soundFx.playClick();
-              setActiveTab('past_papers');
-            }}
-            className={`flex flex-col items-center justify-center py-1.5 px-2.5 rounded-2xl text-[10px] font-black transition-all cursor-pointer ${
-              activeTab === 'past_papers'
-                ? 'text-indigo-600 dark:text-indigo-400 bg-indigo-50/80 dark:bg-indigo-950/60'
-                : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-            }`}
-          >
-            <BookOpen className="w-4 h-4 mb-0.5" />
-            <span>Past Papers</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              soundFx.playClick();
-              setActiveTab('exam');
-            }}
-            className={`flex flex-col items-center justify-center py-1.5 px-2.5 rounded-2xl text-[10px] font-black transition-all cursor-pointer ${
-              activeTab === 'exam'
-                ? 'text-indigo-600 dark:text-indigo-400 bg-indigo-50/80 dark:bg-indigo-950/60'
-                : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-            }`}
-          >
-            <GraduationCap className="w-4 h-4 mb-0.5" />
-            <span>Exams</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              soundFx.playClick();
-              setActiveTab('notes');
-            }}
-            className={`flex flex-col items-center justify-center py-1.5 px-2.5 rounded-2xl text-[10px] font-black transition-all cursor-pointer ${
-              activeTab === 'notes'
-                ? 'text-indigo-600 dark:text-indigo-400 bg-indigo-50/80 dark:bg-indigo-950/60'
-                : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-            }`}
-          >
-            <FileText className="w-4 h-4 mb-0.5" />
-            <span>Notes</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              soundFx.playClick();
-              setActiveTab('gamma');
-            }}
-            className={`flex flex-col items-center justify-center py-1.5 px-2.5 rounded-2xl text-[10px] font-black transition-all cursor-pointer ${
-              activeTab === 'gamma'
-                ? 'text-indigo-600 dark:text-indigo-400 bg-indigo-50/80 dark:bg-indigo-950/60'
-                : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-            }`}
-          >
-            <Layers className="w-4 h-4 mb-0.5" />
-            <span>Slides</span>
-          </button>
+          {(
+            [
+              { id: 'home', label: 'Hub', Icon: Home },
+              { id: 'studio', label: 'Studio', Icon: Sparkles },
+              { id: 'past_papers', label: 'Papers', Icon: BookOpen },
+              { id: 'exam', label: 'Exams', Icon: GraduationCap },
+              { id: 'notes', label: 'Notes', Icon: FileText },
+            ] as const
+          ).map(({ id, label, Icon }) => {
+            const isActive = activeTab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => {
+                  soundFx.playClick();
+                  setActiveTab(id);
+                }}
+                className={`relative flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-[10px] font-semibold transition-colors cursor-pointer whitespace-nowrap min-h-[44px] ${
+                  isActive
+                    ? 'text-indigo-600 dark:text-indigo-400'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                }`}
+              >
+                {isActive && (
+                  <motion.span
+                    layoutId={canAnimate ? 'mobile-bottom-nav-pill' : undefined}
+                    transition={getSpringTransition(animationStyle)}
+                    className="absolute inset-0 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/70 dark:border-indigo-800/70 -z-10"
+                  />
+                )}
+                <Icon
+                  className={`w-4 h-4 mb-0.5 shrink-0 transition-transform duration-200 ${
+                    isActive ? 'scale-110 -translate-y-0.5' : ''
+                  }`}
+                />
+                <span>{label}</span>
+              </button>
+            );
+          })}
 
           <button
             type="button"
@@ -1920,10 +2313,10 @@ export default function App() {
               soundFx.playClick();
               setIsMobileSidebarOpen(true);
             }}
-            className="flex flex-col items-center justify-center py-1.5 px-2.5 rounded-2xl text-[10px] font-black text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-all cursor-pointer"
+            className="flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-[10px] font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition-colors cursor-pointer whitespace-nowrap min-h-[44px] active:scale-95"
           >
-            <Menu className="w-4 h-4 mb-0.5" />
-            <span>Menu</span>
+            <Menu className="w-4 h-4 mb-0.5 shrink-0" />
+            <span>Modes</span>
           </button>
         </nav>
       )}
@@ -1934,128 +2327,156 @@ export default function App() {
         onClose={() => setIsTutorOpen(false)}
         question={tutorQuestion}
         persona={persona}
+        academicProfile={academicProfile}
+        subject={activeQuiz?.subject || tutorQuestion?.subject}
         onGenerateNotes={(topic) => {
           setIsTutorOpen(false);
           setActiveTab('notes');
         }}
       />
 
-      {/* Standardized Schema JSON Inspector Modal */}
-      <RawJsonModal
-        isOpen={isJsonModalOpen}
-        onClose={() => setIsJsonModalOpen(false)}
-        quiz={jsonModalQuiz || activeQuiz}
-      />
+      <Suspense fallback={null}>
+        {isJsonModalOpen && (
+          <RawJsonModal
+            isOpen={isJsonModalOpen}
+            onClose={() => setIsJsonModalOpen(false)}
+            quiz={jsonModalQuiz || activeQuiz}
+          />
+        )}
 
-      {/* Preferences & Assessment Settings Modal */}
-      <SettingsModal
-        isOpen={isSettingsOpen}
-        onClose={() => setIsSettingsOpen(false)}
-        soundEnabled={soundEnabled}
-        onToggleSound={handleToggleSound}
-        assessmentConfig={assessmentConfig}
-        onUpdateAssessmentConfig={(cfg) => setAssessmentConfig((prev) => ({ ...prev, ...cfg }))}
-        onOpenFullSettings={() => setActiveTab('settings')}
-      />
+        {isSettingsOpen && (
+          <SettingsModal
+            isOpen={isSettingsOpen}
+            onClose={() => setIsSettingsOpen(false)}
+            soundEnabled={soundEnabled}
+            onToggleSound={handleToggleSound}
+            assessmentConfig={assessmentConfig}
+            onUpdateAssessmentConfig={(cfg) => setAssessmentConfig((prev) => ({ ...prev, ...cfg }))}
+            onOpenFullSettings={() => setActiveTab('settings')}
+          />
+        )}
 
-      {/* Badge Unlock Milestone Celebration Modal */}
-      <BadgeCelebrationModal
-        badge={celebratingBadge}
-        isOpen={!!celebratingBadge}
-        onClose={() => setCelebratingBadge(null)}
-      />
+        {celebratingBadge && (
+          <BadgeCelebrationModal
+            badge={celebratingBadge}
+            isOpen={!!celebratingBadge}
+            onClose={() => setCelebratingBadge(null)}
+          />
+        )}
 
-      {/* Global Command Palette (Cmd + K) */}
-      <CommandPalette
-        isOpen={isCommandPaletteOpen}
-        onClose={() => setIsCommandPaletteOpen(false)}
-        onSelectTab={(tab) => {
-          setActiveTab(tab);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
-        onStartQuiz={handleStartQuiz}
-        onOpenSettings={() => setIsSettingsOpen(true)}
-        onOpenShortcuts={() => setIsShortcutsModalOpen(true)}
-        onOpenStarterTutorial={() => setIsStarterTutorialOpen(true)}
-        onToggleSound={handleToggleSound}
-        soundEnabled={soundEnabled}
-        persona={persona}
-        onPersonaChange={(p) => {
-          setPersona(p);
-          if (activeQuiz) {
-            setActiveQuiz({ ...activeQuiz, persona: p });
-          }
-        }}
-        activeQuiz={activeQuiz}
-      />
+        {isCommandPaletteOpen && (
+          <CommandPalette
+            isOpen={isCommandPaletteOpen}
+            onClose={() => setIsCommandPaletteOpen(false)}
+            onSelectTab={(tab) => {
+              setActiveTab(tab);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onStartQuiz={handleStartQuiz}
+            onOpenSettings={() => setIsSettingsOpen(true)}
+            onOpenShortcuts={() => setIsShortcutsModalOpen(true)}
+            onOpenStarterTutorial={() => setIsStarterTutorialOpen(true)}
+            onToggleSound={handleToggleSound}
+            soundEnabled={soundEnabled}
+            persona={persona}
+            onPersonaChange={(p) => {
+              setPersona(p);
+              if (activeQuiz) {
+                setActiveQuiz({ ...activeQuiz, persona: p });
+              }
+            }}
+            activeQuiz={activeQuiz}
+          />
+        )}
 
-      {/* Keyboard Shortcuts Cheatsheet Modal (?) */}
-      <KeyboardShortcutsModal
-        isOpen={isShortcutsModalOpen}
-        onClose={() => setIsShortcutsModalOpen(false)}
-      />
+        {isShortcutsModalOpen && (
+          <KeyboardShortcutsModal
+            isOpen={isShortcutsModalOpen}
+            onClose={() => setIsShortcutsModalOpen(false)}
+          />
+        )}
 
-      {/* Printable Exam Worksheet & Solution Key Generator */}
-      {worksheetQuiz && (
-        <ExamWorksheetModal
-          quiz={worksheetQuiz}
-          isOpen={!!worksheetQuiz}
-          onClose={() => setWorksheetQuiz(null)}
-        />
-      )}
+        {worksheetQuiz && (
+          <ExamWorksheetModal
+            quiz={worksheetQuiz}
+            isOpen={!!worksheetQuiz}
+            onClose={() => setWorksheetQuiz(null)}
+          />
+        )}
 
-      {/* Upload Custom Quiz Modal */}
-      <QuizUploadModal
-        isOpen={isUploadModalOpen}
-        onClose={() => setIsUploadModalOpen(false)}
-        onQuizUploaded={handleQuizUploaded}
-      />
+        {isUploadModalOpen && (
+          <QuizUploadModal
+            isOpen={isUploadModalOpen}
+            onClose={() => setIsUploadModalOpen(false)}
+            onQuizUploaded={handleQuizUploaded}
+          />
+        )}
 
-      {/* Optional Scholar Profile Customization Modal */}
-      <ProfileCustomizationModal
-        isOpen={isProfileModalOpen}
-        onClose={() => setIsProfileModalOpen(false)}
-        isOptionalOnboarding={isOptionalOnboarding}
-        stats={stats}
-      />
+        {isAcademicModalOpen && (
+          <AcademicProfileModal
+            isOpen={isAcademicModalOpen}
+            onClose={() => setIsAcademicModalOpen(false)}
+            mandatory={!academicProfile?.isConfigured}
+            currentProfile={academicProfile}
+            onSaveProfile={(nextProfile) => {
+              setAcademicProfile(nextProfile);
+              saveAcademicProfile(nextProfile);
+              if (user) {
+                syncAcademicProfileToCloud(nextProfile);
+              }
+            }}
+          />
+        )}
 
-      {/* Revamped Level Roadmap, Prestige Ranks & 7-Day Check-In Modal */}
-      <LevelRoadmapModal
-        isOpen={isLevelRoadmapOpen}
-        onClose={() => setIsLevelRoadmapOpen(false)}
-        stats={stats}
-        onUpdateStats={updateStats}
-      />
+        {isProfileModalOpen && (
+          <ProfileCustomizationModal
+            isOpen={isProfileModalOpen}
+            onClose={() => setIsProfileModalOpen(false)}
+            isOptionalOnboarding={isOptionalOnboarding}
+            stats={stats}
+          />
+        )}
 
-      {/* Interactive Starter Tutorial for New & Returning Scholars */}
-      <StarterTutorialModal
-        isOpen={isStarterTutorialOpen && !isProfileModalOpen}
-        onClose={() => setIsStarterTutorialOpen(false)}
-        persona={persona}
-        onPersonaChange={(p) => {
-          setPersona(p);
-          if (activeQuiz) {
-            setActiveQuiz({ ...activeQuiz, persona: p });
-          }
-        }}
-        stats={stats}
-        onUpdateStats={(updater) => {
-          setStats((prev) => {
-            const next = updater(prev);
-            if (user) {
-              syncStatsToCloud(next);
-            }
-            return next;
-          });
-        }}
-        onNavigateToTab={(tab) => setActiveTab(tab)}
-      />
+        {isLevelRoadmapOpen && (
+          <LevelRoadmapModal
+            isOpen={isLevelRoadmapOpen}
+            onClose={() => setIsLevelRoadmapOpen(false)}
+            stats={stats}
+            onUpdateStats={updateStats}
+          />
+        )}
+
+        {isStarterTutorialOpen && !isProfileModalOpen && !isAcademicModalOpen && (
+          <StarterTutorialModal
+            isOpen={isStarterTutorialOpen && !isProfileModalOpen && !isAcademicModalOpen}
+            onClose={() => setIsStarterTutorialOpen(false)}
+            persona={persona}
+            onPersonaChange={(p) => {
+              setPersona(p);
+              if (activeQuiz) {
+                setActiveQuiz({ ...activeQuiz, persona: p });
+              }
+            }}
+            stats={stats}
+            onUpdateStats={(updater) => {
+              setStats((prev) => {
+                const next = updater(prev);
+                if (user) {
+                  syncStatsToCloud(next);
+                }
+                return next;
+              });
+            }}
+            onNavigateToTab={(tab) => setActiveTab(tab)}
+          />
+        )}
+      </Suspense>
 
       {/* Received Peer Shared Quiz Dialog */}
       {receivedSharedQuiz && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
           <div
-            className="relative w-full max-w-lg bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-indigo-200 dark:border-indigo-800/80 p-6 sm:p-7 space-y-5"
+            className="relative w-full max-w-lg max-h-[90dvh] overflow-y-auto bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-indigo-200 dark:border-indigo-800/80 p-5 sm:p-7 space-y-5"
             role="dialog"
             aria-modal="true"
           >
@@ -2118,7 +2539,7 @@ export default function App() {
                 onClick={() => {
                   soundFx.playClick();
                   setUploadedQuizForAuthoring(receivedSharedQuiz.quiz);
-                  setActiveTab('author');
+                  setActiveTab('authoring');
                   setReceivedSharedQuiz(null);
                 }}
                 className="flex items-center justify-center gap-2 py-3 px-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs transition-colors cursor-pointer"
@@ -2171,83 +2592,108 @@ export default function App() {
         />
       )}
 
-      {/* Superpowers Modals */}
-      <ExamToolboxModal
-        isOpen={isExamToolboxOpen}
-        onClose={() => setIsExamToolboxOpen(false)}
-        initialTab={toolboxInitialTab}
-        currentExamFormat={activeQuiz?.examFormat || 'waec'}
-      />
+      {/* Superpowers Modals (Lazy-loaded on demand) */}
+      <Suspense fallback={null}>
+        {isExamToolboxOpen && (
+          <ExamToolboxModal
+            isOpen={isExamToolboxOpen}
+            onClose={() => setIsExamToolboxOpen(false)}
+            initialTab={toolboxInitialTab}
+            currentExamFormat={activeQuiz?.examFormat || 'waec'}
+          />
+        )}
 
-      <DiagnosticMasteryHeatmapModal
-        isOpen={isHeatmapOpen}
-        onClose={() => setIsHeatmapOpen(false)}
-        persona={persona}
-        onStartQuiz={handleStartQuiz}
-        studentName={userProfile?.displayName || user?.displayName || 'Scholar'}
-      />
+        {isHeatmapOpen && (
+          <DiagnosticMasteryHeatmapModal
+            isOpen={isHeatmapOpen}
+            onClose={() => setIsHeatmapOpen(false)}
+            persona={persona}
+            onStartQuiz={handleStartQuiz}
+            studentName={userProfile?.displayName || user?.displayName || 'Scholar'}
+          />
+        )}
 
-      <AudioRevisionPodcastPlayer
-        isOpen={isPodcastOpen}
-        onClose={() => setIsPodcastOpen(false)}
-      />
+        {isPodcastOpen && (
+          <AudioRevisionPodcastPlayer
+            isOpen={isPodcastOpen}
+            onClose={() => setIsPodcastOpen(false)}
+          />
+        )}
 
-      <PrintableCheatSheetModal
-        isOpen={isCheatSheetOpen}
-        onClose={() => setIsCheatSheetOpen(false)}
-      />
+        {isCheatSheetOpen && (
+          <PrintableCheatSheetModal
+            isOpen={isCheatSheetOpen}
+            onClose={() => setIsCheatSheetOpen(false)}
+          />
+        )}
 
-      <DataBackupSyncModal
-        isOpen={isBackupOpen}
-        onClose={() => setIsBackupOpen(false)}
-        userStats={stats}
-      />
+        {isBackupOpen && (
+          <DataBackupSyncModal
+            isOpen={isBackupOpen}
+            onClose={() => setIsBackupOpen(false)}
+            userStats={stats}
+          />
+        )}
 
-      <STEMLaboratoryModal
-        isOpen={isStemModalOpen}
-        onClose={() => setIsStemModalOpen(false)}
-      />
+        {isStemModalOpen && (
+          <STEMLaboratoryModal
+            isOpen={isStemModalOpen}
+            onClose={() => setIsStemModalOpen(false)}
+          />
+        )}
 
-      <HumanitiesLiteratureModal
-        isOpen={isHumanitiesModalOpen}
-        onClose={() => setIsHumanitiesModalOpen(false)}
-      />
+        {isHumanitiesModalOpen && (
+          <HumanitiesLiteratureModal
+            isOpen={isHumanitiesModalOpen}
+            onClose={() => setIsHumanitiesModalOpen(false)}
+          />
+        )}
 
-      <MathematicsSandboxModal
-        isOpen={isMathSandboxOpen}
-        onClose={() => setIsMathSandboxOpen(false)}
-      />
+        {isMathSandboxOpen && (
+          <MathematicsSandboxModal
+            isOpen={isMathSandboxOpen}
+            onClose={() => setIsMathSandboxOpen(false)}
+          />
+        )}
 
-      <ExamSimulationSuiteModal
-        isOpen={isExamSimOpen}
-        onClose={() => setIsExamSimOpen(false)}
-        studentName={userProfile?.displayName || user?.displayName || 'Scholar Candidate'}
-      />
+        {isExamSimOpen && (
+          <ExamSimulationSuiteModal
+            isOpen={isExamSimOpen}
+            onClose={() => setIsExamSimOpen(false)}
+            studentName={userProfile?.displayName || user?.displayName || 'Scholar Candidate'}
+          />
+        )}
 
-      <CandidateWellnessModal
-        isOpen={isWellnessOpen}
-        onClose={() => setIsWellnessOpen(false)}
-      />
+        {isWellnessOpen && (
+          <CandidateWellnessModal
+            isOpen={isWellnessOpen}
+            onClose={() => setIsWellnessOpen(false)}
+          />
+        )}
 
-      <MnemonicsMemoryVaultModal
-        isOpen={isMnemonicsOpen}
-        onClose={() => setIsMnemonicsOpen(false)}
-      />
+        {isMnemonicsOpen && (
+          <MnemonicsMemoryVaultModal
+            isOpen={isMnemonicsOpen}
+            onClose={() => setIsMnemonicsOpen(false)}
+          />
+        )}
 
-      {/* Supabase & Relational Database Architecture Modal */}
-      <SupabaseSyncModal
-        isOpen={isSupabaseModalOpen}
-        onClose={() => setIsSupabaseModalOpen(false)}
-      />
+        {isSupabaseModalOpen && (
+          <SupabaseSyncModal
+            isOpen={isSupabaseModalOpen}
+            onClose={() => setIsSupabaseModalOpen(false)}
+          />
+        )}
 
-      {/* Foundation Explorer Modal */}
-      <FoundationExplorerModal
-        isOpen={isFoundationExplorerOpen}
-        onClose={() => setIsFoundationExplorerOpen(false)}
-      />
+        {isFoundationExplorerOpen && (
+          <FoundationExplorerModal
+            isOpen={isFoundationExplorerOpen}
+            onClose={() => setIsFoundationExplorerOpen(false)}
+          />
+        )}
 
-      {/* Global Pomodoro Study Overlay */}
-      <PomodoroTimerOverlay />
+        <PomodoroTimerOverlay />
+      </Suspense>
       </div>
     </FoundationProvider>
   );

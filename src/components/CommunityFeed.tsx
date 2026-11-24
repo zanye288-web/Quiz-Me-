@@ -331,44 +331,41 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 animate-fadeIn pb-16">
       {/* Header Banner */}
-      <div className="comic-tab-hero rounded-3xl text-white p-6 sm:p-8">
+      <div className="rounded-2xl bg-slate-900 dark:bg-slate-900 border border-slate-800 text-white p-6 sm:p-8 shadow-sm">
         <div className="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
           <div className="space-y-2 max-w-2xl">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="comic-badge px-2.5 py-0.5 rounded-lg bg-amber-300 text-slate-950 border-2 border-slate-950 text-[10px] font-black uppercase tracking-wider">
-                ISSUE #05 · COMMUNITY HUB
-              </span>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-950/55 border border-white/25 text-xs font-black text-cyan-200">
-                <Users className="w-3.5 h-3.5 text-amber-300" />
-                <span>Scholar Community Hub</span>
-              </div>
+            <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-indigo-300">
+              <Users className="w-3.5 h-3.5 text-indigo-400" />
+              <span>Community Hub</span>
+              <span aria-hidden="true">·</span>
+              <span>Shared Assessments</span>
             </div>
-            <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white drop-shadow-xs">
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
               Community Feed
             </h1>
-            <p className="text-sm text-indigo-100 leading-relaxed font-medium">
-              Explore, study, and like quizzes shared by teachers and fellow students. Tap the heart to show appreciation and boost your favorite assessments!
+            <p className="text-sm text-slate-300 leading-relaxed">
+              Explore, study, and bookmark quizzes shared by teachers and fellow students. Show appreciation for your favorite assessments!
             </p>
           </div>
 
           {/* Aggregate Community Metrics */}
-          <div className="flex items-center gap-3 sm:gap-4 flex-wrap bg-white/5 backdrop-blur-md p-3.5 sm:p-4 rounded-2xl border border-white/10">
+          <div className="flex items-center gap-4 sm:gap-5 flex-wrap bg-white/5 px-4 py-3.5 rounded-2xl border border-white/10">
             <div className="text-center px-2">
-              <div className="text-xl sm:text-2xl font-black text-white">{allCommunityQuizzes.length}</div>
-              <div className="text-[11px] font-semibold text-indigo-300">Shared Quizzes</div>
+              <div className="text-xl sm:text-2xl font-extrabold text-white tabular-nums">{allCommunityQuizzes.length}</div>
+              <div className="text-[11px] font-medium text-slate-400">Shared Quizzes</div>
             </div>
             <div className="w-px h-8 bg-white/15" />
             <div className="text-center px-2">
-              <div className="text-xl sm:text-2xl font-black text-rose-400 flex items-center justify-center gap-1">
+              <div className="text-xl sm:text-2xl font-extrabold text-rose-400 flex items-center justify-center gap-1 tabular-nums">
                 <Heart className="w-4 h-4 fill-rose-500 text-rose-500" />
                 <span>{totalLikesCount}</span>
               </div>
-              <div className="text-[11px] font-semibold text-indigo-300">Community Likes</div>
+              <div className="text-[11px] font-medium text-slate-400">Community Likes</div>
             </div>
             <div className="w-px h-8 bg-white/15" />
             <div className="text-center px-2">
-              <div className="text-xl sm:text-2xl font-black text-amber-300">{teacherCount + studentCount}</div>
-              <div className="text-[11px] font-semibold text-indigo-300">Scholars Active</div>
+              <div className="text-xl sm:text-2xl font-extrabold text-amber-300 tabular-nums">{teacherCount + studentCount}</div>
+              <div className="text-[11px] font-medium text-slate-400">Contributors</div>
             </div>
           </div>
         </div>
@@ -397,21 +394,21 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
         )}
       </div>
 
-      {/* Quizzie Mascot Greeting & All-Ages Inclusivity Banner */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-emerald-50 via-teal-50 to-indigo-50 dark:from-emerald-950/40 dark:via-teal-950/30 dark:to-indigo-950/40 border border-emerald-200/80 dark:border-emerald-800/60 shadow-xs flex items-center justify-between gap-4 flex-wrap sm:flex-nowrap">
+      {/* Discovery Banner */}
+      <div className="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4 flex-wrap sm:flex-nowrap">
         <div className="flex items-center gap-3.5 min-w-0">
           <MascotAvatar mood="happy" size="sm" />
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-xs sm:text-sm font-black text-slate-900 dark:text-white">
-                Quizzie's All-Ages Discovery Desk
+              <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                All-Ages Discovery Desk
               </span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                Kid & Family Friendly
+              <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                · Kid &amp; Family Friendly
               </span>
             </div>
-            <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 leading-snug mt-0.5">
-              Explore engaging quizzes tailored for every stage: playful elementary science, middle school phenomenon drills, AP/Honors mastery, and multi-generational family trivia!
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-snug mt-0.5">
+              Explore assessments tailored for every stage: elementary science, middle school drills, AP/Honors mastery, and family trivia.
             </p>
           </div>
         </div>
@@ -422,10 +419,9 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
               soundFx.playSelect();
               setAudienceFilter('junior');
             }}
-            className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[11px] font-extrabold hover:bg-emerald-50 dark:hover:bg-slate-800 transition-all cursor-pointer shadow-2xs flex items-center gap-1"
+            className="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-300 border border-slate-200 dark:border-slate-700 text-xs font-bold hover:bg-emerald-50 dark:hover:bg-slate-800 transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
-            <span>🧒</span>
-            <span>Ages 6-10</span>
+            Ages 6–10
           </button>
           <button
             type="button"
@@ -433,10 +429,9 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
               soundFx.playSelect();
               setAudienceFilter('all_ages');
             }}
-            className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[11px] font-extrabold hover:bg-amber-50 dark:hover:bg-slate-800 transition-all cursor-pointer shadow-2xs flex items-center gap-1"
+            className="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 text-amber-700 dark:text-amber-300 border border-slate-200 dark:border-slate-700 text-xs font-bold hover:bg-amber-50 dark:hover:bg-slate-800 transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
-            <span>🌟</span>
-            <span>Family Fun</span>
+            Family Fun
           </button>
         </div>
       </div>
@@ -451,8 +446,8 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search shared quizzes, topics, tags or creators (e.g. Eleanor, Hawking, Big-O)..."
-              className="w-full pl-10 pr-10 py-2.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-2xs"
+              placeholder="Search shared quizzes, topics, tags, or creators..."
+              className="w-full pl-10 pr-10 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
             {searchQuery && (
               <button
@@ -659,7 +654,7 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
 
         {/* Target Audience / Age Group Filter Chips */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none pt-0.5">
-          <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 mr-1 shrink-0">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mr-1 shrink-0">
             Age Level:
           </span>
           {AUDIENCE_FILTER_OPTIONS.map((opt) => {
@@ -672,14 +667,13 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
                   soundFx.playSelect();
                   setAudienceFilter(opt.id);
                 }}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 border ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer border ${
                   isSelected
-                    ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-400 dark:border-amber-600 shadow-2xs font-black'
-                    : 'border-slate-200/70 dark:border-slate-800 text-slate-600 dark:text-slate-400 bg-white/70 dark:bg-slate-900/70 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-300 dark:border-indigo-700 font-bold'
+                    : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
               >
-                <span>{opt.emoji}</span>
-                <span>{opt.label}</span>
+                {opt.label}
               </button>
             );
           })}
@@ -813,59 +807,40 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
                       </div>
                     </div>
 
-                    {/* Like Action Pill (Top Right) */}
+                    {/* Like Action Button (Top Right) */}
                     <button
                       type="button"
                       onClick={(e) => handleToggleLike(quiz, e)}
                       title={isLiked ? 'Unlike quiz' : 'Like this quiz'}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold border transition-all cursor-pointer ${
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer tabular-nums shrink-0 ${
                         isLiked
-                          ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-500 border-rose-200 dark:border-rose-800 shadow-xs scale-105'
-                          : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-rose-500 hover:bg-rose-50/50'
+                          ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800'
+                          : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-rose-600 hover:bg-rose-50/50'
                       }`}
                     >
                       <Heart
-                        className={`w-3.5 h-3.5 transition-transform ${
-                          isLiked ? 'fill-rose-500 text-rose-500 scale-110' : 'text-slate-400 group-hover:text-rose-400'
+                        className={`w-3.5 h-3.5 ${
+                          isLiked ? 'fill-rose-500 text-rose-500' : 'text-slate-400 group-hover:text-rose-400'
                         }`}
                       />
                       <span>{likesCount}</span>
                     </button>
                   </div>
 
-                  {/* Badges Bar: Pedagogical Topic, Audience Tier & Difficulty */}
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                  {/* Inline Metadata Bar */}
+                  <div className="flex items-center gap-1.5 flex-wrap text-[11px] text-slate-500 dark:text-slate-400">
+                    <span className="inline-flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-300">
                       {getTopicIcon(topic)}
                       <span>{topic}</span>
                     </span>
-
-                    {/* Audience Tier Badge */}
-                    {(() => {
-                      const tier = classifyAudience(quiz);
-                      const tierCfg = AUDIENCE_TIER_CONFIG[tier];
-                      return (
-                        <span
-                          className={`inline-flex items-center gap-1 text-[11px] font-extrabold px-2 py-0.5 rounded-md border ${tierCfg.badgeBg} ${tierCfg.badgeBorder} ${tierCfg.badgeText}`}
-                          title={`${tierCfg.label} - ${tierCfg.description}`}
-                        >
-                          <span>{tierCfg.emoji}</span>
-                          <span>{tierCfg.shortLabel}</span>
-                        </span>
-                      );
-                    })()}
-
-                    <span
-                      className={`text-[11px] font-bold px-2 py-0.5 rounded-md border ${getDifficultyBadge(
-                        quiz.difficulty
-                      )}`}
-                    >
+                    <span aria-hidden="true">·</span>
+                    <span className="font-medium">{AUDIENCE_TIER_CONFIG[classifyAudience(quiz)].shortLabel}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-semibold text-slate-700 dark:text-slate-300">
                       {quiz.difficulty || 'Intermediate'}
                     </span>
-
-                    <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 px-1">
-                      {questionCount} Questions
-                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-medium tabular-nums">{questionCount} questions</span>
                   </div>
 
                   {/* Title & Summary */}
@@ -1038,28 +1013,13 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
             </div>
 
             <div className="p-5 sm:p-6 overflow-y-auto space-y-6 flex-1">
-              {/* Audience & Difficulty Badges in Preview */}
-              <div className="flex items-center gap-2 flex-wrap">
-                {(() => {
-                  const tier = classifyAudience(previewQuiz);
-                  const tierCfg = AUDIENCE_TIER_CONFIG[tier];
-                  return (
-                    <div
-                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border text-xs font-bold ${tierCfg.badgeBg} ${tierCfg.badgeBorder} ${tierCfg.badgeText}`}
-                    >
-                      <span className="text-sm">{tierCfg.emoji}</span>
-                      <span>Target: {tierCfg.label}</span>
-                    </div>
-                  );
-                })()}
-
-                <div className="text-xs px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold border border-slate-200 dark:border-slate-700">
-                  Difficulty: {previewQuiz.difficulty || 'Intermediate'}
-                </div>
-
-                <div className="text-xs px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold border border-slate-200 dark:border-slate-700">
-                  Role: {previewQuiz.persona || 'Student'}
-                </div>
+              {/* Audience & Difficulty Metadata in Preview */}
+              <div className="flex items-center gap-2 flex-wrap text-xs text-slate-600 dark:text-slate-300">
+                <span className="font-semibold">Target: {AUDIENCE_TIER_CONFIG[classifyAudience(previewQuiz)].label}</span>
+                <span aria-hidden="true">·</span>
+                <span className="font-semibold">Difficulty: {previewQuiz.difficulty || 'Intermediate'}</span>
+                <span aria-hidden="true">·</span>
+                <span className="font-semibold">Role: {previewQuiz.persona || 'Student'}</span>
               </div>
 
               <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">

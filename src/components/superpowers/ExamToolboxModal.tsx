@@ -507,7 +507,7 @@ export const ExamToolboxModal: React.FC<ExamToolboxModalProps> = ({
               </div>
 
               {/* Calculator Keypad */}
-              <div className="grid grid-cols-5 gap-2 text-xs font-bold">
+              <div className="grid grid-cols-5 gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-bold [&>button]:min-h-[42px] [&>button]:px-1">
                 {/* Row 1 */}
                 <button type="button" onClick={() => handleCalcInput('sin(')} className="p-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 hover:bg-indigo-50">sin</button>
                 <button type="button" onClick={() => handleCalcInput('cos(')} className="p-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 hover:bg-indigo-50">cos</button>

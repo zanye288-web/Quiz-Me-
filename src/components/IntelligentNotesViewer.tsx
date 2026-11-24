@@ -110,25 +110,20 @@ ${note.selfCheckQuestions.map((q, i) => `### Question ${i + 1}: ${q.question}\n*
   };
 
   return (
-    <div className={`bg-white dark:bg-slate-900 ${isModal ? 'comic-modal-panel max-h-[90vh] overflow-y-auto rounded-3xl' : 'comic-panel rounded-3xl'} overflow-hidden transition-colors`}>
+    <div className={`bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl ${isModal ? 'shadow-2xl max-h-[90dvh] overflow-y-auto' : ''} overflow-hidden transition-colors`}>
       {/* Note Header */}
-      <div className="pattern-halftone p-6 sm:p-7 border-b-2 border-slate-900/15 dark:border-slate-800 bg-gradient-to-br from-indigo-50/70 via-white to-purple-50/50 dark:from-slate-900 dark:via-slate-900/90 dark:to-indigo-950/30">
+      <div className="p-6 sm:p-7 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900">
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-2">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="comic-badge px-2 py-0.5 rounded-md bg-amber-300 text-slate-950 border border-slate-950 text-[10px] font-black uppercase tracking-wider">
-                STUDY SHEET
-              </span>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-indigo-600 text-white shadow-2xs">
+            <div className="flex items-center gap-2 flex-wrap text-xs font-semibold text-slate-500 dark:text-slate-400">
+              <span className="inline-flex items-center gap-1.5 text-indigo-600 dark:text-indigo-400">
                 <BookOpen className="w-3.5 h-3.5" />
                 <span>AI Intelligent Notes</span>
               </span>
-              <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                {note.subject}
-              </span>
-              <span className="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300">
-                {note.topic}
-              </span>
+              <span aria-hidden="true">·</span>
+              <span>{note.subject}</span>
+              <span aria-hidden="true">·</span>
+              <span className="text-slate-700 dark:text-slate-300">{note.topic}</span>
             </div>
 
             <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
@@ -181,10 +176,10 @@ ${note.selfCheckQuestions.map((q, i) => `### Question ${i + 1}: ${q.question}\n*
               soundFx.playClick();
               setActiveTab('study');
             }}
-            className={`flex items-center gap-2 px-4 py-2 rounded-2xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+            className={`flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'study'
-                ? 'bg-indigo-600 text-white shadow-xs font-extrabold'
-                : 'bg-white/80 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700'
+                ? 'bg-indigo-600 text-white'
+                : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700'
             }`}
           >
             <FileText className="w-3.5 h-3.5" />
@@ -196,10 +191,10 @@ ${note.selfCheckQuestions.map((q, i) => `### Question ${i + 1}: ${q.question}\n*
               soundFx.playClick();
               setActiveTab('mistakes');
             }}
-            className={`flex items-center gap-2 px-4 py-2 rounded-2xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+            className={`flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-xl text-xs font-semibold tabular-nums transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'mistakes'
-                ? 'bg-amber-600 text-white shadow-xs font-extrabold'
-                : 'bg-white/80 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700'
+                ? 'bg-amber-600 text-white'
+                : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700'
             }`}
           >
             <AlertTriangle className="w-3.5 h-3.5" />
@@ -211,10 +206,10 @@ ${note.selfCheckQuestions.map((q, i) => `### Question ${i + 1}: ${q.question}\n*
               soundFx.playClick();
               setActiveTab('revision');
             }}
-            className={`flex items-center gap-2 px-4 py-2 rounded-2xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+            className={`flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'revision'
-                ? 'bg-purple-600 text-white shadow-xs font-extrabold'
-                : 'bg-white/80 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700'
+                ? 'bg-purple-600 text-white'
+                : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700'
             }`}
           >
             <Lightbulb className="w-3.5 h-3.5" />
@@ -226,10 +221,10 @@ ${note.selfCheckQuestions.map((q, i) => `### Question ${i + 1}: ${q.question}\n*
               soundFx.playClick();
               setActiveTab('self_check');
             }}
-            className={`flex items-center gap-2 px-4 py-2 rounded-2xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+            className={`flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-xl text-xs font-semibold tabular-nums transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'self_check'
-                ? 'bg-emerald-600 text-white shadow-xs font-extrabold'
-                : 'bg-white/80 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700'
+                ? 'bg-emerald-600 text-white'
+                : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700'
             }`}
           >
             <HelpCircle className="w-3.5 h-3.5" />

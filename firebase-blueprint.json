@@ -167,6 +167,31 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "displayName"]
+    },
+    "RetentionState": {
+      "title": "RetentionState",
+      "description": "Student mastery matrix, adaptive daily missions, flexible streak recovery state, weekly challenges, learning goals, notification settings, and telemetry.",
+      "type": "object",
+      "properties": {
+        "version": { "type": "number" },
+        "topicMastery": { "type": "object" },
+        "missionsDateKey": { "type": "string" },
+        "dailyMissions": { "type": "array" },
+        "totalMissionsCompleted": { "type": "number" },
+        "streak": { "type": "object" },
+        "weekKey": { "type": "string" },
+        "weeklyChallenges": { "type": "array" },
+        "competitionMode": { "type": "string", "enum": ["private_personal_best", "opt_in_cohort"] },
+        "learningGoals": { "type": "array" },
+        "notificationPrefs": { "type": "object" },
+        "notifications": { "type": "array" },
+        "telemetryEvents": { "type": "array" },
+        "weeklyStudyMinutes": { "type": "object" },
+        "weeklyXpByDate": { "type": "object" },
+        "claimedMilestones": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["version", "updatedAt"]
     }
   },
   "collections": {
@@ -188,6 +213,16 @@
           "path": "users/{userId}/savedQuizzes/{quizId}",
           "entity": "UserSavedQuiz",
           "description": "Quizzes saved or bookmarked by the user"
+        },
+        "adaptive_state": {
+          "path": "users/{userId}/adaptive_state/{docId}",
+          "entity": "RetentionState",
+          "description": "Student mastery, adaptive daily missions, flexible streaks, weekly challenges, and retention analytics"
+        },
+        "following": {
+          "path": "users/{userId}/following/{creatorId}",
+          "entity": "CreatorFollow",
+          "description": "Creators followed by the user"
         }
       }
     },
@@ -212,6 +247,24 @@
           "description": "User likes on posted quizzes"
         }
       }
+    },
+    "quiz_likes": {
+      "path": "quiz_likes/{likeId}",
+      "entity": "QuizLike",
+      "description": "Legacy top-level quiz likes index"
+    },
+    "creator_follows": {
+      "path": "creator_follows/{followId}",
+      "entity": "CreatorFollow",
+      "description": "Legacy top-level creator follow index"
+    },
+    "live_sessions": {
+      "path": "live_sessions/{roomCode}",
+      "description": "Live multiplayer assessment room state and participant scoreboards"
+    },
+    "test": {
+      "path": "test/connection",
+      "description": "Read-only client SDK connectivity verification document"
     }
   }
 }

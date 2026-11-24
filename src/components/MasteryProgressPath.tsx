@@ -22,14 +22,13 @@ import {
   loadMasteryProfile,
   saveMasteryProfile,
   loadDailyChallengeState,
-  buildDailyChallengeQuiz,
+  generateLiveDailyChallengeQuiz,
   DailyChallengeState,
   loadTopicBossProgressMap,
-  updateTopicSolidProgress,
-  buildTopicBossChallengeQuiz,
+  generateLiveTopicBossChallengeQuiz,
   TopicBossProgress,
   getDetectedConfusionPatterns,
-  buildConceptComparisonDrillQuiz,
+  generateLiveConceptComparisonDrillQuiz,
   ConfusedConceptPair,
   getOverdueSpacedRepetitionItems,
 } from '../utils/adaptiveLearningEngine';
@@ -68,6 +67,8 @@ export const MasteryProgressPath: React.FC<MasteryProgressPathProps> = ({
     () => getOverdueSpacedRepetitionItems().length
   );
   const [equipToast, setEquipToast] = useState<string | null>(null);
+  const [loadingActionKey, setLoadingActionKey] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const { setUiTheme } = useTheme();
 
   useEffect(() => {
@@ -95,36 +96,58 @@ export const MasteryProgressPath: React.FC<MasteryProgressPathProps> = ({
   const todayStr = new Date().toISOString().slice(0, 10);
   const isDailyChallengeCompletedToday = dailyChallenge.lastCompletedDate === todayStr;
 
-  const handleStartDailyChallenge = () => {
+  const handleStartDailyChallenge = async () => {
     soundFx.playSelect();
+    setActionError(null);
     if (onLaunchCustomQuiz) {
-      onLaunchCustomQuiz(buildDailyChallengeQuiz(persona as PersonaType));
+      setLoadingActionKey('daily');
+      try {
+        const quiz = await generateLiveDailyChallengeQuiz(persona as PersonaType);
+        onLaunchCustomQuiz(quiz);
+      } catch (err: any) {
+        soundFx.playIncorrect();
+        setActionError(err?.message || 'Could not generate Daily Challenge right now. Please try again.');
+      } finally {
+        setLoadingActionKey(null);
+      }
     } else if (onLaunchInterleavedQuiz) {
       onLaunchInterleavedQuiz();
     }
   };
 
-  const handleStartBossChallenge = (topic: string) => {
+  const handleStartBossChallenge = async (topic: string) => {
     soundFx.playSelect();
+    setActionError(null);
     if (onLaunchCustomQuiz) {
-      onLaunchCustomQuiz(buildTopicBossChallengeQuiz(topic, persona as PersonaType));
+      setLoadingActionKey(`boss:${topic}`);
+      try {
+        const quiz = await generateLiveTopicBossChallengeQuiz(topic, persona as PersonaType);
+        onLaunchCustomQuiz(quiz);
+      } catch (err: any) {
+        soundFx.playIncorrect();
+        setActionError(err?.message || `Could not generate Boss Challenge for "${topic}". Please try again.`);
+      } finally {
+        setLoadingActionKey(null);
+      }
     } else if (onLaunchInterleavedQuiz) {
       onLaunchInterleavedQuiz();
     }
   };
 
-  const handlePromoteTopicSolid = (topic: string) => {
-    soundFx.playPop();
-    updateTopicSolidProgress(topic, true);
-    setBossMap(loadTopicBossProgressMap());
-    setEquipToast(`+1 Solid Question recorded for "${topic}"!`);
-    setTimeout(() => setEquipToast(null), 2400);
-  };
-
-  const handleStartComparisonDrill = (pair: ConfusedConceptPair) => {
+  const handleStartComparisonDrill = async (pair: ConfusedConceptPair) => {
     soundFx.playSelect();
+    setActionError(null);
     if (onLaunchCustomQuiz) {
-      onLaunchCustomQuiz(buildConceptComparisonDrillQuiz(pair, persona as PersonaType));
+      setLoadingActionKey(`drill:${pair.id}`);
+      try {
+        const quiz = await generateLiveConceptComparisonDrillQuiz(pair, persona as PersonaType);
+        onLaunchCustomQuiz(quiz);
+      } catch (err: any) {
+        soundFx.playIncorrect();
+        setActionError(err?.message || 'Could not generate Concept Comparison Drill right now. Please try again.');
+      } finally {
+        setLoadingActionKey(null);
+      }
     } else if (onLaunchInterleavedQuiz) {
       onLaunchInterleavedQuiz();
     }
@@ -135,7 +158,7 @@ export const MasteryProgressPath: React.FC<MasteryProgressPathProps> = ({
     ...profile,
     consistentPracticeStreakDays: Math.max(
       profile.consistentPracticeStreakDays,
-      streakDays || 1
+      streakDays || 0
     ),
   };
 
@@ -168,43 +191,42 @@ export const MasteryProgressPath: React.FC<MasteryProgressPathProps> = ({
   ).length;
 
   return (
-    <div className="comic-panel pattern-halftone rounded-3xl bg-white dark:bg-slate-900 p-5 sm:p-7 space-y-6 transition-colors">
+    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-7 space-y-6 shadow-xs transition-colors">
       {/* Header Banner */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b-2 border-slate-200 dark:border-slate-800">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-200 dark:border-slate-800">
         <div className="space-y-1.5">
-          <div className="flex items-center flex-wrap gap-2">
-            <span className="comic-badge px-2.5 py-0.5 rounded-lg bg-amber-300 text-slate-950 border-2 border-slate-950 text-[10px] font-black uppercase tracking-wider">
-              MASTERY PATH &amp; COSMETICS
+          <div className="flex items-center flex-wrap gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
+            <span className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 text-[11px]">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              Mastery Path &amp; Cosmetics
             </span>
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Earned Only via Real Mastery &amp; Consistency (Never Speed or Lucky Guesses)</span>
-            </span>
+            <span aria-hidden="true">·</span>
+            <span>Earned via accuracy &amp; consistency</span>
           </div>
-          <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight">
+          <h3 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">
             Learning Progress Map &amp; Unlockable Cosmetics
           </h3>
-          <p className="text-xs text-slate-600 dark:text-slate-400 max-w-2xl">
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 max-w-2xl leading-relaxed">
             Advance along the path by fixing past mistakes, maintaining daily practice streaks, mastering topics at 75%+ accuracy, and saving reflective takeaways.
           </p>
         </div>
 
         {/* Equipped Loadout Card */}
-        <div className="comic-panel-sm flex items-center gap-3.5 px-4 py-3 rounded-2xl bg-indigo-50/90 dark:bg-indigo-950/50 shrink-0">
-          <div className="w-11 h-11 rounded-2xl bg-amber-300 border-2 border-slate-950 flex items-center justify-center text-2xl shadow-xs">
+        <div className="flex items-center gap-3.5 px-4 py-3 rounded-xl border border-indigo-200/80 dark:border-indigo-800/60 bg-indigo-50/70 dark:bg-indigo-950/30 shrink-0">
+          <div className="w-11 h-11 rounded-xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 flex items-center justify-center text-2xl shadow-2xs shrink-0">
             {effectiveProfile.equippedAvatarId || '🦉'}
           </div>
           <div className="space-y-0.5">
-            <div className="text-[10px] font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-300">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
               Active Mastery Loadout
             </div>
-            <div className="text-xs sm:text-sm font-black text-slate-900 dark:text-white">
+            <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
               {effectiveProfile.equippedTitle || '🌱 Mistake Alchemist'}
             </div>
-            <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400 flex items-center gap-2">
+            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 flex items-center gap-2 tabular-nums">
               <span>Theme: {effectiveProfile.equippedThemeBadge}</span>
-              <span>•</span>
-              <span className="text-emerald-600 dark:text-emerald-400 font-black">
+              <span aria-hidden="true">·</span>
+              <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
                 {unlockedCount}/{MASTERY_PROGRESS_PATH_NODES.length} Nodes
               </span>
             </div>
@@ -219,51 +241,57 @@ export const MasteryProgressPath: React.FC<MasteryProgressPathProps> = ({
         </div>
       )}
 
+      {actionError && (
+        <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-200 text-xs font-bold text-center">
+          {actionError}
+        </div>
+      )}
+
       {/* Key Learning Pillar Counters */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="comic-panel-sm p-3.5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 text-center space-y-0.5">
-          <div className="text-[10px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-300">
+        <div className="p-3.5 rounded-xl border border-amber-200/80 dark:border-amber-800/50 bg-amber-50/60 dark:bg-amber-950/20 text-center space-y-0.5">
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300">
             Consistent Streak
           </div>
-          <div className="text-xl font-black text-slate-900 dark:text-white flex items-center justify-center gap-1">
+          <div className="text-xl font-bold tabular-nums text-slate-900 dark:text-white flex items-center justify-center gap-1.5">
             <Flame className="w-4 h-4 text-amber-500 fill-amber-500" />
             <span>{effectiveProfile.consistentPracticeStreakDays} Days</span>
           </div>
-          <div className="text-[10px] font-bold text-slate-500">Goal: 5 Days in a Row</div>
+          <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Goal: 5 Days in a Row</div>
         </div>
 
-        <div className="comic-panel-sm p-3.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 text-center space-y-0.5">
-          <div className="text-[10px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+        <div className="p-3.5 rounded-xl border border-emerald-200/80 dark:border-emerald-800/50 bg-emerald-50/60 dark:bg-emerald-950/20 text-center space-y-0.5">
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
             Past Mistakes Fixed
           </div>
-          <div className="text-xl font-black text-slate-900 dark:text-white">
-            🛠️ {effectiveProfile.fixedMistakesCount} Fixed
+          <div className="text-xl font-bold tabular-nums text-slate-900 dark:text-white">
+            {effectiveProfile.fixedMistakesCount} Fixed
           </div>
-          <div className="text-[10px] font-bold text-slate-500">Via Follow-Up &amp; Review Pile</div>
+          <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Via Follow-Up &amp; Review</div>
         </div>
 
-        <div className="comic-panel-sm p-3.5 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 text-center space-y-0.5">
-          <div className="text-[10px] font-black uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+        <div className="p-3.5 rounded-xl border border-indigo-200/80 dark:border-indigo-800/50 bg-indigo-50/60 dark:bg-indigo-950/20 text-center space-y-0.5">
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
             Topics Mastered
           </div>
-          <div className="text-xl font-black text-slate-900 dark:text-white">
-            🏛️ {effectiveProfile.masteredTopics.length} Topics
+          <div className="text-xl font-bold tabular-nums text-slate-900 dark:text-white">
+            {effectiveProfile.masteredTopics.length} Topics
           </div>
-          <div className="text-[10px] font-bold text-slate-500">Untimed 75%+ Accuracy</div>
+          <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Untimed 75%+ Accuracy</div>
         </div>
 
-        <div className="comic-panel-sm p-3.5 rounded-2xl bg-purple-50/70 dark:bg-purple-950/30 text-center space-y-0.5">
-          <div className="text-[10px] font-black uppercase tracking-wider text-purple-700 dark:text-purple-300">
+        <div className="p-3.5 rounded-xl border border-purple-200/80 dark:border-purple-800/50 bg-purple-50/60 dark:bg-purple-950/20 text-center space-y-0.5">
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-purple-700 dark:text-purple-300">
             Reflections Saved
           </div>
-          <div className="text-xl font-black text-slate-900 dark:text-white">
-            📓 {effectiveProfile.takeawaysSavedCount + effectiveProfile.ownWordsReflectionsCount} Notes
+          <div className="text-xl font-bold tabular-nums text-slate-900 dark:text-white">
+            {effectiveProfile.takeawaysSavedCount + effectiveProfile.ownWordsReflectionsCount} Notes
           </div>
-          <div className="text-[10px] font-bold text-slate-500">Takeaways &amp; Own Words</div>
+          <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Takeaways &amp; Own Words</div>
         </div>
       </div>
 
-      {/* Connected Comic Progress Path Nodes */}
+      {/* Connected Progress Path Nodes */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {MASTERY_PROGRESS_PATH_NODES.map((node) => {
           const prog = node.getProgress(effectiveProfile);
@@ -276,66 +304,67 @@ export const MasteryProgressPath: React.FC<MasteryProgressPathProps> = ({
           return (
             <div
               key={node.id}
-              className={`comic-panel-sm rounded-2xl p-4 flex flex-col justify-between gap-3 transition-all ${
+              className={`rounded-xl border p-4 flex flex-col justify-between gap-3 transition-colors ${
                 prog.unlocked
-                  ? 'bg-gradient-to-br from-emerald-50/90 via-white to-amber-50/50 dark:from-emerald-950/30 dark:via-slate-900 dark:to-amber-950/20'
-                  : 'bg-slate-50/90 dark:bg-slate-800/50 opacity-90'
+                  ? 'border-emerald-200 dark:border-emerald-800/70 bg-gradient-to-br from-emerald-50/60 via-white to-slate-50 dark:from-emerald-950/25 dark:via-slate-900 dark:to-slate-900'
+                  : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40'
               }`}
             >
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2.5">
                     <div
-                      className={`w-10 h-10 rounded-xl border-2 border-slate-950 flex items-center justify-center text-lg font-black shrink-0 ${
+                      className={`w-10 h-10 rounded-lg border flex items-center justify-center text-lg font-bold shrink-0 ${
                         prog.unlocked
-                          ? 'bg-amber-300 text-slate-950 shadow-xs'
-                          : 'bg-slate-200 dark:bg-slate-700 text-slate-500'
+                          ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200'
+                          : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500'
                       }`}
                     >
                       {node.iconEmoji}
                     </div>
                     <div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-[10px] font-mono font-black uppercase px-1.5 py-0.5 rounded bg-slate-900 text-white dark:bg-slate-700">
-                          STEP {node.stepNumber}
+                      <div className="flex items-center gap-2 text-[11px] font-medium">
+                        <span className="font-mono font-semibold uppercase text-slate-500 dark:text-slate-400 tabular-nums">
+                          Step {node.stepNumber}
                         </span>
+                        <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
                         {prog.unlocked ? (
-                          <span className="text-[10px] font-black text-emerald-700 dark:text-emerald-300 flex items-center gap-0.5">
+                          <span className="font-semibold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
                             <CheckCircle2 className="w-3.5 h-3.5" /> Unlocked
                           </span>
                         ) : (
-                          <span className="text-[10px] font-bold text-slate-500 flex items-center gap-0.5">
+                          <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1">
                             <Lock className="w-3 h-3" /> In Progress
                           </span>
                         )}
                       </div>
-                      <h4 className="font-black text-sm text-slate-900 dark:text-white mt-0.5">
+                      <h4 className="font-bold text-sm text-slate-900 dark:text-white mt-0.5">
                         {node.title}
                       </h4>
                     </div>
                   </div>
                 </div>
 
-                <p className="text-xs font-semibold text-slate-600 dark:text-slate-300 leading-snug">
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                   {node.requirementText}
                 </p>
 
                 {/* Progress Bar */}
-                <div className="space-y-1 pt-1">
-                  <div className="flex items-center justify-between text-[10px] font-black">
+                <div className="space-y-1.5 pt-1">
+                  <div className="flex items-center justify-between text-[11px] font-semibold tabular-nums">
                     <span className="text-slate-500 dark:text-slate-400">
                       Mastery Progress: {prog.current} / {prog.target}
                     </span>
                     <span className="text-indigo-600 dark:text-indigo-400">{pct}%</span>
                   </div>
-                  <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden border border-slate-300 dark:border-slate-600">
+                  <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
                     <div
                       className={`h-full rounded-full transition-all duration-500 ${
                         prog.unlocked
-                          ? 'bg-gradient-to-r from-emerald-500 to-amber-400'
-                          : 'bg-indigo-500'
+                          ? 'bg-emerald-500'
+                          : 'bg-indigo-600'
                       }`}
-                      style={{ width: `${Math.max(8, pct)}%` }}
+                      style={{ width: `${Math.max(4, pct)}%` }}
                     />
                   </div>
                 </div>
@@ -344,10 +373,10 @@ export const MasteryProgressPath: React.FC<MasteryProgressPathProps> = ({
               {/* Cosmetic Reward Box */}
               <div className="pt-2.5 border-t border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <span className="text-[9px] font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400 block">
-                    Cosmetic {node.cosmeticReward.type.toUpperCase()} Reward
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 block">
+                    Cosmetic {node.cosmeticReward.type}
                   </span>
-                  <span className="text-xs font-black text-slate-900 dark:text-white truncate block">
+                  <span className="text-xs font-bold text-slate-900 dark:text-white truncate block">
                     {node.cosmeticReward.preview}
                   </span>
                 </div>
@@ -362,16 +391,16 @@ export const MasteryProgressPath: React.FC<MasteryProgressPathProps> = ({
                         node.cosmeticReward.name
                       )
                     }
-                    className={`px-3 py-1.5 rounded-xl text-[11px] font-black border-2 border-slate-950 transition-all cursor-pointer shrink-0 ${
+                    className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
                       isEquipped
-                        ? 'bg-emerald-500 text-white'
-                        : 'bg-amber-300 hover:bg-amber-200 text-slate-950 shadow-2xs'
+                        ? 'bg-emerald-600 border-emerald-600 text-white'
+                        : 'bg-indigo-600 hover:bg-indigo-500 border-indigo-600 text-white'
                     }`}
                   >
                     {isEquipped ? '✓ Equipped' : 'Equip Reward'}
                   </button>
                 ) : (
-                  <span className="px-2.5 py-1 rounded-xl bg-slate-200/70 dark:bg-slate-800 text-slate-500 text-[10px] font-bold shrink-0">
+                  <span className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 text-[11px] font-medium shrink-0">
                     Locked
                   </span>
                 )}
@@ -381,67 +410,75 @@ export const MasteryProgressPath: React.FC<MasteryProgressPathProps> = ({
         })}
       </div>
 
-      {/* ====================================================================
-          2. DAILY CHALLENGE (5-Question Set from Weakest Topics & Overdue Reviews)
-          ==================================================================== */}
-      <div className="comic-panel-sm rounded-2xl p-4 sm:p-5 bg-gradient-to-r from-amber-50/90 via-white to-indigo-50/90 dark:from-amber-950/35 dark:via-slate-900 dark:to-indigo-950/40 border-2 border-slate-900 dark:border-slate-700 space-y-3">
+      {/* 2. DAILY CHALLENGE */}
+      <div className="rounded-xl border border-indigo-200/80 dark:border-indigo-800/60 p-4 sm:p-5 bg-gradient-to-r from-amber-50/50 via-white to-indigo-50/60 dark:from-amber-950/20 dark:via-slate-900 dark:to-indigo-950/30 space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
-            <div className="flex items-center flex-wrap gap-2">
-              <span className="comic-badge px-2.5 py-0.5 rounded bg-amber-300 text-slate-950 border border-slate-950 text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
-                <Calendar className="w-3 h-3" />
-                <span>DAILY 5-QUESTION CHALLENGE</span>
+            <div className="flex items-center flex-wrap gap-2 text-xs font-medium">
+              <span className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400 text-[11px]">
+                <Calendar className="w-3.5 h-3.5" />
+                <span>Daily 5-Question Challenge</span>
               </span>
-              <span className="px-2.5 py-0.5 rounded-full bg-orange-100 dark:bg-orange-950/60 text-orange-800 dark:text-orange-300 border border-orange-300 dark:border-orange-800 text-[11px] font-black flex items-center gap-1">
+              <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+              <span className="inline-flex items-center gap-1 text-orange-700 dark:text-orange-300 font-semibold tabular-nums">
                 <Flame className="w-3.5 h-3.5 text-orange-500 fill-orange-500" />
-                <span>{dailyChallenge.dailyStreak}-Day Daily Challenge Streak</span>
+                <span>{dailyChallenge.dailyStreak}-Day Challenge Streak</span>
               </span>
               {isDailyChallengeCompletedToday && (
-                <span className="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-black uppercase">
-                  ✓ Completed Today ({dailyChallenge.todayScore ?? 5}/{dailyChallenge.todayTotal ?? 5})
-                </span>
+                <>
+                  <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+                  <span className="text-emerald-700 dark:text-emerald-400 font-semibold tabular-nums">
+                    ✓ Completed Today ({dailyChallenge.todayScore ?? 5}/{dailyChallenge.todayTotal ?? 5})
+                  </span>
+                </>
               )}
             </div>
-            <h4 className="text-sm sm:text-base font-black text-slate-900 dark:text-white">
+            <h4 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
               Today’s Personalized 5-Question Weakest Topic &amp; Overdue Review Set
             </h4>
-            <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-              Automatically pulls <strong className="text-indigo-600 dark:text-indigo-400">{overdueCount} overdue Spaced Repetition review items</strong> plus questions from your lowest-accuracy topics.
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              Automatically pulls <strong className="font-semibold text-indigo-600 dark:text-indigo-400 tabular-nums">{overdueCount} overdue Spaced Repetition review items</strong> plus questions from your lowest-accuracy topics.
             </p>
           </div>
 
           <button
             type="button"
+            disabled={loadingActionKey !== null}
             onClick={handleStartDailyChallenge}
-            className="comic-panel-sm px-4 py-2.5 rounded-xl bg-amber-300 hover:bg-amber-400 text-slate-950 font-black text-xs border-2 border-slate-950 transition-all cursor-pointer shrink-0 flex items-center gap-1.5"
+            className="min-h-[40px] px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-white font-semibold text-xs transition-colors cursor-pointer shrink-0 flex items-center gap-1.5 whitespace-nowrap"
           >
-            <Zap className="w-4 h-4 fill-slate-950" />
+            {loadingActionKey === 'daily' ? (
+              <RefreshCw className="w-4 h-4 animate-spin" />
+            ) : (
+              <Zap className="w-4 h-4" />
+            )}
             <span>
-              {isDailyChallengeCompletedToday
-                ? 'Replay Today’s 5-Q Daily Challenge'
-                : 'Play Today’s 5-Q Daily Challenge'}
+              {loadingActionKey === 'daily'
+                ? 'Generating Daily Challenge...'
+                : isDailyChallengeCompletedToday
+                ? 'Replay 5-Q Challenge'
+                : 'Start 5-Q Daily Challenge'}
             </span>
           </button>
         </div>
       </div>
 
-      {/* ====================================================================
-          3. BOSS LEVELS (Solid on All Questions -> Mixed Boss Challenge -> Mastered)
-          ==================================================================== */}
-      <div className="comic-panel-sm rounded-2xl p-4 sm:p-5 bg-slate-50/90 dark:bg-slate-800/50 border-2 border-slate-900 dark:border-slate-700 space-y-3.5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 pb-3">
+      {/* 3. BOSS LEVELS */}
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 bg-slate-50/70 dark:bg-slate-800/30 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
           <div>
-            <div className="flex items-center gap-2">
-              <span className="comic-badge px-2 py-0.5 rounded bg-rose-500 text-white border border-slate-950 text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
-                <Swords className="w-3 h-3" />
-                <span>TOPIC BOSS LEVELS</span>
+            <div className="flex items-center flex-wrap gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider text-rose-600 dark:text-rose-400 text-[11px]">
+                <Swords className="w-3.5 h-3.5" />
+                <span>Topic Boss Levels</span>
               </span>
-              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                Reach “Solid” (4/4) in a topic to unlock its Mixed Boss Challenge!
+              <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+              <span className="text-slate-500 dark:text-slate-400">
+                Reach 4/4 solid questions in a topic to unlock its Mixed Boss Challenge
               </span>
             </div>
-            <h4 className="text-sm sm:text-base font-black text-slate-900 dark:text-white mt-1">
-              Curriculum Topic Boss Map (Pass Boss to Mark Topic Mastered &amp; Unlock Next Area)
+            <h4 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white mt-1">
+              Curriculum Topic Boss Map
             </h4>
           </div>
         </div>
@@ -455,43 +492,43 @@ export const MasteryProgressPath: React.FC<MasteryProgressPathProps> = ({
             return (
               <div
                 key={tb.topic}
-                className={`p-3.5 rounded-2xl border-2 flex flex-col justify-between gap-2.5 ${
+                className={`p-3.5 rounded-xl border flex flex-col justify-between gap-2.5 ${
                   isMastered
-                    ? 'bg-emerald-50/90 dark:bg-emerald-950/40 border-emerald-600 dark:border-emerald-500'
+                    ? 'bg-emerald-50/60 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-700'
                     : isSolid
-                    ? 'bg-amber-50/95 dark:bg-amber-950/40 border-amber-500 ring-2 ring-amber-400/30'
-                    : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700'
+                    ? 'bg-amber-50/70 dark:bg-amber-950/30 border-amber-300 dark:border-amber-700'
+                    : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
                 }`}
               >
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-1.5">
-                    <span className="text-[10px] font-mono font-black uppercase px-2 py-0.5 rounded bg-slate-900 text-white">
-                      AREA #{idx + 1}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-semibold">
+                    <span className="font-mono uppercase text-slate-500 dark:text-slate-400 tabular-nums">
+                      Area {idx + 1}
                     </span>
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase ${
                         isMastered
-                          ? 'bg-emerald-600 text-white'
+                          ? 'bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300'
                           : isSolid
-                          ? 'bg-amber-300 text-slate-950 border border-slate-950'
-                          : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                          ? 'bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                       }`}
                     >
-                      {isMastered ? '👑 Mastered' : isSolid ? '⚔️ Solid (Boss Ready!)' : '🌱 Developing'}
+                      {isMastered ? 'Mastered' : isSolid ? 'Boss Ready' : 'Developing'}
                     </span>
                   </div>
-                  <h5 className="font-black text-xs sm:text-sm text-slate-900 dark:text-white leading-snug">
+                  <h5 className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white leading-snug">
                     {tb.topic}
                   </h5>
                   <div className="space-y-1">
-                    <div className="flex justify-between text-[10px] font-bold text-slate-500">
+                    <div className="flex justify-between text-[11px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
                       <span>Solid Questions: {tb.solidQuestionsCount}/{tb.targetSolidQuestions}</span>
                       <span>{pct}%</span>
                     </div>
                     <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
                       <div
                         className={`h-full rounded-full ${
-                          isMastered ? 'bg-emerald-500' : isSolid ? 'bg-amber-500' : 'bg-indigo-500'
+                          isMastered ? 'bg-emerald-500' : isSolid ? 'bg-amber-500' : 'bg-indigo-600'
                         }`}
                         style={{ width: `${pct}%` }}
                       />
@@ -503,23 +540,37 @@ export const MasteryProgressPath: React.FC<MasteryProgressPathProps> = ({
                   {isSolid || isMastered ? (
                     <button
                       type="button"
+                      disabled={loadingActionKey !== null}
                       onClick={() => handleStartBossChallenge(tb.topic)}
-                      className={`w-full py-1.5 px-3 rounded-xl text-[11px] font-black border-2 border-slate-950 transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                      className={`w-full py-2 px-3 rounded-lg text-[11px] font-semibold disabled:opacity-60 transition-colors cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap ${
                         isMastered
                           ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
-                          : 'bg-rose-600 hover:bg-rose-500 text-white shadow-xs'
+                          : 'bg-rose-600 hover:bg-rose-500 text-white'
                       }`}
                     >
-                      <Swords className="w-3.5 h-3.5" />
-                      <span>{isMastered ? 'Replay Boss Challenge' : 'Fight Mixed Boss Challenge'}</span>
+                      {loadingActionKey === `boss:${tb.topic}` ? (
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Swords className="w-3.5 h-3.5" />
+                      )}
+                      <span>
+                        {loadingActionKey === `boss:${tb.topic}`
+                          ? 'Generating Boss...'
+                          : isMastered
+                          ? 'Replay Boss Challenge'
+                          : 'Start Boss Challenge'}
+                      </span>
                     </button>
                   ) : (
                     <button
                       type="button"
-                      onClick={() => handlePromoteTopicSolid(tb.topic)}
-                      className="w-full py-1.5 px-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-[11px] font-black cursor-pointer"
+                      disabled={loadingActionKey !== null}
+                      onClick={() => handleStartBossChallenge(tb.topic)}
+                      className="w-full py-2 px-2.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 disabled:opacity-60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-[11px] font-semibold cursor-pointer tabular-nums"
                     >
-                      +1 Solid Question ({tb.solidQuestionsCount}/{tb.targetSolidQuestions})
+                      {loadingActionKey === `boss:${tb.topic}`
+                        ? 'Generating Practice...'
+                        : `Practice (${tb.solidQuestionsCount}/${tb.targetSolidQuestions})`}
                     </button>
                   )}
                 </div>
@@ -529,24 +580,23 @@ export const MasteryProgressPath: React.FC<MasteryProgressPathProps> = ({
         </div>
       </div>
 
-      {/* ====================================================================
-          4. MISTAKE PATTERN DETECTION & TARGETED COMPARISON DRILLS
-          ==================================================================== */}
+      {/* 4. MISTAKE PATTERN DETECTION */}
       {confusionPairs.length > 0 && (
-        <div className="comic-panel-sm rounded-2xl p-4 sm:p-5 bg-purple-50/70 dark:bg-purple-950/25 border-2 border-slate-900 dark:border-slate-700 space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-purple-200/80 dark:border-purple-800/60 pb-2.5">
+        <div className="rounded-xl border border-purple-200 dark:border-purple-800/60 p-4 sm:p-5 bg-purple-50/40 dark:bg-purple-950/20 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-purple-200/70 dark:border-purple-800/50 pb-2.5">
             <div>
-              <div className="flex items-center gap-2">
-                <span className="comic-badge px-2 py-0.5 rounded bg-purple-600 text-white border border-slate-950 text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
-                  <GitCompare className="w-3 h-3" />
-                  <span>MISTAKE PATTERN DETECTOR</span>
+              <div className="flex items-center flex-wrap gap-2 text-xs">
+                <span className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider text-purple-700 dark:text-purple-400 text-[11px]">
+                  <GitCompare className="w-3.5 h-3.5" />
+                  <span>Mistake Pattern Detector</span>
                 </span>
-                <span className="text-[11px] font-bold text-purple-800 dark:text-purple-300">
-                  Tracks frequently chosen wrong answers &amp; generates side-by-side comparison drills
+                <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+                <span className="text-slate-600 dark:text-slate-300">
+                  Tracks frequently chosen wrong answers for side-by-side drills
                 </span>
               </div>
-              <h4 className="text-sm sm:text-base font-black text-slate-900 dark:text-white mt-1">
-                Detected Concept Confusions &amp; Targeted Comparison Drills
+              <h4 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white mt-1">
+                Detected Concept Confusions &amp; Comparison Drills
               </h4>
             </div>
           </div>
@@ -555,31 +605,31 @@ export const MasteryProgressPath: React.FC<MasteryProgressPathProps> = ({
             {confusionPairs.slice(0, 4).map((pair) => (
               <div
                 key={pair.id}
-                className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border-2 border-purple-300 dark:border-purple-800 flex flex-col justify-between gap-3"
+                className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-purple-200 dark:border-purple-800/70 flex flex-col justify-between gap-3"
               >
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-purple-700 dark:text-purple-300">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-purple-700 dark:text-purple-300">
                       {pair.topic}
                     </span>
-                    <span className="px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 text-[10px] font-black">
+                    <span className="px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-[10px] font-semibold tabular-nums">
                       Confused {pair.confusionCount}x
                     </span>
                   </div>
                   <div className="grid grid-cols-1 gap-1.5 text-xs pt-0.5">
-                    <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
-                      <span className="text-[9px] font-black uppercase text-emerald-700 dark:text-emerald-300 block">
-                        ✓ Target Concept:
+                    <div className="p-2.5 rounded-lg bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/70">
+                      <span className="text-[10px] font-semibold uppercase text-emerald-700 dark:text-emerald-300 block">
+                        Target Concept
                       </span>
-                      <span className="font-bold text-slate-800 dark:text-slate-100">
+                      <span className="font-semibold text-slate-800 dark:text-slate-100">
                         {pair.conceptA}
                       </span>
                     </div>
-                    <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800">
-                      <span className="text-[9px] font-black uppercase text-amber-700 dark:text-amber-300 block">
-                        ⚠️ Frequently Chosen Distractor:
+                    <div className="p-2.5 rounded-lg bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70">
+                      <span className="text-[10px] font-semibold uppercase text-amber-700 dark:text-amber-300 block">
+                        Frequently Chosen Distractor
                       </span>
-                      <span className="font-bold text-slate-800 dark:text-slate-100">
+                      <span className="font-semibold text-slate-800 dark:text-slate-100">
                         {pair.conceptB}
                       </span>
                     </div>
@@ -588,11 +638,20 @@ export const MasteryProgressPath: React.FC<MasteryProgressPathProps> = ({
 
                 <button
                   type="button"
+                  disabled={loadingActionKey !== null}
                   onClick={() => handleStartComparisonDrill(pair)}
-                  className="w-full py-2 px-3 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-black text-xs border-2 border-slate-950 transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                  className="w-full py-2 px-3 rounded-lg bg-purple-600 hover:bg-purple-500 disabled:opacity-60 text-white font-semibold text-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
                 >
-                  <GitCompare className="w-3.5 h-3.5" />
-                  <span>Start 3-Q Targeted Comparison Drill</span>
+                  {loadingActionKey === `drill:${pair.id}` ? (
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <GitCompare className="w-3.5 h-3.5" />
+                  )}
+                  <span>
+                    {loadingActionKey === `drill:${pair.id}`
+                      ? 'Generating Comparison Drill...'
+                      : 'Start 3-Q Comparison Drill'}
+                  </span>
                 </button>
               </div>
             ))}
@@ -602,9 +661,9 @@ export const MasteryProgressPath: React.FC<MasteryProgressPathProps> = ({
 
       {/* Quick Action Bar */}
       {!compact && (onLaunchInterleavedQuiz || onOpenMyNotes) && (
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-          <div className="text-xs font-bold text-slate-500 dark:text-slate-400">
-            💡 <strong className="text-slate-800 dark:text-slate-200">Pro Tip:</strong> Speed Round timers are optional and never penalize or inflate your topic mastery levels.
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            <strong className="font-semibold text-slate-700 dark:text-slate-200">Note:</strong> Speed Round timers are optional and never penalize or inflate your topic mastery levels.
           </div>
           <div className="flex items-center gap-2.5">
             {onOpenMyNotes && (
@@ -614,7 +673,7 @@ export const MasteryProgressPath: React.FC<MasteryProgressPathProps> = ({
                   soundFx.playClick();
                   onOpenMyNotes();
                 }}
-                className="comic-panel-sm px-4 py-2 rounded-xl bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-black hover:bg-slate-50 transition-all cursor-pointer flex items-center gap-1.5"
+                className="min-h-[38px] px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
               >
                 <BookOpen className="w-3.5 h-3.5 text-indigo-500" />
                 <span>View My Notes &amp; Takeaways</span>
@@ -627,7 +686,7 @@ export const MasteryProgressPath: React.FC<MasteryProgressPathProps> = ({
                   soundFx.playSelect();
                   onLaunchInterleavedQuiz();
                 }}
-                className="comic-panel-sm px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black transition-all cursor-pointer flex items-center gap-1.5"
+                className="min-h-[38px] px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 <span>Play Interleaved Multi-Topic Mix</span>

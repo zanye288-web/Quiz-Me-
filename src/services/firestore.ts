@@ -1,6 +1,7 @@
 import {
   doc,
   getDoc,
+  getDocFromServer,
   setDoc,
   updateDoc,
   deleteDoc,
@@ -13,9 +14,12 @@ import {
   serverTimestamp,
   getDocs,
   increment,
+  writeBatch,
 } from 'firebase/firestore';
 import { db, auth } from '../lib/firebase';
 import { UserStats, QuizResponse, PersonaType, DifficultyType, AssessmentConfig } from '../types/quiz';
+import type { AcademicProfile, PersonalLearningProfile } from '../types/academicProfile';
+import type { StudentRetentionState } from '../types/retention';
 import { QuizHistoryRecord } from '../components/HistoryView';
 import type { LeaderboardUser } from '../components/GlobalLeaderboard';
 import { LEVEL_SYSTEM_VERSION, calculateLevelFromXp, getRankForLevel } from '../utils/levelingSystem';
@@ -76,6 +80,18 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
   console.warn('Firestore Notice: ', JSON.stringify(errInfo));
 }
 
+export async function testFirestoreConnection(): Promise<boolean> {
+  try {
+    await getDocFromServer(doc(db, 'test', 'connection'));
+    return true;
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('the client is offline')) {
+      console.warn('Firestore connection check: client is currently offline.');
+    }
+    return false;
+  }
+}
+
 export interface UserProfileDocument {
   userId: string;
   displayName: string;
@@ -99,6 +115,8 @@ export interface UserProfileDocument {
   hasCustomizedProfile?: boolean;
   hasCompletedStarterTutorial?: boolean;
   assessmentConfig?: AssessmentConfig;
+  academicProfile?: AcademicProfile;
+  personalLearningProfile?: PersonalLearningProfile;
   savedSettings?: Record<string, any>;
   streak: number;
   hearts: number;
@@ -247,11 +265,11 @@ export async function upsertUserProfile(
         email: data.email ?? null,
         photoURL: data.photoURL ?? null,
         role: data.role || 'Student',
-        streak: data.streak ?? 1,
+        streak: data.streak ?? 0,
         hearts: data.hearts ?? 5,
         maxHearts: data.maxHearts ?? 5,
         xp: data.xp ?? 0,
-        gems: data.gems ?? 20,
+        gems: data.gems ?? 0,
         level: data.level ?? 1,
         levelSystemVersion: data.levelSystemVersion ?? LEVEL_SYSTEM_VERSION,
         quizzesCompleted: data.quizzesCompleted ?? 0,
@@ -323,6 +341,166 @@ export async function saveQuizHistoryToFirestore(
   }
 }
 
+async function withFirestoreTimeout<T>(promise: Promise<T>, timeoutMs = 12000): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Firestore sync request timed out')), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+/**
+ * Strict quiz history push for background sync outbox.
+ * Throws if offline, unauthenticated, or if the Firestore write fails/times out.
+ */
+export async function pushQuizHistoryRecordStrict(
+  userId: string,
+  record: QuizHistoryRecord
+): Promise<void> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    throw new Error('Device is offline');
+  }
+  if (!auth.currentUser || auth.currentUser.uid !== userId) {
+    throw new Error('Firebase auth session unavailable for quiz history sync');
+  }
+
+  const recordDocRef = doc(db, 'users', userId, 'history', record.id);
+  const safeTitle = (record.quizTitle || 'Quiz Assessment').slice(0, 300);
+
+  await withFirestoreTimeout(
+    setDoc(
+      recordDocRef,
+      {
+        ...record,
+        quizTitle: safeTitle,
+        createdAt: serverTimestamp(),
+      },
+      { merge: true }
+    )
+  );
+}
+
+/**
+ * Strict XP & stats progression push for background sync outbox.
+ * Merges offline XP deltas safely with remote cloud XP to prevent clobbering or double-counting.
+ */
+export async function pushXpUpdateToFirestoreStrict(
+  userId: string,
+  payload: {
+    eventId: string;
+    xpDelta: number;
+    newTotalXp: number;
+    newLevel: number;
+    statsSnapshot?: Partial<UserStats>;
+  }
+): Promise<{ appliedXp: number; appliedLevel: number }> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    throw new Error('Device is offline');
+  }
+  if (!auth.currentUser || auth.currentUser.uid !== userId) {
+    throw new Error('Firebase auth session unavailable for XP sync');
+  }
+
+  const userDocRef = doc(db, 'users', userId);
+  const snap = await withFirestoreTimeout(getDoc(userDocRef));
+
+  const safeSnapshot = payload.statsSnapshot || {};
+  const delta = Math.max(0, Number(payload.xpDelta || 0));
+
+  let appliedXp = Math.max(0, Number(payload.newTotalXp || 0));
+  if (snap.exists()) {
+    const remoteData = snap.data() as UserProfileDocument & { lastSyncEventId?: string };
+    const remoteXp = Math.max(0, Number(remoteData.xp || 0));
+
+    if (remoteData.lastSyncEventId === payload.eventId) {
+      appliedXp = Math.max(remoteXp, appliedXp);
+    } else if (delta > 0) {
+      appliedXp = Math.max(appliedXp, remoteXp + delta);
+    } else {
+      appliedXp = Math.max(appliedXp, remoteXp);
+    }
+  }
+
+  const appliedLevel = Math.max(1, calculateLevelFromXp(appliedXp), Number(payload.newLevel || 1));
+  const lastActiveDate = new Date().toISOString();
+
+  const statsUpdate: Record<string, any> = {
+    xp: appliedXp,
+    level: appliedLevel,
+    levelSystemVersion: LEVEL_SYSTEM_VERSION,
+    lastActiveDate,
+    lastSyncEventId: payload.eventId,
+    updatedAt: serverTimestamp(),
+  };
+
+  if (safeSnapshot.streak !== undefined) statsUpdate.streak = safeSnapshot.streak;
+  if (safeSnapshot.hearts !== undefined) statsUpdate.hearts = safeSnapshot.hearts;
+  if (safeSnapshot.maxHearts !== undefined) statsUpdate.maxHearts = safeSnapshot.maxHearts;
+  if (safeSnapshot.gems !== undefined) statsUpdate.gems = safeSnapshot.gems;
+  if (safeSnapshot.coins !== undefined) statsUpdate.coins = safeSnapshot.coins;
+  if (safeSnapshot.unlockedMascots !== undefined) statsUpdate.unlockedMascots = safeSnapshot.unlockedMascots;
+  if (safeSnapshot.unlockedAccessories !== undefined) statsUpdate.unlockedAccessories = safeSnapshot.unlockedAccessories;
+  if (safeSnapshot.equippedAccessory !== undefined) statsUpdate.equippedAccessory = safeSnapshot.equippedAccessory;
+  if (safeSnapshot.quizzesCompleted !== undefined) statsUpdate.quizzesCompleted = safeSnapshot.quizzesCompleted;
+  if (safeSnapshot.totalCorrect !== undefined) statsUpdate.totalCorrect = safeSnapshot.totalCorrect;
+  if (safeSnapshot.totalQuestions !== undefined) statsUpdate.totalQuestions = safeSnapshot.totalQuestions;
+  if (safeSnapshot.badges !== undefined) statsUpdate.badges = safeSnapshot.badges;
+
+  if (!snap.exists()) {
+    const initialProfile: UserProfileDocument = {
+      userId,
+      displayName: auth.currentUser.displayName || 'Scholar',
+      email: auth.currentUser.email ?? null,
+      photoURL: auth.currentUser.photoURL ?? null,
+      role: 'Student',
+      streak: safeSnapshot.streak ?? 0,
+      hearts: safeSnapshot.hearts ?? 5,
+      maxHearts: safeSnapshot.maxHearts ?? 5,
+      xp: appliedXp,
+      gems: safeSnapshot.gems ?? 0,
+      level: appliedLevel,
+      levelSystemVersion: LEVEL_SYSTEM_VERSION,
+      quizzesCompleted: safeSnapshot.quizzesCompleted ?? 0,
+      totalCorrect: safeSnapshot.totalCorrect ?? 0,
+      totalQuestions: safeSnapshot.totalQuestions ?? 0,
+      badges: safeSnapshot.badges ?? [],
+      lastActiveDate,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      ...statsUpdate,
+    };
+    await withFirestoreTimeout(setDoc(userDocRef, initialProfile));
+  } else {
+    await withFirestoreTimeout(updateDoc(userDocRef, statsUpdate));
+  }
+
+  // Keep public leaderboard profile in sync (strictly excluding PII / email)
+  const publicProfileRef = doc(db, 'public_profiles', userId);
+  const publicPayload: Record<string, any> = {
+    uid: userId,
+    userId,
+    xp: appliedXp,
+    level: appliedLevel,
+    levelSystemVersion: LEVEL_SYSTEM_VERSION,
+    updatedAt: lastActiveDate,
+  };
+  if (safeSnapshot.streak !== undefined) publicPayload.streak = safeSnapshot.streak;
+  if (safeSnapshot.quizzesCompleted !== undefined) publicPayload.quizzesCompleted = safeSnapshot.quizzesCompleted;
+  if (safeSnapshot.totalCorrect !== undefined) publicPayload.totalCorrect = safeSnapshot.totalCorrect;
+  if (safeSnapshot.totalQuestions !== undefined) publicPayload.totalQuestions = safeSnapshot.totalQuestions;
+  if (safeSnapshot.badges !== undefined) publicPayload.badges = safeSnapshot.badges;
+
+  await withFirestoreTimeout(setDoc(publicProfileRef, publicPayload, { merge: true })).catch(() => {});
+
+  return { appliedXp, appliedLevel };
+}
+
 export function subscribeQuizHistory(
   userId: string,
   onUpdate: (records: QuizHistoryRecord[]) => void
@@ -363,28 +541,53 @@ export function subscribeQuizHistory(
   );
 }
 
+function isOfflineFirestoreError(error: unknown): boolean {
+  const msg = error instanceof Error ? error.message : String(error);
+  return (
+    msg.includes('unavailable') ||
+    msg.includes('offline') ||
+    msg.includes('Could not reach Cloud Firestore')
+  );
+}
+
 export async function deleteQuizHistoryFromFirestore(
   userId: string,
   recordId: string
 ): Promise<void> {
-  if (!auth.currentUser) return;
+  if (!auth.currentUser || auth.currentUser.uid !== userId || !recordId) return;
   try {
     const recordDocRef = doc(db, 'users', userId, 'history', recordId);
     await deleteDoc(recordDocRef);
   } catch (err) {
-    console.warn('Notice deleting quiz history record:', err);
+    handleFirestoreError(err, OperationType.DELETE, `users/${userId}/history/${recordId}`);
+    if (!isOfflineFirestoreError(err)) {
+      throw err;
+    }
   }
 }
 
-export async function clearAllQuizHistoryFromFirestore(userId: string): Promise<void> {
-  if (!auth.currentUser) return;
+export async function clearAllQuizHistoryFromFirestore(userId: string): Promise<number> {
+  if (!auth.currentUser || auth.currentUser.uid !== userId) return 0;
   try {
     const historyColRef = collection(db, 'users', userId, 'history');
     const snap = await getDocs(historyColRef);
-    const deletePromises = snap.docs.map((docSnap) => deleteDoc(docSnap.ref));
-    await Promise.all(deletePromises);
+    if (snap.empty) return 0;
+
+    const CHUNK_SIZE = 450;
+    for (let i = 0; i < snap.docs.length; i += CHUNK_SIZE) {
+      const batch = writeBatch(db);
+      snap.docs.slice(i, i + CHUNK_SIZE).forEach((docSnap) => {
+        batch.delete(docSnap.ref);
+      });
+      await batch.commit();
+    }
+    return snap.docs.length;
   } catch (err) {
-    console.warn('Notice clearing all history from Firestore:', err);
+    handleFirestoreError(err, OperationType.DELETE, `users/${userId}/history`);
+    if (!isOfflineFirestoreError(err)) {
+      throw err;
+    }
+    return 0;
   }
 }
 
@@ -898,4 +1101,58 @@ export async function resetAllSignedInUsersLevelsInFirestore(currentUserId?: str
     console.warn('Notice during own user V3 level migration:', err);
   }
   return resetCount;
+}
+
+// 7. Save & Fetch Retention State (adaptive_state/retention_v1)
+function stripUndefinedDeep<T>(val: T): T {
+  if (Array.isArray(val)) {
+    return val.map((item) => stripUndefinedDeep(item)) as unknown as T;
+  }
+  if (val !== null && typeof val === 'object') {
+    const out: Record<string, any> = {};
+    for (const [k, v] of Object.entries(val as Record<string, any>)) {
+      if (v !== undefined) {
+        out[k] = stripUndefinedDeep(v);
+      }
+    }
+    return out as T;
+  }
+  return val;
+}
+
+export async function saveRetentionStateToFirestore(
+  userId: string,
+  state: StudentRetentionState
+): Promise<boolean> {
+  if (!userId || !auth.currentUser || auth.currentUser.uid !== userId) return false;
+  try {
+    const ref = doc(db, 'users', userId, 'adaptive_state', 'retention_v1');
+    const cleanState = stripUndefinedDeep({
+      ...state,
+      // Bound cloud document size cleanly by keeping newest telemetry and notifications
+      telemetryEvents: (state.telemetryEvents || []).slice(0, 180),
+      notifications: (state.notifications || []).slice(0, 40),
+      cloudUpdatedAt: serverTimestamp(),
+    });
+    await setDoc(ref, cleanState, { merge: true });
+    return true;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `users/${userId}/adaptive_state/retention_v1`);
+    return false;
+  }
+}
+
+export async function fetchRetentionStateFromFirestore(
+  userId: string
+): Promise<StudentRetentionState | null> {
+  if (!userId || !auth.currentUser || auth.currentUser.uid !== userId) return null;
+  try {
+    const ref = doc(db, 'users', userId, 'adaptive_state', 'retention_v1');
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return null;
+    return snap.data() as StudentRetentionState;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, `users/${userId}/adaptive_state/retention_v1`);
+    return null;
+  }
 }

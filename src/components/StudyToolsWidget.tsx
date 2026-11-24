@@ -293,10 +293,10 @@ export const StudyToolsWidget: React.FC<StudyToolsWidgetProps> = ({
               soundFx.playClick();
               setActiveTool((prev) => (prev === 'calculator' ? 'none' : 'calculator'));
             }}
-            className={`comic-panel-sm px-3.5 py-2 rounded-2xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer ${
+            className={`px-3.5 py-2 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 min-h-[40px] ${
               activeTool === 'calculator'
-                ? 'bg-indigo-600 text-white'
-                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-indigo-400'
+                ? 'bg-indigo-600 border-indigo-600 text-white'
+                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:border-indigo-400'
             }`}
           >
             <Calculator className="w-3.5 h-3.5" />
@@ -311,10 +311,10 @@ export const StudyToolsWidget: React.FC<StudyToolsWidgetProps> = ({
               soundFx.playClick();
               setActiveTool((prev) => (prev === 'dictionary' ? 'none' : 'dictionary'));
             }}
-            className={`comic-panel-sm px-3.5 py-2 rounded-2xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer ${
+            className={`px-3.5 py-2 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 min-h-[40px] ${
               activeTool === 'dictionary'
-                ? 'bg-emerald-600 text-white'
-                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-emerald-400'
+                ? 'bg-emerald-600 border-emerald-600 text-white'
+                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:border-emerald-400'
             }`}
           >
             <BookOpen className="w-3.5 h-3.5" />
@@ -326,7 +326,7 @@ export const StudyToolsWidget: React.FC<StudyToolsWidgetProps> = ({
       {/* Customizable Scientific Calculator Panel */}
       {activeTool === 'calculator' && calculatorEnabled && (
         <div
-          className={`comic-panel mt-3 rounded-3xl p-4 transition-all ${currentSkin.panel} ${
+          className={`mt-3 rounded-2xl border p-4 transition-colors ${currentSkin.panel} ${
             isCompact ? 'max-w-xs' : 'max-w-md'
           }`}
         >
@@ -384,9 +384,9 @@ export const StudyToolsWidget: React.FC<StudyToolsWidgetProps> = ({
           </div>
 
           {/* Calculator Display */}
-          <div className={`mt-3 p-3 rounded-xl border font-mono text-right ${currentSkin.display}`}>
+          <div className={`mt-3 p-3 rounded-xl border font-mono tabular-nums text-right ${currentSkin.display}`}>
             <div className="text-xs opacity-70 min-h-[1.25rem] break-all">{expr || '0'}</div>
-            <div className="text-2xl font-black tracking-tight flex items-center justify-between gap-2 mt-1">
+            <div className="text-2xl font-bold tracking-tight tabular-nums flex items-center justify-between gap-2 mt-1">
               <div className="flex items-center gap-1">
                 <button
                   type="button"
@@ -415,7 +415,7 @@ export const StudyToolsWidget: React.FC<StudyToolsWidgetProps> = ({
                   key={fnKey}
                   type="button"
                   onClick={() => handleCalcInput(fnKey)}
-                  className={`py-1.5 rounded-lg border text-xs font-bold transition-all cursor-pointer ${currentSkin.opBtn}`}
+                  className={`py-1.5 rounded-lg border text-xs font-semibold tabular-nums transition-colors cursor-pointer ${currentSkin.opBtn}`}
                 >
                   {fnKey}
                 </button>
@@ -434,7 +434,7 @@ export const StudyToolsWidget: React.FC<StudyToolsWidgetProps> = ({
                     key={key}
                     type="button"
                     onClick={() => handleCalcInput(key)}
-                    className={`py-2.5 rounded-xl border text-sm font-black transition-all cursor-pointer ${
+                    className={`py-2.5 min-h-[40px] rounded-xl border text-sm font-bold tabular-nums transition-colors cursor-pointer ${
                       isEq ? currentSkin.accentBtn : isOp ? currentSkin.opBtn : currentSkin.btn
                     }`}
                   >
@@ -595,7 +595,7 @@ export const StudyToolsWidget: React.FC<StudyToolsWidgetProps> = ({
                     {entry.definition}
                   </p>
                   {entry.example && (
-                    <p className="text-[11px] italic opacity-75 border-l-2 border-emerald-500/50 pl-2">
+                    <p className="text-[11px] italic opacity-80 px-2.5 py-1.5 rounded-lg bg-black/10 dark:bg-white/5">
                       “{entry.example}”
                     </p>
                   )}

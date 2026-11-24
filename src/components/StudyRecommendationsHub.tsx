@@ -35,6 +35,7 @@ import { soundFx } from '../utils/audio';
 import { speechEngine } from '../utils/speech';
 import { MascotAvatar } from './MascotAvatar';
 import { InteractiveTutorLounge } from './InteractiveTutorLounge';
+import { apiFetch } from '../lib/apiClient';
 
 interface StudyRecommendationsHubProps {
   quiz: QuizResponse;
@@ -107,9 +108,8 @@ export const StudyRecommendationsHub: React.FC<StudyRecommendationsHubProps> = (
     async function fetchRecommendations() {
       setLoading(true);
       try {
-        const response = await fetch('/api/study-recommendations', {
+        const response = await apiFetch('/api/study-recommendations', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             quizTitle: quiz.quiz_title,
             targetAudience: quiz.target_audience,
@@ -204,7 +204,7 @@ export const StudyRecommendationsHub: React.FC<StudyRecommendationsHubProps> = (
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       {/* Top Banner: Diagnostic Performance & Mode Selector */}
-      <div className="comic-panel pattern-halftone rounded-3xl p-6 sm:p-7 bg-gradient-to-br from-indigo-50/70 via-white to-purple-50/40 dark:from-slate-900 dark:via-slate-900/90 dark:to-indigo-950/30">
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-6 sm:p-7 bg-white dark:bg-slate-900">
         <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
           <div className="flex items-start gap-4">
             <MascotAvatar
@@ -212,48 +212,41 @@ export const StudyRecommendationsHub: React.FC<StudyRecommendationsHubProps> = (
               size="md"
             />
             <div className="space-y-1.5">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="comic-badge px-2 py-0.5 rounded-md bg-amber-300 text-slate-950 border border-slate-950 text-[10px] font-black uppercase tracking-wider">
-                  STUDY ENGINE
-                </span>
-                <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-black bg-indigo-100 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-                  <Sparkles className="w-3.5 h-3.5 text-indigo-500" />
-                  <span>Adaptive Study Recommendation Engine</span>
-                </span>
+              <div className="flex items-center gap-2 flex-wrap text-xs font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
+                <span className="text-indigo-600 dark:text-indigo-400">Adaptive Study Engine</span>
+                <span aria-hidden="true">·</span>
                 {failedQuestions.length > 0 ? (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                    <AlertTriangle className="w-3 h-3 text-amber-500" />
-                    <span>{failedQuestions.length} Concepts to Master</span>
+                  <span className="text-amber-600 dark:text-amber-400">
+                    {failedQuestions.length} Concepts to Master
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                    <CheckCircle2 className="w-3 h-3 text-emerald-500" />
-                    <span>100% Perfection: Advanced Horizons</span>
+                  <span className="text-emerald-600 dark:text-emerald-400">
+                    100% Mastery Achieved
                   </span>
                 )}
               </div>
 
-              <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+              <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
                 {recommendations?.tutorPlan?.headline || 'Tailored Sources & Interactive AI Tutor'}
               </h2>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 max-w-2xl leading-relaxed">
                 {recommendations?.tutorPlan?.diagnosticSummary ||
-                  'Based on what you got right and what you missed, here are curated videos, trusted websites, reference documents, or step into a 1-on-1 tutoring session with Quizzie!'}
+                  'Based on what you got right and what you missed, here are curated videos, trusted websites, reference documents, or step into a 1-on-1 tutoring session with Quizzie.'}
               </p>
             </div>
           </div>
 
           {/* Mode Switcher Tabs */}
-          <div className="flex items-center gap-2 p-1.5 bg-slate-200/80 dark:bg-slate-800 rounded-2xl w-full sm:w-auto">
+          <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl w-full sm:w-auto">
             <button
               type="button"
               onClick={() => {
                 soundFx.playSelect();
                 setActiveView('resources');
               }}
-              className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
+              className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2 min-h-[40px] rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 activeView === 'resources'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs border border-slate-200 dark:border-slate-700'
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs border border-slate-200 dark:border-slate-700'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -267,17 +260,14 @@ export const StudyRecommendationsHub: React.FC<StudyRecommendationsHubProps> = (
                 soundFx.playSelect();
                 handleLaunchTutorGeneral();
               }}
-              className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
+              className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2 min-h-[40px] rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 activeView === 'tutor'
-                  ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-xs'
+                  ? 'bg-indigo-600 text-white shadow-2xs'
                   : 'text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300'
               }`}
             >
               <Bot className="w-4 h-4" />
               <span>1-on-1 AI Tutor</span>
-              <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-white/20 text-white font-bold">
-                Live
-              </span>
             </button>
           </div>
         </div>
@@ -389,11 +379,11 @@ export const StudyRecommendationsHub: React.FC<StudyRecommendationsHubProps> = (
           </div>
 
           {loading ? (
-            <div className="rounded-3xl p-12 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-center space-y-4">
-              <div className="inline-flex p-3 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 animate-pulse">
+            <div className="rounded-2xl p-12 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-center space-y-4">
+              <div className="inline-flex p-3 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400">
                 <Sparkles className="w-7 h-7 animate-spin" />
               </div>
-              <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
                 Analyzing Quiz Mistakes & Generating Personalized Sources...
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
@@ -410,11 +400,11 @@ export const StudyRecommendationsHub: React.FC<StudyRecommendationsHubProps> = (
                       <div className="p-1.5 rounded-xl bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400">
                         <Video className="w-4 h-4" />
                       </div>
-                      <h3 className="text-base font-black text-slate-900 dark:text-white tracking-tight">
+                      <h3 className="text-base font-bold text-slate-900 dark:text-white tracking-tight">
                         Recommended Videos & Visual Explanations
                       </h3>
                     </div>
-                    <span className="text-xs font-bold text-slate-400">
+                    <span className="text-xs font-semibold tabular-nums text-slate-400">
                       {filteredVideos.length} videos
                     </span>
                   </div>
@@ -423,35 +413,35 @@ export const StudyRecommendationsHub: React.FC<StudyRecommendationsHubProps> = (
                     {filteredVideos.map((video) => (
                       <div
                         key={video.id}
-                        className={`rounded-2xl p-5 border transition-all hover:shadow-md flex flex-col justify-between space-y-4 bg-white dark:bg-slate-900 ${
+                        className={`rounded-2xl p-5 border transition-colors flex flex-col justify-between space-y-4 bg-white dark:bg-slate-900 ${
                           video.targetType === 'failed'
                             ? 'border-amber-200 dark:border-amber-900/50 hover:border-amber-300'
                             : 'border-slate-200 dark:border-slate-800 hover:border-indigo-300'
                         }`}
                       >
                         <div className="space-y-3">
-                          <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center justify-between gap-3 text-xs">
                             <span
-                              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider ${
+                              className={`inline-flex items-center gap-1 font-semibold ${
                                 video.targetType === 'failed'
-                                  ? 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300'
-                                  : 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300'
+                                  ? 'text-amber-700 dark:text-amber-400'
+                                  : 'text-emerald-700 dark:text-emerald-400'
                               }`}
                             >
                               {video.targetType === 'failed' ? (
                                 <>
-                                  <AlertTriangle className="w-3 h-3 text-amber-600" />
+                                  <AlertTriangle className="w-3.5 h-3.5" />
                                   <span>Remediation Focus</span>
                                 </>
                               ) : (
                                 <>
-                                  <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
                                   <span>Mastery Extension</span>
                                 </>
                               )}
                             </span>
 
-                            <div className="flex items-center gap-2 text-xs font-bold text-slate-500 dark:text-slate-400">
+                            <div className="flex items-center gap-1.5 font-medium tabular-nums text-slate-500 dark:text-slate-400">
                               <Clock className="w-3.5 h-3.5 text-slate-400" />
                               <span>{video.durationMinutes} min</span>
                             </div>
@@ -527,14 +517,13 @@ export const StudyRecommendationsHub: React.FC<StudyRecommendationsHubProps> = (
                         className="rounded-2xl p-5 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 transition-all hover:shadow-md flex flex-col justify-between space-y-4"
                       >
                         <div className="space-y-2.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-extrabold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-2.5 py-0.5 rounded-md border border-blue-100 dark:border-blue-900/50">
-                              {site.domain}
-                            </span>
+                          <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                            <span className="text-blue-600 dark:text-blue-400">{site.domain}</span>
                             {site.interactive && (
-                              <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-purple-50 dark:bg-purple-950 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
-                                🎮 Interactive Practice
-                              </span>
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span className="text-indigo-600 dark:text-indigo-400">Interactive Practice</span>
+                              </>
                             )}
                           </div>
 
@@ -558,7 +547,7 @@ export const StudyRecommendationsHub: React.FC<StudyRecommendationsHubProps> = (
                             target="_blank"
                             rel="noopener noreferrer"
                             onClick={() => soundFx.playClick()}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-xs font-extrabold transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-xs font-semibold transition-colors cursor-pointer"
                           >
                             <span>Open Website</span>
                             <ExternalLink className="w-3 h-3" />
@@ -578,11 +567,11 @@ export const StudyRecommendationsHub: React.FC<StudyRecommendationsHubProps> = (
                       <div className="p-1.5 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
                         <FileText className="w-4 h-4" />
                       </div>
-                      <h3 className="text-base font-black text-slate-900 dark:text-white tracking-tight">
+                      <h3 className="text-base font-bold text-slate-900 dark:text-white tracking-tight">
                         Study Documents, Cheatsheets & Synthesis Guides
                       </h3>
                     </div>
-                    <span className="text-xs font-bold text-slate-400">
+                    <span className="text-xs font-semibold tabular-nums text-slate-400">
                       {filteredDocuments.length} documents
                     </span>
                   </div>
@@ -591,12 +580,12 @@ export const StudyRecommendationsHub: React.FC<StudyRecommendationsHubProps> = (
                     {filteredDocuments.map((doc) => (
                       <div
                         key={doc.id}
-                        className="rounded-2xl p-5 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 transition-all hover:shadow-md flex flex-col justify-between space-y-4"
+                        className="rounded-2xl p-5 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 transition-colors flex flex-col justify-between space-y-4"
                       >
                         <div className="space-y-3">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300">
-                              <BookmarkCheck className="w-3 h-3 text-emerald-600" />
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                              <BookmarkCheck className="w-3.5 h-3.5" />
                               <span>{doc.docType}</span>
                             </span>
 

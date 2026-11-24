@@ -27,10 +27,11 @@ import {
 import {
   EXAM_FORMAT_CATALOG,
   getExamFormatSpec,
-  buildPrebuiltExamByFormat,
+  generateLiveExamByFormat,
   evaluateExamBoardGrade,
 } from '../utils/examFormats';
 import { soundFx } from '../utils/audio';
+import { apiFetch } from '../lib/apiClient';
 
 interface ExamModeHubViewProps {
   persona: PersonaType;
@@ -102,24 +103,52 @@ export const ExamModeHubView: React.FC<ExamModeHubViewProps> = ({
     });
   };
 
-  const handleLaunchInstantMock = (fmtId: ExamFormatId = selectedFormatId) => {
-    soundFx.playComplete();
+  const handleLaunchInstantMock = async (
+    fmtId: ExamFormatId = selectedFormatId,
+    openAsWorksheet: boolean = false
+  ) => {
+    soundFx.playSelect();
+    setErrorMsg(null);
     const spec = getExamFormatSpec(fmtId);
-    onUpdateAssessmentConfig({
-      mode: 'exam',
-      examFormat: fmtId,
-      timeLimitMinutes,
-      passingScorePercent: spec.defaultPassingScore,
-      feedbackTiming,
-      allowHints: feedbackTiming === 'instant',
-      calculatorEnabled: calculatorAllowed,
-    });
-    const mockPaper = buildPrebuiltExamByFormat(fmtId, persona);
-    launchQuiz({
-      ...mockPaper,
-      examFormat: fmtId,
-      calculatorEnabled: calculatorAllowed,
-    });
+    setIsGeneratingExam(true);
+    setGenerationStatus(`Generating live ${spec.shortName} exam paper...`);
+    try {
+      const mockPaper = await generateLiveExamByFormat(fmtId, persona, {
+        subjectTopic:
+          fmtId === selectedFormatId && subjectTopic.trim()
+            ? subjectTopic.trim()
+            : spec.sampleTopics[0],
+        questionCount,
+        difficulty,
+      });
+      onUpdateAssessmentConfig({
+        mode: 'exam',
+        examFormat: fmtId,
+        timeLimitMinutes,
+        passingScorePercent: spec.defaultPassingScore,
+        feedbackTiming,
+        allowHints: feedbackTiming === 'instant',
+        calculatorEnabled: calculatorAllowed,
+      });
+      soundFx.playComplete();
+      if (openAsWorksheet && onOpenWorksheet) {
+        onOpenWorksheet(mockPaper);
+      } else {
+        launchQuiz({
+          ...mockPaper,
+          examFormat: fmtId,
+          calculatorEnabled: calculatorAllowed,
+        });
+      }
+    } catch (err: any) {
+      soundFx.playIncorrect();
+      setErrorMsg(
+        err?.message || `Unable to generate live ${spec.shortName} mock exam right now.`
+      );
+    } finally {
+      setIsGeneratingExam(false);
+      setGenerationStatus('');
+    }
   };
 
   const handleGenerateCustomAiExam = async () => {
@@ -167,9 +196,8 @@ export const ExamModeHubView: React.FC<ExamModeHubViewProps> = ({
     }, 1500);
 
     try {
-      const response = await fetch('/api/generate-quiz', {
+      const response = await apiFetch('/api/generate-quiz', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           inputText: `${activeSpec.fullName} — ${effectiveTopic}`,
           persona,
@@ -211,7 +239,7 @@ export const ExamModeHubView: React.FC<ExamModeHubViewProps> = ({
       const error = err as Error;
       soundFx.playIncorrect();
       setErrorMsg(
-        error.message || 'Unable to generate custom AI exam right now. Launching official mock or retry.'
+        error.message || 'Unable to generate custom AI exam right now. Please check your connection and retry.'
       );
     } finally {
       setIsGeneratingExam(false);
@@ -231,33 +259,38 @@ export const ExamModeHubView: React.FC<ExamModeHubViewProps> = ({
   return (
     <div className="w-full max-w-[1600px] mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5 animate-in fade-in duration-300 overflow-x-hidden">
       {/* 1. HERO BANNER: OFFICIAL EXAM MODE & CBT SIMULATOR */}
-      <div className="comic-tab-hero rounded-3xl p-5 sm:p-7 text-white relative overflow-hidden">
+      <div className="rounded-3xl p-5 sm:p-7 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 border border-indigo-900/60 shadow-lg text-white relative overflow-hidden">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 relative z-10">
           <div className="space-y-2 max-w-3xl">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="comic-badge px-3 py-0.5 rounded-lg bg-amber-300 text-slate-950 border-2 border-slate-950 text-[11px] font-black uppercase tracking-wider">
-                🎓 OFFICIAL EXAM MODE CENTER (19 COUNTRIES &amp; BOARDS)
+            <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-indigo-200">
+              <span className="inline-flex items-center gap-1.5 text-amber-300 uppercase tracking-wider text-[11px] font-extrabold">
+                <GraduationCap className="w-3.5 h-3.5" />
+                <span>Exam Mode Center</span>
               </span>
-              <span className="px-3 py-0.5 rounded-full bg-slate-950/60 border border-white/25 text-emerald-300 text-xs font-extrabold">
-                WAEC • JAMB • GCSE • A-Level • KCSE • Matric • SAT • AP/IB • JEE • Gaokao • ATAR • Abitur • ENEM
-              </span>
+              <span className="text-white/30">·</span>
+              <span>19 Countries &amp; Examination Boards</span>
             </div>
 
-            <h1 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight leading-tight">
-              Global Standardized Examination Simulator &amp; Past-Paper Studio
+            <h1 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight leading-tight text-balance">
+              Standardized Examination Simulator &amp; Past-Paper Studio
             </h1>
-            <p className="text-xs sm:text-sm text-indigo-100 leading-relaxed font-medium">
-              Practice under authentic examination board conditions across 19 national &amp; international boards with official command words, Paper 1 Objective &amp; Paper 2 Theory structures, and authentic grading scales ({activeSpec.gradingScaleLabel}).
+            <p className="text-xs sm:text-sm text-indigo-100/90 leading-relaxed font-medium">
+              Practice under authentic examination board conditions across 19 national &amp; international boards with official command words, Paper 1 Objective &amp; Paper 2 Theory structures, and board grading scales ({activeSpec.gradingScaleLabel}).
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <button
               type="button"
+              disabled={isGeneratingExam}
               onClick={() => handleLaunchInstantMock(selectedFormatId)}
-              className="arcade-btn px-4 py-2.5 rounded-2xl bg-amber-300 hover:bg-amber-200 text-slate-950 border-2 border-slate-950 font-black text-xs sm:text-sm shadow-lg cursor-pointer flex items-center gap-2"
+              className="px-4 py-2.5 rounded-xl bg-amber-300 hover:bg-amber-200 disabled:opacity-60 text-slate-950 font-extrabold text-xs sm:text-sm shadow-sm cursor-pointer flex items-center gap-2 transition-colors whitespace-nowrap"
             >
-              <span>⚡ Launch {activeSpec.shortName} Mock Now</span>
+              <span>
+                {isGeneratingExam
+                  ? generationStatus || `Generating ${activeSpec.shortName}...`
+                  : `Generate ${activeSpec.shortName} Exam`}
+              </span>
               <ArrowRight className="w-4 h-4" />
             </button>
 
@@ -271,10 +304,10 @@ export const ExamModeHubView: React.FC<ExamModeHubViewProps> = ({
                     selectedFormatId
                   );
                 }}
-                className="arcade-btn px-3.5 py-2.5 rounded-2xl bg-slate-950/70 hover:bg-slate-950 text-white border-2 border-white/30 font-black text-xs sm:text-sm cursor-pointer flex items-center gap-2"
+                className="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white border border-white/20 font-bold text-xs sm:text-sm cursor-pointer flex items-center gap-2 transition-colors whitespace-nowrap"
               >
                 <FileText className="w-4 h-4 text-cyan-300" />
-                <span>Exam Notes Generator</span>
+                <span>Exam Notes</span>
               </button>
             )}
 
@@ -285,10 +318,10 @@ export const ExamModeHubView: React.FC<ExamModeHubViewProps> = ({
                   soundFx.playClick();
                   onOpenPastPapersHub(selectedFormatId);
                 }}
-                className="arcade-btn px-3.5 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 border-2 border-slate-950 font-black text-xs sm:text-sm cursor-pointer flex items-center gap-2"
+                className="px-3.5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs sm:text-sm cursor-pointer flex items-center gap-2 transition-colors whitespace-nowrap"
               >
                 <BookOpen className="w-4 h-4" />
-                <span>Past Papers &amp; Textbooks</span>
+                <span>Past Papers</span>
               </button>
             )}
           </div>
@@ -329,9 +362,9 @@ export const ExamModeHubView: React.FC<ExamModeHubViewProps> = ({
                 soundFx.playSelect();
                 setExamRegionFilter(reg.id);
               }}
-              className={`px-3 py-1.5 rounded-xl text-xs font-black border transition-all cursor-pointer ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer whitespace-nowrap ${
                 examRegionFilter === reg.id
-                  ? 'bg-indigo-600 text-white border-slate-950 shadow-2xs'
+                  ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
                   : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-indigo-400'
               }`}
             >
@@ -347,21 +380,21 @@ export const ExamModeHubView: React.FC<ExamModeHubViewProps> = ({
               <div
                 key={fmt.id}
                 onClick={() => handleSelectFormat(fmt.id)}
-                className={`comic-pop-card rounded-2xl p-3.5 border-2 border-b-4 transition-all cursor-pointer flex flex-col justify-between gap-2.5 ${
+                className={`rounded-2xl p-4 border transition-all cursor-pointer flex flex-col justify-between gap-3 ${
                   isSelected
-                    ? 'border-indigo-600 dark:border-amber-400 border-b-indigo-900 bg-indigo-50/90 dark:bg-indigo-950/70 ring-2 ring-indigo-500/25 shadow-md'
-                    : 'border-slate-200 dark:border-slate-800 border-b-slate-400 dark:border-b-slate-700 bg-white dark:bg-slate-900 hover:border-indigo-400'
+                    ? 'border-indigo-500 dark:border-indigo-400 bg-indigo-50/70 dark:bg-indigo-950/50 ring-2 ring-indigo-500/20 shadow-sm'
+                    : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-indigo-300 dark:hover:border-indigo-700 shadow-2xs'
                 }`}
               >
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-1.5">
-                    <span className="w-9 h-9 rounded-xl bg-slate-900 dark:bg-slate-800 text-white flex items-center justify-center text-lg shadow-2xs">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 flex items-center justify-center text-lg">
                       {fmt.countryFlag || fmt.badgeEmoji}
                     </span>
                     <span
-                      className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-md border truncate max-w-[130px] ${
+                      className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-md border truncate max-w-[130px] ${
                         isSelected
-                          ? 'bg-amber-300 text-slate-950 border-slate-950'
+                          ? 'bg-indigo-600 text-white border-indigo-600'
                           : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
                       }`}
                     >
@@ -373,45 +406,47 @@ export const ExamModeHubView: React.FC<ExamModeHubViewProps> = ({
                     <h3 className="text-sm font-black text-slate-900 dark:text-white leading-snug">
                       {fmt.shortName}
                     </h3>
-                    <p className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 mt-0.5 line-clamp-1">
+                    <p className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 mt-0.5 line-clamp-1">
                       {fmt.paperStructure}
                     </p>
                   </div>
 
-                  <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-2">
+                  <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed line-clamp-2">
                     {fmt.description}
                   </p>
                 </div>
 
-                <div className="pt-2 border-t border-slate-200/80 dark:border-slate-800 space-y-1.5">
-                  <div className="flex items-center justify-between text-[10px] font-extrabold text-slate-700 dark:text-slate-300">
+                <div className="pt-2.5 border-t border-slate-200/80 dark:border-slate-800 space-y-2">
+                  <div className="flex items-center justify-between text-[11px] font-bold text-slate-600 dark:text-slate-300">
                     <span className="truncate">{fmt.gradingScaleLabel}</span>
                   </div>
 
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
+                      disabled={isGeneratingExam}
                       onClick={(e) => {
                         e.stopPropagation();
                         handleSelectFormat(fmt.id);
                         handleLaunchInstantMock(fmt.id);
                       }}
-                      className="flex-1 py-1.5 px-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-black flex items-center justify-center gap-1 cursor-pointer shadow-2xs"
+                      className="flex-1 py-2 px-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
                     >
                       <Zap className="w-3 h-3 text-amber-300" />
-                      <span>Instant Mock</span>
+                      <span>{isGeneratingExam && selectedFormatId === fmt.id ? 'Generating...' : 'Live Mock'}</span>
                     </button>
 
                     {onOpenWorksheet && (
                       <button
                         type="button"
+                        disabled={isGeneratingExam}
                         onClick={(e) => {
                           e.stopPropagation();
-                          soundFx.playClick();
-                          onOpenWorksheet(buildPrebuiltExamByFormat(fmt.id, persona));
+                          handleSelectFormat(fmt.id);
+                          handleLaunchInstantMock(fmt.id, true);
                         }}
-                        className="p-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:border-indigo-400 cursor-pointer"
-                        title={`Open printable ${fmt.shortName} exam paper & mark scheme`}
+                        className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:border-indigo-400 disabled:opacity-50 cursor-pointer transition-colors"
+                        title={`Generate printable ${fmt.shortName} exam paper & mark scheme`}
                       >
                         <Printer className="w-3.5 h-3.5" />
                       </button>
@@ -427,18 +462,17 @@ export const ExamModeHubView: React.FC<ExamModeHubViewProps> = ({
       {/* 3. ACTIVE EXAM BLUEPRINT & AI PAPER GENERATOR */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left 8 Cols: Custom AI Exam Builder for Selected Format */}
-        <div className="lg:col-span-8 comic-panel rounded-3xl bg-white dark:bg-slate-900 p-6 space-y-5 border-2 border-slate-900 dark:border-slate-800">
+        <div className="lg:col-span-8 rounded-3xl bg-white dark:bg-slate-900 p-6 space-y-5 border border-slate-200 dark:border-slate-800 shadow-xs">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
             <div>
-              <div className="flex items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-black uppercase">
-                  {activeSpec.badgeEmoji} {activeSpec.shortName} GENERATOR
-                </span>
-                <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+              <div className="flex items-center gap-2 text-xs font-bold text-indigo-600 dark:text-indigo-400">
+                <span>{activeSpec.badgeEmoji} {activeSpec.shortName}</span>
+                <span className="text-slate-300 dark:text-slate-700">·</span>
+                <span className="text-slate-500 dark:text-slate-400 font-medium">
                   {activeSpec.gradingScaleLabel}
                 </span>
               </div>
-              <h3 className="text-lg font-black text-slate-900 dark:text-white mt-1">
+              <h3 className="text-lg font-black text-slate-900 dark:text-white mt-0.5">
                 2. Configure &amp; Generate Your {activeSpec.shortName} Examination Paper
               </h3>
             </div>
@@ -452,13 +486,13 @@ export const ExamModeHubView: React.FC<ExamModeHubViewProps> = ({
                   setFeedbackTiming('deferred');
                   onUpdateAssessmentConfig({ mode: 'exam', feedbackTiming: 'deferred' });
                 }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
                   feedbackTiming === 'deferred'
                     ? 'bg-rose-600 text-white shadow-2xs'
                     : 'text-slate-600 dark:text-slate-300'
                 }`}
               >
-                📋 Strict Exam (End Grading)
+                Strict Exam
               </button>
               <button
                 type="button"
@@ -467,13 +501,13 @@ export const ExamModeHubView: React.FC<ExamModeHubViewProps> = ({
                   setFeedbackTiming('instant');
                   onUpdateAssessmentConfig({ mode: 'exam', feedbackTiming: 'instant' });
                 }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
                   feedbackTiming === 'instant'
                     ? 'bg-emerald-600 text-white shadow-2xs'
                     : 'text-slate-600 dark:text-slate-300'
                 }`}
               >
-                💡 Guided Mark Scheme
+                Guided Scheme
               </button>
             </div>
           </div>
@@ -496,7 +530,7 @@ export const ExamModeHubView: React.FC<ExamModeHubViewProps> = ({
 
           {/* Subject / Syllabus Topic Input */}
           <div className="space-y-2">
-            <label className="block text-xs font-black uppercase tracking-wider text-slate-600 dark:text-slate-300">
+            <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
               Examination Subject &amp; Syllabus Topic
             </label>
             <input
@@ -504,13 +538,13 @@ export const ExamModeHubView: React.FC<ExamModeHubViewProps> = ({
               value={subjectTopic}
               onChange={(e) => setSubjectTopic(e.target.value)}
               placeholder={`e.g., ${activeSpec.sampleTopics[0]}`}
-              className="w-full px-4 py-3 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
+              className="w-full px-4 py-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
             />
 
             {/* Quick Syllabus Topic Chips */}
             <div className="flex flex-wrap items-center gap-1.5 pt-1">
-              <span className="text-[11px] font-extrabold text-slate-400 mr-1">
-                Official Syllabus Starters:
+              <span className="text-[11px] font-bold text-slate-400 mr-1">
+                Syllabus starters:
               </span>
               {activeSpec.sampleTopics.map((topic) => (
                 <button
@@ -522,7 +556,7 @@ export const ExamModeHubView: React.FC<ExamModeHubViewProps> = ({
                   }}
                   className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border transition-all cursor-pointer ${
                     subjectTopic === topic
-                      ? 'bg-indigo-600 text-white border-indigo-700'
+                      ? 'bg-indigo-600 text-white border-indigo-600'
                       : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
                   }`}
                 >
@@ -536,7 +570,7 @@ export const ExamModeHubView: React.FC<ExamModeHubViewProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {/* Paper Section Structure */}
             <div>
-              <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
                 Paper Section Format
               </label>
               <select
@@ -547,17 +581,17 @@ export const ExamModeHubView: React.FC<ExamModeHubViewProps> = ({
                     e.target.value as 'combined' | 'objective_only' | 'theory_only'
                   );
                 }}
-                className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-extrabold text-slate-800 dark:text-slate-100"
+                className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100"
               >
-                <option value="combined">📑 Full Combined Paper (Obj + Theory)</option>
-                <option value="objective_only">⚡ Paper 1: 100% Objective (MCQ A–D)</option>
-                <option value="theory_only">✍️ Paper 2: Structured Theory &amp; Essay</option>
+                <option value="combined">Full Combined Paper (Obj + Theory)</option>
+                <option value="objective_only">Paper 1: 100% Objective (MCQ A–D)</option>
+                <option value="theory_only">Paper 2: Structured Theory &amp; Essay</option>
               </select>
             </div>
 
             {/* Number of Questions */}
             <div>
-              <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
                 Number of Questions
               </label>
               <div className="flex items-center gap-1">
@@ -569,9 +603,9 @@ export const ExamModeHubView: React.FC<ExamModeHubViewProps> = ({
                       soundFx.playSelect();
                       setQuestionCount(cnt);
                     }}
-                    className={`flex-1 py-2 rounded-xl text-xs font-black border cursor-pointer ${
+                    className={`flex-1 py-2 rounded-xl text-xs font-extrabold border cursor-pointer tabular-nums transition-colors ${
                       questionCount === cnt
-                        ? 'bg-indigo-600 text-white border-indigo-700'
+                        ? 'bg-indigo-600 text-white border-indigo-600'
                         : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
                     }`}
                   >
@@ -583,7 +617,7 @@ export const ExamModeHubView: React.FC<ExamModeHubViewProps> = ({
 
             {/* Exam Duration Timer */}
             <div>
-              <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
                 Time Limit (Minutes)
               </label>
               <div className="flex items-center gap-1">
@@ -595,9 +629,9 @@ export const ExamModeHubView: React.FC<ExamModeHubViewProps> = ({
                       soundFx.playSelect();
                       setTimeLimitMinutes(mins);
                     }}
-                    className={`flex-1 py-2 rounded-xl text-xs font-black border cursor-pointer ${
+                    className={`flex-1 py-2 rounded-xl text-xs font-extrabold border cursor-pointer tabular-nums transition-colors ${
                       timeLimitMinutes === mins
-                        ? 'bg-amber-400 text-slate-950 border-slate-950'
+                        ? 'bg-amber-400 text-slate-950 border-amber-500'
                         : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
                     }`}
                   >
@@ -610,7 +644,7 @@ export const ExamModeHubView: React.FC<ExamModeHubViewProps> = ({
 
           {/* Optional Custom Syllabus Notes / Past Question Text */}
           <div>
-            <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
               Optional Study Notes, Syllabus Excerpt, or Past-Question Focus
             </label>
             <textarea
@@ -628,7 +662,7 @@ export const ExamModeHubView: React.FC<ExamModeHubViewProps> = ({
               type="button"
               disabled={isGeneratingExam}
               onClick={handleGenerateCustomAiExam}
-              className="arcade-btn flex-1 py-4 px-6 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white border-2 border-emerald-800 border-b-[5px] border-b-emerald-950 font-black text-sm sm:text-base shadow-lg cursor-pointer flex items-center justify-center gap-2.5 disabled:opacity-50"
+              className="flex-1 py-3.5 px-6 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm sm:text-base shadow-sm cursor-pointer flex items-center justify-center gap-2.5 disabled:opacity-50 transition-colors"
             >
               {isGeneratingExam ? (
                 <>
@@ -637,7 +671,7 @@ export const ExamModeHubView: React.FC<ExamModeHubViewProps> = ({
                 </>
               ) : (
                 <>
-                  <Sparkles className="w-5 h-5 text-amber-300" />
+                  <Sparkles className="w-5 h-5 text-amber-200" />
                   <span>
                     Generate Custom AI {activeSpec.shortName} Exam ({questionCount} Qs)
                   </span>
@@ -648,17 +682,18 @@ export const ExamModeHubView: React.FC<ExamModeHubViewProps> = ({
 
             <button
               type="button"
+              disabled={isGeneratingExam}
               onClick={() => handleLaunchInstantMock(selectedFormatId)}
-              className="arcade-btn py-4 px-5 rounded-2xl bg-amber-300 hover:bg-amber-200 text-slate-950 border-2 border-slate-950 font-black text-xs sm:text-sm cursor-pointer flex items-center justify-center gap-2 shrink-0"
+              className="py-3.5 px-5 rounded-2xl bg-amber-300 hover:bg-amber-200 disabled:opacity-60 text-slate-950 font-extrabold text-xs sm:text-sm cursor-pointer flex items-center justify-center gap-2 shrink-0 transition-colors"
             >
               <Zap className="w-4 h-4" />
-              <span>Play Prebuilt {activeSpec.shortName} Mock</span>
+              <span>{isGeneratingExam ? `Generating ${activeSpec.shortName}...` : `Generate Live ${activeSpec.shortName} Mock`}</span>
             </button>
           </div>
         </div>
 
         {/* Right 4 Cols: Selected Board Specification & Grading Scale Card */}
-        <div className="lg:col-span-4 comic-panel rounded-3xl bg-slate-900 text-white p-6 space-y-4 border-2 border-slate-950">
+        <div className="lg:col-span-4 rounded-3xl bg-slate-900 text-white p-6 space-y-4 border border-slate-800 shadow-sm">
           <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/15">
             <div className="flex items-center gap-2.5">
               <span className="text-3xl">{activeSpec.badgeEmoji}</span>

@@ -238,19 +238,21 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         onClose();
       },
     },
-    {
-      id: 'act_worksheet',
-      title: 'Print / Export Exam Worksheet',
-      subtitle: 'Generate clean printable student exams and teacher solution guides',
-      category: 'Tools',
-      icon: <Printer className="w-4 h-4 text-indigo-500" />,
-      action: () => {
-        if (onOpenWorksheet) {
-          onOpenWorksheet(activeQuiz || PRESET_TOPICS[0].prebuiltStudentQuiz);
-        }
-        onClose();
-      },
-    },
+    ...(onOpenWorksheet && activeQuiz
+      ? [
+          {
+            id: 'act_worksheet',
+            title: 'Print / Export Exam Worksheet',
+            subtitle: 'Generate clean printable student exams and teacher solution guides',
+            category: 'Tools' as const,
+            icon: <Printer className="w-4 h-4 text-indigo-500" />,
+            action: () => {
+              onOpenWorksheet(activeQuiz);
+              onClose();
+            },
+          },
+        ]
+      : []),
     {
       id: 'act_shortcuts',
       title: 'Keyboard Shortcuts Cheatsheet',
@@ -351,7 +353,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     <div className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24 p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
       <div className="bg-white dark:bg-slate-900 w-full max-w-2xl rounded-3xl border border-slate-200/80 dark:border-slate-800/80 shadow-2xl overflow-hidden flex flex-col max-h-[80vh]">
         {/* Search Input Bar */}
-        <div className="p-4 border-b border-slate-200/80 dark:border-slate-800/80 flex items-center gap-3 bg-slate-50/50 dark:bg-slate-850/50">
+        <div className="p-4 border-b border-slate-200/80 dark:border-slate-800/80 flex items-center gap-3 bg-slate-50/70 dark:bg-slate-800/60">
           <Search className="w-5 h-5 text-slate-400 shrink-0" />
           <input
             ref={inputRef}
@@ -431,7 +433,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         </div>
 
         {/* Footer shortcuts hint */}
-        <div className="p-3 border-t border-slate-200/80 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-850/50 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 px-4">
+        <div className="p-3 border-t border-slate-200/80 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-800/60 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 px-4">
           <div className="flex items-center gap-3">
             <span>
               <kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-800 border text-[10px] font-bold">↑</kbd>{' '}
@@ -441,7 +443,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               <kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-800 border text-[10px] font-bold">↵</kbd> Select
             </span>
           </div>
-          <span>{filteredCommands.length} commands</span>
+          <span className="tabular-nums">{filteredCommands.length} commands</span>
         </div>
       </div>
     </div>

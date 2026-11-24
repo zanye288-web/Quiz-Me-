@@ -14,6 +14,7 @@ import {
   Check,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { apiFetch } from '../lib/apiClient';
 import { useTheme } from '../context/ThemeContext';
 import { soundFx } from '../utils/audio';
 import {
@@ -136,9 +137,8 @@ export const QuizCommentsModal: React.FC<QuizCommentsModalProps> = ({
     const authorPhotoURL = user?.photoURL || null;
 
     try {
-      const modRes = await fetch('/api/moderate-content', {
+      const modRes = await apiFetch('/api/moderate-content', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           text,
           authorName,
@@ -159,7 +159,7 @@ export const QuizCommentsModal: React.FC<QuizCommentsModalProps> = ({
             coinPenalty: m.penaltyApplied?.coinsDeducted || 25,
             gmailReportSubject: m.gmailReportPayload?.subject || '[Quiz Me! AI Moderation] Flagged Comment',
             gmailReportBody: m.gmailReportPayload?.body || text,
-            adminEmail: m.gmailReportPayload?.to || 'zanye288@gmail.com',
+            adminEmail: 'Quiz Me! Trust & Safety Team',
           });
           // Apply XP penalty to stored stats
           try {
@@ -259,26 +259,26 @@ export const QuizCommentsModal: React.FC<QuizCommentsModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="comic-modal-panel relative w-full max-w-2xl max-h-[90vh] flex flex-col rounded-3xl bg-white dark:bg-slate-900 overflow-hidden animate-scale-up"
+        className="relative w-full max-w-2xl max-h-[90dvh] flex flex-col rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 overflow-hidden animate-scale-up"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="pattern-halftone p-5 sm:p-6 border-b-2 border-slate-900/15 dark:border-slate-800 flex items-start justify-between gap-4 bg-gradient-to-r from-indigo-50/50 to-purple-50/30 dark:from-slate-900 dark:to-indigo-950/20">
-          <div className="space-y-1.5 min-w-0 flex-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-indigo-100 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-                <MessageSquare className="w-3 h-3" />
-                <span>Discussion & Study Notes</span>
+        <div className="p-5 sm:p-6 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-4 bg-slate-50/80 dark:bg-slate-900">
+          <div className="space-y-1 min-w-0 flex-1">
+            <div className="flex items-center gap-2 flex-wrap text-xs font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
+              <span className="inline-flex items-center gap-1.5 text-indigo-600 dark:text-indigo-400">
+                <MessageSquare className="w-3.5 h-3.5" />
+                <span>Discussion &amp; Study Notes</span>
               </span>
-              <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700/80">
-                {difficulty}
-              </span>
-              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+              <span aria-hidden="true">·</span>
+              <span>{difficulty}</span>
+              <span aria-hidden="true">·</span>
+              <span>
                 {comments.length} {comments.length === 1 ? 'comment' : 'comments'}
               </span>
             </div>
 
-            <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white truncate">
+            <h3 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white truncate">
               {quizTitle}
             </h3>
           </div>
@@ -430,7 +430,7 @@ export const QuizCommentsModal: React.FC<QuizCommentsModalProps> = ({
           className="p-4 sm:p-5 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3"
         >
           {moderationWarning && (
-            <div className="p-3.5 rounded-2xl border-2 border-rose-500/80 bg-rose-50 dark:bg-rose-950/60 text-rose-900 dark:text-rose-200 space-y-2 animate-fade-in">
+            <div className="p-3.5 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/60 text-rose-900 dark:text-rose-200 space-y-2 animate-fade-in">
               <div className="flex items-start justify-between gap-2">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2 flex-wrap">
@@ -485,19 +485,19 @@ export const QuizCommentsModal: React.FC<QuizCommentsModalProps> = ({
           </div>
 
           <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-[11px] text-slate-400 font-semibold">
+            <div className="flex items-center gap-2 text-[11px] text-slate-400 font-semibold tabular-nums">
               <span>{commentText.length} / 500</span>
-              <span>•</span>
+              <span aria-hidden="true">·</span>
               <span>Posting as <strong className="text-slate-600 dark:text-slate-300">{user?.displayName || 'Scholar Guest'}</strong></span>
             </div>
 
             <button
               type="submit"
               disabled={!commentText.trim() || isSubmitting}
-              className={`px-4 py-2.5 rounded-xl text-xs font-black text-white flex items-center gap-2 transition-all cursor-pointer shadow-md ${
+              className={`px-4 py-2 min-h-[40px] rounded-xl text-xs font-semibold text-white flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 !commentText.trim() || isSubmitting
                   ? 'bg-slate-300 dark:bg-slate-700 cursor-not-allowed opacity-60'
-                  : 'bg-indigo-600 hover:bg-indigo-700 active:scale-95 shadow-indigo-600/25 hover:shadow-indigo-600/35'
+                  : 'bg-indigo-600 hover:bg-indigo-700'
               }`}
             >
               <Send className="w-3.5 h-3.5" />

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { apiFetch } from '../lib/apiClient';
 import {
   Lightbulb,
   Sparkles,
@@ -53,106 +54,7 @@ export interface SuggestionItem {
 const SUGGESTIONS_STORAGE_KEY = 'quizme_suggestions_board_v1';
 const UPVOTED_IDS_STORAGE_KEY = 'quizme_upvoted_suggestions_v1';
 
-const INITIAL_SUGGESTIONS: SuggestionItem[] = [
-  {
-    id: 'sug_voice_mic',
-    title: 'Speak Quiz Answers with Microphone (Voice Input)',
-    description:
-      'Answer multiple-choice, fill-in-the-blank, and open explanation questions hands-free using your microphone or by pressing [M] during any quiz.',
-    category: 'Voice & Audio',
-    status: 'Implemented',
-    upvotes: 142,
-    author: 'Community Request',
-    createdAt: 'Just Shipped',
-    actionTab: 'curricula',
-    actionLabel: 'Try Voice Answer in a Quiz',
-  },
-  {
-    id: 'sug_spoiler_shield',
-    title: 'Spoiler-Free Image Descriptions During Quizzes',
-    description:
-      'Automatically hide and redact answer spoilers from image captions until after you submit your answer, plus a fullscreen image zoom lightbox.',
-    category: 'Quality of Life',
-    status: 'Implemented',
-    upvotes: 128,
-    author: 'Community Request',
-    createdAt: 'Just Shipped',
-    actionTab: 'curricula',
-    actionLabel: 'Test Spoiler Shield',
-  },
-  {
-    id: 'sug_more_fonts',
-    title: '12 Curated Study Fonts (Dyslexia-Friendly, Notebook & STEM)',
-    description:
-      'Added Lexend (Dyslexia Reading Aid), Atkinson Hyperlegible, Fredoka Gamified, Space Grotesk, Lora Textbook, Sora, and Patrick Hand Notebook fonts.',
-    category: 'Themes & Fonts',
-    status: 'Implemented',
-    upvotes: 119,
-    author: 'Community Request',
-    createdAt: 'Just Shipped',
-    actionFont: 'lexend',
-    actionLabel: 'Preview Lexend Font',
-  },
-  {
-    id: 'sug_option_eliminator',
-    title: 'Cross-Out Distractors & 50/50 Option Narrowing',
-    description:
-      'Strike through wrong multiple-choice options during a test and use the 50/50 Narrow button in practice mode to eliminate two distractors.',
-    category: 'Quality of Life',
-    status: 'Implemented',
-    upvotes: 97,
-    author: 'Scholar Feedback',
-    createdAt: 'Just Shipped',
-    actionTab: 'curricula',
-    actionLabel: 'Try in Quiz Runner',
-  },
-  {
-    id: 'sug_live_ai_bots',
-    title: '1-Click Instant Live Battle vs. AI Classmates',
-    description:
-      'Launch a real-time multiplayer quiz battle immediately with smart AI classmates or share a 6-digit PIN with friends.',
-    category: 'Multiplayer',
-    status: 'Implemented',
-    upvotes: 114,
-    author: 'Community Request',
-    createdAt: 'Just Shipped',
-    actionTab: 'live',
-    actionLabel: 'Launch Live Battle',
-  },
-  {
-    id: 'sug_spaced_rep_calendar',
-    title: 'Weekly Exam Countdown & Study Planner',
-    description:
-      'Set an upcoming exam date and receive daily micro-quiz targets tailored to the days remaining before your test.',
-    category: 'Study & AI',
-    status: 'Planned',
-    upvotes: 64,
-    author: 'Maya L.',
-    createdAt: '2 days ago',
-  },
-  {
-    id: 'sug_diagram_hotspot',
-    title: 'Interactive Diagram Pin-Drop Questions',
-    description:
-      'Click directly on anatomical structures, circuit diagrams, or historical maps to identify labeled regions.',
-    category: 'Study & AI',
-    status: 'In Progress',
-    upvotes: 83,
-    author: 'Prof. Rivera',
-    createdAt: '3 days ago',
-  },
-  {
-    id: 'sug_audio_podcast_recap',
-    title: '2-Minute Audio Podcast Summary of Missed Questions',
-    description:
-      'Generate a conversational two-host audio recap explaining the concepts behind questions you missed.',
-    category: 'Voice & Audio',
-    status: 'Planned',
-    upvotes: 71,
-    author: 'Devon K.',
-    createdAt: '5 days ago',
-  },
-];
+const INITIAL_SUGGESTIONS: SuggestionItem[] = [];
 
 interface SuggestedStudyTopic {
   title: string;
@@ -185,19 +87,14 @@ export const SuggestionsHubView: React.FC<SuggestionsHubViewProps> = ({
 
   const [activeSubTab, setActiveSubTab] = useState<'study_picks' | 'feature_board' | 'qol_lab'>('feature_board');
 
-  // Feature Suggestions Board State
+  // Feature Suggestions Board State (strictly user-submitted suggestions)
   const [suggestions, setSuggestions] = useState<SuggestionItem[]>(() => {
     try {
       const saved = localStorage.getItem(SUGGESTIONS_STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          const existingIds = new Set(parsed.map((i: SuggestionItem) => i.id));
-          const merged = [
-            ...INITIAL_SUGGESTIONS.filter((init) => !existingIds.has(init.id)),
-            ...parsed,
-          ];
-          return merged;
+        if (Array.isArray(parsed)) {
+          return parsed.filter((item: SuggestionItem) => String(item.id || '').startsWith('sug_custom_'));
         }
       }
     } catch {
@@ -209,16 +106,16 @@ export const SuggestionsHubView: React.FC<SuggestionsHubViewProps> = ({
   const [upvotedIds, setUpvotedIds] = useState<string[]>(() => {
     try {
       const saved = localStorage.getItem(UPVOTED_IDS_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : ['sug_voice_mic', 'sug_spoiler_shield'];
+      return saved ? JSON.parse(saved) : [];
     } catch {
-      return ['sug_voice_mic', 'sug_spoiler_shield'];
+      return [];
     }
   });
 
   const [categoryFilter, setCategoryFilter] = useState<string>('All');
   const [statusFilter, setStatusFilter] = useState<string>('All');
 
-  // New Suggestion Form State & 5-Layer Anti-Spam Premeasures (Target: zanye288@gmail.com)
+  // New Suggestion Form State & 5-Layer Anti-Spam Premeasures
   const [newTitle, setNewTitle] = useState('');
   const [newDescription, setNewDescription] = useState('');
   const [newCategory, setNewCategory] = useState<SuggestionItem['category']>('Quality of Life');
@@ -234,7 +131,7 @@ export const SuggestionsHubView: React.FC<SuggestionsHubViewProps> = ({
   const [challengeA, setChallengeA] = useState<number>(() => Math.floor(Math.random() * 6) + 2);
   const [challengeB, setChallengeB] = useState<number>(() => Math.floor(Math.random() * 5) + 2);
   const [challengeInput, setChallengeInput] = useState<string>('');
-  // Anti-Spam Layer 4: Cooldown Timer (45 seconds between email dispatches)
+  // Anti-Spam Layer 4: Cooldown Timer (45 seconds between submissions)
   const [cooldownSeconds, setCooldownSeconds] = useState<number>(() => {
     try {
       const last = Number(localStorage.getItem('quizme_suggestion_last_email_ts') || '0');
@@ -244,15 +141,13 @@ export const SuggestionsHubView: React.FC<SuggestionsHubViewProps> = ({
       return 0;
     }
   });
-  // Email Dispatch Receipt to zanye288@gmail.com
+  // Support Dispatch Receipt
   const [lastEmailReceipt, setLastEmailReceipt] = useState<{
     ticketId: string;
     recipient: string;
     title: string;
     category: string;
     dispatchedAt: string;
-    mailtoUrl: string;
-    gmailUrl: string;
   } | null>(null);
 
   useEffect(() => {
@@ -338,12 +233,11 @@ export const SuggestionsHubView: React.FC<SuggestionsHubViewProps> = ({
     setIsLoadingAiPicks(true);
     try {
       const recentTopics = historyRecords.slice(0, 5).map((h) => h.quizTitle);
-      const res = await fetch('/api/recommended-quizzes', {
+      const res = await apiFetch('/api/recommended-quizzes', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           recentTopics: recentTopics.length > 0 ? recentTopics : ['General Science', 'World History', 'Computer Science'],
-          accuracy: stats.totalQuestions > 0 ? Math.round((stats.totalCorrect / stats.totalQuestions) * 100) : 85,
+          accuracy: stats.totalQuestions > 0 ? Math.round((stats.totalCorrect / stats.totalQuestions) * 100) : 0,
           level: stats.level,
           persona,
         }),
@@ -400,7 +294,7 @@ export const SuggestionsHubView: React.FC<SuggestionsHubViewProps> = ({
 
     // Anti-Spam Premeasure 2: Cooldown timer check
     if (cooldownSeconds > 0) {
-      setSpamError(`Anti-Spam Cooldown: Please wait ${cooldownSeconds}s before emailing another suggestion to zanye288@gmail.com.`);
+      setSpamError(`Anti-Spam Cooldown: Please wait ${cooldownSeconds}s before submitting another suggestion.`);
       soundFx.playWrong();
       return;
     }
@@ -412,7 +306,7 @@ export const SuggestionsHubView: React.FC<SuggestionsHubViewProps> = ({
       return;
     }
     if (trimmedDesc.length < 12) {
-      setSpamError('Please provide at least 12 characters of detail so your email to zanye288@gmail.com is helpful.');
+      setSpamError('Please provide at least 12 characters of detail so we can understand your idea.');
       soundFx.playWrong();
       return;
     }
@@ -445,18 +339,15 @@ export const SuggestionsHubView: React.FC<SuggestionsHubViewProps> = ({
 
     setIsSendingEmail(true);
     const authorName = userProfile?.displayName || user?.displayName || `${persona} Scholar`;
-    const authorEmail = user?.email || 'scholar@quizme.app';
 
     try {
-      const res = await fetch('/api/suggestions/send', {
+      const res = await apiFetch('/api/suggestions/send', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           title: trimmedTitle,
           category: newCategory,
           description: trimmedDesc,
           authorName,
-          authorEmail,
           honeypot: honeypotValue,
           dwellTimeMs,
           challengeExpected: expectedAnswer,
@@ -465,31 +356,11 @@ export const SuggestionsHubView: React.FC<SuggestionsHubViewProps> = ({
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        setSpamError(data.error || 'Could not dispatch suggestion email. Please try again.');
+        setSpamError(data.error || 'Could not submit suggestion. Please try again.');
         soundFx.playWrong();
         setIsSendingEmail(false);
         return;
       }
-
-      // Also attempt browser-side FormSubmit AJAX dispatch as secondary delivery path to zanye288@gmail.com
-      fetch('https://formsubmit.co/ajax/zanye288@gmail.com', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: JSON.stringify({
-          _subject: `[Quiz Me! Suggestion #${data.receipt?.ticketId || 'NEW'}] ${newCategory}: ${trimmedTitle}`,
-          recipient: 'zanye288@gmail.com',
-          category: newCategory,
-          title: trimmedTitle,
-          description: trimmedDesc,
-          submitted_by: `${authorName} (${authorEmail})`,
-          spam_verification: '5/5 Anti-Spam Premeasures Passed',
-        }),
-      }).catch(() => {
-        // Server endpoint already handled primary dispatch
-      });
 
       soundFx.playCorrect();
 
@@ -501,7 +372,7 @@ export const SuggestionsHubView: React.FC<SuggestionsHubViewProps> = ({
         status: 'Community Idea',
         upvotes: 1,
         author: authorName,
-        createdAt: 'Emailed to zanye288@gmail.com',
+        createdAt: 'Submitted to Quiz Me! Support',
       };
 
       setSuggestions((prev) => [newItem, ...prev]);
@@ -528,7 +399,7 @@ export const SuggestionsHubView: React.FC<SuggestionsHubViewProps> = ({
       }
 
       setSubmitBanner(
-        'Suggestion emailed to zanye288@gmail.com & posted to board! (+15 XP & +5 Gems)'
+        'Suggestion submitted to the Quiz Me! Product Team & posted to board! (+15 XP & +5 Gems)'
       );
       setTimeout(() => setSubmitBanner(null), 5000);
     } catch {
@@ -554,33 +425,30 @@ export const SuggestionsHubView: React.FC<SuggestionsHubViewProps> = ({
       )}
 
       {/* Hero Header */}
-      <div className="comic-tab-hero p-5 sm:p-7 rounded-3xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div className="flex items-start sm:items-center gap-3.5 relative z-10">
-          <div className="p-3 rounded-2xl bg-amber-300 text-slate-950 border-2 border-slate-950 shadow-md shrink-0">
-            <Lightbulb className="w-6 h-6" />
+      <div className="rounded-2xl p-5 sm:p-7 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 border border-slate-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-xs">
+        <div className="flex items-start sm:items-center gap-3.5">
+          <div className="p-2.5 rounded-xl bg-amber-400 text-slate-950 shadow-xs shrink-0">
+            <Lightbulb className="w-5 h-5" />
           </div>
           <div className="space-y-1">
-            <div className="flex items-center flex-wrap gap-2">
-              <span className="comic-badge px-2.5 py-0.5 rounded-lg bg-amber-300 text-slate-950 border-2 border-slate-950 text-[10px] font-black uppercase tracking-wider">
-                ISSUE #14 · IDEA LAB
-              </span>
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-slate-950/60 text-cyan-200 border border-white/25">
-                Feedback &amp; Topics
-              </span>
+            <div className="flex items-center flex-wrap gap-2 text-xs font-semibold text-amber-300">
+              <span className="uppercase tracking-wider">Idea Lab</span>
+              <span aria-hidden="true">·</span>
+              <span className="text-slate-300">Feedback &amp; Study Picks</span>
             </div>
-            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white drop-shadow-xs">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
               Ideas &amp; Study Picks
             </h1>
-            <p className="text-xs text-indigo-100 font-medium max-w-2xl">
-              Send your ideas directly to us, vote on upcoming features, or try quizzes picked just for you.
+            <p className="text-xs text-slate-300 max-w-2xl">
+              Send your ideas directly to us, track your submitted requests, or explore quizzes tailored to your activity.
             </p>
           </div>
         </div>
 
         {/* Sub-navigation Switcher */}
-        <div className="flex items-center gap-1 p-1 rounded-2xl bg-slate-950/65 border-2 border-slate-950 self-stretch md:self-auto relative z-10">
+        <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-950/65 border border-slate-800 self-stretch md:self-auto">
           {[
-            { id: 'feature_board' as const, label: 'Send Idea & Vote', icon: MessageSquarePlus },
+            { id: 'feature_board' as const, label: 'Send Idea', icon: MessageSquarePlus },
             { id: 'study_picks' as const, label: 'Study Picks', icon: Compass },
             { id: 'qol_lab' as const, label: 'Helpful Tools', icon: Zap },
           ].map((tab) => {
@@ -594,10 +462,10 @@ export const SuggestionsHubView: React.FC<SuggestionsHubViewProps> = ({
                   soundFx.playClick();
                   setActiveSubTab(tab.id);
                 }}
-                className={`flex-1 md:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
+                className={`flex-1 md:flex-initial min-h-10 flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   active
-                    ? 'bg-amber-300 text-slate-950 border-2 border-slate-950 shadow-xs'
-                    : 'text-white/85 hover:text-white'
+                    ? 'bg-amber-400 text-slate-950 shadow-xs'
+                    : 'text-slate-300 hover:text-white'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -847,7 +715,7 @@ export const SuggestionsHubView: React.FC<SuggestionsHubViewProps> = ({
       {/* SUB-TAB 3: COMMUNITY IDEA & FEATURE SUGGESTION BOARD */}
       {activeSubTab === 'feature_board' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Column: Submit Suggestion & Email zanye288@gmail.com Form (5 cols) */}
+          {/* Left Column: Submit Suggestion Form (5 cols) */}
           <form
             onSubmit={handleSubmitSuggestion}
             className="lg:col-span-5 p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-4"
@@ -859,9 +727,9 @@ export const SuggestionsHubView: React.FC<SuggestionsHubViewProps> = ({
                   <span>Send Us an Idea</span>
                 </h3>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                  Emails your suggestion straight to{' '}
-                  <strong className="text-indigo-600 dark:text-indigo-400 font-mono">
-                    zanye288@gmail.com
+                  Submits your suggestion directly to{' '}
+                  <strong className="text-indigo-600 dark:text-indigo-400">
+                    Quiz Me! Support
                   </strong>
                 </p>
               </div>
@@ -1004,7 +872,7 @@ export const SuggestionsHubView: React.FC<SuggestionsHubViewProps> = ({
               {isSendingEmail ? (
                 <>
                   <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                  <span>Verifying & Emailing zanye288@gmail.com...</span>
+                  <span>Verifying &amp; Submitting Suggestion...</span>
                 </>
               ) : cooldownSeconds > 0 ? (
                 <>
@@ -1014,43 +882,26 @@ export const SuggestionsHubView: React.FC<SuggestionsHubViewProps> = ({
               ) : (
                 <>
                   <Send className="w-3.5 h-3.5" />
-                  <span>Send Email to zanye288@gmail.com & Post</span>
+                  <span>Submit to Quiz Me! Team &amp; Post</span>
                 </>
               )}
             </button>
 
-            {/* Verified Email Dispatch Receipt */}
+            {/* Verified Support Dispatch Receipt */}
             {lastEmailReceipt && (
-              <div className="p-4 rounded-2xl bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 space-y-2.5 animate-in fade-in duration-200">
+              <div className="p-4 rounded-2xl bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 space-y-2 animate-in fade-in duration-200">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-black text-emerald-800 dark:text-emerald-200 flex items-center gap-1.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>Email Dispatched to {lastEmailReceipt.recipient}</span>
+                    <span>Submitted to {lastEmailReceipt.recipient}</span>
                   </span>
                   <span className="text-[10px] font-mono font-bold text-emerald-700 dark:text-emerald-300">
                     #{lastEmailReceipt.ticketId}
                   </span>
                 </div>
                 <p className="text-[11px] text-emerald-700 dark:text-emerald-300 leading-relaxed">
-                  Your suggestion <strong>"{lastEmailReceipt.title}"</strong> passed all 5 anti-spam premeasures and was dispatched to <strong>zanye288@gmail.com</strong>.
+                  Your suggestion <strong>"{lastEmailReceipt.title}"</strong> passed all 5 anti-spam premeasures and was logged with the Quiz Me! Product Team.
                 </p>
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <a
-                    href={lastEmailReceipt.gmailUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold inline-flex items-center gap-1.5 transition-colors"
-                  >
-                    <Mail className="w-3 h-3" />
-                    <span>Open Copy in Gmail</span>
-                  </a>
-                  <a
-                    href={lastEmailReceipt.mailtoUrl}
-                    className="px-3 py-1.5 rounded-xl border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 text-[11px] font-bold hover:bg-emerald-100/60 transition-colors"
-                  >
-                    Open in Mail App
-                  </a>
-                </div>
               </div>
             )}
           </form>
@@ -1095,6 +946,17 @@ export const SuggestionsHubView: React.FC<SuggestionsHubViewProps> = ({
             </div>
 
             {/* Cards */}
+            {filteredSuggestions.length === 0 ? (
+              <div className="p-10 rounded-2xl bg-white dark:bg-slate-900 border border-dashed border-slate-200 dark:border-slate-800 text-center space-y-2">
+                <MessageSquarePlus className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
+                <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                  No submitted ideas yet
+                </h4>
+                <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+                  Use the form on the left to submit a feature idea or quiz topic suggestion. Ideas you submit will appear here!
+                </p>
+              </div>
+            ) : (
             <div className="space-y-3">
               {filteredSuggestions.map((item) => {
                 const isUpvoted = upvotedIds.includes(item.id);
@@ -1175,6 +1037,7 @@ export const SuggestionsHubView: React.FC<SuggestionsHubViewProps> = ({
                 );
               })}
             </div>
+            )}
           </div>
         </div>
       )}

@@ -48,7 +48,7 @@ export const Modal: React.FC<ModalProps> = ({
       }}
     >
       <div
-        className={`bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full ${widthClasses[maxWidth]} shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col`}
+        className={`bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full ${widthClasses[maxWidth]} shadow-2xl overflow-hidden my-auto max-h-[92dvh] flex flex-col`}
         role="dialog"
         aria-modal="true"
       >

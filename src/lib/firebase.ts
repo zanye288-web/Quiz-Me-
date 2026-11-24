@@ -2,12 +2,7 @@ import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
 import {
   getAuth,
   GoogleAuthProvider,
-  OAuthProvider,
   signInWithPopup,
-  signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
-  sendPasswordResetEmail,
-  signInAnonymously,
   signOut,
   onAuthStateChanged,
   User,
@@ -34,23 +29,18 @@ const app: FirebaseApp = getApps().length > 0 ? getApp() : initializeApp(firebas
 // Initialize Firebase Auth
 export const auth = getAuth(app);
 
-// Providers
+// Provisioned Google Auth Provider
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
-export const microsoftProvider = new OAuthProvider('microsoft.com');
-microsoftProvider.setCustomParameters({ prompt: 'select_account' });
-
-export const discordProvider = new OAuthProvider('oidc.discord');
-export const instagramProvider = new OAuthProvider('oidc.instagram');
-export const tiktokProvider = new OAuthProvider('oidc.tiktok');
-
 // Initialize Cloud Firestore with provisioned named database & long-polling for iframe/proxy resilience
+const customDbId = (firebaseConfig as any).firestoreDatabaseId;
 const dbName =
-  firebaseConfig.firestoreDatabaseId &&
-  firebaseConfig.firestoreDatabaseId !== '(default)' &&
-  firebaseConfig.firestoreDatabaseId.trim() !== ''
-    ? firebaseConfig.firestoreDatabaseId
+  customDbId &&
+  customDbId !== '(default)' &&
+  typeof customDbId === 'string' &&
+  customDbId.trim() !== ''
+    ? customDbId
     : undefined;
 
 function createResilientFirestore(): Firestore {
@@ -78,13 +68,8 @@ export const db: Firestore = createResilientFirestore();
 export {
   app,
   signInWithPopup,
-  signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
-  sendPasswordResetEmail,
-  signInAnonymously,
   signOut,
   onAuthStateChanged,
   updateProfile,
-  OAuthProvider,
 };
 export type { User };

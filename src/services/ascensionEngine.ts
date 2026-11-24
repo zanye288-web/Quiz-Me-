@@ -67,17 +67,17 @@ export function createDefaultAscensionProfile(legacyStats?: Partial<UserStats>):
     equippedTitleId: 'novice_inquirer',
     equippedEmblemId: '🌱',
     equippedFrameId: 'bronze_simple',
-    gems: legacyStats?.gems || 50,
+    gems: legacyStats?.gems ?? 0,
     consistency: {
-      streakDays: legacyStats?.streak || 1,
-      personalBestStreak: Math.max(1, legacyStats?.streak || 1),
+      streakDays: legacyStats?.streak ?? 0,
+      personalBestStreak: legacyStats?.streak ?? 0,
       weeklyTargetDays: 5,
-      studyDaysThisWeek: 1,
-      activeWeekDays: [new Date().getDay() || 7],
+      studyDaysThisWeek: legacyStats?.quizzesCompleted ? 1 : 0,
+      activeWeekDays: legacyStats?.quizzesCompleted ? [new Date().getDay() || 7] : [],
       streakShields: 2,
       maxStreakShields: 3,
       restDayActive: false,
-      lastStudyDateIso: new Date().toISOString(),
+      lastStudyDateIso: legacyStats?.quizzesCompleted ? new Date().toISOString() : '',
     },
     masteryRecords: {},
     activeQuests: [...INITIAL_DAILY_QUESTS, ...INITIAL_WEEKLY_QUESTS, ...INITIAL_EPIC_QUESTS],
@@ -97,12 +97,12 @@ export function createDefaultAscensionProfile(legacyStats?: Partial<UserStats>):
  * Loads the Ascension profile from storage, gracefully initializing if absent
  */
 export function getAscensionProfile(legacyStats?: UserStats): AscensionProfile {
-  if (typeof window === 'undefined') {
+  if (typeof window === 'undefined' || typeof window.localStorage === 'undefined') {
     return createDefaultAscensionProfile(legacyStats);
   }
 
   try {
-    const raw = localStorage.getItem(ASCENSION_STORAGE_KEY);
+    const raw = window.localStorage.getItem(ASCENSION_STORAGE_KEY);
     if (!raw) {
       const initial = createDefaultAscensionProfile(legacyStats);
       saveAscensionProfile(initial);
@@ -131,10 +131,10 @@ export function getAscensionProfile(legacyStats?: UserStats): AscensionProfile {
  * Persists Ascension profile to local storage and alerts listeners
  */
 export function saveAscensionProfile(profile: AscensionProfile, notification?: { type: string; title: string; subtitle: string; icon: string }) {
-  if (typeof window !== 'undefined') {
+  if (typeof window !== 'undefined' && typeof window.localStorage !== 'undefined') {
     try {
-      localStorage.setItem(ASCENSION_STORAGE_KEY, JSON.stringify(profile));
-      const activeUid = localStorage.getItem('quizme_active_uid') || 'anonymous_scholar';
+      window.localStorage.setItem(ASCENSION_STORAGE_KEY, JSON.stringify(profile));
+      const activeUid = window.localStorage.getItem('quizme_active_uid') || 'anonymous_scholar';
       syncUserProgression(activeUid, profile).catch(() => {});
     } catch (e) {
       console.warn('Notice writing to localStorage for ascension profile:', e);
@@ -159,7 +159,7 @@ export function calculateMasteryTier(attempts: number, accuracy: number, activeM
 /**
  * Evaluates whether user qualifies for rank advancement
  */
-export function evaluateRankAdvancement(profile: AscensionProfile, totalExamsCompleted = 0, overallAccuracy = 80): AcademicRankId {
+export function evaluateRankAdvancement(profile: AscensionProfile, totalExamsCompleted = 0, overallAccuracy = 0): AcademicRankId {
   const currentRank = ACADEMIC_RANKS[profile.rankId] || ACADEMIC_RANKS.initiate;
   const currentIndex = RANK_ORDER_LIST.indexOf(currentRank.id);
 
@@ -230,7 +230,16 @@ export function recordProgressionEvent(
         xpToAdd = 10; // Nominal participation
       } else {
         const baseXP = score * 20;
-        const diffMultiplier = difficulty === 'Master' ? 1.5 : difficulty === 'Intermediate' ? 1.25 : 1.0;
+        const diffMultiplier =
+          difficulty === 'Expert' || difficulty === 'Master'
+            ? 1.5
+            : difficulty === 'Advanced'
+            ? 1.35
+            : difficulty === 'Intermediate'
+            ? 1.25
+            : difficulty === 'Easy'
+            ? 1.1
+            : 1.0;
         const accuracyBonus = accuracy >= 90 ? 50 : accuracy >= 80 ? 25 : 0;
         const streakBonus = Math.min(50, profile.consistency.streakDays * 5);
 

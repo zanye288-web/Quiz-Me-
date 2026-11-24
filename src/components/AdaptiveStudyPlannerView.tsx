@@ -154,21 +154,18 @@ export const AdaptiveStudyPlannerView: React.FC<{
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-16">
       {/* Banner */}
-      <div className="comic-panel rounded-3xl p-6 sm:p-8 bg-gradient-to-br from-amber-500/10 via-orange-500/5 to-indigo-500/10 border-2 border-slate-900 dark:border-slate-700">
+      <div className="rounded-2xl p-6 sm:p-8 bg-gradient-to-br from-amber-500/10 via-orange-500/5 to-indigo-500/10 border border-slate-200 dark:border-slate-800">
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div className="space-y-2">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="p-2 rounded-2xl bg-amber-500 text-slate-950 border-2 border-slate-950 shadow-xs">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <span className="p-2 rounded-xl bg-amber-500 text-slate-950 shadow-xs">
                 <Calendar className="w-5 h-5" />
               </span>
-              <span className="comic-badge px-2.5 py-1 rounded bg-amber-400 text-slate-950 border border-slate-950 text-xs font-black uppercase tracking-wider">
-                ADAPTIVE STUDY PLANNER
-              </span>
-              <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
-                Spaced Revision &amp; Exam Countdown
+              <span className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                Adaptive Study Planner · Spaced Revision &amp; Exam Countdown
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
               Personalized Adaptive Study Planner
             </h1>
             <p className="text-sm text-slate-600 dark:text-slate-300 max-w-2xl leading-relaxed">
@@ -176,9 +173,9 @@ export const AdaptiveStudyPlannerView: React.FC<{
             </p>
           </div>
 
-          <div className="p-4 rounded-2xl bg-white dark:bg-slate-800 border-2 border-slate-950 dark:border-slate-700 shadow-xs text-center min-w-[140px]">
-            <div className="text-3xl font-black text-amber-500">{daysRemaining}</div>
-            <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+          <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs text-center min-w-[150px]">
+            <div className="text-3xl font-bold text-amber-600 dark:text-amber-400 tabular-nums">{daysRemaining}</div>
+            <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
               Days to Target Exam
             </div>
           </div>
@@ -189,21 +186,21 @@ export const AdaptiveStudyPlannerView: React.FC<{
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column: Target & Goal Settings */}
         <div className="lg:col-span-4 space-y-4">
-          <div className="comic-panel rounded-3xl p-6 bg-white dark:bg-slate-900 border-2 border-slate-900/20 dark:border-slate-800 space-y-4">
-            <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+          <div className="rounded-2xl p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4 shadow-xs">
+            <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Target className="w-4 h-4 text-amber-500" />
               <span>Academic Exam Target</span>
             </h3>
 
             <div className="space-y-3 text-xs">
               <div>
-                <label className="font-bold text-slate-600 dark:text-slate-400 block mb-1">
-                  Examination Target:
+                <label className="font-semibold text-slate-600 dark:text-slate-400 block mb-1">
+                  Examination Target
                 </label>
                 <select
                   value={plan.examTarget}
                   onChange={(e) => handleSavePlan({ ...plan, examTarget: e.target.value })}
-                  className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-slate-900 dark:text-white"
+                  className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold text-slate-900 dark:text-white"
                 >
                   <option value="WAEC & JAMB 2026">WAEC / JAMB / NECO 2026</option>
                   <option value="Cambridge IGCSE & O-Level">Cambridge IGCSE &amp; O-Level</option>
@@ -214,20 +211,20 @@ export const AdaptiveStudyPlannerView: React.FC<{
               </div>
 
               <div>
-                <label className="font-bold text-slate-600 dark:text-slate-400 block mb-1">
-                  Target Exam Date:
+                <label className="font-semibold text-slate-600 dark:text-slate-400 block mb-1">
+                  Target Exam Date
                 </label>
                 <input
                   type="date"
                   value={plan.targetExamDate}
                   onChange={(e) => handleSavePlan({ ...plan, targetExamDate: e.target.value })}
-                  className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-slate-900 dark:text-white"
+                  className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold text-slate-900 dark:text-white"
                 />
               </div>
 
               <div>
-                <label className="font-bold text-slate-600 dark:text-slate-400 block mb-1">
-                  Daily Study Target (Minutes):
+                <label className="font-semibold text-slate-600 dark:text-slate-400 block mb-1">
+                  Daily Study Target (Minutes)
                 </label>
                 <div className="flex items-center gap-2">
                   <input
@@ -241,7 +238,7 @@ export const AdaptiveStudyPlannerView: React.FC<{
                     }
                     className="flex-1"
                   />
-                  <span className="font-mono font-bold text-amber-500 min-w-[50px] text-right">
+                  <span className="font-mono font-bold text-amber-600 dark:text-amber-400 min-w-[54px] text-right tabular-nums">
                     {plan.dailyMinutesTarget} min
                   </span>
                 </div>
@@ -250,9 +247,9 @@ export const AdaptiveStudyPlannerView: React.FC<{
 
             {/* Today's Goal Completion Bar */}
             <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
-              <div className="flex items-center justify-between text-xs font-bold">
-                <span className="text-slate-600 dark:text-slate-300">Today’s Goal Progress:</span>
-                <span className="text-amber-500">{progressPercent}%</span>
+              <div className="flex items-center justify-between text-xs font-semibold">
+                <span className="text-slate-600 dark:text-slate-300">Today’s Goal Progress</span>
+                <span className="text-amber-600 dark:text-amber-400 tabular-nums">{progressPercent}%</span>
               </div>
               <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                 <div
@@ -260,7 +257,7 @@ export const AdaptiveStudyPlannerView: React.FC<{
                   style={{ width: `${progressPercent}%` }}
                 />
               </div>
-              <div className="text-[11px] text-slate-400 text-center">
+              <div className="text-[11px] text-slate-500 dark:text-slate-400 text-center tabular-nums">
                 {todayCompletedCount} of {todayTotalCount} scheduled sessions finished
               </div>
             </div>
@@ -269,9 +266,9 @@ export const AdaptiveStudyPlannerView: React.FC<{
 
         {/* Right Column: Daily & Weekly Dynamic Schedule */}
         <div className="lg:col-span-8 space-y-4">
-          <div className="comic-panel rounded-3xl p-6 bg-white dark:bg-slate-900 border-2 border-slate-900/20 dark:border-slate-800 space-y-4">
+          <div className="rounded-2xl p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4 shadow-xs">
             <div className="flex items-center justify-between flex-wrap gap-2">
-              <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <Clock className="w-4 h-4 text-amber-500" />
                 <span>Today &amp; Upcoming Spaced Revision Queue</span>
               </h3>
@@ -284,46 +281,48 @@ export const AdaptiveStudyPlannerView: React.FC<{
               {schedule.map((item) => (
                 <div
                   key={item.id}
-                  className={`p-4 rounded-2xl border-2 transition-all flex items-center justify-between gap-3 ${
+                  className={`p-4 rounded-xl border transition-colors flex items-center justify-between gap-3 ${
                     item.completed
-                      ? 'bg-emerald-50/40 dark:bg-emerald-950/20 border-emerald-300 dark:border-emerald-800/60 opacity-80'
+                      ? 'bg-emerald-50/40 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/60 opacity-80'
                       : item.priority === 'high'
-                      ? 'bg-amber-50/50 dark:bg-amber-950/20 border-amber-300 dark:border-amber-800/60'
-                      : 'bg-white dark:bg-slate-800/60 border-slate-200 dark:border-slate-700'
+                      ? 'bg-amber-50/50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800/60'
+                      : 'bg-slate-50/60 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700/80'
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <button
                       type="button"
                       onClick={() => toggleItemComplete(item.id)}
-                      className={`w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-all cursor-pointer ${
+                      className={`w-6 h-6 rounded-lg border flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
                         item.completed
                           ? 'bg-emerald-500 border-emerald-600 text-white'
-                          : 'border-slate-300 dark:border-slate-600 hover:border-amber-500'
+                          : 'border-slate-300 dark:border-slate-600 hover:border-amber-500 bg-white dark:bg-slate-900'
                       }`}
+                      aria-label={item.completed ? 'Mark session incomplete' : 'Mark session complete'}
                     >
                       {item.completed && <CheckCircle2 className="w-4 h-4" />}
                     </button>
 
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
-                          {item.day} • {item.subject}
+                      <div className="flex items-center gap-2 flex-wrap text-[11px] font-semibold">
+                        <span className="text-slate-600 dark:text-slate-300 uppercase tracking-wide">
+                          {item.day} · {item.subject}
                         </span>
+                        <span className="text-slate-300 dark:text-slate-600">·</span>
                         <span
-                          className={`text-[10px] font-bold uppercase ${
+                          className={`uppercase ${
                             item.type === 'mistake_remediation'
-                              ? 'text-rose-500'
+                              ? 'text-rose-600 dark:text-rose-400'
                               : item.type === 'mock_exam'
-                              ? 'text-purple-500'
-                              : 'text-indigo-500'
+                              ? 'text-purple-600 dark:text-purple-400'
+                              : 'text-indigo-600 dark:text-indigo-400'
                           }`}
                         >
                           {item.type.replace('_', ' ')}
                         </span>
                       </div>
                       <h4
-                        className={`text-xs font-bold text-slate-900 dark:text-white mt-1 truncate ${
+                        className={`text-xs font-semibold text-slate-900 dark:text-white mt-0.5 truncate ${
                           item.completed ? 'line-through text-slate-400 dark:text-slate-500' : ''
                         }`}
                       >
@@ -332,14 +331,14 @@ export const AdaptiveStudyPlannerView: React.FC<{
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-[11px] font-mono font-bold text-slate-400">
+                  <div className="flex items-center gap-2.5 shrink-0">
+                    <span className="text-[11px] font-mono font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
                       {item.durationMinutes}m
                     </span>
                     <button
                       type="button"
                       onClick={() => onStartActivity(item)}
-                      className="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs transition-all cursor-pointer shadow-xs"
+                      className="min-h-9 px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap"
                     >
                       Launch
                     </button>

@@ -15,6 +15,7 @@ import {
   Award,
 } from 'lucide-react';
 import { soundFx } from '../utils/audio';
+import { apiFetch } from '../lib/apiClient';
 
 interface ExamWorksheetModalProps {
   quiz: QuizResponse;
@@ -58,9 +59,8 @@ export const ExamWorksheetModal: React.FC<ExamWorksheetModalProps> = ({
     setAiOrganizing(true);
     soundFx.playClick();
     try {
-      const res = await fetch('/api/organize-exam', {
+      const res = await apiFetch('/api/organize-exam', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           quizTitle: quiz.quiz_title,
           difficulty: quiz.difficulty || 'Intermediate',
@@ -275,8 +275,8 @@ export const ExamWorksheetModal: React.FC<ExamWorksheetModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-6 overflow-y-auto">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-5xl w-full max-h-[92dvh] flex flex-col shadow-2xl overflow-hidden">
         {/* Top Modal Control Bar */}
         <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-50 dark:bg-slate-950/60 print:hidden">
           <div className="flex items-center gap-3">

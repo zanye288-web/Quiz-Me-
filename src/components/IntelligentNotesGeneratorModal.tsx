@@ -16,6 +16,7 @@ import { PersonaType, QuizResponse } from '../types/quiz';
 import { IntelligentNote } from '../types/learningSystem';
 import { soundFx } from '../utils/audio';
 import { resolveThematicVisual } from '../utils/thematicImages';
+import { apiFetch } from '../lib/apiClient';
 
 interface IntelligentNotesGeneratorModalProps {
   isOpen: boolean;
@@ -58,9 +59,8 @@ export const IntelligentNotesGeneratorModal: React.FC<IntelligentNotesGeneratorM
     soundFx.playClick();
 
     try {
-      const response = await fetch('/api/intelligent-notes', {
+      const response = await apiFetch('/api/intelligent-notes', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           topic: topic.trim() || 'Core Foundations',
           subject: subject.trim(),

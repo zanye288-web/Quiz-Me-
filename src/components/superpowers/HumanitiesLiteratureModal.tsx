@@ -107,22 +107,17 @@ export const HumanitiesLiteratureModal: React.FC<HumanitiesLiteratureModalProps>
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/70 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-5xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/70 dark:bg-slate-850/70">
+        <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/70 dark:bg-slate-800/60">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center border border-amber-500/20">
+            <div className="w-10 h-10 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center border border-amber-500/20 shrink-0">
               <BookOpen className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h2 className="font-editorial text-lg sm:text-xl font-black text-slate-900 dark:text-white">
-                  Humanities, Literature &amp; Essay Suite
-                </h2>
-                <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 font-bold border border-amber-200 dark:border-amber-800">
-                  WAEC Lit · IGCSE · AP English
-                </span>
-              </div>
+              <h2 className="font-editorial text-lg sm:text-xl font-black text-slate-900 dark:text-white">
+                Humanities, Literature &amp; Essay Suite
+              </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Literary Devices, PEEL Essay Builder, Historical Timelines, Readability Metrics &amp; Citations
+                WAEC Lit · IGCSE · AP English · Literary Devices, PEEL Essay Builder &amp; Citations
               </p>
             </div>
           </div>
@@ -204,7 +199,7 @@ export const HumanitiesLiteratureModal: React.FC<HumanitiesLiteratureModalProps>
                         className={`w-full p-3 rounded-2xl border text-left transition-all cursor-pointer ${
                           isSelected
                             ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-500 ring-2 ring-amber-500/20'
-                            : 'bg-white dark:bg-slate-850 border-slate-200/80 dark:border-slate-800 hover:border-amber-400'
+                            : 'bg-white dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-800 hover:border-amber-400'
                         }`}
                       >
                         <div className="flex items-center justify-between">
@@ -220,7 +215,7 @@ export const HumanitiesLiteratureModal: React.FC<HumanitiesLiteratureModalProps>
                 </div>
 
                 {/* Device Detail Stage */}
-                <div className="lg:col-span-2 p-5 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-4">
+                <div className="lg:col-span-2 p-5 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-4">
                   <div className="flex items-center justify-between">
                     <div>
                       <span className="text-xs font-mono text-amber-600 dark:text-amber-400 font-bold uppercase">
@@ -273,7 +268,7 @@ export const HumanitiesLiteratureModal: React.FC<HumanitiesLiteratureModalProps>
           {/* TAB 2: PEEL PARAGRAPH STRUCTURER */}
           {activeTab === 'peel_structurer' && (
             <div className="space-y-6">
-              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-4">
+              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                     PEEL Essay Paragraph Drafter (Point · Evidence · Explanation · Link)
@@ -355,7 +350,7 @@ export const HumanitiesLiteratureModal: React.FC<HumanitiesLiteratureModalProps>
           {/* TAB 3: HISTORICAL CHRONOLOGY */}
           {activeTab === 'timeline' && (
             <div className="space-y-6">
-              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-4">
+              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-4">
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                   Historical Chronology &amp; Comparative Timeline
                 </h3>
@@ -390,7 +385,7 @@ export const HumanitiesLiteratureModal: React.FC<HumanitiesLiteratureModalProps>
           {/* TAB 4: READABILITY & LEXILE */}
           {activeTab === 'readability' && (
             <div className="space-y-6">
-              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-4">
+              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-4">
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                   Reading Comprehension Lexile &amp; Readability Estimator
                 </h3>
@@ -431,7 +426,7 @@ export const HumanitiesLiteratureModal: React.FC<HumanitiesLiteratureModalProps>
           {/* TAB 5: LATIN & GREEK ROOTS */}
           {activeTab === 'latin_greek_roots' && (
             <div className="space-y-6">
-              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-4">
+              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-4">
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                   Classical Etymological Roots (SAT · GRE · IGCSE Advanced Vocabulary)
                 </h3>
@@ -470,7 +465,7 @@ export const HumanitiesLiteratureModal: React.FC<HumanitiesLiteratureModalProps>
           {/* TAB 6: CITATIONS */}
           {activeTab === 'citations' && (
             <div className="space-y-6">
-              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-4">
+              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                     Academic Citation Generator (APA · MLA · Chicago · Harvard)
@@ -554,7 +549,7 @@ export const HumanitiesLiteratureModal: React.FC<HumanitiesLiteratureModalProps>
           {/* TAB 7: COMPARATIVE LITERATURE MATRIX */}
           {activeTab === 'comparative_matrix' && (
             <div className="space-y-6">
-              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-4">
+              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-4">
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                   Comparative Literature Cross-Text Matrix
                 </h3>

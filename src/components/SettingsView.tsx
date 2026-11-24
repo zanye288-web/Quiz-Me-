@@ -70,6 +70,7 @@ import { createFreshResetStats } from '../utils/levelingSystem';
 import { AssessmentConfig, PersonaType, DifficultyType, UserStats } from '../types/quiz';
 import { QuizHistoryRecord } from './HistoryView';
 import {
+  audioEngine,
   soundFx,
   SOUND_PROFILES,
   SoundProfileType,
@@ -79,7 +80,10 @@ import {
   AmbientSoundscapeMode,
   BG_MUSIC_TRACKS,
   BgMusicTrackId,
-} from '../utils/audio';
+  SoundCategory,
+  AudioCategoryVolumes,
+  SoundEventId,
+} from '../utils/audioEngine';
 import { speechEngine, SpeechSettings, VOICE_PRESETS, VoicePreset } from '../utils/speech';
 import { UserAvatar } from './UserAvatar';
 import { SCHOLAR_AVATARS, AVATAR_BG_GRADIENTS } from './ProfileCustomizationModal';
@@ -93,6 +97,12 @@ import {
   getMascotIconDataUrl,
   downloadCustomMascotDesktopIcon,
 } from './MascotAvatar';
+import type { AcademicProfile, PersonalLearningProfile } from '../types/academicProfile';
+import {
+  getPersonalLearningProfile,
+  updatePersonalLearningProfile,
+  resetPersonalLearningProfile,
+} from '../utils/personalLearningIntelligence';
 
 interface SettingsViewProps {
   assessmentConfig: AssessmentConfig;
@@ -107,6 +117,8 @@ interface SettingsViewProps {
   onToggleSound: () => void;
   onOpenProfileModal?: () => void;
   onOpenStarterTutorial?: () => void;
+  academicProfile?: AcademicProfile | null;
+  onOpenAcademicProfileModal?: () => void;
 }
 
 type SettingsSection = 'profile' | 'appearance' | 'audio_voice' | 'assessment' | 'accessibility' | 'data';
@@ -124,6 +136,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onToggleSound,
   onOpenProfileModal,
   onOpenStarterTutorial,
+  academicProfile,
+  onOpenAcademicProfileModal,
 }) => {
   const {
     theme,
@@ -153,6 +167,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setButtonBounceEnabled,
     cardHoverLiftEnabled,
     setCardHoverLiftEnabled,
+    cardDecorationsEnabled,
+    setCardDecorationsEnabled,
+    shuffleCardDecorations,
     confettiEnabled,
     setConfettiEnabled,
     particlesEnabled,
@@ -165,6 +182,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setParticleSpeed,
     particleInteractive,
     setParticleInteractive,
+    glowEnabled,
+    setGlowEnabled,
     ambientOrbsEnabled,
     setAmbientOrbsEnabled,
     eyeComfortWarmth,
@@ -197,6 +216,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   } = useTheme();
 
   const [activeSection, setActiveSection] = useState<SettingsSection>('appearance');
+  const [learningProfile, setLearningProfile] = useState<PersonalLearningProfile>(() =>
+    getPersonalLearningProfile()
+  );
+  const [newGoalText, setNewGoalText] = useState('');
+  const [confirmResetLearning, setConfirmResetLearning] = useState(false);
   const [currentSoundProfile, setCurrentSoundProfile] = useState<SoundProfileType>(() => soundFx.getSoundProfile());
   const [isFocusHummingPreview, setIsFocusHummingPreview] = useState<boolean>(soundFx.isFocusHumming);
   const [ambientMode, setAmbientMode] = useState<AmbientSoundscapeMode>(soundFx.ambientMode);
@@ -204,13 +228,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [isBgMusicPlaying, setIsBgMusicPlaying] = useState<boolean>(soundFx.isBgMusicPlaying);
   const [bgMusicTrack, setBgMusicTrack] = useState<BgMusicTrackId>(soundFx.bgMusicTrack);
   const [bgMusicVolume, setBgMusicVolume] = useState<number>(soundFx.bgMusicVolume);
+  const [categoryVolumes, setCategoryVolumes] = useState<AudioCategoryVolumes>(() => ({ ...soundFx.volumes }));
+  const [examModeQuiet, setExamModeQuiet] = useState<boolean>(() => soundFx.examModeQuiet);
+  const [hapticClicksEnabled, setHapticClicksEnabled] = useState<boolean>(() => soundFx.hapticClicksEnabled);
+  const [voiceCalloutsEnabled, setVoiceCalloutsEnabled] = useState<boolean>(() => soundFx.voiceCalloutsEnabled);
 
   useEffect(() => {
-    const unsub = soundFx.subscribeBgMusic(() => {
+    const unsub = soundFx.subscribe(() => {
       setBgMusicEnabled(soundFx.bgMusicEnabled);
       setIsBgMusicPlaying(soundFx.isBgMusicPlaying);
       setBgMusicTrack(soundFx.bgMusicTrack);
       setBgMusicVolume(soundFx.bgMusicVolume);
+      setCategoryVolumes({ ...soundFx.volumes });
+      setExamModeQuiet(soundFx.examModeQuiet);
+      setHapticClicksEnabled(soundFx.hapticClicksEnabled);
+      setVoiceCalloutsEnabled(soundFx.voiceCalloutsEnabled);
+      setCurrentSoundProfile(soundFx.getSoundProfile());
     });
     return () => unsub();
   }, []);
@@ -382,6 +415,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         buttonBounceEnabled,
         cardHoverLiftEnabled,
         confettiEnabled,
+        cardDecorationsEnabled,
+        graphicsMode,
+        rtxEnabled,
+        rtxGlobalIllumination,
+        rtxReflections,
+        rtxVolumetricBloom,
+        glowEnabled,
+        ambientOrbsEnabled,
         soundVolume,
         soundEnabled,
         soundProfile: currentSoundProfile,
@@ -441,6 +482,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       if (typeof snap.buttonBounceEnabled === 'boolean') setButtonBounceEnabled(snap.buttonBounceEnabled);
       if (typeof snap.cardHoverLiftEnabled === 'boolean') setCardHoverLiftEnabled(snap.cardHoverLiftEnabled);
       if (typeof snap.confettiEnabled === 'boolean') setConfettiEnabled(snap.confettiEnabled);
+      if (typeof snap.cardDecorationsEnabled === 'boolean') setCardDecorationsEnabled(snap.cardDecorationsEnabled);
+      if (snap.graphicsMode) setGraphicsMode(snap.graphicsMode);
+      if (typeof snap.rtxEnabled === 'boolean') setRtxEnabled(snap.rtxEnabled);
+      if (typeof snap.rtxGlobalIllumination === 'boolean') setRtxGlobalIllumination(snap.rtxGlobalIllumination);
+      if (typeof snap.rtxReflections === 'boolean') setRtxReflections(snap.rtxReflections);
+      if (typeof snap.rtxVolumetricBloom === 'boolean') setRtxVolumetricBloom(snap.rtxVolumetricBloom);
+      if (typeof snap.glowEnabled === 'boolean') setGlowEnabled(snap.glowEnabled);
+      if (typeof snap.ambientOrbsEnabled === 'boolean') setAmbientOrbsEnabled(snap.ambientOrbsEnabled);
       if (typeof snap.soundVolume === 'number') setSoundVolume(snap.soundVolume);
       if (snap.soundProfile) {
         setCurrentSoundProfile(snap.soundProfile);
@@ -644,7 +693,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         triggerSaveNotice('Backup imported and profile state restored!');
       } catch (err) {
         soundFx.playIncorrect();
-        alert('Invalid JSON backup file. Please verify the format.');
+        triggerSaveNotice('Invalid JSON backup file. Please verify the format.');
       }
     };
     reader.readAsText(file);
@@ -667,37 +716,34 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const challengeTimer = assessmentConfig.challengeTimerSeconds ?? 15;
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-3 sm:px-5 py-3 h-[calc(100vh-4.25rem)] flex flex-col gap-3 overflow-hidden animate-in fade-in duration-200">
+    <div className="w-full max-w-7xl mx-auto px-3 sm:px-5 py-3 min-h-0 md:h-[calc(100dvh-4.5rem)] flex flex-col gap-3 md:overflow-hidden animate-in fade-in duration-200">
       {/* Toast Notification Banner */}
       {saveBannerText && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 px-4 py-3 bg-slate-900 text-white dark:bg-white dark:text-slate-900 rounded-2xl shadow-2xl border border-slate-700 dark:border-slate-300 animate-in slide-in-from-bottom-4 duration-200">
+        <div className="fixed bottom-24 md:bottom-6 right-3 left-3 sm:left-auto sm:right-6 z-50 flex items-center gap-3 px-4 py-3 bg-slate-900 text-white dark:bg-white dark:text-slate-900 rounded-2xl shadow-2xl border border-slate-700 dark:border-slate-300 animate-in slide-in-from-bottom-4 duration-200">
           <CheckCircle2 className="w-5 h-5 text-emerald-400 dark:text-emerald-600 shrink-0" />
           <span className="text-xs font-bold">{saveBannerText}</span>
         </div>
       )}
 
       {/* Compact Fit-to-Screen Hero Header + Navigation Bar */}
-      <div className="shrink-0 comic-tab-hero rounded-3xl p-4 sm:p-5 space-y-3">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 relative z-10">
+      <div className="shrink-0 rounded-2xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-950 border border-slate-800 p-4 sm:p-5 space-y-3 text-white shadow-sm">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-2xl bg-amber-300 text-slate-950 border-2 border-slate-950 shadow-sm">
+            <div className="p-2.5 rounded-xl bg-white/10 text-amber-300 border border-white/15">
               <SlidersHorizontal className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="comic-badge px-2 py-0.5 rounded-md bg-amber-300 text-slate-950 border border-slate-950 text-[9px] font-black uppercase tracking-wider">
-                  ISSUE #15 · UI &amp; SETTINGS
-                </span>
-                <h1 className="text-base sm:text-lg font-black tracking-tight text-white drop-shadow-xs">
-                  Settings &amp; Advanced Studio
+                <h1 className="text-base sm:text-lg font-bold tracking-tight text-white">
+                  Settings &amp; Studio
                 </h1>
-                <span className="text-[11px] font-bold text-cyan-200">
+                <span className="text-xs font-medium text-indigo-200 tabular-nums">
                   · Live Reactive
                   {lastSavedTimestamp ? ` · Saved ${lastSavedTimestamp}` : ''}
                 </span>
               </div>
-              <p className="text-[11px] text-indigo-100 font-medium">
-                Customize 6 Neo-Comic UI themes, particle visual effects, mascots, audio synthesis, adaptive AI difficulty, and progression.
+              <p className="text-xs text-slate-300">
+                Customize themes, visual effects, mascots, audio synthesis, adaptive difficulty, and progression.
               </p>
             </div>
           </div>
@@ -728,6 +774,46 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </button>
               ))}
             </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                soundFx.playPop();
+                const next = !rtxEnabled;
+                setRtxEnabled(next);
+                if (next && graphicsMode === 'simple') setGraphicsMode('performance');
+                triggerSaveNotice(next ? 'RTX Lighting Enabled!' : 'RTX Lighting Turned Off.');
+              }}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border transition-colors cursor-pointer ${
+                rtxEnabled && graphicsMode !== 'simple'
+                  ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
+                  : 'border-white/15 bg-white/10 text-slate-200 hover:bg-white/15'
+              }`}
+              title="Toggle RTX ray-traced lighting, specular reflections, and volumetric bloom"
+            >
+              <Sparkle className="w-3.5 h-3.5" />
+              <span>{rtxEnabled && graphicsMode !== 'simple' ? 'RTX: ON' : 'RTX: OFF'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                soundFx.playPop();
+                const next = !glowEnabled;
+                setGlowEnabled(next);
+                if (next && graphicsMode === 'simple') setGraphicsMode('medium');
+                triggerSaveNotice(next ? 'Luminous Glow Effects Enabled!' : 'Glow Effects Turned Off.');
+              }}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border transition-colors cursor-pointer ${
+                glowEnabled && graphicsMode !== 'simple'
+                  ? 'border-violet-400/60 bg-violet-500/25 text-violet-100'
+                  : 'border-white/15 bg-white/10 text-slate-200 hover:bg-white/15'
+              }`}
+              title="Toggle luminous card glow, hero halos, and ambient workspace glow"
+            >
+              <Sun className="w-3.5 h-3.5" />
+              <span>{glowEnabled && graphicsMode !== 'simple' ? 'Glow: ON' : 'Glow: OFF'}</span>
+            </button>
 
             <button
               type="button"
@@ -800,7 +886,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <div className="flex items-center gap-1.5 overflow-x-auto pt-2 border-t border-slate-100 dark:border-slate-800/80">
           {[
             { id: 'appearance' as SettingsSection, label: 'Appearance & Mascots', icon: Palette },
-            { id: 'accessibility' as SettingsSection, label: 'Particle FX & Advanced', icon: Sparkles },
+            { id: 'accessibility' as SettingsSection, label: 'RTX, Glow & FX', icon: Sparkles },
             { id: 'profile' as SettingsSection, label: 'Scholar Profile', icon: UserIcon },
             { id: 'audio_voice' as SettingsSection, label: 'Audio & Voice Synth', icon: Volume2 },
             { id: 'assessment' as SettingsSection, label: 'Quiz & AI Engine', icon: GraduationCap },
@@ -831,7 +917,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       </div>
 
       {/* Scrollable Fit-to-Screen Active Tab Viewport */}
-      <div className="flex-1 min-h-0 overflow-y-auto pr-1 pb-6 space-y-5">
+      <div className="md:flex-1 md:min-h-0 md:overflow-y-auto md:pr-1 pb-6 space-y-5">
         {activeSection === 'appearance' && (
           <div className="space-y-5">
             {/* 5 UI STYLES SELECTOR: 3D, Modern, Legacy, Playful, Default */}
@@ -884,6 +970,109 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     </button>
                   );
                 })}
+              </div>
+            </div>
+
+            {/* RTX & Glow Lighting Quick Controls (Turned OFF by default) */}
+            <div className="p-5 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4 shadow-2xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="text-xs font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                    Lighting &amp; Shaders
+                  </span>
+                  <h3 className="text-base font-black text-slate-900 dark:text-white">
+                    RTX Lighting &amp; Luminous Glow
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Both effects are turned off by default for crisp speed. Enable either anytime for ray-traced lighting or ambient glow.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.playClick();
+                    setActiveSection('accessibility');
+                  }}
+                  className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-indigo-400 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  Open Full RTX &amp; Glow Studio
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div
+                  className={`flex items-center justify-between gap-3 p-4 rounded-2xl border transition-all ${
+                    rtxEnabled && graphicsMode !== 'simple'
+                      ? 'border-emerald-400 bg-emerald-50/60 dark:bg-emerald-950/30'
+                      : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40'
+                  }`}
+                >
+                  <div>
+                    <div className="text-sm font-black text-slate-900 dark:text-white">
+                      RTX Ray-Traced Lighting
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      Dynamic cursor spotlight, specular glass rims, and volumetric bloom shafts.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={rtxEnabled && graphicsMode !== 'simple'}
+                    aria-label="Toggle RTX Lighting"
+                    onClick={() => {
+                      soundFx.playPop();
+                      const next = !rtxEnabled;
+                      setRtxEnabled(next);
+                      if (next && graphicsMode === 'simple') setGraphicsMode('performance');
+                      triggerSaveNotice(next ? 'RTX Lighting Enabled!' : 'RTX Lighting Turned Off.');
+                    }}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer shrink-0 whitespace-nowrap ${
+                      rtxEnabled && graphicsMode !== 'simple'
+                        ? 'bg-emerald-600 text-white shadow-xs'
+                        : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
+                    }`}
+                  >
+                    {rtxEnabled && graphicsMode !== 'simple' ? 'ON' : 'OFF'}
+                  </button>
+                </div>
+
+                <div
+                  className={`flex items-center justify-between gap-3 p-4 rounded-2xl border transition-all ${
+                    glowEnabled && graphicsMode !== 'simple'
+                      ? 'border-violet-400 bg-violet-50/60 dark:bg-violet-950/30'
+                      : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40'
+                  }`}
+                >
+                  <div>
+                    <div className="text-sm font-black text-slate-900 dark:text-white">
+                      Glow &amp; Ambient Aura
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      Soft luminous card halos, hero edge glow, and ambient workspace lighting.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={glowEnabled && graphicsMode !== 'simple'}
+                    aria-label="Toggle Glow Effects"
+                    onClick={() => {
+                      soundFx.playPop();
+                      const next = !glowEnabled;
+                      setGlowEnabled(next);
+                      if (next && graphicsMode === 'simple') setGraphicsMode('medium');
+                      triggerSaveNotice(next ? 'Glow Effects Enabled!' : 'Glow Effects Turned Off.');
+                    }}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer shrink-0 whitespace-nowrap ${
+                      glowEnabled && graphicsMode !== 'simple'
+                        ? 'bg-violet-600 text-white shadow-xs'
+                        : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
+                    }`}
+                  >
+                    {glowEnabled && graphicsMode !== 'simple' ? 'ON' : 'OFF'}
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -962,7 +1151,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     <div className="flex items-center justify-between">
                       <span className="text-lg">{p.icon}</span>
                       {isSelected && (
-                        <span className="w-2 h-2 rounded-full bg-indigo-500 animate-pulse" />
+                        <span className="w-2 h-2 rounded-full bg-indigo-500" />
                       )}
                     </div>
                     <div>
@@ -1035,6 +1224,163 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <span>Launch Profile Modal</span>
               </button>
             )}
+          </div>
+
+          {/* Academic Level & Curriculum Calibration Card */}
+          <div className="p-6 bg-white dark:bg-slate-900 rounded-3xl border border-indigo-200 dark:border-indigo-800/70 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <GraduationCap className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                <span className="text-xs font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                  Academic Level &amp; Curriculum Calibration
+                </span>
+              </div>
+              <h3 className="text-base font-black text-slate-900 dark:text-white">
+                {academicProfile?.isConfigured
+                  ? `${academicProfile.subLevelLabel} · ${academicProfile.curriculum}`
+                  : 'Not yet configured'}
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {academicProfile?.isConfigured
+                  ? `Country: ${academicProfile.country} · Exam System: ${academicProfile.examSystem}`
+                  : 'Configure your academic level, country, curriculum, and exam board so every question and tutor explanation matches your level.'}
+              </p>
+            </div>
+            {onOpenAcademicProfileModal && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundFx.playClick();
+                  onOpenAcademicProfileModal();
+                }}
+                className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black shadow-xs transition-all cursor-pointer shrink-0"
+              >
+                Change Academic Level
+              </button>
+            )}
+          </div>
+
+          {/* Personal Learning Intelligence Profile Card */}
+          <div className="p-6 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-white">
+                  Personal Learning Intelligence Profile
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Distinguishes temporary slips from persistent conceptual gaps across {learningProfile.studiedTopics.length} studied topics.
+                </p>
+              </div>
+              {confirmResetLearning ? (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const cleared = resetPersonalLearningProfile(academicProfile);
+                      setLearningProfile(cleared);
+                      setConfirmResetLearning(false);
+                      soundFx.playClick();
+                      triggerSaveNotice('Personal learning intelligence reset.');
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-bold cursor-pointer"
+                  >
+                    Confirm Reset
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmResetLearning(false)}
+                    className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmResetLearning(true)}
+                  className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:border-rose-400 hover:text-rose-600 cursor-pointer"
+                >
+                  Reset Learning Profile
+                </button>
+              )}
+            </div>
+
+            {/* Tracked Subjects & Topic States */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
+                <div className="text-[10px] font-black uppercase text-slate-400">Subjects Studied</div>
+                <div className="font-bold text-slate-800 dark:text-slate-100 mt-1">
+                  {learningProfile.subjects.length > 0 ? learningProfile.subjects.join(', ') : 'None recorded yet'}
+                </div>
+              </div>
+              <div className="p-3 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800">
+                <div className="text-[10px] font-black uppercase text-emerald-700 dark:text-emerald-400">Mastered Topics</div>
+                <div className="font-bold text-emerald-900 dark:text-emerald-200 mt-1">
+                  {learningProfile.topicStates.filter((t) => t.status === 'mastered').map((t) => t.topic).join(', ') || 'Keep practicing!'}
+                </div>
+              </div>
+              <div className="p-3 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800">
+                <div className="text-[10px] font-black uppercase text-amber-700 dark:text-amber-400">Persistent Conceptual Gaps</div>
+                <div className="font-bold text-amber-900 dark:text-amber-200 mt-1">
+                  {learningProfile.areasOfDifficulty.length > 0 ? learningProfile.areasOfDifficulty.join(', ') : 'No persistent gaps'}
+                </div>
+              </div>
+            </div>
+
+            {/* Editable Learning Objectives */}
+            <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">
+                Active Learning Objectives
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {learningProfile.learningObjectives.map((goal, idx) => (
+                  <span
+                    key={idx}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 text-xs font-bold text-indigo-700 dark:text-indigo-300"
+                  >
+                    <span>{goal}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const updated = updatePersonalLearningProfile({
+                          learningObjectives: learningProfile.learningObjectives.filter((_, i) => i !== idx),
+                        });
+                        setLearningProfile(updated);
+                      }}
+                      className="text-indigo-400 hover:text-rose-500 cursor-pointer"
+                      aria-label={`Remove goal ${goal}`}
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={newGoalText}
+                  onChange={(e) => setNewGoalText(e.target.value)}
+                  placeholder="Add a learning objective (e.g. Master stoichiometry calculations)..."
+                  className="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const clean = newGoalText.trim();
+                    if (!clean) return;
+                    const updated = updatePersonalLearningProfile({
+                      learningObjectives: Array.from(new Set([...learningProfile.learningObjectives, clean])),
+                    });
+                    setLearningProfile(updated);
+                    setNewGoalText('');
+                    soundFx.playSelect();
+                  }}
+                  className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold cursor-pointer"
+                >
+                  Add Goal
+                </button>
+              </div>
+            </div>
           </div>
 
           {/* Detailed Customization Form */}
@@ -1220,7 +1566,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </div>
                 </>
               ) : (
-                <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-850 flex items-center gap-3">
+                <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 flex items-center gap-3">
                   <img
                     src={user?.photoURL || ''}
                     alt="Google Profile"
@@ -1337,7 +1683,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         isSelected
                           ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/50 ring-2 ring-indigo-500/20 shadow-xs'
                           : isUnlocked
-                          ? 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-slate-50/70 dark:bg-slate-850'
+                          ? 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60'
                           : 'border-amber-200/80 dark:border-amber-900/50 bg-amber-50/30 dark:bg-slate-900/40'
                       }`}
                     >
@@ -1537,16 +1883,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             </div>
 
-            {/* 6 Curated Neo-Comic & Arcade UI Themes Card */}
-            <div className="p-5 comic-pop-card bg-white dark:bg-slate-900 rounded-3xl border-2 border-slate-900 dark:border-slate-700 shadow-sm space-y-3.5">
+            {/* Curated UI Themes Card */}
+            <div className="p-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs space-y-3.5">
               <div className="flex items-center justify-between flex-wrap gap-2">
-                <label className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
-                  <span className="comic-badge px-2 py-0.5 rounded bg-amber-300 text-slate-950 text-[10px] font-black">
-                    NEW!
-                  </span>
-                  <span>UI Theme Worlds (6 Comic &amp; Arcade Palettes)</span>
-                </label>
-                <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                <div className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
+                  <span>UI Theme Palettes</span>
+                  <span className="text-slate-400">·</span>
+                  <span className="text-indigo-600 dark:text-indigo-400 tabular-nums">{UI_THEME_CATALOG.length} Themes</span>
+                </div>
+                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                   Active: <strong className="text-indigo-600 dark:text-indigo-400">{UI_THEME_CATALOG.find((t) => t.id === uiTheme)?.name}</strong>
                 </span>
               </div>
@@ -1563,27 +1908,81 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         setUiTheme(themeItem.id);
                         triggerSaveNotice(`Switched UI Theme to ${themeItem.name}!`);
                       }}
-                      className={`p-3.5 rounded-2xl border-2 text-left transition-all cursor-pointer flex flex-col justify-between gap-2 ${
+                      className={`p-3.5 rounded-xl border text-left transition-colors cursor-pointer flex flex-col justify-between gap-2 ${
                         isSelected
-                          ? 'border-slate-950 dark:border-amber-300 bg-indigo-50/80 dark:bg-indigo-950/50 ring-2 ring-indigo-500/25 shadow-sm'
-                          : 'border-slate-200 dark:border-slate-800 hover:border-slate-400 bg-slate-50/70 dark:bg-slate-850'
+                          ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/50 ring-2 ring-indigo-500/20'
+                          : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-slate-50/60 dark:bg-slate-800/50'
                       }`}
                     >
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-lg">{themeItem.emoji}</span>
-                          <span className="px-2 py-0.5 rounded-md bg-slate-900 text-amber-300 text-[9px] font-black uppercase tracking-wider">
+                          <span className="px-2 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[10px] font-semibold uppercase tracking-wider">
                             {themeItem.badge}
                           </span>
                         </div>
-                        <div className="text-xs font-black text-slate-900 dark:text-white">
+                        <div className="text-xs font-bold text-slate-900 dark:text-white">
                           {themeItem.name}
                         </div>
-                        <p className="text-[10px] text-slate-600 dark:text-slate-300 leading-snug font-medium">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
                           {themeItem.tagline}
                         </p>
                       </div>
-                      <div className={`w-full h-2 rounded-full bg-gradient-to-r ${themeItem.swatchGradient} border border-slate-900/20 mt-1`} />
+                      <div className={`w-full h-2 rounded-full bg-gradient-to-r ${themeItem.swatchGradient} border border-slate-200 dark:border-slate-700 mt-1`} />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* UI Element Styles */}
+            <div className="p-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs space-y-3.5">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
+                  <span>Component Surface Styles</span>
+                  <span className="text-slate-400">·</span>
+                  <span className="text-indigo-600 dark:text-indigo-400 tabular-nums">{UI_STYLE_CATALOG.length} Styles</span>
+                </div>
+                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                  Active: <strong className="text-indigo-600 dark:text-indigo-400">{UI_STYLE_CATALOG.find((s) => s.id === uiStyle)?.name}</strong>
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {UI_STYLE_CATALOG.map((styleItem) => {
+                  const isSelected = uiStyle === styleItem.id;
+                  return (
+                    <button
+                      key={styleItem.id}
+                      type="button"
+                      onClick={() => {
+                        soundFx.playPop();
+                        setUiStyle(styleItem.id);
+                        triggerSaveNotice(`Applied ${styleItem.name} UI element styling!`);
+                      }}
+                      className={`p-3.5 rounded-xl border text-left transition-colors cursor-pointer flex flex-col justify-between gap-2 ${
+                        isSelected
+                          ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/50 ring-2 ring-indigo-500/20'
+                          : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-slate-50/60 dark:bg-slate-800/50'
+                      }`}
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-slate-900 dark:text-white">
+                            {styleItem.name}
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                            {styleItem.badge}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                          {styleItem.tagline}
+                        </p>
+                      </div>
+                      <div className="flex items-center justify-between text-[11px] font-medium text-slate-400 pt-1">
+                        <span>Click to activate</span>
+                        {isSelected && <Check className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />}
+                      </div>
                     </button>
                   );
                 })}
@@ -1616,7 +2015,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex flex-col gap-2 ${
                         isSelected
                           ? 'border-indigo-500 bg-indigo-50/60 dark:bg-indigo-950/40 ring-2 ring-indigo-500/20'
-                          : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-slate-50 dark:bg-slate-850'
+                          : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-slate-50 dark:bg-slate-800/60'
                       }`}
                     >
                       <div className="flex items-center justify-between">
@@ -1660,7 +2059,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex items-center gap-2.5 ${
                         isSelected
                           ? 'border-indigo-500 bg-slate-50 dark:bg-slate-800 ring-2 ring-indigo-500/20 shadow-xs'
-                          : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-white dark:bg-slate-850'
+                          : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-white dark:bg-slate-800/60'
                       }`}
                     >
                       <span
@@ -1707,7 +2106,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex flex-col gap-1 ${
                         isSelected
                           ? 'border-indigo-500 bg-indigo-50/60 dark:bg-indigo-950/40 ring-2 ring-indigo-500/20'
-                          : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-slate-50 dark:bg-slate-850'
+                          : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-slate-50 dark:bg-slate-800/60'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -1742,7 +2141,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <span>Card Corner Curvature</span>
                 </label>
 
-                <div className="grid grid-cols-4 gap-1.5">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                   {[
                     { id: '3xl' as CardCornerRadius, label: '3xl (24px)' },
                     { id: '2xl' as CardCornerRadius, label: '2xl (16px)' },
@@ -1920,6 +2319,41 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       </div>
                       <span className="text-xs font-black">{cardHoverLiftEnabled ? 'ON' : 'OFF'}</span>
                     </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundFx.playPop();
+                        setCardDecorationsEnabled(!cardDecorationsEnabled);
+                      }}
+                      className={`p-2.5 rounded-xl border text-left cursor-pointer flex items-center justify-between ${
+                        cardDecorationsEnabled
+                          ? 'border-indigo-500/60 bg-indigo-50/50 dark:bg-indigo-950/30 text-indigo-900 dark:text-indigo-200'
+                          : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-500'
+                      }`}
+                    >
+                      <div>
+                        <div className="text-xs font-black">Card Decorations</div>
+                        <div className="text-[10px] opacity-75">Halftones, lines &amp; washes</div>
+                      </div>
+                      <span className="text-xs font-black">{cardDecorationsEnabled ? 'ON' : 'OFF'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={!cardDecorationsEnabled}
+                      onClick={() => {
+                        soundFx.playCorrect();
+                        shuffleCardDecorations();
+                      }}
+                      className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-indigo-400 text-left cursor-pointer flex items-center justify-between disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <div>
+                        <div className="text-xs font-black">Shuffle Patterns</div>
+                        <div className="text-[10px] opacity-75">Remix card accents</div>
+                      </div>
+                      <span className="text-xs font-black text-indigo-600 dark:text-indigo-400">Remix</span>
+                    </button>
                   </div>
                 </div>
               )}
@@ -1939,7 +2373,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </span>
               </div>
 
-              {/* Mock Quiz Card rendered with user settings */}
+              {/* Live Preview Quiz Card rendered with user settings */}
               <div className="p-6 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-md space-y-4">
                 {/* Header metadata */}
                 <div className="flex items-center justify-between">
@@ -2044,14 +2478,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </button>
             </div>
 
-            {/* Sound Volume Slider & Profiles */}
+            {/* Sound Volume Sliders, Profiles & Master Controls */}
             {soundEnabled && (
-              <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-5">
-                {/* Volume Slider */}
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-xs font-bold">
-                    <span className="text-slate-600 dark:text-slate-300">Master Sound FX Volume</span>
-                    <span className="font-mono text-indigo-600 dark:text-indigo-400 font-extrabold">
+              <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-6">
+                {/* Master Volume Slider */}
+                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 space-y-2">
+                  <div className="flex items-center justify-between text-xs font-black">
+                    <span className="text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                      <Volume2 className="w-4 h-4 text-indigo-500" />
+                      <span>Master Output Level</span>
+                    </span>
+                    <span className="font-mono text-indigo-600 dark:text-indigo-400 font-extrabold text-sm">
                       {Math.round(soundVolume * 100)}%
                     </span>
                   </div>
@@ -2068,6 +2505,194 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     }}
                     className="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
                   />
+                </div>
+
+                {/* Granular Audio Category Mixer */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Channel Category Mixer &amp; Balancer
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundFx.resetToDefaults();
+                        triggerSaveNotice('Audio levels reset to studio defaults');
+                      }}
+                      className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                    >
+                      Reset Channels to Defaults
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {[
+                      {
+                        cat: 'interface' as SoundCategory,
+                        label: 'Interface & Navigation',
+                        desc: 'Button taps, tab switches, drawers, modals, copy',
+                        preview: () => soundFx.playEvent('ui.tab'),
+                      },
+                      {
+                        cat: 'quiz' as SoundCategory,
+                        label: 'Quiz & Assessment',
+                        desc: 'Answer selection, correct/incorrect, hints, skips',
+                        preview: () => soundFx.playEvent('quiz.correct'),
+                      },
+                      {
+                        cat: 'progression' as SoundCategory,
+                        label: 'Project Ascension',
+                        desc: 'XP gains, levels, academic ranks, trophies',
+                        preview: () => soundFx.playEvent('ascension.achievement'),
+                      },
+                      {
+                        cat: 'games' as SoundCategory,
+                        label: 'Games & Arcade',
+                        desc: 'Speed rounds, boss battles, power-ups, word-chain',
+                        preview: () => soundFx.playEvent('game.round_clear'),
+                      },
+                      {
+                        cat: 'notifications' as SoundCategory,
+                        label: 'Notifications & Alerts',
+                        desc: 'System sync, classroom alerts, study reminders',
+                        preview: () => soundFx.playEvent('notify.success'),
+                      },
+                      {
+                        cat: 'voice' as SoundCategory,
+                        label: 'Voice & AI Tutor',
+                        desc: 'AI tutor pings, mic state, voice callout level',
+                        preview: () => soundFx.playEvent('tutor.response_ready'),
+                      },
+                    ].map(({ cat, label, desc, preview }) => {
+                      const vol = categoryVolumes[cat] ?? 0.8;
+                      return (
+                        <div
+                          key={cat}
+                          className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs space-y-2"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-black text-slate-800 dark:text-slate-100">{label}</span>
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono text-[11px] font-bold text-slate-500 dark:text-slate-400 tabular-nums">
+                                {Math.round(vol * 100)}%
+                              </span>
+                              <button
+                                type="button"
+                                onClick={preview}
+                                className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950 text-[10px] font-bold text-slate-700 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 cursor-pointer transition-colors"
+                                title="Preview this channel"
+                              >
+                                Test
+                              </button>
+                            </div>
+                          </div>
+                          <p className="text-[10px] text-slate-400 leading-tight line-clamp-1">{desc}</p>
+                          <input
+                            type="range"
+                            min="0"
+                            max="1"
+                            step="0.05"
+                            value={vol}
+                            onChange={(e) => {
+                              const val = parseFloat(e.target.value);
+                              soundFx.setCategoryVolume(cat, val);
+                            }}
+                            className="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Specialized Focus & Examination Preferences */}
+                <div className="p-4 rounded-2xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200/60 dark:border-indigo-900/60 space-y-3">
+                  <div className="text-xs font-black uppercase tracking-wider text-indigo-950 dark:text-indigo-300 flex items-center gap-2">
+                    <Sparkles className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                    <span>Intelligent Context Filters</span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {/* Exam Mode Quiet Mode */}
+                    <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-indigo-100 dark:border-indigo-900/40 flex flex-col justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-black text-slate-900 dark:text-white">Exam Quiet Filter</div>
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
+                          Mutes decorative UI clicks during official exams so you can focus 100%.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = !examModeQuiet;
+                          setExamModeQuiet(next);
+                          soundFx.setExamModeQuiet(next);
+                          soundFx.playClick();
+                          triggerSaveNotice(`Exam Quiet Filter: ${next ? 'Active' : 'Disabled'}`);
+                        }}
+                        className={`w-full py-1.5 rounded-lg text-xs font-black text-center transition-all cursor-pointer ${
+                          examModeQuiet
+                            ? 'bg-emerald-600 text-white shadow-2xs'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                        }`}
+                      >
+                        {examModeQuiet ? 'Active (Distraction-Free)' : 'Off (Standard Clicks)'}
+                      </button>
+                    </div>
+
+                    {/* Haptic Clicks */}
+                    <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-indigo-100 dark:border-indigo-900/40 flex flex-col justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-black text-slate-900 dark:text-white">Acoustic Haptics</div>
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
+                          Subtle transient audio feedback on buttons and interactive dials.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = !hapticClicksEnabled;
+                          setHapticClicksEnabled(next);
+                          soundFx.setHapticClicksEnabled(next);
+                          soundFx.playClick();
+                          triggerSaveNotice(`Acoustic Haptics: ${next ? 'Enabled' : 'Muted'}`);
+                        }}
+                        className={`w-full py-1.5 rounded-lg text-xs font-black text-center transition-all cursor-pointer ${
+                          hapticClicksEnabled
+                            ? 'bg-indigo-600 text-white shadow-2xs'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                        }`}
+                      >
+                        {hapticClicksEnabled ? 'Enabled' : 'Muted'}
+                      </button>
+                    </div>
+
+                    {/* Voice Announcements */}
+                    <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-indigo-100 dark:border-indigo-900/40 flex flex-col justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-black text-slate-900 dark:text-white">Voice Callouts</div>
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
+                          Spoken milestone affirmations (&quot;Hat trick!&quot;, &quot;Level up!&quot;).
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = !voiceCalloutsEnabled;
+                          setVoiceCalloutsEnabled(next);
+                          soundFx.setVoiceCalloutsEnabled(next);
+                          triggerSaveNotice(`Voice Callouts: ${next ? 'Enabled' : 'Disabled'}`);
+                        }}
+                        className={`w-full py-1.5 rounded-lg text-xs font-black text-center transition-all cursor-pointer ${
+                          voiceCalloutsEnabled
+                            ? 'bg-indigo-600 text-white shadow-2xs'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                        }`}
+                      >
+                        {voiceCalloutsEnabled ? 'Enabled' : 'Disabled'}
+                      </button>
+                    </div>
+                  </div>
                 </div>
 
                 {/* Sound Profile Selector */}
@@ -2124,27 +2749,27 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </div>
                 </div>
 
-                {/* Sound effect tester palette */}
+                {/* Comprehensive Acoustic Soundboard */}
                 <div className="space-y-2 pt-3 border-t border-slate-100 dark:border-slate-800">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
-                      Interactive Acoustic Soundboard
+                    <span className="text-xs font-black text-slate-700 dark:text-slate-200">
+                      Interactive Studio Soundboard
                     </span>
-                    <span className="text-[10px] text-slate-400">Click any pad to preview synthesis</span>
+                    <span className="text-[10px] text-slate-400">Click any pad to preview procedural acoustics</span>
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
                     <button
                       type="button"
-                      onClick={() => soundFx.playClick()}
+                      onClick={() => soundFx.playEvent('ui.click')}
                       className="px-3 py-2 text-xs font-bold border rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer shadow-2xs text-left"
                     >
-                      <div className="text-[10px] text-slate-400">Button</div>
+                      <div className="text-[10px] text-slate-400">Interface</div>
                       <div className="truncate">Tactile Click</div>
                     </button>
                     <button
                       type="button"
-                      onClick={() => soundFx.playSelect()}
+                      onClick={() => soundFx.playEvent('ui.select')}
                       className="px-3 py-2 text-xs font-bold border rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer shadow-2xs text-left"
                     >
                       <div className="text-[10px] text-slate-400">Selection</div>
@@ -2152,58 +2777,83 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => soundFx.playCorrect()}
+                      onClick={() => soundFx.playEvent('quiz.correct')}
                       className="px-3 py-2 text-xs font-bold border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 bg-emerald-50/60 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 rounded-xl cursor-pointer shadow-2xs text-left"
                     >
-                      <div className="text-[10px] text-emerald-500">Correct</div>
+                      <div className="text-[10px] text-emerald-500">Quiz Right</div>
                       <div className="truncate">Resonant Chime</div>
                     </button>
                     <button
                       type="button"
-                      onClick={() => soundFx.playIncorrect()}
+                      onClick={() => soundFx.playEvent('quiz.incorrect')}
                       className="px-3 py-2 text-xs font-bold border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 bg-rose-50/60 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 rounded-xl cursor-pointer shadow-2xs text-left"
                     >
-                      <div className="text-[10px] text-rose-500">Incorrect</div>
+                      <div className="text-[10px] text-rose-500">Quiz Miss</div>
                       <div className="truncate">Warm Drop</div>
                     </button>
                     <button
                       type="button"
-                      onClick={() => soundFx.playCombo(3)}
-                      className="px-3 py-2 text-xs font-bold border border-amber-300 dark:border-amber-800 text-amber-700 dark:text-amber-300 bg-amber-50/60 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 rounded-xl cursor-pointer shadow-2xs text-left"
+                      onClick={() => soundFx.playEvent('quiz.start')}
+                      className="px-3 py-2 text-xs font-bold border border-blue-300 dark:border-blue-800 text-blue-700 dark:text-blue-300 bg-blue-50/60 dark:bg-blue-950/40 hover:bg-blue-100 rounded-xl cursor-pointer shadow-2xs text-left"
                     >
-                      <div className="text-[10px] text-amber-500">3x Streak</div>
-                      <div className="truncate">Combo Arpeggio</div>
+                      <div className="text-[10px] text-blue-500">Quiz Start</div>
+                      <div className="truncate">Ready Fanfare</div>
                     </button>
                     <button
                       type="button"
-                      onClick={() => soundFx.playBadgeUnlock()}
+                      onClick={() => soundFx.playEvent('quiz.personal_best')}
+                      className="px-3 py-2 text-xs font-bold border border-amber-300 dark:border-amber-800 text-amber-700 dark:text-amber-300 bg-amber-50/60 dark:bg-amber-950/40 hover:bg-amber-100 rounded-xl cursor-pointer shadow-2xs text-left"
+                    >
+                      <div className="text-[10px] text-amber-500">High Score</div>
+                      <div className="truncate">Personal Best</div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => soundFx.playEvent('ascension.achievement')}
                       className="px-3 py-2 text-xs font-bold border border-purple-300 dark:border-purple-800 text-purple-700 dark:text-purple-300 bg-purple-50/60 dark:bg-purple-950/40 hover:bg-purple-100 dark:hover:bg-purple-900/50 rounded-xl cursor-pointer shadow-2xs text-left"
                     >
-                      <div className="text-[10px] text-purple-500">Achievement</div>
+                      <div className="text-[10px] text-purple-500">Ascension</div>
                       <div className="truncate">Golden Harp</div>
                     </button>
                     <button
                       type="button"
-                      onClick={() => soundFx.playComplete()}
+                      onClick={() => soundFx.playEvent('ascension.rank_up')}
+                      className="px-3 py-2 text-xs font-bold border border-yellow-300 dark:border-yellow-800 text-yellow-800 dark:text-yellow-300 bg-yellow-50/60 dark:bg-yellow-950/40 hover:bg-yellow-100 rounded-xl cursor-pointer shadow-2xs text-left"
+                    >
+                      <div className="text-[10px] text-yellow-600">Ascension</div>
+                      <div className="truncate">Rank Promoted</div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => soundFx.playEvent('quiz.complete')}
                       className="px-3 py-2 text-xs font-bold border border-indigo-300 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 bg-indigo-50/60 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 rounded-xl cursor-pointer shadow-2xs text-left"
                     >
-                      <div className="text-[10px] text-indigo-500">Completion</div>
+                      <div className="text-[10px] text-indigo-500">Podium</div>
                       <div className="truncate">Grand Fanfare</div>
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        const active = soundFx.toggleFocusHum();
-                        setIsFocusHummingPreview(active);
-                      }}
-                      className={`px-3 py-2 text-xs font-bold border rounded-xl cursor-pointer shadow-2xs text-left transition-all ${
-                        isFocusHummingPreview
-                          ? 'border-cyan-500 bg-cyan-500 text-white shadow-cyan-500/25'
-                          : 'border-cyan-300 dark:border-cyan-800 text-cyan-700 dark:text-cyan-300 bg-cyan-50/60 dark:bg-cyan-950/40 hover:bg-cyan-100 dark:hover:bg-cyan-900/50'
-                      }`}
+                      onClick={() => soundFx.playEvent('tutor.response_ready')}
+                      className="px-3 py-2 text-xs font-bold border border-cyan-300 dark:border-cyan-800 text-cyan-700 dark:text-cyan-300 bg-cyan-50/60 dark:bg-cyan-950/40 hover:bg-cyan-100 rounded-xl cursor-pointer shadow-2xs text-left"
                     >
-                      <div className="text-[10px] opacity-80">{isFocusHummingPreview ? 'Playing' : 'Ambient'}</div>
-                      <div className="truncate">{isFocusHummingPreview ? 'Stop Focus 432Hz' : '432Hz Alpha Tone'}</div>
+                      <div className="text-[10px] text-cyan-500">AI Tutor</div>
+                      <div className="truncate">Response Ready</div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => soundFx.playEvent('ui.drawer_open')}
+                      className="px-3 py-2 text-xs font-bold border rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200 cursor-pointer shadow-2xs text-left"
+                    >
+                      <div className="text-[10px] text-slate-400">Navigation</div>
+                      <div className="truncate">Drawer Glide</div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => soundFx.playEvent('notify.sync')}
+                      className="px-3 py-2 text-xs font-bold border rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200 cursor-pointer shadow-2xs text-left"
+                    >
+                      <div className="text-[10px] text-slate-400">System</div>
+                      <div className="truncate">Cloud Synced</div>
                     </button>
                   </div>
                 </div>
@@ -2321,7 +2971,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       Play continuous calming background audio while studying
                     </span>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                     {[
                       {
                         id: 'alpha432' as AmbientSoundscapeMode,
@@ -2337,6 +2987,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         id: 'pinknoise' as AmbientSoundscapeMode,
                         title: 'Warm Pink Noise',
                         desc: 'Blocks distractions & chatter',
+                      },
+                      {
+                        id: 'library' as AmbientSoundscapeMode,
+                        title: 'Quiet Study Room',
+                        desc: 'Library acoustics & air tone',
                       },
                     ].map((sc) => {
                       const isActive = isFocusHummingPreview && ambientMode === sc.id;
@@ -2455,7 +3110,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           onClick={() => handleToggleMicRecordSlot(slotMeta.slot)}
                           className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-[11px] font-bold cursor-pointer transition-colors ${
                             isRecordingThis
-                              ? 'border-rose-500 bg-rose-600 text-white animate-pulse'
+                              ? 'border-rose-500 bg-rose-600 text-white ring-2 ring-rose-500/30'
                               : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
                           }`}
                           title="Record up to 3.5 seconds from your microphone"
@@ -2674,7 +3329,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex flex-col gap-1.5 ${
                         isSelected
                           ? 'border-indigo-500 bg-indigo-50/60 dark:bg-indigo-950/40 ring-2 ring-indigo-500/20'
-                          : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-850 hover:border-slate-300'
+                          : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 hover:border-slate-300'
                       }`}
                     >
                       <div className="flex items-center justify-between">
@@ -2695,6 +3350,32 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* Section 3: Assessment Defaults & Pedagogical Rules */}
       {activeSection === 'assessment' && (
         <div className="max-w-3xl space-y-6">
+          {/* Active Academic Level Banner inside Quiz & AI Engine Settings */}
+          <div className="p-5 bg-white dark:bg-slate-900 rounded-3xl border border-indigo-200 dark:border-indigo-800 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="text-[10px] font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                Active Academic Calibration
+              </div>
+              <div className="text-sm font-black text-slate-900 dark:text-white">
+                {academicProfile?.isConfigured
+                  ? `${academicProfile.subLevelLabel} · ${academicProfile.curriculum} (${academicProfile.country})`
+                  : 'Default Intermediate Calibration (Unconfigured)'}
+              </div>
+            </div>
+            {onOpenAcademicProfileModal && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundFx.playClick();
+                  onOpenAcademicProfileModal();
+                }}
+                className="px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-black cursor-pointer"
+              >
+                Edit Level &amp; Curriculum
+              </button>
+            )}
+          </div>
+
           {/* Default Assessment Persona */}
           <div className="p-6 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
             <label className="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-2">
@@ -2731,7 +3412,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     className={`p-4 rounded-2xl border text-left transition-all cursor-pointer flex flex-col gap-2 ${
                       isSelected
                         ? 'border-indigo-500 bg-indigo-50/60 dark:bg-indigo-950/40 ring-2 ring-indigo-500/20 shadow-xs'
-                        : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-850 hover:border-slate-300'
+                        : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 hover:border-slate-300'
                     }`}
                   >
                     <div className="flex items-center justify-between">
@@ -2767,7 +3448,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <div className={`p-4 rounded-2xl border transition-all ${
               isChallengeMode
                 ? 'border-amber-400 bg-amber-50/50 dark:bg-amber-950/30'
-                : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-850'
+                : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60'
             }`}>
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
@@ -2807,7 +3488,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     <span className="font-mono font-extrabold">{challengeTimer} seconds</span>
                   </div>
 
-                  <div className="grid grid-cols-4 gap-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {[10, 15, 20, 30].map((s) => (
                       <button
                         key={s}
@@ -2847,10 +3528,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
                   assessmentConfig.feedbackTiming === 'instant'
                     ? 'border-indigo-500 bg-indigo-50/60 dark:bg-indigo-950/40 text-indigo-900 dark:text-indigo-100 font-bold'
-                    : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-850'
+                    : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60'
                 }`}
               >
-                <div className="text-xs font-black">⚡ Instant Feedback Mode</div>
+                <div className="text-xs font-black">Instant Feedback Mode</div>
                 <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                   Shows explanations immediately after answering each question.
                 </div>
@@ -2865,10 +3546,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
                   assessmentConfig.feedbackTiming === 'deferred'
                     ? 'border-indigo-500 bg-indigo-50/60 dark:bg-indigo-950/40 text-indigo-900 dark:text-indigo-100 font-bold'
-                    : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-850'
+                    : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60'
                 }`}
               >
-                <div className="text-xs font-black">📋 Strict Exam Simulation</div>
+                <div className="text-xs font-black">Strict Exam Simulation</div>
                 <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                   Withholds answers and scores until the complete quiz is submitted.
                 </div>
@@ -2912,9 +3593,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {[
                   { id: 'untimed', label: 'No Time Range', sub: 'Relaxed pace', min: 0, max: 0 },
-                  { id: 'blitz_1_3', label: '⚡ Blitz Range', sub: '1 – 3 mins (+30% XP)', min: 1, max: 3 },
-                  { id: 'standard_3_10', label: '🎯 Gold Range', sub: '3 – 10 mins (+35% XP)', min: 3, max: 10 },
-                  { id: 'exam_10_25', label: '🏛️ Exam Window', sub: '10 – 25 mins', min: 10, max: 25 },
+                  { id: 'blitz_1_3', label: 'Blitz Range', sub: '1 – 3 mins (+30% XP)', min: 1, max: 3 },
+                  { id: 'standard_3_10', label: 'Gold Range', sub: '3 – 10 mins (+35% XP)', min: 3, max: 10 },
+                  { id: 'exam_10_25', label: 'Exam Window', sub: '10 – 25 mins', min: 10, max: 25 },
                 ].map((preset) => {
                   const isSelected =
                     preset.id === 'untimed'
@@ -3019,24 +3700,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* Section 4: Particle FX, Graphics Mode & RTX Studio */}
       {activeSection === 'accessibility' && (
         <div className="space-y-5">
-          {/* Graphics Quality Mode & RTX Ray-Tracing Deck */}
+          {/* Graphics Quality Mode, RTX & Glow Studio */}
           <div className="p-5 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-xs">
-                    RTX GRAPHICS ENGINE
-                  </span>
-                  <h3 className="text-sm font-black text-slate-900 dark:text-white">
-                    Graphics Quality Mode & RTX Features
-                  </h3>
-                </div>
+                <h3 className="text-sm font-black text-slate-900 dark:text-white">
+                  RTX Lighting, Glow &amp; Graphics Quality Mode
+                </h3>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                  Switch between Simple, Medium, 120Hz Performance, and Ultra RTX Mode with real-time ray-traced lighting.
+                  RTX and Glow are turned off by default. Toggle them independently or pick a graphics preset.
                 </p>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => {
@@ -3049,7 +3725,26 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700'
                   }`}
                 >
-                  {fpsCounterEnabled ? '🟢 FPS HUD: ON' : 'FPS HUD: OFF'}
+                  {fpsCounterEnabled ? 'FPS HUD: ON' : 'FPS HUD: OFF'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.playPop();
+                    const next = !glowEnabled;
+                    setGlowEnabled(next);
+                    if (next && graphicsMode === 'simple') {
+                      setGraphicsMode('medium');
+                    }
+                    triggerSaveNotice(next ? 'Glow & Ambient Aura Enabled!' : 'Glow Effects Turned Off.');
+                  }}
+                  className={`px-4 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                    glowEnabled && graphicsMode !== 'simple'
+                      ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-violet-500/20'
+                      : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  {glowEnabled && graphicsMode !== 'simple' ? 'Glow: ON' : 'Glow: OFF'}
                 </button>
                 <button
                   type="button"
@@ -3058,7 +3753,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     const next = !rtxEnabled;
                     setRtxEnabled(next);
                     if (next && graphicsMode === 'simple') {
-                      setGraphicsMode('ultra');
+                      setGraphicsMode('performance');
                     }
                     triggerSaveNotice(next ? 'RTX Shaders & Dynamic Illumination Enabled!' : 'RTX Shaders Disabled.');
                   }}
@@ -3068,7 +3763,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
                   }`}
                 >
-                  {rtxEnabled && graphicsMode !== 'simple' ? '💎 RTX: ON' : 'RTX: OFF'}
+                  {rtxEnabled && graphicsMode !== 'simple' ? 'RTX: ON' : 'RTX: OFF'}
                 </button>
               </div>
             </div>
@@ -3129,37 +3824,62 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               })}
             </div>
 
-            {/* Individual RTX Feature Toggles */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
+            {/* Individual RTX & Glow Feature Toggles */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
               {[
                 {
                   id: 'gi',
                   title: 'RTX Ray-Traced Cursor Light',
                   desc: 'Dynamic real-time specular illumination & caustic light tracking your cursor',
-                  active: rtxGlobalIllumination,
-                  toggle: () => setRtxGlobalIllumination(!rtxGlobalIllumination),
+                  active: rtxEnabled && graphicsMode !== 'simple' && rtxGlobalIllumination,
+                  toggle: () => {
+                    if (!rtxEnabled) setRtxEnabled(true);
+                    if (graphicsMode === 'simple') setGraphicsMode('performance');
+                    setRtxGlobalIllumination(!rtxGlobalIllumination);
+                  },
                 },
                 {
                   id: 'refl',
                   title: 'RTX Specular Glass Reflections',
                   desc: 'Prismatic top-edge rim reflections and multi-layered frosted depth on cards',
-                  active: rtxReflections,
-                  toggle: () => setRtxReflections(!rtxReflections),
+                  active: rtxEnabled && graphicsMode !== 'simple' && rtxReflections,
+                  toggle: () => {
+                    if (!rtxEnabled) setRtxEnabled(true);
+                    if (graphicsMode === 'simple') setGraphicsMode('performance');
+                    setRtxReflections(!rtxReflections);
+                  },
                 },
                 {
                   id: 'bloom',
                   title: 'RTX Volumetric God-Rays & Bloom',
-                  desc: 'Atmospheric light shafts and vibrant neon bloom halos across badges and buttons',
-                  active: rtxVolumetricBloom,
-                  toggle: () => setRtxVolumetricBloom(!rtxVolumetricBloom),
+                  desc: 'Atmospheric light shafts and vibrant bloom halos across badges and buttons',
+                  active: rtxEnabled && graphicsMode !== 'simple' && rtxVolumetricBloom,
+                  toggle: () => {
+                    if (!rtxEnabled) setRtxEnabled(true);
+                    if (graphicsMode === 'simple') setGraphicsMode('performance');
+                    setRtxVolumetricBloom(!rtxVolumetricBloom);
+                  },
+                },
+                {
+                  id: 'glow',
+                  title: 'Luminous UI & Ambient Glow',
+                  desc: 'Glowing panel borders, luminous hero halos, and ambient workspace color aura',
+                  active: glowEnabled && graphicsMode !== 'simple',
+                  toggle: () => {
+                    const next = !glowEnabled;
+                    setGlowEnabled(next);
+                    if (next && graphicsMode === 'simple') setGraphicsMode('medium');
+                  },
                 },
               ].map((feat) => (
                 <div
                   key={feat.id}
                   className={`flex items-center justify-between p-3 rounded-2xl border transition-all ${
-                    rtxEnabled && graphicsMode !== 'simple' && feat.active
-                      ? 'border-emerald-300 dark:border-emerald-800/80 bg-emerald-50/40 dark:bg-emerald-950/25'
-                      : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 opacity-75'
+                    feat.active
+                      ? feat.id === 'glow'
+                        ? 'border-violet-300 dark:border-violet-800/80 bg-violet-50/40 dark:bg-violet-950/25'
+                        : 'border-emerald-300 dark:border-emerald-800/80 bg-emerald-50/40 dark:bg-emerald-950/25'
+                      : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 opacity-80'
                   }`}
                 >
                   <div className="pr-2">
@@ -3172,13 +3892,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     type="button"
                     onClick={() => {
                       soundFx.playClick();
-                      if (!rtxEnabled) setRtxEnabled(true);
-                      if (graphicsMode === 'simple') setGraphicsMode('ultra');
                       feat.toggle();
                     }}
                     className={`w-11 h-6 shrink-0 flex items-center rounded-full p-1 cursor-pointer transition-colors ${
-                      rtxEnabled && graphicsMode !== 'simple' && feat.active
-                        ? 'bg-emerald-500 justify-end'
+                      feat.active
+                        ? feat.id === 'glow'
+                          ? 'bg-violet-600 justify-end'
+                          : 'bg-emerald-500 justify-end'
                         : 'bg-slate-300 dark:bg-slate-700 justify-start'
                     }`}
                   >

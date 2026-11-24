@@ -2,11 +2,17 @@
  * Server-side Text-to-Speech service.
  * Supports:
  * 1. Dedicated Google Cloud Text-to-Speech (when GOOGLE_CLOUD_TTS_API_KEY or GOOGLE_CLOUD_API_KEY is configured).
- * 2. Gemini native Text-to-Speech (gemini-3.1-flash-tts-preview) via @google/genai SDK with GEMINI_API_KEY.
+ * 2. Gemini native Text-to-Speech (gemini-3.8-flash-lite-tts) via @google/genai SDK with GEMINI_API_KEY.
  * 3. Graceful browser synthesis fallback for zero-downtime audio delivery.
  */
 
-import { GoogleGenAI, Modality } from '@google/genai';
+import { Modality } from '@google/genai';
+import {
+  getCachedAIResponse,
+  getCentralGenAI,
+  setCachedAIResponse,
+  withTimeout,
+} from './services/AIService';
 
 export interface SynthesizeSpeechParams {
   text: string;
@@ -61,7 +67,7 @@ function pcmToWavBase64(
 let geminiTtsCooldownUntil = 0;
 
 /**
- * Attempts Gemini native TTS using gemini-3.1-flash-tts-preview
+ * Attempts Gemini native TTS using gemini-3.8-flash-lite-tts
  */
 async function synthesizeWithGeminiTTS(
   sanitizedText: string,
@@ -74,14 +80,7 @@ async function synthesizeWithGeminiTTS(
   }
 
   try {
-    const ai = new GoogleGenAI({
-      apiKey: geminiKey,
-      httpOptions: {
-        headers: {
-          'User-Agent': 'aistudio-build',
-        },
-      },
-    });
+    const ai = getCentralGenAI();
 
     // Valid Gemini TTS voice names: 'Puck' | 'Charon' | 'Kore' | 'Fenrir' | 'Zephyr'
     const validGeminiVoices = ['Puck', 'Charon', 'Kore', 'Fenrir', 'Zephyr'];
@@ -92,18 +91,22 @@ async function synthesizeWithGeminiTTS(
 
     const promptText = `Speak naturally in ${languageCode}: ${sanitizedText}`;
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-3.1-flash-tts-preview',
-      contents: [{ parts: [{ text: promptText }] }],
-      config: {
-        responseModalities: [Modality.AUDIO],
-        speechConfig: {
-          voiceConfig: {
-            prebuiltVoiceConfig: { voiceName: selectedVoice },
+    const response = await withTimeout(
+      ai.models.generateContent({
+        model: 'gemini-3.8-flash-lite-tts',
+        contents: [{ parts: [{ text: promptText }] }],
+        config: {
+          responseModalities: [Modality.AUDIO],
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: { voiceName: selectedVoice },
+            },
           },
         },
-      },
-    });
+      }),
+      8_500,
+      'Gemini TTS timed out'
+    );
 
     const rawPcm = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
     if (rawPcm) {
@@ -116,7 +119,7 @@ async function synthesizeWithGeminiTTS(
     }
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
-    if (/429|quota|rate|exceeded|resource_exhausted/i.test(msg)) {
+    if (/429|quota|rate|exceeded|resource_exhausted|404|not_found/i.test(msg)) {
       geminiTtsCooldownUntil = Date.now() + 60_000;
     }
     console.info('Gemini TTS synthesis attempt note:', msg);
@@ -151,10 +154,24 @@ export async function synthesizeGoogleCloudSpeech(
     };
   }
 
+  // Instant <1ms LRU cache hit for repeated phrases & quiz items
+  const ttsCacheKey = {
+    t: sanitizedText.slice(0, 600),
+    l: languageCode,
+    v: voiceName || gender,
+    r: Number(speakingRate).toFixed(2),
+  };
+  const cachedAudio = getCachedAIResponse<SynthesizeSpeechResult>('ttsAudio', ttsCacheKey);
+  if (cachedAudio) {
+    return cachedAudio;
+  }
+
   // 1. Check if a dedicated Google Cloud Text-to-Speech API key is provided
   const gcpApiKey = process.env.GOOGLE_CLOUD_TTS_API_KEY || process.env.GOOGLE_CLOUD_API_KEY;
 
   if (gcpApiKey) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 7_500);
     try {
       const url = `https://texttospeech.googleapis.com/v1/text:synthesize?key=${gcpApiKey}`;
       const payload = {
@@ -178,17 +195,20 @@ export async function synthesizeGoogleCloudSpeech(
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
+        signal: controller.signal,
       });
 
       if (res.ok) {
         const data = (await res.json()) as { audioContent?: string };
         if (data.audioContent) {
-          return {
+          const out: SynthesizeSpeechResult = {
             success: true,
             audioBase64: data.audioContent,
             contentType: 'audio/mp3',
             engineUsed: 'google_cloud_tts',
           };
+          setCachedAIResponse('ttsAudio', ttsCacheKey, out, 30 * 60 * 1000);
+          return out;
         }
       } else {
         const errText = await res.text().catch(() => '');
@@ -196,6 +216,8 @@ export async function synthesizeGoogleCloudSpeech(
       }
     } catch (gcpErr) {
       console.info('Google Cloud TTS REST error:', (gcpErr as Error)?.message || gcpErr);
+    } finally {
+      clearTimeout(timer);
     }
   }
 
@@ -203,12 +225,14 @@ export async function synthesizeGoogleCloudSpeech(
   if (process.env.GEMINI_API_KEY) {
     const geminiResult = await synthesizeWithGeminiTTS(sanitizedText, languageCode, voiceName);
     if (geminiResult.success && geminiResult.audioBase64) {
-      return {
+      const out: SynthesizeSpeechResult = {
         success: true,
         audioBase64: geminiResult.audioBase64,
         contentType: geminiResult.contentType || 'audio/wav',
         engineUsed: 'gemini_tts',
       };
+      setCachedAIResponse('ttsAudio', ttsCacheKey, out, 30 * 60 * 1000);
+      return out;
     }
   }
 

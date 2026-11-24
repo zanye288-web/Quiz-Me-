@@ -11,6 +11,9 @@ async function startServer() {
   const app = express();
   const PORT = parseInt(process.env.PORT || '3000', 10);
 
+  // Trust first reverse proxy hop for accurate req.ip extraction
+  app.set('trust proxy', 1);
+
   // Security hardening: Disable Express fingerprinting header
   app.disable('x-powered-by');
 

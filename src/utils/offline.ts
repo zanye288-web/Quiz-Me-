@@ -116,3 +116,29 @@ export function cacheQuizForOffline(id: string, quiz: QuizResponse): void {
     console.warn('Error caching individual quiz offline:', err);
   }
 }
+
+/**
+ * Register a Service Worker Background Sync tag when supported by the browser.
+ * Falls back silently to client-side online-event flushing when unsupported.
+ */
+export async function requestBackgroundSync(tag = 'quizme-sync-outbox'): Promise<boolean> {
+  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
+    return false;
+  }
+
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    const syncManager = (registration as ServiceWorkerRegistration & {
+      sync?: { register: (syncTag: string) => Promise<void> };
+    }).sync;
+
+    if (syncManager && typeof syncManager.register === 'function') {
+      await syncManager.register(tag);
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+

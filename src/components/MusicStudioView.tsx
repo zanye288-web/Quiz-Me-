@@ -115,13 +115,13 @@ export const MusicStudioView: React.FC<MusicStudioViewProps> = ({ onOpenSettings
   return (
     <div className="max-w-6xl mx-auto px-4 py-4 sm:py-6 space-y-5 animate-in fade-in duration-300">
       {/* Live Visualizer Stage Hero */}
-      <div className="comic-tab-hero rounded-3xl text-white p-5 sm:p-7">
-        <div className="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+      <div className="rounded-2xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 border border-slate-800 text-white p-5 sm:p-7 shadow-xs">
+        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
           {/* Left: Spinning Vinyl & Track Info */}
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 min-w-0">
             <div className="relative shrink-0">
               <div
-                className={`w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-gradient-to-tr ${currentTrackMeta.accentColor} p-1 shadow-2xl border-2 border-slate-950 flex items-center justify-center ${
+                className={`w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-gradient-to-tr ${currentTrackMeta.accentColor} p-1 shadow-lg border border-white/15 flex items-center justify-center ${
                   isPlaying ? 'animate-spin' : ''
                 }`}
                 style={{ animationDuration: '6s' }}
@@ -134,34 +134,35 @@ export const MusicStudioView: React.FC<MusicStudioViewProps> = ({ onOpenSettings
                 </div>
               </div>
               {isPlaying && (
-                <span className="comic-badge absolute -bottom-1 -right-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-400 text-slate-950 border border-slate-950 shadow-md">
-                  LIVE
+                <span className="absolute -bottom-1 -right-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-400 text-slate-950 shadow-sm">
+                  Live
                 </span>
               )}
             </div>
 
             <div className="space-y-1.5 min-w-0">
-              <div className="flex items-center flex-wrap gap-2 text-xs text-indigo-100">
-                <span className="comic-badge px-2.5 py-0.5 rounded-lg bg-amber-300 text-slate-950 border-2 border-slate-950 text-[10px] font-black uppercase tracking-wider">
-                  ISSUE #13 · SOUNDTRACKS
-                </span>
-                <span className="font-black text-emerald-300">
-                  {isPlaying ? '● Playing' : bgMusicEnabled ? '○ Ready' : '✕ Muted in Settings'}
+              <div className="flex items-center flex-wrap gap-2 text-xs text-slate-300">
+                <span className="font-bold uppercase tracking-wider text-amber-400">
+                  Study Soundtracks
                 </span>
                 <span aria-hidden="true">·</span>
-                <span className="font-bold">{currentTrackMeta.badge}</span>
+                <span className="font-semibold text-emerald-300">
+                  {isPlaying ? 'Playing' : bgMusicEnabled ? 'Ready' : 'Muted in Settings'}
+                </span>
                 <span aria-hidden="true">·</span>
-                <span className="font-mono tabular-nums font-bold">{bpm} BPM</span>
+                <span className="font-medium">{currentTrackMeta.badge}</span>
                 <span aria-hidden="true">·</span>
-                <span className="capitalize font-bold">{timbre} Sound</span>
+                <span className="font-mono tabular-nums font-semibold">{bpm} BPM</span>
+                <span aria-hidden="true">·</span>
+                <span className="capitalize font-medium">{timbre} Sound</span>
               </div>
 
-              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
                 {currentTrackMeta.title}
               </h1>
 
               <p className="text-xs text-indigo-100/80 max-w-xl leading-relaxed">
-                {currentTrackMeta.subtitle}
+                {currentTrackMeta.subtitle} Synthesized live in your browser via Web Audio API—zero streaming data usage.
               </p>
 
               {/* Transport Controls */}
@@ -237,7 +238,7 @@ export const MusicStudioView: React.FC<MusicStudioViewProps> = ({ onOpenSettings
           <div className="w-full lg:w-64 bg-slate-950/60 border border-white/10 rounded-2xl p-3.5 flex flex-col justify-between gap-2.5 backdrop-blur-md">
             <div className="flex items-center justify-between text-[11px] font-bold text-indigo-200">
               <span className="flex items-center gap-1.5">
-                <Radio className={`w-3.5 h-3.5 ${isPlaying ? 'text-emerald-400 animate-pulse' : 'text-slate-400'}`} />
+                <Radio className={`w-3.5 h-3.5 ${isPlaying ? 'text-emerald-400' : 'text-slate-400'}`} />
                 <span>Visualizer</span>
               </span>
               <span className="font-mono tabular-nums text-emerald-300">
@@ -429,7 +430,7 @@ export const MusicStudioView: React.FC<MusicStudioViewProps> = ({ onOpenSettings
                 onChange={(e) => soundFx.setBgMusicBpm(parseInt(e.target.value, 10))}
                 className="w-full accent-indigo-600 cursor-pointer h-1.5 bg-slate-200 dark:bg-slate-800 rounded-lg"
               />
-              <div className="grid grid-cols-4 gap-1.5 pt-1">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1">
                 {[
                   { label: '85 Chill', val: 85 },
                   { label: '108 Study', val: 108 },
@@ -499,7 +500,7 @@ export const MusicStudioView: React.FC<MusicStudioViewProps> = ({ onOpenSettings
                   {ambientMode === 'off' ? 'None' : `Active: ${ambientMode.toUpperCase()}`}
                 </span>
               </div>
-              <div className="grid grid-cols-4 gap-1.5">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                 {[
                   { id: 'off' as const, label: 'Off', icon: VolumeX },
                   { id: 'rain' as const, label: 'Soft Rain', icon: CloudRain },

@@ -90,6 +90,7 @@ export const MASCOT_CATALOG: MascotCharacterMeta[] = [
     title: 'Quizzie the Owl',
     species: 'Mystical Arcane Owl',
     tagline: 'Wisdom & deep mastery',
+    greeting: 'Hoo! Ready to sharpen your mind and master something new today?',
     uniquePose: 'Mystic Lightbulb Tome',
     defaultTheme: 'violet',
     defaultAccessory: 'scholar_glasses',
@@ -103,6 +104,7 @@ export const MASCOT_CATALOG: MascotCharacterMeta[] = [
     title: 'Foxy the Fox',
     species: 'Electric Kitsune Fox',
     tagline: 'Quick thinking & sharp logic',
+    greeting: 'Hey there, quick thinker! Let’s outsmart the trickiest questions together.',
     uniquePose: 'Clever Kitsune Chin Pose',
     defaultTheme: 'sky',
     defaultAccessory: 'bow_tie',
@@ -116,6 +118,7 @@ export const MASCOT_CATALOG: MascotCharacterMeta[] = [
     title: 'Astro the Cat',
     species: 'Cosmic Nebula Kitten',
     tagline: 'Curiosity & STEM discovery',
+    greeting: 'Purr-fect launch conditions! Ready to explore STEM and stellar trivia?',
     uniquePose: 'Starlight Helmet & Tablet',
     defaultTheme: 'indigo',
     defaultAccessory: 'headphones',
@@ -129,6 +132,7 @@ export const MASCOT_CATALOG: MascotCharacterMeta[] = [
     title: 'Boba the Bear',
     species: 'Botanical Leaf Koala-Bear',
     tagline: 'Calm focus & steady memory',
+    greeting: 'Take a deep breath—we will build rock-solid recall one calm step at a time.',
     uniquePose: 'Greenhouse Scholar Tome',
     defaultTheme: 'emerald',
     defaultAccessory: 'party_hat',
@@ -142,6 +146,7 @@ export const MASCOT_CATALOG: MascotCharacterMeta[] = [
     title: 'Sparky the Dragon',
     species: 'Fiery Ember Drake',
     tagline: 'Fierce streaks & bold challenges',
+    greeting: 'Fired up! Let’s ignite a winning study streak and conquer hard quizzes!',
     uniquePose: 'Flame-Tail Book Master',
     defaultTheme: 'rose',
     defaultAccessory: 'viking_helm',
@@ -155,6 +160,7 @@ export const MASCOT_CATALOG: MascotCharacterMeta[] = [
     title: 'Pixel the Axolotl',
     species: 'Neon Cyber Axolotl',
     tagline: 'Regenerative memory & coding wizardry',
+    greeting: 'Systems online! Let’s debug tricky concepts and level up fast.',
     uniquePose: 'Peace-Sign Wave',
     defaultTheme: 'sky',
     defaultAccessory: 'cyber_visor',
@@ -167,6 +173,7 @@ export const MASCOT_CATALOG: MascotCharacterMeta[] = [
     title: 'Zeno the Shiba',
     species: 'Loyal Scholar Shiba Inu',
     tagline: 'Unbreakable daily streak guardian',
+    greeting: 'Good to see you back! Consistency beats cramming every single day.',
     uniquePose: 'Heroic Scarf Salute',
     defaultTheme: 'amber',
     defaultAccessory: 'detective_monocle',
@@ -179,6 +186,7 @@ export const MASCOT_CATALOG: MascotCharacterMeta[] = [
     title: 'Nova the Unicorn',
     species: 'Starlight Astral Alicorn',
     tagline: 'Creative brilliance & imagination',
+    greeting: 'Let’s connect big ideas across subjects with creative clarity!',
     uniquePose: 'Magical Prancing Rear-Up',
     defaultTheme: 'violet',
     defaultAccessory: 'wizard_hat',
@@ -191,6 +199,7 @@ export const MASCOT_CATALOG: MascotCharacterMeta[] = [
     title: 'Atlas the Penguin',
     species: 'Emperor Navigator Penguin',
     tagline: 'Cool-headed exam tactician',
+    greeting: 'Stay cool under exam pressure—we will pace every mark cleanly.',
     uniquePose: "Explorer's Golden Compass",
     defaultTheme: 'sky',
     defaultAccessory: 'pirate_tricorn',
@@ -203,6 +212,7 @@ export const MASCOT_CATALOG: MascotCharacterMeta[] = [
     title: 'Solaris the Phoenix',
     species: 'Mythic Golden Sunbird',
     tagline: 'Grandmaster perfection & eternal fire',
+    greeting: 'Rise above yesterday’s best score—true mastery burns bright!',
     uniquePose: 'Radiant Sunburst Crest',
     defaultTheme: 'rose',
     defaultAccessory: 'royal_crown',
@@ -1259,6 +1269,7 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
 }) => {
   const uid = useId().replace(/:/g, '');
   const [isBouncing, setIsBouncing] = useState(false);
+  const [burstCounter, setBurstCounter] = useState(0);
   const { mascotCharacter, mascotTheme, mascotAccessory } = useMascotPreferences();
 
   const activeCharacter = propCharacter || mascotCharacter;
@@ -1269,24 +1280,28 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
   const handleClick = () => {
     if (interactive) {
       setIsBouncing(true);
+      setBurstCounter((c) => c + 1);
       setTimeout(() => setIsBouncing(false), 600);
     }
     if (onClick) onClick();
   };
 
   const getMoodMotionClass = () => {
-    if (isBouncing) return 'scale-110 -translate-y-1.5 rotate-3';
+    if (isBouncing) return 'animate-mascot-highfive';
     switch (mood) {
       case 'celebrate':
       case 'trophy':
-        return 'animate-bounce';
+        return 'animate-mascot-celebrate';
       case 'happy':
       case 'streak':
-        return 'hover:scale-105 hover:-translate-y-0.5';
+        return 'animate-mascot-idle hover:scale-105';
       case 'thinking':
-        return 'hover:rotate-3';
+        return 'animate-mascot-thinking';
+      case 'encourage':
+      case 'comforting':
+        return 'animate-mascot-encourage';
       default:
-        return 'hover:scale-105';
+        return 'animate-mascot-idle hover:scale-105';
     }
   };
 

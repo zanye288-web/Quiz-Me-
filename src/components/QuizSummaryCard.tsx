@@ -24,6 +24,7 @@ import { QuizResponse, PersonaType } from '../types/quiz';
 import { soundFx } from '../utils/audio';
 import { speechEngine } from '../utils/speech';
 import { exportCompletedQuizToPdf, printCompletedQuizPdf } from '../utils/quizPdfExporter';
+import { apiFetch } from '../lib/apiClient';
 
 export interface AreaForStudy {
   topic: string;
@@ -90,9 +91,8 @@ export const QuizSummaryCard: React.FC<QuizSummaryCardProps> = ({
         };
       });
 
-      const response = await fetch('/api/quiz-summary', {
+      const response = await apiFetch('/api/quiz-summary', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           quizTitle: quiz.quiz_title,
           quizSummary: quiz.summary,
@@ -274,27 +274,24 @@ ${summaryData.quickStudyTip}
   return (
     <div
       id="quiz-summary-card"
-      className={`comic-panel rounded-3xl bg-white dark:bg-slate-900 overflow-hidden transition-colors ${className}`}
+      className={`rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs transition-colors ${className}`}
     >
       {/* Top Banner Header */}
-      <div className="pattern-halftone p-5 sm:p-6 border-b-2 border-slate-900/15 dark:border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-indigo-50/50 dark:bg-slate-800/40">
+      <div className="p-5 sm:p-6 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-slate-50/70 dark:bg-slate-800/40">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-indigo-600 border-2 border-slate-950 text-white flex items-center justify-center shadow-xs shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
             <Brain className="w-5 h-5" />
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="comic-badge px-2 py-0.5 rounded-md bg-amber-300 text-slate-950 border border-slate-950 text-[10px] font-black uppercase tracking-wider">
-                AI SYNOPSIS
-              </span>
-              <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight">
-                AI Quiz Synopsis &amp; Diagnostic
-              </h2>
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-                <Sparkles className="w-3 h-3 text-indigo-500" />
-                <span>Gemini 3.8 Flash</span>
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                <Sparkles className="w-3 h-3" />
+                <span>Assessment Synopsis</span>
               </span>
             </div>
+            <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
+              AI Quiz Synopsis &amp; Diagnostic
+            </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Personalized learning synopsis, verified competencies, and targeted study plan
             </p>
@@ -309,9 +306,9 @@ ${summaryData.quickStudyTip}
             onClick={handleDownloadPdf}
             disabled={isLoading || isExportingPdf}
             title="Download printable study guide PDF with synopsis & questions"
-            className="flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-all cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors cursor-pointer whitespace-nowrap"
           >
-            <FileDown className={`w-3.5 h-3.5 ${isExportingPdf ? 'animate-bounce' : ''}`} />
+            <FileDown className="w-3.5 h-3.5" />
             <span>PDF Study Guide</span>
           </button>
 
@@ -321,7 +318,7 @@ ${summaryData.quickStudyTip}
             onClick={handlePrintPdf}
             disabled={isLoading}
             title="Print or Save as PDF via browser dialog"
-            className="p-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 transition-all cursor-pointer"
+            className="p-2 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer"
           >
             <Printer className="w-4 h-4" />
           </button>
@@ -331,9 +328,9 @@ ${summaryData.quickStudyTip}
             onClick={handleToggleSpeech}
             disabled={isLoading}
             title={isSpeaking ? 'Stop narration' : 'Listen to AI synopsis'}
-            className={`p-2 rounded-xl text-xs font-bold transition-all border cursor-pointer ${
+            className={`p-2 rounded-lg text-xs font-semibold transition-colors border cursor-pointer ${
               isSpeaking
-                ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-700 animate-pulse'
+                ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-400 dark:border-indigo-600 ring-2 ring-indigo-500/25'
                 : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
             }`}
           >
@@ -430,18 +427,18 @@ ${summaryData.quickStudyTip}
                 "{summaryData.synopsis}"
               </p>
 
-              <div className="flex items-center gap-4 text-xs font-semibold text-slate-500 dark:text-slate-400 pt-1 border-t border-indigo-100/60 dark:border-indigo-900/30 flex-wrap">
-                <span className="flex items-center gap-1">
+              <div className="flex items-center gap-4 text-xs font-medium text-slate-500 dark:text-slate-400 pt-2 border-t border-indigo-100/60 dark:border-indigo-900/30 flex-wrap tabular-nums">
+                <span className="flex items-center gap-1.5">
                   <Award className="w-3.5 h-3.5 text-emerald-500" />
                   Score: {results.score}/{results.total} ({accuracy}%)
                 </span>
-                <span className="flex items-center gap-1">
+                <span className="flex items-center gap-1.5">
                   <Clock className="w-3.5 h-3.5 text-indigo-500" />
                   {results.timeSpentSeconds
                     ? `${Math.floor(results.timeSpentSeconds / 60)}m ${results.timeSpentSeconds % 60}s elapsed`
                     : 'Self-paced completion'}
                 </span>
-                <span className="flex items-center gap-1">
+                <span className="flex items-center gap-1.5">
                   <BookOpen className="w-3.5 h-3.5 text-amber-500" />
                   Difficulty: {quiz.difficulty || 'Intermediate'}
                 </span>

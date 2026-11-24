@@ -2,29 +2,54 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   X,
   Send,
-  Bot,
-  User,
   RefreshCw,
   Sparkles,
   BookOpen,
-  ArrowRight,
-  MessageSquare,
-  HelpCircle,
-  Lightbulb,
+  Search,
+  MapPin,
+  Mic,
+  MicOff,
+  Volume2,
+  VolumeX,
+  Compass,
   CheckCircle2,
-  Play,
-  RotateCcw,
-  Target,
+  Code,
+  GraduationCap,
+  HelpCircle,
+  ExternalLink,
+  Zap,
+  Globe,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { Question, PersonaType } from '../types/quiz';
-import { TutorChatMessage, IntelligentNote } from '../types/learningSystem';
-import { soundFx } from '../utils/audio';
+import type { AcademicProfile, TutorExplanationMode } from '../types/academicProfile';
+import { TUTOR_EXPLANATION_MODES } from '../data/academicCatalog';
+import { buildCompactLearningContextForAI, getSavedAcademicProfile } from '../utils/personalLearningIntelligence';
+import { TutorChatMessage } from '../types/learningSystem';
+import { audioEngine, soundFx } from '../utils/audioEngine';
 import { MascotAvatar } from './MascotAvatar';
+import { consumeAiSseStream } from '../utils/aiStream';
+import { apiFetch } from '../lib/apiClient';
+
+interface GroundingSource {
+  title: string;
+  url: string;
+}
+
+interface EnrichedTutorMessage extends TutorChatMessage {
+  groundingSources?: GroundingSource[];
+  webQueries?: string[];
+  urlsAnalyzed?: string[];
+  modelUsed?: string;
+  latencyMs?: number;
+}
 
 interface IntelligentTutorDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   persona: PersonaType;
+  academicProfile?: AcademicProfile | null;
+  subject?: string;
   currentQuizTitle?: string;
   question?: Question | null;
   initialQuery?: string;
@@ -40,10 +65,14 @@ interface IntelligentTutorDrawerProps {
   onStartPracticeQuiz?: (topic: string) => void;
 }
 
+type RolePreset = 'socratic' | 'step_by_step' | 'code_math' | 'exam_cram' | 'eli5';
+
 export const IntelligentTutorDrawer: React.FC<IntelligentTutorDrawerProps> = ({
   isOpen,
   onClose,
   persona,
+  academicProfile: propAcademicProfile,
+  subject,
   currentQuizTitle,
   question,
   initialQuery,
@@ -51,11 +80,12 @@ export const IntelligentTutorDrawer: React.FC<IntelligentTutorDrawerProps> = ({
   onGenerateNotes,
   onStartPracticeQuiz,
 }) => {
-  const [messages, setMessages] = useState<TutorChatMessage[]>([
+  const effectiveProfile = propAcademicProfile || getSavedAcademicProfile();
+  const [messages, setMessages] = useState<EnrichedTutorMessage[]>([
     {
       id: 'welcome_1',
       sender: 'tutor',
-      text: `Hello! I'm Quizzie, your personal AI Academic Tutor. How can I help you understand ${currentQuizTitle || 'your subject'} today? I can explain concepts step-by-step, diagnose why an answer was wrong, or create customized notes!`,
+      text: `Hello! I'm Quizzie, your adaptive AI Tutor calibrated for ${effectiveProfile?.subLevelLabel || 'your academic level'}. Switch any Explanation Mode below or ask about a concept—I'll check prerequisites, adapt vocabulary to your level, and verify your understanding.`,
       timestamp: new Date().toISOString(),
       suggestedActions: [
         { label: 'Explain Step-by-Step', action: 'explain_concept' },
@@ -63,16 +93,37 @@ export const IntelligentTutorDrawer: React.FC<IntelligentTutorDrawerProps> = ({
       ],
     },
   ]);
+
   const [inputQuery, setInputQuery] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const [rolePreset, setRolePreset] = useState<RolePreset>('socratic');
+  const [explanationMode, setExplanationMode] = useState<TutorExplanationMode>('step_by_step');
+  const [enableSearch, setEnableSearch] = useState(false);
+  const [enableMaps, setEnableMaps] = useState(false);
+  const [researchDepth, setResearchDepth] = useState<'off' | 'rapid' | 'deep'>('off');
+  const [modelTier, setModelTier] = useState<'flash' | 'lite'>('flash');
+  const [isRecording, setIsRecording] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
+  const [micError, setMicError] = useState<string | null>(null);
+  const [showSettings, setShowSettings] = useState(false);
+  const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
 
-  // Auto-scroll to bottom on message update
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+
+  // Auto-scroll on new message
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isLoading]);
 
-  // If initialQuery is passed when opening, trigger it
+  // Play drawer open sound on mount
+  useEffect(() => {
+    if (isOpen) {
+      soundFx.playEvent('ui.drawer_open');
+    }
+  }, [isOpen]);
+
+  // Initial query trigger if drawer opens with prompt
   useEffect(() => {
     if (isOpen && initialQuery && initialQuery.trim()) {
       handleSendMessage(initialQuery);
@@ -85,10 +136,10 @@ export const IntelligentTutorDrawer: React.FC<IntelligentTutorDrawerProps> = ({
     const trimmed = textToSend.trim();
     if (!trimmed || isLoading) return;
 
-    soundFx.playClick();
+    soundFx.playEvent('tutor.thinking');
     setInputQuery('');
 
-    const userMsg: TutorChatMessage = {
+    const userMsg: EnrichedTutorMessage = {
       id: `user_${Date.now()}`,
       sender: 'user',
       text: trimmed,
@@ -96,56 +147,233 @@ export const IntelligentTutorDrawer: React.FC<IntelligentTutorDrawerProps> = ({
     };
 
     const newHistory = [...messages, userMsg];
-    setMessages(newHistory);
+    const tutorMsgId = `tutor_${Date.now()}`;
+    const hasUrlInText = /https?:\/\/[^\s]+/i.test(trimmed);
+
+    setMessages([
+      ...newHistory,
+      {
+        id: tutorMsgId,
+        sender: 'tutor',
+        text: '',
+        timestamp: new Date().toISOString(),
+        suggestedActions: [
+          { label: 'Create Study Notes', action: 'generate_notes' },
+          { label: 'Next Question', action: 'start_quiz' },
+        ],
+      },
+    ]);
     setIsLoading(true);
 
     try {
-      const response = await fetch('/api/tutor-chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: trimmed,
-          history: newHistory.slice(-6).map((m) => ({
-            sender: m.sender,
-            text: m.text,
-          })),
-          learnerContext,
-          currentQuizTitle,
-          persona,
-        }),
+      const endpoint =
+        researchDepth !== 'off' ? '/api/gemini/research/stream' : '/api/gemini/chatbot/stream';
+      const personalCtx = buildCompactLearningContextForAI();
+      const payload =
+        researchDepth !== 'off'
+          ? {
+              query: trimmed,
+              context: currentQuizTitle,
+              depth: researchDepth,
+            }
+          : {
+              message: trimmed,
+              history: newHistory.slice(-8).map((m) => ({
+                role: m.sender === 'user' ? 'user' : 'model',
+                text: m.text,
+              })),
+              rolePreset,
+              explanationMode,
+              academicProfile: effectiveProfile || undefined,
+              subject: subject || question?.subject || question?.topic || 'General',
+              personalLearningContext: personalCtx,
+              enableSearch: enableSearch || hasUrlInText,
+              enableMaps: hasUrlInText ? false : enableMaps,
+              enableUrlContext: hasUrlInText,
+              modelTier,
+              currentQuizTitle,
+            };
+
+      const streamed = await consumeAiSseStream(endpoint, payload, {
+        onDelta: (accumulatedText, _delta, modelUsed) => {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === tutorMsgId
+                ? { ...m, text: accumulatedText, modelUsed: modelUsed || m.modelUsed }
+                : m
+            )
+          );
+        },
+        onComplete: (meta) => {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === tutorMsgId
+                ? {
+                    ...m,
+                    text: meta.text || m.text,
+                    groundingSources: meta.grounding?.sources,
+                    webQueries: meta.grounding?.webSearchQueries,
+                    urlsAnalyzed: meta.grounding?.urlsAnalyzed,
+                    modelUsed: meta.modelUsed || m.modelUsed,
+                    latencyMs: meta.latencyMs,
+                  }
+                : m
+            )
+          );
+        },
       });
 
-      const data = await response.json();
-      if (!response.ok || !data.success) {
-        throw new Error(data.error || 'Tutor error');
+      if (!streamed.text) {
+        throw new Error('Empty stream response');
       }
-
-      const tutorMsg: TutorChatMessage = {
-        id: `tutor_${Date.now()}`,
-        sender: 'tutor',
-        text: data.reply,
-        timestamp: new Date().toISOString(),
-        suggestedActions: data.suggestedActions || [
-          { label: 'Create Study Notes', action: 'generate_notes' },
-        ],
-      };
-
-      setMessages((prev) => [...prev, tutorMsg]);
-      soundFx.playSelect();
+      soundFx.playEvent('tutor.response_ready');
     } catch {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `tutor_err_${Date.now()}`,
-          sender: 'tutor',
-          text: `When studying ${currentQuizTitle || 'this concept'}, focus on the first principles: identify the given conditions and verify each multiple-choice distractor against the core definition!`,
-          timestamp: new Date().toISOString(),
-          suggestedActions: [{ label: 'Create Study Notes', action: 'generate_notes' }],
-        },
-      ]);
+      try {
+        const personalCtx = buildCompactLearningContextForAI();
+        const response = await apiFetch('/api/gemini/chatbot', {
+          method: 'POST',
+          body: JSON.stringify({
+            message: trimmed,
+            history: newHistory.slice(-8).map((m) => ({
+              role: m.sender === 'user' ? 'user' : 'model',
+              text: m.text,
+            })),
+            rolePreset,
+            explanationMode,
+            academicProfile: effectiveProfile || undefined,
+            subject: subject || question?.subject || question?.topic || 'General',
+            personalLearningContext: personalCtx,
+            enableSearch: enableSearch || hasUrlInText,
+            enableMaps: hasUrlInText ? false : enableMaps,
+            enableUrlContext: hasUrlInText,
+            modelTier,
+            currentQuizTitle,
+          }),
+        });
+
+        const data = await response.json();
+        if (!response.ok || !data.success || !data.reply) {
+          throw new Error(data.error || 'Gemini response error');
+        }
+
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === tutorMsgId
+              ? {
+                  ...m,
+                  text: data.reply,
+                  groundingSources: data.grounding?.sources,
+                  webQueries: data.grounding?.webSearchQueries,
+                  urlsAnalyzed: data.grounding?.urlsAnalyzed,
+                  modelUsed: data.modelUsed,
+                  latencyMs: data.latencyMs,
+                }
+              : m
+          )
+        );
+        soundFx.playEvent('tutor.response_ready');
+      } catch (err: unknown) {
+        const errMsg = err instanceof Error ? err.message : 'Unable to reach AI Tutor.';
+        soundFx.playIncorrect();
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === tutorMsgId
+              ? {
+                  ...m,
+                  text: `AI Tutor unavailable: ${errMsg} Please verify connectivity or GEMINI_API_KEY configuration and retry.`,
+                }
+              : m
+          )
+        );
+      }
     } finally {
       setIsLoading(false);
     }
+  };
+
+  // Microphone Audio Recording
+  const handleToggleVoiceRecord = async () => {
+    setMicError(null);
+    if (isRecording && mediaRecorderRef.current) {
+      soundFx.playEvent('tutor.mic_stop');
+      mediaRecorderRef.current.stop();
+      setIsRecording(false);
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      const audioChunks: BlobPart[] = [];
+      mediaRecorderRef.current = recorder;
+
+      soundFx.playEvent('tutor.mic_start');
+
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) audioChunks.push(e.data);
+      };
+
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((track) => track.stop());
+        const blob = new Blob(audioChunks, { type: recorder.mimeType || 'audio/webm' });
+        const reader = new FileReader();
+
+        reader.onloadend = async () => {
+          const base64Data = reader.result as string;
+          setIsTranscribing(true);
+
+          try {
+            soundFx.playPop();
+            const res = await apiFetch('/api/gemini/transcribe', {
+              method: 'POST',
+              body: JSON.stringify({
+                audioBase64: base64Data,
+                mimeType: recorder.mimeType || 'audio/webm',
+                prompt: 'Transcribe the spoken academic question accurately.',
+              }),
+            });
+            const data = await res.json();
+            if (data.success && data.transcript) {
+              setInputQuery(data.transcript);
+              soundFx.playEvent('tutor.response_ready');
+            }
+          } catch {
+            soundFx.playIncorrect();
+          } finally {
+            setIsTranscribing(false);
+          }
+        };
+
+        reader.readAsDataURL(blob);
+      };
+
+      recorder.start();
+      setIsRecording(true);
+      soundFx.playPop();
+    } catch {
+      setMicError('Microphone access is required to transcribe spoken questions.');
+    }
+  };
+
+  // Text-To-Speech Read Aloud
+  const handleToggleSpeech = (msgId: string, text: string) => {
+    if (typeof window === 'undefined' || !window.speechSynthesis) return;
+
+    if (speakingMsgId === msgId) {
+      window.speechSynthesis.cancel();
+      setSpeakingMsgId(null);
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.rate = 1.0;
+    utterance.pitch = 1.05;
+    utterance.onend = () => setSpeakingMsgId(null);
+    utterance.onerror = () => setSpeakingMsgId(null);
+
+    setSpeakingMsgId(msgId);
+    window.speechSynthesis.speak(utterance);
   };
 
   const handleActionClick = (action: string, label: string) => {
@@ -155,36 +383,58 @@ export const IntelligentTutorDrawer: React.FC<IntelligentTutorDrawerProps> = ({
     } else if (action === 'start_quiz' && onStartPracticeQuiz) {
       onStartPracticeQuiz(currentQuizTitle || 'Practice');
     } else {
-      handleSendMessage(`Can you help me with: ${label}?`);
+      handleSendMessage(`Can you explain: ${label}?`);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden bg-slate-950/60 backdrop-blur-xs flex justify-end animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 overflow-hidden bg-slate-950/65 backdrop-blur-xs flex justify-end animate-in fade-in duration-200">
       <div className="w-full max-w-md sm:max-w-xl bg-white dark:bg-slate-900 h-full shadow-2xl flex flex-col justify-between border-l border-slate-200 dark:border-slate-800 animate-in slide-in-from-right duration-300 transition-colors">
         {/* Header */}
-        <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-gradient-to-r from-indigo-50/70 via-purple-50/30 to-white dark:from-slate-900 dark:via-indigo-950/20 dark:to-slate-900">
+        <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-gradient-to-r from-indigo-50/80 via-sky-50/40 to-white dark:from-slate-900 dark:via-indigo-950/30 dark:to-slate-900">
           <div className="flex items-center gap-3">
             <MascotAvatar
               mood={persona === 'Teacher' ? 'teacher' : 'thinking'}
               size="sm"
             />
             <div>
-              <div className="flex items-center gap-2">
-                <h3 className="font-extrabold text-sm text-slate-900 dark:text-white">
-                  AI Academic Tutor
+              <div className="flex items-center gap-2 flex-wrap text-xs">
+                <h3 className="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-indigo-500" />
+                  <span>Academic Tutor</span>
                 </h3>
-                <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-                  {persona}
-                </span>
+                {effectiveProfile?.isConfigured && (
+                  <>
+                    <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">·</span>
+                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                      {effectiveProfile.subLevelLabel}
+                    </span>
+                  </>
+                )}
               </div>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                {currentQuizTitle ? `Coaching on "${currentQuizTitle}"` : 'Adaptive Learning Assistant'}
+                {currentQuizTitle ? `Mastering "${currentQuizTitle}"` : 'Adaptive 6-Mode Tutor & Research'}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                soundFx.playClick();
+                setShowSettings(!showSettings);
+              }}
+              className={`p-2 rounded-xl transition-colors cursor-pointer ${
+                showSettings
+                  ? 'bg-indigo-100 dark:bg-indigo-900 text-indigo-600 dark:text-indigo-300'
+                  : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
+              }`}
+              title="Tutor Mode & Grounding Settings"
+            >
+              <SlidersHorizontal className="w-4 h-4" />
+            </button>
+
             {onGenerateNotes && (
               <button
                 type="button"
@@ -195,10 +445,11 @@ export const IntelligentTutorDrawer: React.FC<IntelligentTutorDrawerProps> = ({
                 <BookOpen className="w-4 h-4" />
               </button>
             )}
+
             <button
               type="button"
               onClick={() => {
-                soundFx.playClick();
+                soundFx.playEvent('ui.drawer_close');
                 onClose();
               }}
               className="p-2 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
@@ -208,10 +459,157 @@ export const IntelligentTutorDrawer: React.FC<IntelligentTutorDrawerProps> = ({
           </div>
         </div>
 
-        {/* Question Context if active */}
+        {/* 6 Explanation Modes Selector (keeps Academic Level fixed) */}
+        <div className="px-3.5 py-2 bg-slate-50 dark:bg-slate-950/70 border-b border-slate-200 dark:border-slate-800 flex items-center gap-1.5 overflow-x-auto">
+          {TUTOR_EXPLANATION_MODES.map((m) => {
+            const active = explanationMode === m.id;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => {
+                  soundFx.playSelect();
+                  setExplanationMode(m.id);
+                }}
+                className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border whitespace-nowrap transition-all cursor-pointer flex items-center gap-1 ${
+                  active
+                    ? 'bg-indigo-600 text-white border-indigo-700 shadow-2xs'
+                    : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
+                }`}
+                title={m.description}
+              >
+                <span>{m.icon}</span>
+                <span>{m.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Collapsible Intelligence & Grounding Controls Panel */}
+        {showSettings && (
+          <div className="p-3.5 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 space-y-3 animate-in slide-in-from-top-2 duration-150">
+            {/* Pedagogical Role Preset */}
+            <div>
+              <span className="block text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1.5">
+                Teaching Persona &amp; System Instruction
+              </span>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                {[
+                  { id: 'socratic' as const, label: 'Socratic Guide', icon: HelpCircle },
+                  { id: 'step_by_step' as const, label: 'Step-by-Step', icon: CheckCircle2 },
+                  { id: 'code_math' as const, label: 'Code & Math', icon: Code },
+                  { id: 'exam_cram' as const, label: 'High-Yield Exam', icon: GraduationCap },
+                  { id: 'eli5' as const, label: 'ELI5 Simple', icon: Sparkles },
+                ].map((preset) => {
+                  const Icon = preset.icon;
+                  const isPicked = rolePreset === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => {
+                        soundFx.playPop();
+                        setRolePreset(preset.id);
+                      }}
+                      className={`p-2 rounded-xl border text-left flex items-center gap-1.5 text-xs font-bold transition-all cursor-pointer ${
+                        isPicked
+                          ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 shadow-2xs'
+                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">{preset.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Live Data Grounding, Research Depth & Model Toggles */}
+            <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-200/80 dark:border-slate-700/80">
+              {/* Research Mode Switcher */}
+              <button
+                type="button"
+                onClick={() => {
+                  soundFx.playClick();
+                  const next = researchDepth === 'off' ? 'rapid' : researchDepth === 'rapid' ? 'deep' : 'off';
+                  setResearchDepth(next);
+                  if (next !== 'off') {
+                    setEnableMaps(false);
+                    setEnableSearch(true);
+                  }
+                }}
+                className={`px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all ${
+                  researchDepth !== 'off'
+                    ? 'border-violet-500 bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 shadow-2xs'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                }`}
+              >
+                <Compass className="w-3.5 h-3.5" />
+                <span>Research: {researchDepth === 'off' ? 'OFF' : researchDepth === 'rapid' ? 'Rapid' : 'Deep'}</span>
+              </button>
+
+              {/* Google Search Grounding Toggle */}
+              <button
+                type="button"
+                onClick={() => {
+                  soundFx.playClick();
+                  const next = !enableSearch;
+                  setEnableSearch(next);
+                  if (next) setEnableMaps(false);
+                }}
+                className={`px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all ${
+                  enableSearch
+                    ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 shadow-2xs'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                }`}
+              >
+                <Search className="w-3.5 h-3.5" />
+                <span>Web Search: {enableSearch ? 'ON' : 'OFF'}</span>
+              </button>
+
+              {/* Google Maps Grounding Toggle */}
+              <button
+                type="button"
+                onClick={() => {
+                  soundFx.playClick();
+                  const next = !enableMaps;
+                  setEnableMaps(next);
+                  if (next) {
+                    setEnableSearch(false);
+                    setResearchDepth('off');
+                  }
+                }}
+                className={`px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all ${
+                  enableMaps
+                    ? 'border-cyan-500 bg-cyan-50 dark:bg-cyan-950/60 text-cyan-700 dark:text-cyan-300 shadow-2xs'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                }`}
+              >
+                <MapPin className="w-3.5 h-3.5" />
+                <span>Maps: {enableMaps ? 'ON' : 'OFF'}</span>
+              </button>
+
+              {/* Response Speed Mode */}
+              <button
+                type="button"
+                onClick={() => {
+                  soundFx.playClick();
+                  setModelTier(modelTier === 'flash' ? 'lite' : 'flash');
+                }}
+                className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-600 dark:text-slate-400 flex items-center gap-1.5 cursor-pointer hover:border-indigo-400"
+              >
+                <Zap className="w-3.5 h-3.5 text-amber-500" />
+                <span>Depth: {modelTier === 'flash' ? 'Balanced' : 'Fast'}</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Question Context Banner */}
         {question && (
-          <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs space-y-1">
-            <span className="font-extrabold uppercase tracking-wider text-[10px] text-slate-400">
+          <div className="p-3 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs space-y-1">
+            <span className="font-extrabold uppercase tracking-wider text-[10px] text-indigo-500 dark:text-indigo-400">
               Active Question Context:
             </span>
             <p className="font-bold text-slate-800 dark:text-slate-200 line-clamp-2 leading-relaxed">
@@ -220,39 +618,39 @@ export const IntelligentTutorDrawer: React.FC<IntelligentTutorDrawerProps> = ({
           </div>
         )}
 
-        {/* Quick Suggested Queries */}
+        {/* Quick Question Prompts */}
         <div className="p-2.5 bg-slate-100/60 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2 overflow-x-auto text-xs">
           <button
             type="button"
-            onClick={() => handleSendMessage('Can you explain this concept in simple language step-by-step?')}
-            className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-indigo-400 whitespace-nowrap font-bold transition-colors cursor-pointer"
+            onClick={() => handleSendMessage('Can you guide me Socratically to solve this? Give me the first clue.')}
+            className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-indigo-400 whitespace-nowrap font-semibold transition-colors cursor-pointer"
           >
-            💡 Explain step-by-step
+            Give me a Socratic hint
           </button>
           <button
             type="button"
-            onClick={() => handleSendMessage('Give a real-world analogy to make this intuitive.')}
-            className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-indigo-400 whitespace-nowrap font-bold transition-colors cursor-pointer"
+            onClick={() => handleSendMessage('Explain the causal mechanism in step-by-step sequential order.')}
+            className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-indigo-400 whitespace-nowrap font-semibold transition-colors cursor-pointer"
           >
-            🧩 Real-world analogy
+            Step-by-step mechanism
           </button>
           <button
             type="button"
-            onClick={() => handleSendMessage('What are common misconceptions learners make on this topic?')}
-            className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-indigo-400 whitespace-nowrap font-bold transition-colors cursor-pointer"
+            onClick={() => handleSendMessage('Provide a vivid real-world analogy to make this unforgettable.')}
+            className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-indigo-400 whitespace-nowrap font-semibold transition-colors cursor-pointer"
           >
-            ⚠️ Common mistakes
+            Vivid analogy
           </button>
           <button
             type="button"
-            onClick={() => handleSendMessage('What should I study next to solidify my understanding?')}
-            className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-indigo-400 whitespace-nowrap font-bold transition-colors cursor-pointer"
+            onClick={() => handleSendMessage('Search the web for recent experimental studies and papers on this topic.')}
+            className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-indigo-400 whitespace-nowrap font-semibold transition-colors cursor-pointer"
           >
-            🎯 What should I study next?
+            Verified web sources
           </button>
         </div>
 
-        {/* Chat History Messages */}
+        {/* Chat History */}
         <div className="flex-1 p-4 sm:p-5 overflow-y-auto space-y-4">
           {messages.map((msg) => (
             <div
@@ -272,16 +670,71 @@ export const IntelligentTutorDrawer: React.FC<IntelligentTutorDrawerProps> = ({
 
               <div className="max-w-[85%] space-y-2">
                 <div
-                  className={`p-3.5 sm:p-4 rounded-2xl text-xs sm:text-[13px] leading-relaxed whitespace-pre-line ${
+                  className={`p-3.5 sm:p-4 rounded-2xl text-xs sm:text-[13px] leading-relaxed whitespace-pre-line relative ${
                     msg.sender === 'user'
                       ? 'bg-indigo-600 text-white rounded-br-xs font-medium shadow-xs'
                       : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 rounded-bl-xs border border-slate-200/60 dark:border-slate-700'
                   }`}
                 >
-                  {msg.text}
+                  {msg.text || (msg.sender === 'tutor' && isLoading ? 'Thinking...' : '')}
+
+                  {msg.sender === 'tutor' && (typeof msg.latencyMs === 'number' || (msg.urlsAnalyzed && msg.urlsAnalyzed.length > 0)) && (
+                    <div className="mt-2 pt-1.5 border-t border-slate-200/70 dark:border-slate-700/70 flex items-center gap-2 text-[10px] font-semibold text-slate-400 pr-6 tabular-nums">
+                      {typeof msg.latencyMs === 'number' && (
+                        <span className="text-emerald-600 dark:text-emerald-400">
+                          {(msg.latencyMs / 1000).toFixed(2)}s
+                        </span>
+                      )}
+                      {msg.urlsAnalyzed && msg.urlsAnalyzed.length > 0 && (
+                        <span className="text-indigo-500">
+                          {msg.urlsAnalyzed.length} URL{msg.urlsAnalyzed.length > 1 ? 's' : ''} read
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Read Aloud Icon Button */}
+                  {msg.sender === 'tutor' && (
+                    <button
+                      type="button"
+                      onClick={() => handleToggleSpeech(msg.id, msg.text)}
+                      className="absolute bottom-2 right-2 p-1 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 rounded-lg hover:bg-slate-200/60 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                      title={speakingMsgId === msg.id ? 'Stop reading' : 'Read aloud with speech synthesis'}
+                    >
+                      {speakingMsgId === msg.id ? (
+                        <VolumeX className="w-3.5 h-3.5 text-rose-500" />
+                      ) : (
+                        <Volume2 className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                  )}
                 </div>
 
-                {/* Suggested Action Pills under tutor message */}
+                {/* Grounding Citations Chips */}
+                {msg.groundingSources && msg.groundingSources.length > 0 && (
+                  <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-1.5">
+                    <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                      <Globe className="w-3 h-3" />
+                      <span>Grounded Web Sources:</span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {msg.groundingSources.map((src, i) => (
+                        <a
+                          key={i}
+                          href={src.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-semibold text-slate-700 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 hover:border-indigo-400 transition-colors truncate max-w-[200px]"
+                        >
+                          <span className="truncate">{src.title}</span>
+                          <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Suggested Action Pills */}
                 {msg.suggestedActions && msg.suggestedActions.length > 0 && (
                   <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
                     {msg.suggestedActions.map((act, i) => (
@@ -289,7 +742,7 @@ export const IntelligentTutorDrawer: React.FC<IntelligentTutorDrawerProps> = ({
                         key={i}
                         type="button"
                         onClick={() => handleActionClick(act.action, act.label)}
-                        className="px-2.5 py-1 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-[11px] font-bold hover:bg-indigo-100 dark:hover:bg-indigo-900 transition-colors cursor-pointer"
+                        className="px-2.5 py-1 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-[11px] font-semibold hover:bg-indigo-100 dark:hover:bg-indigo-900 transition-colors cursor-pointer"
                       >
                         {act.label}
                       </button>
@@ -297,27 +750,33 @@ export const IntelligentTutorDrawer: React.FC<IntelligentTutorDrawerProps> = ({
                   </div>
                 )}
               </div>
-
-              {msg.sender === 'user' && (
-                <div className="w-7 h-7 rounded-xl bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center font-bold text-xs shrink-0">
-                  <User className="w-4 h-4" />
-                </div>
-              )}
             </div>
           ))}
 
           {isLoading && (
             <div className="flex items-center gap-2 text-xs text-slate-400 italic pt-1">
-              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-              <span>Quizzie is formulating pedagogical explanation...</span>
+              <RefreshCw className="w-3.5 h-3.5 animate-spin text-indigo-500" />
+              <span>Preparing explanation...</span>
+            </div>
+          )}
+
+          {isTranscribing && (
+            <div className="flex items-center gap-2 text-xs text-amber-500 italic pt-1">
+              <Mic className="w-3.5 h-3.5 text-amber-500" />
+              <span>Transcribing your spoken voice query...</span>
             </div>
           )}
 
           <div ref={messagesEndRef} />
         </div>
 
-        {/* Input Form */}
-        <div className="p-4 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+        {/* Input Form with Audio Microphone */}
+        <div className="p-4 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2">
+          {micError && (
+            <div className="text-xs text-rose-600 dark:text-rose-400 font-medium">
+              {micError}
+            </div>
+          )}
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -325,17 +784,33 @@ export const IntelligentTutorDrawer: React.FC<IntelligentTutorDrawerProps> = ({
             }}
             className="flex items-center gap-2"
           >
+            {/* Audio Microphone Input Button */}
+            <button
+              type="button"
+              onClick={handleToggleVoiceRecord}
+              disabled={isTranscribing}
+              className={`p-3 rounded-2xl border transition-colors cursor-pointer shrink-0 ${
+                isRecording
+                  ? 'border-rose-600 bg-rose-600 text-white'
+                  : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:border-indigo-400'
+              }`}
+              title={isRecording ? 'Stop recording & transcribe' : 'Record question with microphone'}
+            >
+              {isRecording ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+            </button>
+
             <input
               type="text"
               value={inputQuery}
               onChange={(e) => setInputQuery(e.target.value)}
-              placeholder="Ask Quizzie anything about this topic or question..."
+              placeholder={isRecording ? 'Listening to your voice...' : 'Ask Quizzie anything (Socratic, Code, Web Grounding)...'}
               className="flex-1 px-4 py-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
             />
+
             <button
               type="submit"
               disabled={!inputQuery.trim() || isLoading}
-              className="p-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-40 transition-all shrink-0 cursor-pointer shadow-xs"
+              className="p-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-40 transition-colors shrink-0 cursor-pointer"
             >
               <Send className="w-4 h-4" />
             </button>

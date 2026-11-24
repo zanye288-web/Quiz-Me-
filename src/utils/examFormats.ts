@@ -5,6 +5,7 @@ import {
   QuizResponse,
   PersonaType,
 } from '../types/quiz';
+import { apiFetch } from '../lib/apiClient';
 
 export type WorldRegionSlot =
   | 'All Regions'
@@ -843,10 +844,227 @@ export function evaluateExamBoardGrade(
     };
   }
 
+  if (formatId === 'bece') {
+    let grade = 'Grade 9 (Lowest)';
+    let verdict = 'Review Core JSS3 / BECE Fundamentals';
+    if (pct >= 80) { grade = 'Stanine 1 (Highest Distinction)'; verdict = 'Outstanding Senior High Placement Merit!'; }
+    else if (pct >= 70) { grade = 'Stanine 2 (Higher)'; verdict = 'Strong Distinction Standing!'; }
+    else if (pct >= 60) { grade = 'Stanine 3 (High)'; verdict = 'Upper Credit Standing!'; }
+    else if (pct >= 55) { grade = 'Stanine 4 (High Average)'; verdict = 'Solid Credit Pass Achieved'; }
+    else if (pct >= 50) { grade = 'Stanine 5 (Average)'; verdict = 'Qualifying BECE Pass Achieved'; }
+    else if (pct >= 40) { grade = 'Stanine 6–7 (Low Average)'; verdict = 'Borderline Pass — Aim for 55%+'; }
+    else if (pct >= 30) { grade = 'Stanine 8 (Lower)'; verdict = 'Below Target Credit'; }
+    return {
+      boardName: 'BECE (WAEC / NECO)',
+      gradeBadge: grade,
+      scaledScoreText: `${pct}% BECE Score`,
+      verdict,
+    };
+  }
+
+  if (formatId === 'edexcel_igcse' || formatId === 'gcse_uk') {
+    const label = formatId === 'edexcel_igcse' ? 'Pearson Edexcel 9–1' : 'UK GCSE 9–1';
+    let numGrade = 'U';
+    if (pct >= 90) numGrade = 'Grade 9 (Exceptional)';
+    else if (pct >= 82) numGrade = 'Grade 8 (A* Equiv)';
+    else if (pct >= 74) numGrade = 'Grade 7 (A Equiv)';
+    else if (pct >= 65) numGrade = 'Grade 6 (High B Equiv)';
+    else if (pct >= 55) numGrade = 'Grade 5 (Strong Pass)';
+    else if (pct >= 45) numGrade = 'Grade 4 (Standard Pass)';
+    else if (pct >= 35) numGrade = 'Grade 3';
+    else if (pct >= 25) numGrade = 'Grade 2';
+    else if (pct >= 15) numGrade = 'Grade 1';
+    return {
+      boardName: label,
+      gradeBadge: numGrade,
+      scaledScoreText: `${pct}% (${formatId === 'edexcel_igcse' ? 'Edexcel' : 'Ofqual'} 9–1 Scale)`,
+      verdict: pct >= 55 ? 'Strong Pass (Grade 5+) Achieved!' : pct >= 45 ? 'Standard Pass (Grade 4) Achieved' : 'Practice Higher-Tier Extended Responses',
+    };
+  }
+
+  if (formatId === 'alevel_uk') {
+    let grade = 'U';
+    if (pct >= 90) grade = 'A* (A-Level Distinction)';
+    else if (pct >= 80) grade = 'A';
+    else if (pct >= 70) grade = 'B';
+    else if (pct >= 60) grade = 'C';
+    else if (pct >= 50) grade = 'D';
+    else if (pct >= 40) grade = 'E (Pass)';
+    return {
+      boardName: 'GCE A-Level (UK)',
+      gradeBadge: `Grade ${grade}`,
+      scaledScoreText: `${pct}% UMS Equivalent`,
+      verdict: pct >= 80 ? 'Russell Group / Oxbridge Competitive Tier!' : pct >= 60 ? 'Solid A-Level University Entry Grade' : 'Review A2 Synoptic Derivations',
+    };
+  }
+
+  if (formatId === 'kcse_kenya') {
+    let grade = 'E (1 pt)';
+    if (pct >= 80) grade = 'A (12 pts)';
+    else if (pct >= 75) grade = 'A- (11 pts)';
+    else if (pct >= 70) grade = 'B+ (10 pts)';
+    else if (pct >= 65) grade = 'B (9 pts)';
+    else if (pct >= 60) grade = 'B- (8 pts)';
+    else if (pct >= 55) grade = 'C+ (7 pts)';
+    else if (pct >= 50) grade = 'C (6 pts)';
+    else if (pct >= 45) grade = 'C- (5 pts)';
+    else if (pct >= 40) grade = 'D+ (4 pts)';
+    else if (pct >= 35) grade = 'D (3 pts)';
+    else if (pct >= 30) grade = 'D- (2 pts)';
+    return {
+      boardName: 'KNEC KCSE',
+      gradeBadge: grade,
+      scaledScoreText: `${pct}% KCSE Cluster Score`,
+      verdict: pct >= 55 ? 'KUCCPS Degree Entry Eligible (C+ or Above)!' : 'Keep drilling KCSE Paper 1 & 2 Past Schemes',
+    };
+  }
+
+  if (formatId === 'uneb_uganda') {
+    let grade = 'F9 (Fail)';
+    if (pct >= 80) grade = 'D1 (Distinction)';
+    else if (pct >= 70) grade = 'D2 (Distinction)';
+    else if (pct >= 65) grade = 'C3 (Credit)';
+    else if (pct >= 60) grade = 'C4 (Credit)';
+    else if (pct >= 55) grade = 'C5 (Credit)';
+    else if (pct >= 50) grade = 'C6 (Credit)';
+    else if (pct >= 45) grade = 'P7 (Pass)';
+    else if (pct >= 40) grade = 'P8 (Pass)';
+    return {
+      boardName: 'UNEB Uganda (UCE/UACE)',
+      gradeBadge: grade,
+      scaledScoreText: `${pct}% UNEB Aggregate`,
+      verdict: pct >= 70 ? 'Division 1 Distinction Standard!' : pct >= 50 ? 'Credit Standing Achieved' : 'Practice UNEB Structured Explanations',
+    };
+  }
+
+  if (formatId === 'zimsec') {
+    let grade = 'U (Ungraded)';
+    if (pct >= 75) grade = 'Grade A (Distinction)';
+    else if (pct >= 65) grade = 'Grade B (Very Good)';
+    else if (pct >= 50) grade = 'Grade C (Credit Pass)';
+    else if (pct >= 40) grade = 'Grade D';
+    else if (pct >= 30) grade = 'Grade E';
+    return {
+      boardName: 'ZIMSEC',
+      gradeBadge: grade,
+      scaledScoreText: `${pct}% ZIMSEC Score`,
+      verdict: pct >= 50 ? 'ZIMSEC O/A-Level Credit Pass (C or Better)!' : 'Review ZIMSEC Structured Paper Questions',
+    };
+  }
+
+  if (formatId === 'nsc_matric_sa') {
+    let level = 'Level 1 (Not Achieved)';
+    if (pct >= 80) level = 'Level 7 (80–100% Outstanding)';
+    else if (pct >= 70) level = 'Level 6 (70–79% Meritorious)';
+    else if (pct >= 60) level = 'Level 5 (60–69% Substantial)';
+    else if (pct >= 50) level = 'Level 4 (50–59% Adequate)';
+    else if (pct >= 40) level = 'Level 3 (40–49% Moderate)';
+    else if (pct >= 30) level = 'Level 2 (30–39% Elementary)';
+    return {
+      boardName: 'South Africa NSC Matric',
+      gradeBadge: level,
+      scaledScoreText: `${pct}% NSC Attainment`,
+      verdict: pct >= 50 ? 'Bachelor Pass Exemption Threshold Met!' : 'Target 50%+ (Level 4) for University Exemption',
+    };
+  }
+
+  if (formatId === 'ged') {
+    const gedScore = Math.round(100 + pct);
+    let verdict = 'Below Passing (Target 145+)';
+    if (gedScore >= 175) verdict = 'GED College Ready + College Credit!';
+    else if (gedScore >= 165) verdict = 'GED College Ready Standard!';
+    else if (gedScore >= 145) verdict = 'GED High School Equivalency Passed!';
+    return {
+      boardName: 'US GED Assessment',
+      gradeBadge: `${gedScore} / 200`,
+      scaledScoreText: `${gedScore} Scaled (${pct}%)`,
+      verdict,
+    };
+  }
+
+  if (formatId === 'jee_neet_india') {
+    const neetScore = Math.round((pct / 100) * 720);
+    const jeeScore = Math.round((pct / 100) * 300);
+    return {
+      boardName: 'CBSE / JEE / NEET',
+      gradeBadge: `NEET ${neetScore}/720 • JEE ${jeeScore}/300`,
+      scaledScoreText: `${pct}% NTA Accuracy`,
+      verdict: pct >= 85 ? 'Top Percentile IIT / AIIMS Merit Band!' : pct >= 60 ? 'Competitive Qualifying Cutoff' : 'Review NCERT Derivations & Negative-Marking Traps',
+    };
+  }
+
+  if (formatId === 'gaokao_china') {
+    const gaokao = Math.round((pct / 100) * 750);
+    return {
+      boardName: 'China Gaokao',
+      gradeBadge: `${gaokao} / 750`,
+      scaledScoreText: `${gaokao} Gaokao Composite (${pct}%)`,
+      verdict: gaokao >= 600 ? 'Double First-Class / C9 University Tier!' : gaokao >= 500 ? 'Tier-1 Undergraduate Admissions Track' : 'Strengthen Multi-Step Synthesis',
+    };
+  }
+
+  if (formatId === 'atar_australia') {
+    const atar = Math.min(99.95, Math.max(30.0, Number((30 + (pct / 100) * 69.95).toFixed(2))));
+    return {
+      boardName: 'Australia ATAR (HSC/VCE)',
+      gradeBadge: `ATAR ${atar.toFixed(2)}`,
+      scaledScoreText: `${pct}% Raw Scaled to ATAR`,
+      verdict: atar >= 90 ? 'Go8 University Honours Cutoff Met!' : atar >= 70 ? 'Solid Tertiary Entrance Rank' : 'Practice Extended Band 6 Responses',
+    };
+  }
+
+  if (formatId === 'abitur_germany') {
+    const punkte = Math.round((pct / 100) * 15);
+    const germanGpa = Math.max(1.0, Math.min(5.0, Number((5.7 - (punkte / 15) * 4.7).toFixed(1))));
+    return {
+      boardName: 'Germany Abitur',
+      gradeBadge: `${punkte} / 15 Notenpunkte (${germanGpa.toFixed(1)})`,
+      scaledScoreText: `${pct}% • Abiturnote ~${germanGpa.toFixed(1)}`,
+      verdict: punkte >= 11 ? 'Sehr Gut / Gut Abitur Standing!' : punkte >= 5 ? 'Bestanden (Abitur Pass)' : 'Unterkurs (<5 pts) — Review Core Material',
+    };
+  }
+
+  if (formatId === 'bac_france') {
+    const note20 = Number(((pct / 100) * 20).toFixed(1));
+    let mention = 'Ajourné';
+    if (note20 >= 16) mention = 'Mention Très Bien';
+    else if (note20 >= 14) mention = 'Mention Bien';
+    else if (note20 >= 12) mention = 'Mention Assez Bien';
+    else if (note20 >= 10) mention = 'Admis (Pass)';
+    else if (note20 >= 8) mention = 'Second Groupe (Rattrapage)';
+    return {
+      boardName: 'Baccalauréat (France)',
+      gradeBadge: `${note20}/20 • ${mention}`,
+      scaledScoreText: `${pct}% Coefficient Score`,
+      verdict: note20 >= 14 ? 'Grande École / Honours Merit Standing!' : note20 >= 10 ? 'Baccalauréat Admitted!' : 'Target 10/20 Minimum Admission Threshold',
+    };
+  }
+
+  if (formatId === 'enem_brazil') {
+    const enem = Math.round(300 + (pct / 100) * 700);
+    return {
+      boardName: 'Brazil ENEM (TRI)',
+      gradeBadge: `${enem} / 1000`,
+      scaledScoreText: `${enem} TRI Score (${pct}%)`,
+      verdict: enem >= 750 ? 'SISU Top Federal University Merit Cutoff!' : enem >= 600 ? 'ProUni / Public Admissions Competitive' : 'Build Cross-Disciplinary Contextual Reasoning',
+    };
+  }
+
+  if (formatId === 'ielts_toefl') {
+    const band = Math.round(((pct / 100) * 9) * 2) / 2;
+    const toefl = Math.round((pct / 100) * 120);
+    return {
+      boardName: 'IELTS / TOEFL iBT',
+      gradeBadge: `IELTS ${band.toFixed(1)} • TOEFL ${toefl}/120`,
+      scaledScoreText: `${pct}% Academic Proficiency`,
+      verdict: band >= 7.0 ? 'C1/C2 Global University Language Readiness!' : band >= 6.0 ? 'B2 Standard Entry Met' : 'Drill Academic Register & Inference',
+    };
+  }
+
   const letter =
     pct >= 90 ? 'A+' : pct >= 80 ? 'A' : pct >= 70 ? 'B' : pct >= 60 ? 'C' : pct >= 50 ? 'D' : 'F';
   return {
-    boardName: 'Standard Exam',
+    boardName: spec.shortName || 'Standard Exam',
     gradeBadge: `Grade ${letter} (${pct}%)`,
     scaledScoreText: `${pct}% Score`,
     verdict: pct >= 70 ? 'Exam Passed!' : 'Keep Practicing Weak Topics',
@@ -854,488 +1072,63 @@ export function evaluateExamBoardGrade(
 }
 
 /**
- * Builds an instant, authentic mock exam for the chosen Exam Format (Checkpoint, WAEC, JAMB, NECO, IGCSE, SAT, AP/IB)
- * so learners can immediately test and experience the exact format!
+ * Generates a live, syllabus-aligned mock exam for the chosen Exam Format
+ * via /api/generate-quiz (no hardcoded static question banks).
  */
-export function buildPrebuiltExamByFormat(
+export async function generateLiveExamByFormat(
   formatId: ExamFormatId,
-  persona: PersonaType = 'Student'
-): QuizResponse {
+  persona: PersonaType = 'Student',
+  options?: {
+    subjectTopic?: string;
+    questionCount?: number;
+    difficulty?: 'Beginner' | 'Intermediate' | 'Master';
+    customInstructions?: string;
+  }
+): Promise<QuizResponse> {
   const spec = getExamFormatSpec(formatId);
+  const topic =
+    options?.subjectTopic?.trim() ||
+    spec.sampleTopics[0] ||
+    `${spec.fullName} Comprehensive Assessment`;
+  const questionCount = options?.questionCount || 8;
+  const difficulty = options?.difficulty || 'Intermediate';
 
-  if (formatId === 'checkpoint') {
-    return {
-      app_name: 'Quiz Me!',
+  const directives = [
+    `[OFFICIAL EXAMINATION BOARD BLUEPRINT — ${spec.fullName.toUpperCase()}]`,
+    spec.aiBlueprintDirective,
+    `Paper Structure: ${spec.paperStructure}.`,
+    `Official Grading Scale: ${spec.gradingScaleLabel}.`,
+    options?.customInstructions?.trim() || '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const response = await apiFetch('/api/generate-quiz', {
+    method: 'POST',
+    body: JSON.stringify({
+      inputText: `${spec.fullName} — ${topic}`,
       persona,
-      examFormat: 'checkpoint',
-      quiz_title: '🇬🇧 Cambridge Checkpoint Mock: Science & Mathematics Diagnostic',
-      summary:
-        'Official Cambridge Checkpoint format featuring Paper 1 (Core Enquiry & Structured Fill-in) and Paper 2 (Applied Reasoning & Command-Word Explanations) scored on the 0.0–6.0 scale.',
-      difficulty: 'Intermediate',
-      tags: ['#ExamMode', '#CambridgeCheckpoint', '#Paper1_Paper2'],
-      questions: [
-        {
-          id: 9101,
-          type: 'multiple_choice',
-          topic: 'Cellular Biology & Genetics',
-          domain: 'Foundations',
-          difficulty: 'Beginner',
-          bloom_level: 'Understand',
-          points: 10,
-          question:
-            '[CHECKPOINT PAPER 1 • Q1 — State & Identify] A student observes a plant leaf palisade cell under a light microscope. Which two structures are present in this plant cell but absent in a human cheek cell?',
-          options: [
-            'Chloroplasts and a rigid cellulose cell wall',
-            'Nucleus and cell membrane',
-            'Mitochondria and cytoplasm',
-            'Ribosomes and nuclear envelope',
-          ],
-          correct_answer: 'Chloroplasts and a rigid cellulose cell wall',
-          explanation:
-            '[Checkpoint Mark Scheme — 1 mark] Plant palisade cells contain chloroplasts for photosynthesis and a cellulose cell wall for structural support; animal cells lack both.',
-          gamified_feedback: {
-            success_quote: '🇬🇧 Checkpoint Paper 1 Mark Awarded!',
-            hint: 'Think about photosynthesis and what gives plant cells a fixed rectangular shape.',
-          },
-        },
-        {
-          id: 9102,
-          type: 'fill_in_blank',
-          topic: 'Physics & Mechanics',
-          domain: 'Applied Logic',
-          difficulty: 'Intermediate',
-          bloom_level: 'Apply',
-          points: 10,
-          question:
-            '[CHECKPOINT PAPER 1 • Q2 — Scientific Enquiry] Complete the energy conservation statement for a pendulum swinging from its highest point to the lowest point:',
-          blank_context: {
-            prefix: 'As the pendulum bob swings downward, gravitational potential energy is transferred into',
-            suffix: 'energy as its speed reaches a maximum at the bottom of the arc.',
-            word_bank: ['kinetic', 'chemical', 'nuclear', 'elastic'],
-          },
-          correct_answer: 'kinetic',
-          explanation:
-            '[Checkpoint Mark Scheme — 1 mark] By conservation of energy, lost gravitational potential energy (mgh) converts into kinetic energy (½mv²) as speed increases.',
-          gamified_feedback: {
-            success_quote: '🇬🇧 Scientific Enquiry Strand Verified!',
-            hint: 'What form of energy is associated with motion and speed?',
-          },
-        },
-        {
-          id: 9103,
-          type: 'multiple_choice',
-          topic: 'Mathematics & Probability',
-          domain: 'Analytical Reasoning',
-          difficulty: 'Intermediate',
-          bloom_level: 'Apply',
-          points: 10,
-          question:
-            '[CHECKPOINT PAPER 2 • Q3 — Calculate] In a Cambridge Checkpoint experiment, the ratio of copper to zinc in a brass alloy is 7 : 3. If the total mass of the alloy sample is 250 g, calculate the mass of copper.',
-          options: ['175 g', '75 g', '150 g', '210 g'],
-          correct_answer: '175 g',
-          explanation:
-            '[Checkpoint Mark Scheme — 2 marks] Total parts = 7 + 3 = 10 parts. Value of 1 part = 250 g ÷ 10 = 25 g. Mass of copper = 7 × 25 g = 175 g.',
-          gamified_feedback: {
-            success_quote: '🇬🇧 Full Working Marks Earned!',
-            hint: 'Add the ratio parts (7 + 3 = 10) first, then find the mass of 7 parts.',
-          },
-        },
-        {
-          id: 9104,
-          type: 'multiple_choice',
-          topic: 'Physics & Mechanics',
-          domain: 'Analytical Reasoning',
-          difficulty: 'Master',
-          bloom_level: 'Analyze',
-          points: 10,
-          question:
-            '[CHECKPOINT PAPER 2 • Q4 — Predict & Explain] A student investigates how the current in a circuit changes when a second identical lamp is connected in series. What happens to the ammeter reading and why?',
-          options: [
-            'The current decreases because adding a second lamp in series doubles the total circuit resistance',
-            'The current doubles because there are two lamps producing light',
-            'The current stays unchanged because voltage is zero',
-            'The current increases only in the first lamp and drops in the second',
-          ],
-          correct_answer:
-            'The current decreases because adding a second lamp in series doubles the total circuit resistance',
-          explanation:
-            '[Checkpoint Mark Scheme — 2 marks] In a series circuit, R_total = R₁ + R₂. Since V is constant and I = V / R_total, increasing resistance reduces the current everywhere in the loop.',
-          gamified_feedback: {
-            success_quote: '🇬🇧 Band 6.0 Analytical Reasoning!',
-            hint: 'Use Ohm’s Law (I = V / R) when total resistance in series increases.',
-          },
-        },
-        {
-          id: 9105,
-          type: 'open_explanation',
-          topic: 'Cellular Biology & Genetics',
-          domain: 'Applied Logic',
-          difficulty: 'Master',
-          bloom_level: 'Analyze',
-          points: 10,
-          question:
-            '[CHECKPOINT PAPER 2 • Q5 — Structured Explanation] Explain why increasing the temperature of an enzyme-controlled reaction from 20°C to 37°C increases the reaction rate, but heating it to 70°C causes the reaction to stop.',
-          correct_answer:
-            'From 20°C to 37°C kinetic energy increases so enzyme-substrate collisions are more frequent; at 70°C the enzyme denatures and its active site loses its complementary shape.',
-          explanation:
-            '[Checkpoint Mark Scheme — 3 marks] (1) Higher temperature (20°C→37°C) increases kinetic energy and collision frequency. (2) At 70°C thermal agitation breaks bonds holding the tertiary structure. (3) The active site denatures so the substrate can no longer fit.',
-          rubric: [
-            'Mentions increased kinetic energy / collision frequency between 20°C and 37°C',
-            'States that the enzyme denatures at high temperature (70°C)',
-            'Explains that the active site changes shape and no longer fits the substrate',
-          ],
-          gamified_feedback: {
-            success_quote: '🇬🇧 Cambridge Checkpoint Mock Complete!',
-            hint: 'Compare kinetic collision rate at 37°C with active-site denaturation at 70°C.',
-          },
-        },
-      ],
-    };
+      questionTypes: spec.defaultQuestionTypes,
+      difficulty,
+      questionCount,
+      customInstructions: directives,
+      promptStyle: 'Exam Cram & High-Yield',
+      intelligenceScope: 'exam_olympiad_rigor',
+      enableQualityAssurance: true,
+    }),
+  });
+
+  const data = await response.json();
+  if (!response.ok || !data.success || !data.quiz || !Array.isArray(data.quiz.questions) || data.quiz.questions.length === 0) {
+    throw new Error(data.error || `Could not generate live ${spec.shortName} mock paper.`);
   }
 
-  if (formatId === 'waec') {
-    return {
-      app_name: 'Quiz Me!',
-      persona,
-      examFormat: 'waec',
-      quiz_title: '🇳🇬 WAEC (WASSCE) Official Mock: Paper 1 (Objective) & Paper 2 (Theory)',
-      summary:
-        'Authentic West African Senior School Certificate Examination (WASSCE) combining Paper 1 4-Option Objectives and Paper 2 Structured Theory graded on the A1–F9 scale.',
-      difficulty: 'Intermediate',
-      tags: ['#ExamMode', '#WAEC', '#WASSCE'],
-      questions: [
-        {
-          id: 9201,
-          type: 'multiple_choice',
-          topic: 'Physics & Mechanics',
-          domain: 'Applied Logic',
-          difficulty: 'Intermediate',
-          bloom_level: 'Apply',
-          points: 20,
-          question:
-            '[WAEC PAPER 1 OBJECTIVE • Q1] A body of mass 4 kg is acted upon by a constant net force of 20 N for 3 seconds from rest. Calculate the kinetic energy acquired by the body at the end of the 3rd second.',
-          options: ['450 J', '150 J', '300 J', '60 J'],
-          correct_answer: '450 J',
-          explanation:
-            '[WAEC Chief Examiner Solution] Step 1: Acceleration a = F / m = 20 N / 4 kg = 5 m/s². Step 2: Final velocity v = u + at = 0 + (5)(3) = 15 m/s. Step 3: Kinetic Energy KE = ½mv² = ½ × 4 × (15)² = 2 × 225 = 450 J.',
-          gamified_feedback: {
-            success_quote: '🇳🇬 A1 Distinction Calculation!',
-            hint: 'Find acceleration a = F/m first, then velocity v = at, then KE = ½mv².',
-          },
-        },
-        {
-          id: 9202,
-          type: 'multiple_choice',
-          topic: 'Cellular Biology & Genetics',
-          domain: 'Foundations',
-          difficulty: 'Intermediate',
-          bloom_level: 'Understand',
-          points: 20,
-          question:
-            '[WAEC PAPER 1 OBJECTIVE • Q2] Which of the following processes is directly responsible for the reduction of chromosome number from diploid (2n) to haploid (n) during gamete formation?',
-          options: [
-            'Separation of homologous chromosomes during Anaphase I of Meiosis',
-            'Separation of sister chromatids during Anaphase of Mitosis',
-            'Replication of DNA during Interphase S-phase',
-            'Binary fission of somatic cells',
-          ],
-          correct_answer: 'Separation of homologous chromosomes during Anaphase I of Meiosis',
-          explanation:
-            '[WAEC Marking Scheme] Meiosis I is the reduction division because homologous chromosome pairs separate into different daughter cells during Anaphase I, halving ploidy from 2n to n.',
-          gamified_feedback: {
-            success_quote: '🇳🇬 WASSCE Objective Spot-On!',
-            hint: 'Distinguish between Meiosis I (homologous pairs) and Mitosis (sister chromatids).',
-          },
-        },
-        {
-          id: 9203,
-          type: 'multiple_choice',
-          topic: 'Mathematics & Probability',
-          domain: 'Analytical Reasoning',
-          difficulty: 'Intermediate',
-          bloom_level: 'Apply',
-          points: 20,
-          question:
-            '[WAEC PAPER 1 OBJECTIVE • Q3] A fair die is tossed once. What is the probability of obtaining a number that is BOTH prime and odd?',
-          options: ['1/3', '1/2', '2/3', '1/6'],
-          correct_answer: '1/3',
-          explanation:
-            '[WAEC Marking Scheme] Sample space S = {1, 2, 3, 4, 5, 6}. Prime numbers on a die = {2, 3, 5}. Prime numbers that are ALSO odd = {3, 5} (since 2 is even and 1 is not prime). Probability = 2 / 6 = 1/3.',
-          gamified_feedback: {
-            success_quote: '🇳🇬 Classic WAEC Trap Avoided (2 is even, 1 is not prime)!',
-            hint: 'List the primes {2, 3, 5} and keep only the odd ones!',
-          },
-        },
-        {
-          id: 9204,
-          type: 'fill_in_blank',
-          topic: 'Computer Science & Algorithms',
-          domain: 'Syntax & Execution',
-          difficulty: 'Intermediate',
-          bloom_level: 'Apply',
-          points: 20,
-          question:
-            '[WAEC PAPER 2 STRUCTURED • Q4] Complete the WASSCE Data Processing principle regarding relational databases:',
-          blank_context: {
-            prefix: 'In a relational database table, a field (or combination of fields) that uniquely identifies every individual record without any duplicate or NULL values is called the',
-            suffix: 'key.',
-            word_bank: ['primary', 'foreign', 'secondary', 'composite'],
-          },
-          correct_answer: 'primary',
-          explanation:
-            '[WAEC Marking Scheme] A Primary Key uniquely identifies each tuple/record in a relational table and enforces entity integrity (no duplicates, no NULLs).',
-          gamified_feedback: {
-            success_quote: '🇳🇬 Paper 2 Structured Credit Earned!',
-            hint: 'Which key uniquely identifies each row in a table?',
-          },
-        },
-        {
-          id: 9205,
-          type: 'open_explanation',
-          topic: 'Physics & Mechanics',
-          domain: 'Analytical Reasoning',
-          difficulty: 'Master',
-          bloom_level: 'Analyze',
-          points: 20,
-          question:
-            '[WAEC PAPER 2 THEORY • Q5 (a)] State Ohm’s Law and explain why the resistance of a metallic conductor increases as its temperature rises.',
-          correct_answer:
-            'Ohm’s Law states that the current flowing through a metallic conductor is directly proportional to the potential difference across its ends provided temperature and other physical conditions remain constant. When temperature rises, positive metal ions vibrate with greater amplitude, increasing collision frequency with drift electrons and increasing resistance.',
-          explanation:
-            '[WAEC Paper 2 Chief Examiner Rubric — 4 Marks] (1) Correct statement of I ∝ V',
-          rubric: [
-            'States that current (I) is directly proportional to potential difference (V)',
-            'Includes the essential condition: provided temperature / physical conditions remain constant',
-            'Explains that higher temperature increases thermal vibration of lattice ions, impeding electron flow',
-          ],
-          gamified_feedback: {
-            success_quote: '🏆 WAEC WASSCE Paper 1 & 2 Complete!',
-            hint: 'Remember the mandatory WAEC caveat: "provided temperature and other physical conditions remain constant".',
-          },
-        },
-      ],
-    };
-  }
-
-  if (formatId === 'jamb') {
-    return {
-      app_name: 'Quiz Me!',
-      persona,
-      examFormat: 'jamb',
-      quiz_title: '⚡ JAMB UTME CBT Mock: 400-Scale Speed & Precision Drill',
-      summary:
-        'Official JAMB UTME Computer-Based Test (CBT) simulation. 100% 4-Option Objective MCQs with UTME 400-point aggregate scoring and CBT keyboard shortcuts.',
-      difficulty: 'Master',
-      tags: ['#ExamMode', '#JAMB', '#UTME_CBT'],
-      questions: [
-        {
-          id: 9301,
-          type: 'multiple_choice',
-          topic: 'World History & Civilizations',
-          domain: 'Analytical Reasoning',
-          difficulty: 'Intermediate',
-          bloom_level: 'Apply',
-          points: 20,
-          question:
-            '[JAMB USE OF ENGLISH • LEXIS & STRUCTURE] Choose the option that best completes the sentence: "Neither the principal nor the teachers ______ present when the commissioner arrived."',
-          options: ['were', 'was', 'is', 'has been'],
-          correct_answer: 'were',
-          explanation:
-            '[JAMB UTME Rule of Proximity] With correlative conjunctions "neither... nor" and "either... or", the verb agrees with the nearer subject ("teachers", which is plural) in the past tense ("arrived" → "were").',
-          gamified_feedback: {
-            success_quote: '⚡ JAMB Concord Trap Cleared (+80/400 Scale)!',
-            hint: 'Apply the Rule of Proximity: match the verb to the closer noun ("teachers").',
-          },
-        },
-        {
-          id: 9302,
-          type: 'multiple_choice',
-          topic: 'Physics & Mechanics',
-          domain: 'Applied Logic',
-          difficulty: 'Master',
-          bloom_level: 'Apply',
-          points: 20,
-          question:
-            '[JAMB UTME PHYSICS • CBT Q2] A projectile is fired at an angle of 30° to the horizontal with an initial velocity of 40 m/s. Calculate the time taken to reach its maximum height. [Take g = 10 m/s²]',
-          options: ['2.0 s', '4.0 s', '3.5 s', '8.0 s'],
-          correct_answer: '2.0 s',
-          explanation:
-            '[JAMB CBT Fast Formula] Time to maximum height t = (u sin θ) / g = (40 × sin 30°) / 10 = (40 × 0.5) / 10 = 20 / 10 = 2.0 s.',
-          gamified_feedback: {
-            success_quote: '⚡ Rapid CBT Calculation! (t = u sin θ / g)',
-            hint: 'Use t = (u sin 30°) / g where sin 30° = 0.5.',
-          },
-        },
-        {
-          id: 9303,
-          type: 'multiple_choice',
-          topic: 'Computer Science & Algorithms',
-          domain: 'Analytical Reasoning',
-          difficulty: 'Intermediate',
-          bloom_level: 'Analyze',
-          points: 20,
-          question:
-            '[JAMB UTME QUANTITATIVE & CS • CBT Q3] Convert the hexadecimal number 2F₁₆ to its binary (base 2) equivalent.',
-          options: ['00101111₂', '00101010₂', '11110010₂', '01001111₂'],
-          correct_answer: '00101111₂',
-          explanation:
-            '[JAMB CBT Nibble Method] Convert each hex digit to a 4-bit binary nibble: 2₁₆ = 0010₂ and F₁₆ (15) = 1111₂. Concatenating gives 00101111₂.',
-          gamified_feedback: {
-            success_quote: '⚡ Base Conversion Locked In!',
-            hint: '2 in 4-bit binary is 0010, and F (15) in 4-bit binary is 1111.',
-          },
-        },
-        {
-          id: 9304,
-          type: 'multiple_choice',
-          topic: 'Cellular Biology & Genetics',
-          domain: 'Foundations',
-          difficulty: 'Intermediate',
-          bloom_level: 'Understand',
-          points: 20,
-          question:
-            '[JAMB UTME BIOLOGY • CBT Q4] In mammals, which blood vessel carries oxygenated blood directly from the lungs to the left atrium of the heart?',
-          options: ['Pulmonary vein', 'Pulmonary artery', 'Aorta', 'Superior vena cava'],
-          correct_answer: 'Pulmonary vein',
-          explanation:
-            '[JAMB Syllabus Key Exception] While most veins carry deoxygenated blood, the Pulmonary Vein is the classic exception: it carries freshly oxygenated blood from the lungs to the left atrium.',
-          gamified_feedback: {
-            success_quote: '⚡ Classic JAMB Biology Exception Nailed!',
-            hint: 'Veins go TO the heart; which vessel brings oxygenated blood from the lungs to the heart?',
-          },
-        },
-        {
-          id: 9305,
-          type: 'multiple_choice',
-          topic: 'Mathematics & Probability',
-          domain: 'Applied Logic',
-          difficulty: 'Master',
-          bloom_level: 'Analyze',
-          points: 20,
-          question:
-            '[JAMB UTME MATHEMATICS • CBT Q5] Find the derivative dy/dx of the function y = 3x³ − 4x² + 7x − 12 at x = 2.',
-          options: ['27', '19', '35', '15'],
-          correct_answer: '27',
-          explanation:
-            '[JAMB Calculus Solution] Differentiating term by term: dy/dx = 9x² − 8x + 7. Substituting x = 2: dy/dx = 9(2)² − 8(2) + 7 = 36 − 16 + 7 = 27.',
-          gamified_feedback: {
-            success_quote: '🏆 JAMB 400-Scale CBT Simulation Complete!',
-            hint: 'Differentiate y to get dy/dx = 9x² - 8x + 7, then plug in x = 2.',
-          },
-        },
-      ],
-    };
-  }
-
-  // Default fallback for NECO, IGCSE, SAT, AP/IB
   return {
-    app_name: 'Quiz Me!',
+    ...data.quiz,
     persona,
     examFormat: formatId,
-    quiz_title: `${spec.badgeEmoji} ${spec.fullName} — Syllabus-Aligned Practice Paper`,
-    summary: `${spec.description} (${spec.paperStructure})`,
-    difficulty: 'Intermediate',
-    tags: ['#ExamMode', `#Format_${formatId}`],
-    questions: [
-      {
-        id: 9401,
-        type: 'multiple_choice',
-        topic: 'Physics & Mechanics',
-        domain: 'Foundations',
-        difficulty: 'Intermediate',
-        bloom_level: 'Apply',
-        points: 20,
-        question: `[${spec.shortName.toUpperCase()} • PRACTICE SECTION I Q1] An object of mass 5 kg accelerates uniformly from 2 m/s to 10 m/s in 4 seconds. What is the magnitude of the resultant force acting on the object?`,
-        options: ['10 N', '20 N', '40 N', '8 N'],
-        correct_answer: '10 N',
-        explanation: `[${spec.shortName} Practice Solution Guide] Acceleration a = (v − u) / t = (10 − 2) / 4 = 2 m/s². Resultant force F = ma = 5 kg × 2 m/s² = 10 N.`,
-        gamified_feedback: {
-          success_quote: `${spec.badgeEmoji} Section I Mark Verified!`,
-          hint: 'Calculate acceleration a = (v - u)/t first, then multiply by mass m.',
-        },
-      },
-      {
-        id: 9402,
-        type: 'multiple_choice',
-        topic: 'Computer Science & Algorithms',
-        domain: 'Analytical Reasoning',
-        difficulty: 'Intermediate',
-        bloom_level: 'Analyze',
-        points: 20,
-        question: `[${spec.shortName.toUpperCase()} • PRACTICE SECTION I Q2] Why does Binary Search achieve O(log N) time complexity on a sorted array of N elements?`,
-        options: [
-          'It halves the remaining search interval after every midpoint comparison',
-          'It inspects every element sequentially from index 0 to N-1',
-          'It sorts the array on every step using nested loops',
-          'It hashes every element into a single bucket',
-        ],
-        correct_answer: 'It halves the remaining search interval after every midpoint comparison',
-        explanation: `[${spec.shortName} Practice Solution Guide] Eliminating half of the remaining candidates on each comparison yields at most log₂(N) steps.`,
-        gamified_feedback: {
-          success_quote: `${spec.badgeEmoji} Logarithmic Halving Mastered!`,
-          hint: 'How much of the search space is discarded after each midpoint check?',
-        },
-      },
-      {
-        id: 9403,
-        type: 'fill_in_blank',
-        topic: 'Cellular Biology & Genetics',
-        domain: 'Foundations',
-        difficulty: 'Intermediate',
-        bloom_level: 'Understand',
-        points: 20,
-        question: `[${spec.shortName.toUpperCase()} • STRUCTURED RESPONSE Q3] Complete the cellular respiration equation principle:`,
-        blank_context: {
-          prefix: 'During aerobic cellular respiration in the mitochondria, glucose and oxygen react to synthesize',
-          suffix: 'molecules as the cell’s primary energy currency, releasing carbon dioxide and water.',
-          word_bank: ['ATP', 'DNA', 'RNA', 'cellulose'],
-        },
-        correct_answer: 'ATP',
-        explanation: `[${spec.shortName} Mark Scheme] Adenosine triphosphate (ATP) is the universal chemical energy currency produced by oxidative phosphorylation in mitochondria.`,
-        gamified_feedback: {
-          success_quote: `${spec.badgeEmoji} Structured Response Correct!`,
-          hint: 'What 3-letter molecule is the energy currency of the cell?',
-        },
-      },
-      {
-        id: 9404,
-        type: 'multiple_choice',
-        topic: 'Mathematics & Probability',
-        domain: 'Applied Logic',
-        difficulty: 'Master',
-        bloom_level: 'Apply',
-        points: 20,
-        question: `[${spec.shortName.toUpperCase()} • QUANTITATIVE Q4] If 3^(2x - 1) = 27, what is the value of x?`,
-        options: ['2', '3', '1.5', '4'],
-        correct_answer: '2',
-        explanation: `[${spec.shortName} Mark Scheme] Rewrite 27 as 3³. Equating exponents gives 2x − 1 = 3 → 2x = 4 → x = 2.`,
-        gamified_feedback: {
-          success_quote: `${spec.badgeEmoji} Exponential Equation Solved!`,
-          hint: 'Express 27 as a power of 3 (3³ = 27) and equate the exponents.',
-        },
-      },
-      {
-        id: 9405,
-        type: 'open_explanation',
-        topic: 'World History & Civilizations',
-        domain: 'Analytical Reasoning',
-        difficulty: 'Master',
-        bloom_level: 'Analyze',
-        points: 20,
-        question: `[${spec.shortName.toUpperCase()} • SECTION II FREE RESPONSE Q5] Explain how the invention of the printing press transformed scientific and academic knowledge transmission across Europe.`,
-        correct_answer:
-          'The printing press drastically lowered the cost of books, standardized scientific texts and diagrams, and enabled rapid peer review and widespread literacy.',
-        explanation: `[${spec.shortName} Mark Scheme] Mass reproduction eliminated scribal copying errors, democratized access to texts, and accelerated the Scientific Revolution.`,
-        rubric: [
-          'Mentions rapid, low-cost reproduction of books and treatises',
-          'Explains how standardization preserved accurate data and diagrams',
-          'Connects widespread availability to literacy and scientific collaboration',
-        ],
-        gamified_feedback: {
-          success_quote: `🏆 ${spec.shortName} Mock Exam Complete!`,
-          hint: 'Consider cost, accuracy of copies, and how fast scientists could share discoveries.',
-        },
-      },
-    ],
+    calculatorEnabled: spec.calculatorAllowed,
+    quiz_title: `${spec.badgeEmoji} ${spec.shortName}: ${topic}`,
+    tags: data.quiz.tags || ['#ExamMode', `#Format_${formatId}`],
   };
 }

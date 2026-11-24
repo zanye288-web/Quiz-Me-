@@ -26,7 +26,6 @@ import {
   fetchActiveLiveRooms,
   ActiveLiveRoomSummary,
 } from '../../services/liveSession';
-import { PRESET_TOPICS } from '../../data/presets';
 import { useAuth } from '../../context/AuthContext';
 import { soundFx } from '../../utils/audio';
 
@@ -90,10 +89,8 @@ export const LiveSessionHub: React.FC<LiveSessionHubProps> = ({
 
   // Host State
   const allQuizzes = React.useMemo(() => {
-    const presetList = PRESET_TOPICS.map((p) => p.prebuiltStudentQuiz);
-    const combined = [...availableQuizzes, ...presetList];
     const seen = new Set<string>();
-    return combined.filter((q) => {
+    return availableQuizzes.filter((q) => {
       if (!q || !q.quiz_title || seen.has(q.quiz_title)) return false;
       seen.add(q.quiz_title);
       return true;
@@ -103,7 +100,6 @@ export const LiveSessionHub: React.FC<LiveSessionHubProps> = ({
   const [selectedQuizIndex, setSelectedQuizIndex] = useState(0);
   const [timePerQuestion, setTimePerQuestion] = useState(20);
   const [streakBonuses, setStreakBonuses] = useState(true);
-  const [includeAiClassmates, setIncludeAiClassmates] = useState(true);
 
   useEffect(() => {
     if (!displayName && (userProfile?.displayName || user?.displayName)) {
@@ -134,8 +130,8 @@ export const LiveSessionHub: React.FC<LiveSessionHubProps> = ({
     setDisplayName(`${pick}${num}`);
   };
 
-  const handleCreateRoom = async (customPin?: string, autoStartInstant = false) => {
-    const targetQuiz = allQuizzes[selectedQuizIndex] || allQuizzes[0] || PRESET_TOPICS[0]?.prebuiltStudentQuiz;
+  const handleCreateRoom = async (customPin?: string) => {
+    const targetQuiz = allQuizzes[selectedQuizIndex] || allQuizzes[0];
     if (!targetQuiz) {
       soundFx.playWrong();
       setErrorMsg('No quizzes available — please create or upload a quiz in the Studio first.');
@@ -166,7 +162,6 @@ export const LiveSessionHub: React.FC<LiveSessionHubProps> = ({
         },
         {
           customRoomCode: customPin,
-          includeAiClassmates: includeAiClassmates || autoStartInstant,
         }
       );
 
@@ -220,30 +215,25 @@ export const LiveSessionHub: React.FC<LiveSessionHubProps> = ({
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 sm:py-6 space-y-5 animate-in fade-in duration-300">
       {/* Sleek QuizMe Live Header Card */}
-      <div className="comic-tab-hero rounded-3xl p-5 sm:p-7">
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="rounded-2xl p-5 sm:p-7 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 border border-slate-800 shadow-xs">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5 max-w-2xl">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="comic-badge px-2.5 py-0.5 rounded-lg bg-amber-300 text-slate-950 border-2 border-slate-950 text-[10px] font-black uppercase tracking-wider">
-                ISSUE #04 · LIVE ARENA
-              </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-950/60 border border-white/25 text-cyan-200 text-[11px] font-black">
-                <Radio className="w-3 h-3 text-emerald-400 animate-pulse" />
-                <span>Multiplayer &amp; Solo Arena</span>
-              </span>
+            <div className="flex items-center gap-2.5 flex-wrap text-xs font-semibold text-amber-300">
+              <Radio className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Live Arena · Multiplayer &amp; Solo Sessions</span>
             </div>
 
-            <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight drop-shadow-xs">
+            <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
               Live Quiz Battles
             </h1>
 
-            <p className="text-indigo-100 text-xs sm:text-sm leading-relaxed font-medium">
-              Play live with friends using a 6-digit room code, use <span className="font-black text-amber-300">2x Boost &amp; 50/50</span> helpers, build answer streaks, and climb the podium!
+            <p className="text-slate-300 text-xs sm:text-sm leading-relaxed">
+              Play live with classmates using a 6-digit room code, use <span className="font-semibold text-amber-300">2x Boost &amp; 50/50</span> lifelines, build streaks, and climb the podium.
             </p>
           </div>
 
           {/* Mode Switcher Tabs (Join via Code vs Host Room) */}
-          <div className="flex bg-slate-950/65 p-1 rounded-2xl border-2 border-slate-950 self-start lg:self-center shrink-0">
+          <div className="flex bg-slate-950/65 p-1 rounded-xl border border-slate-800 self-start lg:self-center shrink-0">
             <button
               type="button"
               onClick={() => {
@@ -251,10 +241,10 @@ export const LiveSessionHub: React.FC<LiveSessionHubProps> = ({
                 setMode('join');
                 setErrorMsg(null);
               }}
-              className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+              className={`min-h-10 flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                 mode === 'join'
-                  ? 'bg-amber-300 text-slate-950 border-2 border-slate-950 shadow-xs'
-                  : 'text-white/85 hover:text-white'
+                  ? 'bg-amber-400 text-slate-950 shadow-xs'
+                  : 'text-slate-300 hover:text-white'
               }`}
             >
               <Play className="w-3.5 h-3.5 fill-current" />
@@ -267,10 +257,10 @@ export const LiveSessionHub: React.FC<LiveSessionHubProps> = ({
                 setMode('host');
                 setErrorMsg(null);
               }}
-              className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-black transition-all cursor-pointer ${
+              className={`min-h-10 flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                 mode === 'host'
                   ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  : 'text-slate-300 hover:text-white'
               }`}
             >
               <Crown className="w-3.5 h-3.5" />
@@ -290,7 +280,7 @@ export const LiveSessionHub: React.FC<LiveSessionHubProps> = ({
           {mode === 'join' && roomCodeInput.trim().length >= 4 && (
             <button
               type="button"
-              onClick={() => handleCreateRoom(roomCodeInput.trim(), true)}
+              onClick={() => handleCreateRoom(roomCodeInput.trim())}
               className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black shrink-0 cursor-pointer shadow-xs"
             >
               Start Room #{roomCodeInput.trim()} Now →
@@ -317,20 +307,23 @@ export const LiveSessionHub: React.FC<LiveSessionHubProps> = ({
                     Enter Room Code
                   </h2>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Type the 6-digit code from the host or start a quick solo match
+                    Type the 6-digit code from the host or switch to Host a Game to open your own room
                   </p>
                 </div>
               </div>
 
               <button
                 type="button"
-                onClick={() => handleCreateRoom(undefined, true)}
+                onClick={() => {
+                  soundFx.playPop();
+                  setMode('host');
+                  setErrorMsg(null);
+                }}
                 disabled={isLoading}
                 className="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black shadow-2xs cursor-pointer flex items-center gap-1.5"
-                title="Jump straight into a match with AI players!"
               >
-                <Zap className="w-3.5 h-3.5 fill-current" />
-                <span>Quick Solo Match</span>
+                <Crown className="w-3.5 h-3.5" />
+                <span>Host a Room</span>
               </button>
             </div>
 
@@ -381,7 +374,7 @@ export const LiveSessionHub: React.FC<LiveSessionHubProps> = ({
               <label className="block text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Choose Your Badge Color
               </label>
-              <div className="grid grid-cols-6 gap-2">
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                 {AVATAR_COLORS.map((c) => {
                   const active = selectedColor === c.id;
                   return (
@@ -392,9 +385,9 @@ export const LiveSessionHub: React.FC<LiveSessionHubProps> = ({
                         soundFx.playPop();
                         setSelectedColor(c.id);
                       }}
-                      className={`h-10 rounded-xl ${c.bg} text-white font-black text-sm flex items-center justify-center transition-all cursor-pointer shadow-xs ${
+                      className={`h-10 rounded-xl ${c.bg} text-white font-bold text-sm flex items-center justify-center transition-colors cursor-pointer shadow-xs ${
                         active
-                          ? 'ring-2 ring-offset-2 ring-indigo-600 dark:ring-offset-slate-900 scale-105'
+                          ? 'ring-2 ring-offset-2 ring-indigo-600 dark:ring-offset-slate-900'
                           : 'opacity-75 hover:opacity-100'
                       }`}
                       title={c.label}
@@ -409,7 +402,7 @@ export const LiveSessionHub: React.FC<LiveSessionHubProps> = ({
             <button
               type="submit"
               disabled={isLoading || roomCodeInput.trim().length < 4}
-              className="w-full py-3.5 px-6 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              className="w-full min-h-11 py-3 px-6 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               <span>{isLoading ? 'Joining Room...' : 'Join Live Room'}</span>
               <ArrowRight className="w-4 h-4" />
@@ -422,8 +415,8 @@ export const LiveSessionHub: React.FC<LiveSessionHubProps> = ({
             <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-xs space-y-3.5">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
-                  <h3 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 tabular-nums">
                     Open Rooms ({activeRooms.length})
                   </h3>
                 </div>
@@ -443,15 +436,19 @@ export const LiveSessionHub: React.FC<LiveSessionHubProps> = ({
               {activeRooms.length === 0 ? (
                 <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-dashed border-slate-200 dark:border-slate-700 text-center space-y-2.5">
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    No open rooms waiting right now. Start a quick match with AI players or host your own room!
+                    No open rooms waiting right now. Host a room to invite classmates with a 6-digit PIN!
                   </p>
                   <button
                     type="button"
-                    onClick={() => handleCreateRoom(undefined, true)}
+                    onClick={() => {
+                      soundFx.playPop();
+                      setMode('host');
+                      setErrorMsg(null);
+                    }}
                     className="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black shadow-xs cursor-pointer flex items-center justify-center gap-2"
                   >
-                    <Zap className="w-3.5 h-3.5 text-amber-300 fill-amber-300" />
-                    <span>Start Quick Match vs AI Players</span>
+                    <Crown className="w-3.5 h-3.5 text-amber-300" />
+                    <span>Host a Live Room</span>
                   </button>
                 </div>
               ) : (
@@ -644,7 +641,7 @@ export const LiveSessionHub: React.FC<LiveSessionHubProps> = ({
                   <Clock className="w-3.5 h-3.5 text-indigo-500" />
                   <span>Time per Question</span>
                 </label>
-                <div className="grid grid-cols-4 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {[10, 15, 20, 30].map((sec) => (
                     <button
                       key={sec}
@@ -692,31 +689,12 @@ export const LiveSessionHub: React.FC<LiveSessionHubProps> = ({
                 </button>
               </div>
 
-              {/* AI Classmates Toggle */}
-              <div className="flex items-center justify-between p-3.5 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/60">
-                <div className="flex items-center gap-3">
-                  <Users className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
-                  <div>
-                    <div className="text-xs font-black text-slate-900 dark:text-white">
-                      Add AI Opponents
-                    </div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Adds friendly AI players so you can play right away
-                    </div>
-                  </div>
+              {/* Live Multiplayer Readiness Notice */}
+              <div className="p-3.5 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/60 flex items-center gap-3">
+                <Users className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                <div className="text-[11px] text-slate-600 dark:text-slate-300">
+                  Only real players who join via your 6-digit Room Code appear on the live scoreboard.
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundFx.playPop();
-                    setIncludeAiClassmates(!includeAiClassmates);
-                  }}
-                  className={`w-11 h-6 flex items-center rounded-full p-1 cursor-pointer transition-colors ${
-                    includeAiClassmates ? 'bg-indigo-600 justify-end' : 'bg-slate-300 dark:bg-slate-600 justify-start'
-                  }`}
-                >
-                  <div className="bg-white w-4 h-4 rounded-full shadow-md" />
-                </button>
               </div>
             </div>
 

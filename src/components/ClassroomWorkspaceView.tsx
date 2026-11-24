@@ -49,34 +49,7 @@ export const ClassroomWorkspaceView: React.FC<ClassroomWorkspaceViewProps> = ({
     } catch (e) {
       console.warn('Failed to parse classrooms', e);
     }
-    return [
-      {
-        id: 'class_waec_2026',
-        code: 'WAEC-82',
-        name: 'WASSCE 2026 Distinction Physics & Math',
-        teacherId: 'teacher_1',
-        teacherName: 'Dr. Adeyemi (Chief Examiner)',
-        subject: 'Physics & General Mathematics',
-        examBoard: 'WAEC',
-        studentCount: 28,
-        activeAssignmentsCount: 2,
-        averageAccuracy: 76,
-        createdAt: '2026-03-01',
-      },
-      {
-        id: 'class_cambridge_a',
-        code: 'CAIE-44',
-        name: 'Cambridge A-Level Pure Mathematics',
-        teacherId: 'teacher_1',
-        teacherName: 'Dr. Adeyemi (Chief Examiner)',
-        subject: 'Mathematics (9709)',
-        examBoard: 'Cambridge_ALevel',
-        studentCount: 19,
-        activeAssignmentsCount: 1,
-        averageAccuracy: 82,
-        createdAt: '2026-03-10',
-      },
-    ];
+    return [];
   });
 
   const [selectedClassroomId, setSelectedClassroomId] = useState<string>(classrooms[0]?.id || '');
@@ -89,32 +62,7 @@ export const ClassroomWorkspaceView: React.FC<ClassroomWorkspaceViewProps> = ({
     } catch (e) {
       console.warn('Failed to parse assignments', e);
     }
-    return [
-      {
-        id: 'asgn_1',
-        classroomId: 'class_waec_2026',
-        title: 'WAEC Section B: Kinematics & Free Fall Dynamics',
-        description: 'Complete the 10-question structured past paper assessment. Method marks awarded.',
-        assignmentType: 'exam_paper',
-        subject: 'Physics',
-        examBoard: 'WAEC',
-        dueDate: '2026-11-08T23:59:00Z',
-        totalPoints: 50,
-        createdAt: '2026-03-25',
-      },
-      {
-        id: 'asgn_2',
-        classroomId: 'class_waec_2026',
-        title: 'Quadratic Curves & Parabola Tangent Roots',
-        description: 'Solve the algebraic quadratic systems and analyze vertex forms.',
-        assignmentType: 'quiz',
-        subject: 'General Mathematics',
-        examBoard: 'WAEC',
-        dueDate: '2026-11-12T23:59:00Z',
-        totalPoints: 40,
-        createdAt: '2026-03-28',
-      },
-    ];
+    return [];
   });
 
   // Student Submissions State
@@ -125,34 +73,7 @@ export const ClassroomWorkspaceView: React.FC<ClassroomWorkspaceViewProps> = ({
     } catch (e) {
       console.warn('Failed to parse submissions', e);
     }
-    return [
-      {
-        id: 'sub_1',
-        assignmentId: 'asgn_1',
-        studentId: 'stud_101',
-        studentName: 'Chiamaka Okafor',
-        score: 46,
-        maxScore: 50,
-        percentage: 92,
-        submittedAt: '2026-03-29T14:20:00Z',
-        status: 'graded',
-        teacherFeedback: 'Outstanding working and correct SI units throughout.',
-        misconceptionsEncountered: [],
-      },
-      {
-        id: 'sub_2',
-        assignmentId: 'asgn_1',
-        studentId: 'stud_102',
-        studentName: 'Tunde Bakare',
-        score: 38,
-        maxScore: 50,
-        percentage: 76,
-        submittedAt: '2026-03-30T10:15:00Z',
-        status: 'graded',
-        teacherFeedback: 'Watch out for signs in gravitational acceleration equations.',
-        misconceptionsEncountered: ['Air resistance confused with terminal speed'],
-      },
-    ];
+    return [];
   });
 
   // Modals / Form toggles
@@ -252,8 +173,8 @@ export const ClassroomWorkspaceView: React.FC<ClassroomWorkspaceViewProps> = ({
       setJoinSuccessMessage(`Successfully enrolled in ${found.name}!`);
       soundFx.playComplete();
     } else {
-      setJoinSuccessMessage(`Enrolled with code ${code}! (Simulated student access granted)`);
-      soundFx.playCorrect();
+      setJoinSuccessMessage(`No classroom found matching access code "${code}". Ask your teacher to create it first.`);
+      soundFx.playWrong();
     }
     setJoinCodeInput('');
     setTimeout(() => setJoinSuccessMessage(null), 4000);
@@ -275,8 +196,11 @@ export const ClassroomWorkspaceView: React.FC<ClassroomWorkspaceViewProps> = ({
               Classroom & Teacher Workspace
             </h1>
             <p className="text-sm text-slate-600 dark:text-slate-400 max-w-2xl">
-              Distribute examination assignments, monitor student submissions, identify class-wide misconceptions,
-              and invite scholars through 6-character room codes.
+              Organize examination assignments, practice rooms, and study groups on this device.
+            </p>
+            <p className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 px-3 py-1.5 rounded-lg">
+              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+              Local Device Workspace: Classrooms, codes, and submissions are saved locally in your browser during beta (no cross-device cloud roster sync yet).
             </p>
           </div>
 
@@ -369,6 +293,29 @@ export const ClassroomWorkspaceView: React.FC<ClassroomWorkspaceViewProps> = ({
         <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{joinSuccessMessage}</span>
+        </div>
+      )}
+
+      {/* Empty State when no classrooms have been created yet */}
+      {!activeClassroom && (
+        <div className="bg-white dark:bg-slate-900 border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl p-10 text-center space-y-3">
+          <Users className="w-10 h-10 mx-auto text-indigo-500" />
+          <h3 className="text-base font-bold text-slate-900 dark:text-white">
+            No Classrooms Yet
+          </h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+            Create your first classroom as an instructor to distribute real assignments and generate a 6-character invite code, or join an existing class code above.
+          </p>
+          {role === 'teacher' && (
+            <button
+              type="button"
+              onClick={() => setIsCreatingClass(true)}
+              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <PlusCircle className="w-4 h-4" />
+              <span>Create Your First Classroom</span>
+            </button>
+          )}
         </div>
       )}
 

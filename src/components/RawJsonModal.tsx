@@ -16,12 +16,18 @@ export const RawJsonModal: React.FC<RawJsonModalProps> = ({
 }) => {
   const [copied, setCopied] = useState<boolean>(false);
 
+  React.useEffect(() => {
+    if (isOpen) {
+      soundFx.playEvent('ui.modal_open');
+    }
+  }, [isOpen]);
+
   if (!isOpen || !quiz) return null;
 
   const jsonString = JSON.stringify(quiz, null, 2);
 
   const handleCopy = () => {
-    soundFx.playClick();
+    soundFx.playEvent('ui.copy');
     navigator.clipboard.writeText(jsonString);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
@@ -79,7 +85,10 @@ export const RawJsonModal: React.FC<RawJsonModalProps> = ({
 
             <button
               type="button"
-              onClick={onClose}
+              onClick={() => {
+                soundFx.playEvent('ui.modal_close');
+                onClose();
+              }}
               className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-slate-800 transition-colors ml-1"
             >
               <X className="w-5 h-5" />

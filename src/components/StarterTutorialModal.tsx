@@ -90,25 +90,27 @@ export const StarterTutorialModal: React.FC<StarterTutorialModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-md animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-slate-950/70 backdrop-blur-md animate-in fade-in duration-200"
       role="dialog"
       aria-modal="true"
       aria-label="Starter Interactive Tutorial"
     >
-      <div className="comic-modal-panel relative w-full max-w-2xl bg-white dark:bg-slate-900 rounded-3xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div className="relative w-full max-w-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl rounded-2xl overflow-hidden flex flex-col max-h-[90dvh]">
         {/* Top Progress Header */}
-        <div className="pattern-halftone p-5 sm:p-6 border-b-2 border-slate-900/15 dark:border-slate-800 bg-gradient-to-r from-indigo-500/10 via-purple-500/10 to-emerald-500/10 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <MascotAvatar
-              mood={step === 4 ? 'streak' : step === 2 ? 'thinking' : 'happy'}
-              size="sm"
-              interactive={false}
-            />
-            <div>
-              <div className="text-xs font-bold text-indigo-600 dark:text-indigo-400">
+        <div className="p-4 sm:p-6 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900 flex items-center justify-between gap-3 sm:gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="shrink-0">
+              <MascotAvatar
+                mood={step === 4 ? 'streak' : step === 2 ? 'thinking' : 'happy'}
+                size="sm"
+                interactive={false}
+              />
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 tabular-nums">
                 Welcome Guide · Step {step + 1} of {totalSteps}
               </div>
-              <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight">
+              <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
                 {step === 0 && 'Meet Your Study Companion & Choose Your Role'}
                 {step === 1 && 'Create Quizzes, Notes, Decks & Flashcards'}
                 {step === 2 && 'Interactive Quiz Superpowers (Try It!)'}
@@ -121,8 +123,9 @@ export const StarterTutorialModal: React.FC<StarterTutorialModalProps> = ({
           <button
             type="button"
             onClick={() => handleCompleteTutorial(false)}
-            className="p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            className="p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
             title="Skip Tutorial"
+            aria-label="Close"
           >
             <X className="w-5 h-5" />
           </button>
@@ -137,15 +140,17 @@ export const StarterTutorialModal: React.FC<StarterTutorialModalProps> = ({
         </div>
 
         {/* Step Content Body */}
-        <div className="p-6 sm:p-7 overflow-y-auto space-y-5 flex-1">
+        <div className="p-4 sm:p-7 overflow-y-auto space-y-5 flex-1">
           {/* STEP 0: Pick Mascot & Role */}
           {step === 0 && (
             <div className="space-y-5 animate-in fade-in duration-200">
-              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 flex items-center gap-4">
-                <MascotAvatar mood="happy" size="md" />
-                <div className="space-y-1">
-                  <div className="text-sm font-black text-slate-900 dark:text-white">
-                    "{currentMascotMeta.greeting}"
+              <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 flex items-center gap-3.5 sm:gap-4">
+                <div className="shrink-0">
+                  <MascotAvatar mood="happy" size="md" />
+                </div>
+                <div className="space-y-1 min-w-0">
+                  <div className="text-sm font-black text-slate-900 dark:text-white leading-snug">
+                    &ldquo;{currentMascotMeta.greeting || 'Ready to explore and master new concepts together!'}&rdquo;
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                     I’m <strong>{currentMascotMeta.title}</strong> ({currentMascotMeta.species}). Pick your favorite companion below—you can switch characters or colors anytime in Settings!
@@ -158,7 +163,7 @@ export const StarterTutorialModal: React.FC<StarterTutorialModalProps> = ({
                 <label className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-2">
                   1. Choose Your Companion Character
                 </label>
-                <div className="grid grid-cols-5 gap-2">
+                <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 sm:gap-2">
                   {MASCOT_CATALOG.map((m) => {
                     const isSelected = mascotCharacter === m.id;
                     return (
@@ -169,19 +174,21 @@ export const StarterTutorialModal: React.FC<StarterTutorialModalProps> = ({
                           soundFx.playPop();
                           setMascotCharacter(m.id, true);
                         }}
-                        className={`p-2.5 rounded-2xl border flex flex-col items-center gap-1.5 transition-all cursor-pointer ${
+                        className={`p-1.5 sm:p-2.5 rounded-2xl border flex flex-col items-center gap-1 sm:gap-1.5 transition-colors cursor-pointer min-w-0 ${
                           isSelected
-                            ? 'border-indigo-500 bg-indigo-50/80 dark:bg-indigo-950/50 ring-2 ring-indigo-500/20 scale-105'
+                            ? 'border-indigo-500 bg-indigo-50/80 dark:bg-indigo-950/50 ring-2 ring-indigo-500/20'
                             : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/60'
                         }`}
                       >
-                        <MascotAvatar
-                          character={m.id}
-                          theme={isSelected ? mascotTheme : m.defaultTheme}
-                          size="xs"
-                          interactive={false}
-                        />
-                        <span className="text-xs font-extrabold text-slate-900 dark:text-white">
+                        <div className="shrink-0">
+                          <MascotAvatar
+                            character={m.id}
+                            theme={isSelected ? mascotTheme : m.defaultTheme}
+                            size="xs"
+                            interactive={false}
+                          />
+                        </div>
+                        <span className="text-[11px] sm:text-xs font-bold text-slate-900 dark:text-white truncate max-w-full">
                           {m.name}
                         </span>
                       </button>
@@ -190,8 +197,8 @@ export const StarterTutorialModal: React.FC<StarterTutorialModalProps> = ({
                 </div>
 
                 {/* Color Aura Swatches */}
-                <div className="flex items-center gap-2 mt-3">
-                  <span className="text-xs font-bold text-slate-500">Color Aura:</span>
+                <div className="flex flex-wrap items-center gap-2 mt-3">
+                  <span className="text-xs font-semibold text-slate-500">Color Aura:</span>
                   {MASCOT_THEME_CATALOG.map((t) => (
                     <button
                       key={t.id}
@@ -200,8 +207,8 @@ export const StarterTutorialModal: React.FC<StarterTutorialModalProps> = ({
                         soundFx.playClick();
                         setMascotTheme(t.id);
                       }}
-                      className={`w-6 h-6 rounded-full ${t.swatchClass} transition-transform cursor-pointer ${
-                        mascotTheme === t.id ? 'ring-2 ring-offset-2 ring-indigo-500 scale-110' : 'opacity-70 hover:opacity-100'
+                      className={`w-6 h-6 rounded-full ${t.swatchClass} transition-opacity cursor-pointer ${
+                        mascotTheme === t.id ? 'ring-2 ring-offset-2 ring-indigo-500' : 'opacity-70 hover:opacity-100'
                       }`}
                       title={t.label}
                     />
@@ -407,8 +414,8 @@ export const StarterTutorialModal: React.FC<StarterTutorialModalProps> = ({
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   Switch fonts anytime in Settings or directly inside the Quiz Runner top bar:
                 </p>
-                <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
-                  {FONT_CATALOG.slice(0, 8).map((f) => (
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                  {FONT_CATALOG.map((f) => (
                     <button
                       key={f.id}
                       type="button"
@@ -470,7 +477,7 @@ export const StarterTutorialModal: React.FC<StarterTutorialModalProps> = ({
         </div>
 
         {/* Footer Controls */}
-        <div className="p-4 sm:p-5 border-t border-slate-200/80 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-900/70 flex items-center justify-between gap-3">
+        <div className="p-4 sm:p-5 border-t border-slate-200/80 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-900/70 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-1.5">
             {Array.from({ length: totalSteps }).map((_, i) => (
               <button

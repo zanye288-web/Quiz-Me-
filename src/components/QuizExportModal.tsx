@@ -160,23 +160,20 @@ export const QuizExportModal: React.FC<QuizExportModalProps> = ({
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 15 }}
           transition={{ type: 'spring', stiffness: 350, damping: 25 }}
-          className="comic-modal-panel relative w-full max-w-3xl max-h-[92vh] flex flex-col rounded-3xl bg-white dark:bg-slate-900 overflow-hidden z-10"
+          className="relative w-full max-w-3xl max-h-[92vh] flex flex-col rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl bg-white dark:bg-slate-900 overflow-hidden z-10"
         >
           {/* Header */}
-          <div className="pattern-halftone flex items-center justify-between px-6 py-4 border-b-2 border-slate-900/15 dark:border-slate-800 bg-indigo-50/50 dark:bg-slate-950/40">
+          <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-indigo-500 to-purple-600 text-white flex items-center justify-center shadow-md shadow-indigo-500/20">
+              <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
                 <FileCheck className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-                  <span>Export & Study Materials</span>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border border-indigo-500/20">
-                    PDF, DOCS & JSON
-                  </span>
+                <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
+                  Export &amp; Study Materials
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 truncate max-w-md">
-                  {quiz.quiz_title} ({quiz.questions.length} questions)
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate max-w-md tabular-nums">
+                  {quiz.quiz_title} · {quiz.questions.length} questions · PDF, Docs, JSON &amp; Markdown
                 </p>
               </div>
             </div>

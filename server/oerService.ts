@@ -1,29 +1,13 @@
-import { GoogleGenAI, Type } from '@google/genai';
+import { Type } from '@google/genai';
 import {
   OpenAccessRepositoryId,
-  OpenAccessResourceRecord,
   LicenseClassification,
   OerLiveSearchResultItem,
   OerConvertToPaperRequest,
 } from '../src/types/openAccess';
 import { OPEN_ACCESS_REPOSITORIES, OPEN_ACCESS_RESOURCES_INDEX } from '../src/data/openAccessRepositories';
 import { neutralizePromptInjection } from './securityMiddleware';
-
-let aiClient: GoogleGenAI | null = null;
-function getGenAI(): GoogleGenAI {
-  if (!aiClient) {
-    const apiKey = process.env.GEMINI_API_KEY;
-    aiClient = new GoogleGenAI({
-      apiKey: apiKey || '',
-      httpOptions: {
-        headers: {
-          'User-Agent': 'aistudio-build',
-        },
-      },
-    });
-  }
-  return aiClient;
-}
+import { executeCentralGeminiCall, safeParseJsonResponse } from './services/AIService';
 
 /**
  * Perform safe fetch with timeout to external OER endpoints
@@ -318,9 +302,8 @@ Every question MUST include:
 Return valid JSON adhering strictly to the schema.`;
 
   try {
-    const ai = getGenAI();
-    const response = await ai.models.generateContent({
-      model: 'gemini-3.8-flash',
+    const { response } = await executeCentralGeminiCall({
+      profile: 'fast',
       contents: prompt,
       config: {
         responseMimeType: 'application/json',
@@ -356,7 +339,7 @@ Return valid JSON adhering strictly to the schema.`;
       },
     });
 
-    const parsed = JSON.parse(response.text || '{}');
+    const parsed = safeParseJsonResponse<any>(response.text, {});
     if (parsed.questions && Array.isArray(parsed.questions) && parsed.questions.length > 0) {
       return {
         success: true,

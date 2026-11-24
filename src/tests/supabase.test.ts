@@ -30,13 +30,18 @@ export async function runSupabaseTests(): Promise<{ passed: number; failed: numb
   assert(typeof conn.ok === 'boolean', 'Connection test returns typed boolean status');
   assert(typeof conn.latencyMs === 'number', 'Connection test measures latency in milliseconds');
 
-  // Test 2: Sync progression executes and falls back safely
+  // Test 2: Sync progression reports cloud success or honest unconfigured fallback status
   const profile = createDefaultAscensionProfile({ xp: 2500, gems: 120, streak: 4 });
   const syncResult = await syncUserProgression('test_user_scholar_1', profile);
-  assert(syncResult.success === true, 'Progression synchronization succeeds with fallback protection');
   assert(
     syncResult.source === 'supabase_cloud' || syncResult.source === 'local_hybrid_fallback',
     'Sync operation resolves to authorized source'
+  );
+  assert(
+    syncResult.source === 'supabase_cloud'
+      ? syncResult.success === true
+      : syncResult.success === false && typeof syncResult.error === 'string',
+    'Progression synchronization reports cloud success or honest unconfigured fallback error'
   );
 
   return { passed, failed };

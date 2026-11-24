@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { apiFetch } from '../lib/apiClient';
 import {
   Sparkles,
   Play,
@@ -54,7 +55,7 @@ import {
   exportPresentationToWordDoc,
 } from '../utils/presentationExporter';
 import {
-  CURATED_PRESENTATION_TEMPLATES,
+  createBlankPresentationDeck,
   convertQuizToPresentationDeck,
   expandPresentationDeckToTargetSlides,
 } from '../data/presentationTemplates';
@@ -113,13 +114,13 @@ const DECK_THEMES: Array<{
   {
     id: 'gamma-sunset',
     name: 'Sunset Velvet',
-    bgClass: 'bg-stone-950 text-stone-100',
-    cardClass: 'bg-stone-900/90 border-amber-900/40 text-stone-100 shadow-2xl backdrop-blur-md',
+    bgClass: 'bg-slate-950 text-slate-100',
+    cardClass: 'bg-slate-900/90 border-amber-900/40 text-slate-100 shadow-2xl backdrop-blur-md',
     textClass: 'text-amber-100',
     accentClass: 'from-amber-500 to-rose-500 text-amber-300 border-amber-500/40',
     borderClass: 'border-amber-900/30',
     badgeClass: 'bg-amber-950/80 text-amber-300 border-amber-800',
-    previewColor: '#292524',
+    previewColor: '#1e1b24',
   },
   {
     id: 'gamma-minimal',
@@ -166,7 +167,7 @@ export const GammaWorkspace: React.FC<GammaWorkspaceProps> = ({
   initialQuiz,
 }) => {
   // Presentation Deck State
-  const [deck, setDeck] = useState<PresentationDeck>(() => CURATED_PRESENTATION_TEMPLATES[0]);
+  const [deck, setDeck] = useState<PresentationDeck>(() => createBlankPresentationDeck());
   const [activeSlideIndex, setActiveSlideIndex] = useState(0);
   const [difficulty, setDifficulty] = useState<DifficultyType>('Intermediate');
 
@@ -263,7 +264,7 @@ export const GammaWorkspace: React.FC<GammaWorkspaceProps> = ({
     });
   };
 
-  // Add New Slide
+  // Add New Blank Slide
   const handleAddSlide = (layout: SlideLayoutType = 'split-visual') => {
     soundFx.playClick();
     const newNum = slides.length + 1;
@@ -272,86 +273,36 @@ export const GammaWorkspace: React.FC<GammaWorkspaceProps> = ({
       id: `slide-${Date.now()}`,
       slideNumber: newNum,
       layout,
-      kicker: `Slide ${newNum} · Core Concept`,
-      title: `New Interactive Slide #${newNum}`,
-      subtitle: 'Summarize the core thesis or learning objective for this slide.',
-      bullets: [
-        'Primary analytical takeaway or foundational mechanism',
-        'Real-world application and experimental evidence',
-        'Common exam trap or boundary condition to watch for',
-      ],
-      bentoItems: [
-        { title: 'Core Pillar 1', metricOrBadge: '01', description: 'Explain the first foundational dimension.' },
-        { title: 'Core Pillar 2', metricOrBadge: '02', description: 'Explain the second foundational dimension.' },
-        { title: 'Core Pillar 3', metricOrBadge: '03', description: 'Explain the third foundational dimension.' },
-        { title: 'Core Pillar 4', metricOrBadge: '04', description: 'Explain the fourth foundational dimension.' },
-      ],
-      timelineSteps: [
-        { step: 'Step 01', title: 'Initial Phase', detail: 'First stage of the process or historical sequence.' },
-        { step: 'Step 02', title: 'Transformation', detail: 'Intermediate reaction or catalytic mechanism.' },
-        { step: 'Step 03', title: 'Final Outcome', detail: 'Resulting product or equilibrium state.' },
-      ],
+      kicker: `Slide ${newNum}`,
+      title: `Slide ${newNum}`,
+      subtitle: '',
+      bullets: [''],
+      bentoItems: [],
+      timelineSteps: [],
       chartData: {
-        chartTitle: 'Quantitative Comparison Metrics',
-        bars: [
-          { label: 'Baseline Group', value: 42, unit: '%' },
-          { label: 'Experimental Group A', value: 74, unit: '%' },
-          { label: 'Optimized System B', value: 93, unit: '%' },
-        ],
+        chartTitle: '',
+        bars: [],
       },
       comparisonData: {
-        leftHeader: 'Model / Concept A',
-        rightHeader: 'Model / Concept B',
-        rows: [
-          { feature: 'Primary Mechanism', leftValue: 'Direct pathway', rightValue: 'Feedback-regulated pathway' },
-          { feature: 'Efficiency / Yield', leftValue: 'Moderate under standard conditions', rightValue: 'High under peak load' },
-        ],
+        leftHeader: '',
+        rightHeader: '',
+        rows: [],
       },
       imageUrl: visual.url,
-      imageCaption: visual.caption,
+      imageCaption: '',
       imageLayout: 'right',
       imageSource: 'Unsplash',
-      imageAttribution: 'Unsplash Educational Collection',
-      interactiveType: 'quiz',
-      quizWidget: {
-        question: `Quick Checkpoint: What is the primary takeaway from Slide #${newNum}?`,
-        options: ['Primary Correct Concept', 'Secondary Distractor B', 'Alternative Hypothesis C', 'Unrelated Factor D'],
-        correctAnswer: 'Primary Correct Concept',
-        explanation: 'This option directly reflects the governing mechanism outlined on this slide.',
-        hint: 'Review the first bullet point and key takeaway.',
-        points: 20,
-      },
+      imageAttribution: '',
+      interactiveType: 'none',
       pollWidget: {
-        prompt: 'Live Audience Poll: Which aspect of this topic do you find most challenging?',
+        prompt: '',
         options: [
-          { label: 'Core Theoretical Definitions', votes: 12 },
-          { label: 'Mathematical & Formula Applications', votes: 24 },
-          { label: 'Multi-Step Exam Problem Solving', votes: 19 },
+          { label: 'Option A', votes: 0 },
+          { label: 'Option B', votes: 0 },
         ],
       },
-      flashcardsWidget: [
-        { front: 'Key Concept Definition', back: 'Detailed explanation of the primary mechanism.' },
-        { front: 'Exam Application Rule', back: 'Always verify units and boundary conditions first.' },
-      ],
-      accordionWidget: [
-        { title: 'Deep-Dive Mechanism & Proof', content: 'Step-by-step derivation and underlying theoretical justification.' },
-        { title: 'Real-World Case Study', content: 'How this concept operates in industrial or biological systems.' },
-      ],
-      simulatorWidget: {
-        title: 'Interactive Parameter Simulator',
-        variableLabel: 'Input Parameter (X)',
-        unit: 'units',
-        min: 10,
-        max: 200,
-        step: 10,
-        defaultValue: 80,
-        formulaDescription: 'Models linear output response Y = 1.5 × X.',
-        multiplier: 1.5,
-        outputLabel: 'Calculated System Output (Y)',
-        outputUnit: 'units',
-      },
-      speakerNotes: 'Introduce the visual diagram first, walk through the structured points, and invite the audience to complete the interactive widget.',
-      keyTakeaway: 'Summarize the single most important rule students should remember from this slide.',
+      speakerNotes: '',
+      keyTakeaway: '',
     };
 
     setDeck((prev) => ({
@@ -426,9 +377,8 @@ export const GammaWorkspace: React.FC<GammaWorkspaceProps> = ({
     const coreApiCount = Math.min(requestedSlides, 16);
 
     try {
-      const res = await fetch('/api/generate-quiz', {
+      const res = await apiFetch('/api/generate-quiz', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           inputText: rawInput,
           questionCount: coreApiCount,
@@ -454,22 +404,12 @@ export const GammaWorkspace: React.FC<GammaWorkspaceProps> = ({
       setActiveSlideIndex(0);
       soundFx.playComplete();
     } catch (err: unknown) {
-      // Fallback: synthesize a structured deck of requestedSlides directly from the user topic/notes so 100+ slide PPTX generation always succeeds
-      const fallbackSeedDeck: PresentationDeck = {
-        ...CURATED_PRESENTATION_TEMPLATES[0],
-        id: `custom-mega-${Date.now()}`,
-        title: `${rawInput.slice(0, 68)} — Interactive Presentation`,
-        subtitle: `Comprehensive ${requestedSlides}-Slide Interactive Presentation Deck`,
-        themeId: deck.themeId,
-      };
-      const expandedFallback = expandPresentationDeckToTargetSlides(
-        fallbackSeedDeck,
-        requestedSlides
+      soundFx.playIncorrect();
+      setAiError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to generate presentation deck right now. Please try again.'
       );
-      setDeck(expandedFallback);
-      setActiveSlideIndex(0);
-      soundFx.playComplete();
-      console.warn('Used instant mega-deck synthesizer fallback:', err);
     } finally {
       setIsGeneratingDeck(false);
     }
@@ -660,9 +600,8 @@ export const GammaWorkspace: React.FC<GammaWorkspaceProps> = ({
     setIsLiveSearching(true);
     const selectedEngine = engineOverride || imageEngine;
     try {
-      const res = await fetch('/api/search-images', {
+      const res = await apiFetch('/api/search-images', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query: q, engine: selectedEngine, limit: 16 }),
       });
       const data = await res.json();
@@ -690,9 +629,8 @@ export const GammaWorkspace: React.FC<GammaWorkspaceProps> = ({
     soundFx.playClick();
     try {
       const phrase = `${deck.title} ${activeSlide.title}`;
-      const res = await fetch('/api/search-images', {
+      const res = await apiFetch('/api/search-images', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query: phrase }),
       });
       const data = await res.json();
@@ -1166,35 +1104,35 @@ export const GammaWorkspace: React.FC<GammaWorkspaceProps> = ({
 
   return (
     <div className={`min-h-screen ${activeTheme.bgClass} transition-colors duration-300 flex flex-col`}>
-      {/* 1. GAMMA AI+ TOP NAVIGATION BAR */}
-      <header className="sticky top-0 z-30 px-4 py-3 border-b-2 border-slate-950 pattern-halftone bg-slate-950/90 backdrop-blur-md flex flex-wrap items-center justify-between gap-3">
+      {/* 1. GAMMA STUDIO TOP NAVIGATION BAR */}
+      <header className="sticky top-0 z-30 px-4 py-3 border-b border-slate-800 bg-slate-950/90 backdrop-blur-md flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="p-2 rounded-xl bg-amber-300 text-slate-950 border-2 border-slate-950 shadow-md">
+          <div className="p-2 rounded-xl bg-amber-400 text-slate-950 shadow-xs shrink-0">
             <Layout className="w-5 h-5" />
           </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="comic-badge px-2 py-0.5 rounded-md bg-amber-300 text-slate-950 border border-slate-950 text-[9px] font-black uppercase tracking-wider shrink-0">
-                GAMMA AI+ STUDIO
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400 shrink-0">
+                Presentation Studio
               </span>
               <input
                 type="text"
                 value={deck.title}
                 onChange={(e) => setDeck((prev) => ({ ...prev, title: e.target.value }))}
-                className="font-black text-base sm:text-lg tracking-tight bg-transparent text-white border-b border-transparent hover:border-slate-600 focus:border-cyan-400 focus:outline-none transition-colors truncate w-48 sm:w-80"
+                className="font-bold text-base sm:text-lg tracking-tight bg-transparent text-white border-b border-transparent hover:border-slate-600 focus:border-cyan-400 focus:outline-none transition-colors truncate w-full max-w-[14rem] sm:max-w-xs min-w-0"
                 title="Click to rename presentation"
               />
             </div>
-            <div className="flex items-center gap-2 text-[11px] text-slate-300 font-semibold">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-400 font-medium tabular-nums">
               <span>{slides.length} Interactive Slides</span>
-              <span>•</span>
-              <span>PDF, PPTX, HTML5 & DOC Export</span>
+              <span>·</span>
+              <span>PDF, PPTX, HTML5 &amp; DOC Export</span>
             </div>
           </div>
         </div>
 
         {/* Center: Theme Selector */}
-        <div className="flex items-center gap-1.5 p-1 bg-slate-900 rounded-xl border border-slate-800">
+        <div className="flex items-center gap-1.5 p-1 bg-slate-900 rounded-xl border border-slate-800 max-w-full overflow-x-auto">
           <Palette className="w-4 h-4 text-slate-400 ml-1.5 mr-0.5" />
           {DECK_THEMES.map((theme) => (
             <button
@@ -1204,7 +1142,7 @@ export const GammaWorkspace: React.FC<GammaWorkspaceProps> = ({
                 soundFx.playClick();
                 setDeck((prev) => ({ ...prev, themeId: theme.id }));
               }}
-              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+              className={`min-h-8 px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
                 deck.themeId === theme.id
                   ? 'bg-white text-slate-950 shadow-xs'
                   : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
@@ -1231,7 +1169,7 @@ export const GammaWorkspace: React.FC<GammaWorkspaceProps> = ({
                   setIsComplete(false);
                   setMode('present');
                 }}
-                className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white font-extrabold text-xs shadow-md shadow-cyan-500/20 flex items-center gap-1.5 transition-all cursor-pointer"
+                className="min-h-10 px-3.5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white font-semibold text-xs shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Play className="w-4 h-4 fill-current" />
                 <span>Present Live</span>
@@ -1243,10 +1181,10 @@ export const GammaWorkspace: React.FC<GammaWorkspaceProps> = ({
                   soundFx.playClick();
                   setIsExportModalOpen(true);
                 }}
-                className="px-3.5 py-2 rounded-xl bg-amber-300 hover:bg-amber-200 text-slate-950 font-black text-xs border-2 border-slate-950 flex items-center gap-1.5 transition-all cursor-pointer shadow-sm"
+                className="min-h-10 px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-semibold text-xs border border-amber-500/40 flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs whitespace-nowrap"
               >
                 <Download className="w-4 h-4" />
-                <span>Download (PPTX / PDF / HTML)</span>
+                <span>Export Deck</span>
               </button>
 
               <button
@@ -1299,13 +1237,13 @@ export const GammaWorkspace: React.FC<GammaWorkspaceProps> = ({
 
       {/* 2. MAIN WORKSPACE */}
       {mode === 'editor' ? (
-        <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
+        <div className="flex-1 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden">
           {/* LEFT SIDEBAR: SLIDE FILMSTRIP, TEMPLATES & AI GENERATOR */}
-          <aside className="w-full lg:w-80 xl:w-88 border-r border-slate-800/80 bg-slate-950/50 p-4 flex flex-col gap-4 overflow-y-auto max-h-[calc(100vh-65px)]">
-            {/* Curated Interactive Templates Bar */}
+          <aside className="w-full lg:w-80 xl:w-88 border-b lg:border-b-0 lg:border-r border-slate-800/80 bg-slate-950/50 p-3 sm:p-4 flex flex-col gap-4 overflow-y-auto max-h-[42dvh] lg:max-h-[calc(100dvh-65px)]">
+            {/* Deck Actions Bar */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-[11px] font-black uppercase tracking-wider text-slate-400">
-                <span>Starter Interactive Decks</span>
+                <span>Presentation Workspace</span>
                 <button
                   type="button"
                   onClick={() => deckJsonInputRef.current?.click()}
@@ -1322,52 +1260,17 @@ export const GammaWorkspace: React.FC<GammaWorkspaceProps> = ({
                 />
               </div>
               <div className="grid grid-cols-1 gap-1.5">
-                {CURATED_PRESENTATION_TEMPLATES.map((tpl) => (
-                  <button
-                    key={tpl.id}
-                    type="button"
-                    onClick={() => {
-                      soundFx.playClick();
-                      setDeck(JSON.parse(JSON.stringify(tpl)));
-                      setActiveSlideIndex(0);
-                    }}
-                    className={`px-3 py-2 rounded-xl border text-left text-xs transition-all cursor-pointer flex items-center justify-between ${
-                      deck.id === tpl.id
-                        ? 'bg-cyan-950/50 border-cyan-400 text-white font-bold'
-                        : 'bg-slate-900/70 border-slate-800 text-slate-300 hover:border-slate-700'
-                    }`}
-                  >
-                    <span className="truncate">{tpl.title}</span>
-                    <span className="text-[10px] font-mono text-cyan-400 shrink-0 ml-2">
-                      {tpl.slides.length} slides
-                    </span>
-                  </button>
-                ))}
-                {/* 1-Click 110-Slide Mega-Deck Preset */}
                 <button
                   type="button"
                   onClick={() => {
                     soundFx.playClick();
-                    const megaBase: PresentationDeck = {
-                      ...JSON.parse(JSON.stringify(CURATED_PRESENTATION_TEMPLATES[0])),
-                      id: 'tpl-mega-110-slides',
-                      title: 'Complete Exam & STEM Master Encyclopedia (110-Slide Mega-Deck)',
-                      subtitle: '110-Slide Comprehensive Interactive Presentation with Quizzes, Polls, Simulators & Bento Grids',
-                    };
-                    setDeck(expandPresentationDeckToTargetSlides(megaBase, 110));
+                    setDeck(createBlankPresentationDeck(deck.themeId));
                     setActiveSlideIndex(0);
-                    soundFx.playComplete();
                   }}
-                  className={`px-3 py-2 rounded-xl border text-left text-xs transition-all cursor-pointer flex items-center justify-between ${
-                    deck.id === 'tpl-mega-110-slides'
-                      ? 'bg-amber-950/60 border-amber-400 text-amber-200 font-black'
-                      : 'bg-amber-950/30 border-amber-500/40 text-amber-300 hover:border-amber-400 font-bold'
-                  }`}
+                  className="px-3 py-2 rounded-xl border border-slate-800 bg-slate-900/70 hover:border-cyan-400 text-left text-xs text-slate-200 font-bold transition-all cursor-pointer flex items-center justify-between"
                 >
-                  <span className="truncate">🚀 Complete Exam Master Mega-Deck</span>
-                  <span className="text-[10px] font-mono bg-amber-400 text-slate-950 font-black px-1.5 py-0.5 rounded shrink-0 ml-2">
-                    110 slides
-                  </span>
+                  <span>+ Start Fresh Blank Deck</span>
+                  <span className="text-[10px] font-mono text-cyan-400">1 slide</span>
                 </button>
               </div>
             </div>
@@ -1378,7 +1281,7 @@ export const GammaWorkspace: React.FC<GammaWorkspaceProps> = ({
                 <span>⚡ Scale PPTX Deck (100+ Slides)</span>
                 <span className="font-mono text-amber-300">{slides.length} / 250 max</span>
               </div>
-              <div className="grid grid-cols-4 gap-1">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                 {[
                   { label: '+15 Slides', count: Math.min(250, slides.length + 15) },
                   { label: '50 Slides', count: 50 },

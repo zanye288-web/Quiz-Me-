@@ -51,7 +51,7 @@ export const SyllabusTrackerView: React.FC<SyllabusTrackerViewProps> = ({
     } catch (e) {
       console.warn('Failed to load syllabus progress', e);
     }
-    return new Set(['waec-m-1-1']); // default sample completion
+    return new Set<string>();
   });
 
   const [masteredIds, setMasteredIds] = useState<Set<string>>(() => {
@@ -64,7 +64,7 @@ export const SyllabusTrackerView: React.FC<SyllabusTrackerViewProps> = ({
     } catch (e) {
       console.warn('Failed to load syllabus progress', e);
     }
-    return new Set(['waec-m-1-1']);
+    return new Set<string>();
   });
 
   useEffect(() => {

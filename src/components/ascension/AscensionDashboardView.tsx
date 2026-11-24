@@ -42,7 +42,7 @@ import {
   recordProgressionEvent,
   subscribeAscension,
 } from '../../services/ascensionEngine';
-import { soundFx } from '../../utils/audio';
+import { audioEngine, soundFx } from '../../utils/audioEngine';
 import { UserStats, QuizResponse, PersonaType } from '../../types/quiz';
 
 interface AscensionDashboardViewProps {
@@ -103,7 +103,7 @@ export const AscensionDashboardView: React.FC<AscensionDashboardViewProps> = ({
   // Claim Quest handler
   const handleClaimQuest = (quest: AscensionQuest) => {
     if (quest.status !== 'completed') return;
-    soundFx.playBadgeUnlock();
+    soundFx.playEvent('ascension.quest_complete');
     const { updatedProfile } = recordProgressionEvent({
       type: 'quest_claimed',
       questId: quest.id,
@@ -167,42 +167,36 @@ export const AscensionDashboardView: React.FC<AscensionDashboardViewProps> = ({
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
       {/* Toast Notification */}
       {actionNotice && (
-        <div className="fixed bottom-6 right-6 z-50 px-5 py-3.5 bg-slate-900/95 text-white dark:bg-white/95 dark:text-slate-900 rounded-2xl shadow-xl border border-slate-700/50 dark:border-slate-200/50 flex items-center gap-3 animate-bounce">
+        <div className="fixed bottom-6 right-6 z-50 px-5 py-3.5 bg-slate-900/95 text-white dark:bg-white/95 dark:text-slate-900 rounded-2xl shadow-xl border border-slate-700/50 dark:border-slate-200/50 flex items-center gap-3 animate-in fade-in duration-200">
           <Sparkles className="w-5 h-5 text-amber-400 dark:text-amber-600 shrink-0" />
           <span className="text-xs font-semibold">{actionNotice}</span>
         </div>
       )}
 
-      {/* ASCENSION HEADER / RPG HERO BANNER */}
-      <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-950 text-white p-4 sm:p-6 lg:p-8 border border-indigo-900/40 shadow-xl">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
+      {/* ASCENSION HEADER / HERO BANNER */}
+      <div className="relative overflow-hidden rounded-2xl bg-slate-900 text-white p-5 sm:p-7 border border-slate-800 shadow-sm">
         <div className="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 sm:gap-6">
           {/* Character Identity */}
-          <div className="flex items-center gap-3 sm:gap-6">
+          <div className="flex items-center gap-3 sm:gap-5">
             <div className="relative shrink-0">
-              <div className="w-14 h-14 sm:w-16 sm:h-16 lg:w-20 lg:h-20 rounded-2xl bg-gradient-to-br from-indigo-500/30 to-violet-500/30 border-2 border-indigo-400/50 flex items-center justify-center text-3xl sm:text-4xl shadow-inner">
+              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-indigo-500/20 border border-indigo-400/40 flex items-center justify-center text-3xl sm:text-4xl">
                 {currentRank.emblem}
               </div>
-              <div className="absolute -bottom-2 -right-2 px-1.5 sm:px-2 py-0.5 rounded-md bg-indigo-600 text-[9px] sm:text-[10px] font-black tracking-wider uppercase border border-indigo-300">
+              <div className="absolute -bottom-2 -right-2 px-1.5 sm:px-2 py-0.5 rounded-md bg-indigo-600 text-[10px] font-bold tracking-wider uppercase border border-indigo-300/40 tabular-nums">
                 Lvl {profile.level}
               </div>
             </div>
 
             <div>
-              <div className="flex items-center gap-2 mb-1">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-300">
-                  {currentRank.title}
-                </span>
-                <span className="text-xs text-slate-400">•</span>
-                <span className="text-[11px] font-medium text-amber-300">
+              <div className="flex items-center gap-2 mb-1 text-[11px] font-bold uppercase tracking-wider text-indigo-300">
+                <span>{currentRank.title}</span>
+                <span className="text-slate-500">·</span>
+                <span className="text-amber-300">
                   {ASCENSION_TITLES.find((t) => t.id === profile.equippedTitleId)?.title || 'Novice Inquirer'}
                 </span>
               </div>
-              <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white flex items-center gap-2">
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
                 Project Ascension
-                <span className="text-xs font-normal px-2.5 py-1 rounded-full bg-indigo-500/20 text-indigo-200 border border-indigo-400/30">
-                  RPG Learning Engine
-                </span>
               </h1>
               <p className="text-xs text-slate-300 max-w-xl mt-1 line-clamp-2">
                 {currentRank.description}
@@ -213,12 +207,12 @@ export const AscensionDashboardView: React.FC<AscensionDashboardViewProps> = ({
           {/* Quick Stats & Next Rank Target */}
           <div className="flex flex-wrap lg:flex-col items-start lg:items-end gap-3 w-full lg:w-auto">
             <div className="flex items-center gap-3">
-              <div className="px-3.5 py-1.5 rounded-xl bg-slate-800/80 border border-slate-700/80 flex items-center gap-2">
+              <div className="px-3.5 py-1.5 rounded-xl bg-slate-800/80 border border-slate-700/80 flex items-center gap-2 tabular-nums">
                 <Flame className="w-4 h-4 text-orange-400" />
                 <span className="text-xs font-bold">{profile.consistency.streakDays} Day Streak</span>
-                <span className="text-[10px] text-slate-400">({profile.consistency.streakShields} Shields)</span>
+                <span className="text-[11px] text-slate-400">({profile.consistency.streakShields} Shields)</span>
               </div>
-              <div className="px-3.5 py-1.5 rounded-xl bg-slate-800/80 border border-slate-700/80 flex items-center gap-2">
+              <div className="px-3.5 py-1.5 rounded-xl bg-slate-800/80 border border-slate-700/80 flex items-center gap-2 tabular-nums">
                 <Sparkles className="w-4 h-4 text-amber-400" />
                 <span className="text-xs font-bold text-amber-300">{profile.gems} Gems</span>
               </div>
@@ -226,7 +220,7 @@ export const AscensionDashboardView: React.FC<AscensionDashboardViewProps> = ({
 
             {/* Level XP Bar */}
             <div className="w-full sm:w-64 space-y-1">
-              <div className="flex justify-between text-[11px] font-medium text-slate-300">
+              <div className="flex justify-between text-[11px] font-medium text-slate-300 tabular-nums">
                 <span>Progress to Lvl {profile.level + 1}</span>
                 <span className="font-bold text-indigo-300">
                   {profile.currentLevelXp} / {profile.xpRequiredForNextLevel} XP ({progressPercent}%)
@@ -622,7 +616,7 @@ export const AscensionDashboardView: React.FC<AscensionDashboardViewProps> = ({
                               key={node.id}
                               type="button"
                               onClick={() => {
-                                soundFx.playClick();
+                                soundFx.playEvent('ascension.skill_node');
                                 setSelectedNode(node);
                               }}
                               className={`p-4 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between ${

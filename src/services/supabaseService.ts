@@ -90,9 +90,10 @@ export async function syncUserProgression(
   const supabase = getSupabaseClient();
   if (!supabase || !userId) {
     return {
-      success: true,
+      success: false,
       syncedAt,
       source: 'local_hybrid_fallback',
+      error: 'Supabase not configured',
     };
   }
 
@@ -166,7 +167,12 @@ export async function syncUserAchievements(
   const supabase = getSupabaseClient();
 
   if (!supabase || !userId) {
-    return { success: true, syncedAt, source: 'local_hybrid_fallback' };
+    return {
+      success: false,
+      syncedAt,
+      source: 'local_hybrid_fallback',
+      error: 'Supabase not configured',
+    };
   }
 
   try {

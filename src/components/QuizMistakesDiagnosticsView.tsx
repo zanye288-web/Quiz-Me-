@@ -34,18 +34,15 @@ export const QuizMistakesDiagnosticsView: React.FC<QuizMistakesDiagnosticsViewPr
   );
 
   return (
-    <div className="comic-panel rounded-3xl bg-white dark:bg-slate-900 p-6 sm:p-7 space-y-6 transition-colors">
+    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-7 space-y-6 transition-colors">
       {/* Diagnostics Header & Key Indicators */}
-      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 pb-4 border-b-2 border-slate-900/15 dark:border-slate-800">
+      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
         <div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="p-1.5 rounded-xl bg-amber-300 border-2 border-slate-950 text-slate-950">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <span className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-600 dark:text-amber-400">
               <AlertTriangle className="w-4 h-4" />
             </span>
-            <span className="comic-badge px-2 py-0.5 rounded-md bg-rose-500 text-white border border-slate-950 text-[10px] font-black uppercase tracking-wider">
-              GAP DIAGNOSTICS
-            </span>
-            <h3 className="text-base font-black text-slate-900 dark:text-white">
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">
               Pedagogical Mistake Diagnostics &amp; Knowledge Gap Analysis
             </h3>
           </div>
@@ -54,14 +51,14 @@ export const QuizMistakesDiagnosticsView: React.FC<QuizMistakesDiagnosticsViewPr
           </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
           <button
             type="button"
             onClick={() => {
               soundFx.playClick();
               onGenerateNotesFromMistakes();
             }}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs cursor-pointer"
+            className="flex items-center gap-1.5 px-4 py-2 min-h-[40px] rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             <BookOpen className="w-3.5 h-3.5" />
             <span>Generate Remediation Notes</span>
@@ -72,48 +69,34 @@ export const QuizMistakesDiagnosticsView: React.FC<QuizMistakesDiagnosticsViewPr
       {/* Accuracy & Topic Balance Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {/* Strong Topics */}
-        <div className="p-4 rounded-2xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/60 dark:border-emerald-800/40 space-y-2">
-          <div className="flex items-center gap-2 text-xs font-black uppercase text-emerald-700 dark:text-emerald-400">
+        <div className="p-4 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/70 dark:border-emerald-800/50 space-y-2">
+          <div className="flex items-center gap-2 text-xs font-bold text-emerald-700 dark:text-emerald-400">
             <CheckCircle2 className="w-4 h-4" />
             <span>Strong Topics</span>
           </div>
-          <div className="flex flex-wrap gap-1.5 pt-1">
-            {report.strongTopics.map((st, i) => (
-              <span
-                key={i}
-                className="text-xs font-bold px-2.5 py-1 rounded-xl bg-white dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 border border-emerald-300/60 dark:border-emerald-700/60 shadow-2xs"
-              >
-                {st}
-              </span>
-            ))}
-          </div>
+          <p className="text-xs font-medium text-emerald-900 dark:text-emerald-200 leading-relaxed">
+            {report.strongTopics.length > 0 ? report.strongTopics.join(' · ') : 'None recorded yet'}
+          </p>
         </div>
 
         {/* Weak Topics */}
-        <div className="p-4 rounded-2xl bg-rose-50/50 dark:bg-rose-950/20 border border-rose-200/60 dark:border-rose-800/40 space-y-2">
-          <div className="flex items-center gap-2 text-xs font-black uppercase text-rose-700 dark:text-rose-400">
+        <div className="p-4 rounded-xl bg-rose-50/50 dark:bg-rose-950/20 border border-rose-200/70 dark:border-rose-800/50 space-y-2">
+          <div className="flex items-center gap-2 text-xs font-bold text-rose-700 dark:text-rose-400">
             <XCircle className="w-4 h-4" />
             <span>Weak Topics / Needs Work</span>
           </div>
-          <div className="flex flex-wrap gap-1.5 pt-1">
-            {report.weakTopics.map((wt, i) => (
-              <span
-                key={i}
-                className="text-xs font-bold px-2.5 py-1 rounded-xl bg-white dark:bg-rose-900/40 text-rose-800 dark:text-rose-200 border border-rose-300/60 dark:border-rose-700/60 shadow-2xs"
-              >
-                {wt}
-              </span>
-            ))}
-          </div>
+          <p className="text-xs font-medium text-rose-900 dark:text-rose-200 leading-relaxed">
+            {report.weakTopics.length > 0 ? report.weakTopics.join(' · ') : 'None identified'}
+          </p>
         </div>
 
         {/* Actionable Study Plan */}
-        <div className="p-4 rounded-2xl bg-purple-50/50 dark:bg-purple-950/20 border border-purple-200/60 dark:border-purple-800/40 space-y-2">
-          <div className="flex items-center gap-2 text-xs font-black uppercase text-purple-700 dark:text-purple-400">
+        <div className="p-4 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200/70 dark:border-indigo-800/50 space-y-2">
+          <div className="flex items-center gap-2 text-xs font-bold text-indigo-700 dark:text-indigo-400">
             <Lightbulb className="w-4 h-4" />
             <span>Tutor Study Plan</span>
           </div>
-          <p className="text-xs text-purple-950 dark:text-purple-200 font-medium leading-relaxed">
+          <p className="text-xs text-indigo-950 dark:text-indigo-200 font-medium leading-relaxed">
             {report.tutorStudyPlan}
           </p>
         </div>
@@ -139,9 +122,9 @@ export const QuizMistakesDiagnosticsView: React.FC<QuizMistakesDiagnosticsViewPr
 
       {/* Detailed Per-Question Mistake Breakdown */}
       <div className="space-y-3 pt-2">
-        <h4 className="text-xs font-black uppercase tracking-wider text-slate-400 flex items-center justify-between">
+        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center justify-between tabular-nums">
           <span>Missed Questions Breakdown ({report.detailedMistakes.length})</span>
-          <span className="text-[10px] text-slate-500 font-bold">Click question to diagnose</span>
+          <span className="text-[11px] font-medium text-slate-500 normal-case">Click question to diagnose</span>
         </h4>
 
         <div className="space-y-3">

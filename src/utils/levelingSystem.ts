@@ -369,7 +369,15 @@ export function calculateRetentionQuizRewards(params: {
 
   // Difficulty Multiplier Bonus
   const diffMult =
-    difficulty === 'Master' ? 0.35 : difficulty === 'Intermediate' ? 0.15 : 0;
+    difficulty === 'Expert' || difficulty === 'Master'
+      ? 0.35
+      : difficulty === 'Advanced'
+      ? 0.25
+      : difficulty === 'Intermediate'
+      ? 0.15
+      : difficulty === 'Easy'
+      ? 0.05
+      : 0;
   const difficultyBonusXp = passedMasteryThreshold
     ? Math.round((baseXp + accuracyBonusXp) * diffMult)
     : 0;

@@ -6,6 +6,7 @@ export interface AppLogoProps {
   mood?: MascotMood;
   collapsed?: boolean;
   showSubtitle?: boolean;
+  hideSubtitleOnMobile?: boolean;
   showBadge?: boolean;
   subtitleText?: string;
   onClick?: () => void;
@@ -23,6 +24,7 @@ export const AppLogo: React.FC<AppLogoProps> = ({
   size = 'sm',
   collapsed = false,
   showSubtitle = true,
+  hideSubtitleOnMobile = false,
   showBadge = true,
   subtitleText,
   onClick,
@@ -83,7 +85,11 @@ export const AppLogo: React.FC<AppLogoProps> = ({
           </div>
 
           {showSubtitle && (
-            <span className="text-[10px] font-bold tracking-wide text-indigo-600 dark:text-indigo-400 truncate mt-0.5">
+            <span
+              className={`text-[10px] font-bold tracking-wide text-indigo-600 dark:text-indigo-400 truncate mt-0.5 ${
+                hideSubtitleOnMobile ? 'hidden sm:block' : ''
+              }`}
+            >
               {subtitleText || 'Interactive Quiz Lounge'}
             </span>
           )}

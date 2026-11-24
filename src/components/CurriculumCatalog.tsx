@@ -546,27 +546,22 @@ export const CurriculumCatalog: React.FC<CurriculumCatalogProps> = ({
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
       {/* Top Banner & Header */}
-      <div className="comic-tab-hero rounded-3xl p-6 sm:p-8 transition-colors">
-        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-5 relative z-10">
-          <div className="space-y-2.5 max-w-2xl">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="comic-badge px-2.5 py-0.5 rounded-lg bg-amber-300 text-slate-950 border-2 border-slate-950 text-[10px] font-black uppercase tracking-wider">
-                ISSUE #03 · QUIZ DECKS
-              </span>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-black bg-slate-950/55 text-cyan-200 border border-white/25">
-                <Users className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                <span>Community Curricula &amp; Assessment Library</span>
-              </div>
+      <div className="rounded-2xl bg-gradient-to-br from-indigo-600 via-indigo-700 to-slate-900 dark:from-indigo-950 dark:via-slate-900 dark:to-slate-950 border border-indigo-500/20 shadow-sm p-6 sm:p-7 text-white transition-colors">
+        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-5">
+          <div className="space-y-2 max-w-2xl">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-indigo-100/90">
+              <Users className="w-4 h-4 text-amber-300 shrink-0" />
+              <span>Curated Tracks · Community Assessments</span>
             </div>
-            <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight drop-shadow-xs">
+            <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
               Curriculum &amp; Community Quizzes
             </h2>
-            <p className="text-sm text-indigo-100 leading-relaxed font-medium">
-              Explore curated curriculum tracks, interact with community assessments via likes and comments, bookmark your favorites, or launch interactive flashcard decks.
+            <p className="text-sm text-indigo-100/90 leading-relaxed">
+              Explore curated curriculum tracks, engage with community assessments, bookmark your favorites, or launch flashcard decks.
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap w-full lg:w-auto">
+          <div className="flex items-center gap-2.5 flex-wrap w-full lg:w-auto">
             {onOpenUploadQuiz && (
               <button
                 type="button"
@@ -574,20 +569,20 @@ export const CurriculumCatalog: React.FC<CurriculumCatalogProps> = ({
                   soundFx.playClick();
                   onOpenUploadQuiz();
                 }}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-amber-300 hover:bg-amber-200 text-slate-950 border-2 border-slate-950 font-black text-xs shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer whitespace-nowrap"
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-indigo-50 text-indigo-700 font-semibold text-xs shadow-sm transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Upload className="w-3.5 h-3.5 shrink-0" />
-                <span>Upload Quiz File</span>
+                <span>Upload Quiz</span>
               </button>
             )}
 
             <button
               type="button"
               onClick={() => setSelectedCategory('Community & Cloud')}
-              className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl text-xs font-black border-2 transition-all cursor-pointer whitespace-nowrap ${
+              className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
                 selectedCategory === 'Community & Cloud'
-                  ? 'bg-cyan-300 text-slate-950 border-slate-950 shadow-2xs'
-                  : 'bg-slate-950/55 border-white/25 text-white hover:bg-slate-950/75'
+                  ? 'bg-white text-slate-900 border-white shadow-sm'
+                  : 'bg-slate-950/35 border-white/20 text-white hover:bg-slate-950/55'
               }`}
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-300" />
@@ -597,13 +592,13 @@ export const CurriculumCatalog: React.FC<CurriculumCatalogProps> = ({
             <button
               type="button"
               onClick={() => setSelectedCategory('Saved Quizzes')}
-              className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl text-xs font-black border-2 transition-all cursor-pointer whitespace-nowrap ${
+              className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
                 selectedCategory === 'Saved Quizzes'
-                  ? 'bg-amber-400 text-slate-950 border-slate-950 shadow-2xs'
-                  : 'bg-slate-950/55 border-white/25 text-white hover:bg-slate-950/75'
+                  ? 'bg-white text-slate-900 border-white shadow-sm'
+                  : 'bg-slate-950/35 border-white/20 text-white hover:bg-slate-950/55'
               }`}
             >
-              <Bookmark className="w-3.5 h-3.5 fill-amber-300 text-amber-300" />
+              <Bookmark className="w-3.5 h-3.5 text-amber-300" />
               <span>Saved ({savedIds.size})</span>
             </button>
           </div>
@@ -760,27 +755,27 @@ export const CurriculumCatalog: React.FC<CurriculumCatalogProps> = ({
           return (
             <div
               key={preset.id}
-              className="comic-pop-card rounded-3xl border-2 border-slate-900 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 transition-all flex flex-col justify-between group relative overflow-hidden"
+              className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 hover:border-indigo-300 dark:hover:border-indigo-700 transition-colors flex flex-col justify-between group shadow-2xs"
             >
               <div className="space-y-3">
-                <div className="-mx-5 -mt-5 px-5 py-3 mb-2 pattern-halftone bg-slate-50/90 dark:bg-slate-800/60 border-b-2 border-slate-900/15 dark:border-slate-700 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="comic-badge px-2.5 py-1 rounded-lg bg-indigo-600 text-white border border-slate-950 text-[10px] font-black uppercase tracking-wider">
-                      DECK · {quizData.questions.length} Qs
+                <div className="pb-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold tabular-nums min-w-0">
+                    <span className="text-indigo-600 dark:text-indigo-400 truncate">
+                      {quizData.questions.length} Qs
                     </span>
-                    <span className="comic-badge px-2 py-0.5 rounded-md bg-amber-300 text-slate-950 border border-slate-950 text-[10px] font-black">
+                    <span className="text-slate-300 dark:text-slate-700">·</span>
+                    <span className="text-amber-600 dark:text-amber-400 shrink-0">
                       +{quizData.questions.length * 30} XP
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-1.5 flex-wrap justify-end">
-                    {/* Like button */}
+                  <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
                       onClick={(e) => handleToggleLike(preset.id, e)}
-                      className={`px-2 py-1 rounded-xl border transition-all cursor-pointer flex items-center gap-1 text-[11px] font-black ${
+                      className={`px-2 py-1 rounded-lg border transition-colors cursor-pointer flex items-center gap-1 text-xs font-medium tabular-nums ${
                         isLiked
-                          ? 'border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 shadow-2xs'
+                          ? 'border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400'
                           : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-rose-500'
                       }`}
                       title={isLiked ? 'Unlike topic' : 'Like topic'}
@@ -789,13 +784,12 @@ export const CurriculumCatalog: React.FC<CurriculumCatalogProps> = ({
                       <span>{likesCount}</span>
                     </button>
 
-                    {/* Save button */}
                     <button
                       type="button"
                       onClick={(e) => handleToggleSave(preset.id, preset.title, e)}
-                      className={`p-1.5 rounded-xl border transition-all cursor-pointer ${
+                      className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
                         isSaved
-                          ? 'border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/60 text-amber-500 shadow-2xs scale-105'
+                          ? 'border-amber-200 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/60 text-amber-500'
                           : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-400 hover:text-amber-500'
                       }`}
                       title={isSaved ? 'Remove from saved' : 'Save quiz to library'}
@@ -804,7 +798,6 @@ export const CurriculumCatalog: React.FC<CurriculumCatalogProps> = ({
                       <Bookmark className={`w-3.5 h-3.5 ${isSaved ? 'fill-amber-500 text-amber-500' : ''}`} />
                     </button>
 
-                    {/* Comments button */}
                     <button
                       type="button"
                       onClick={(e) =>
@@ -816,7 +809,7 @@ export const CurriculumCatalog: React.FC<CurriculumCatalogProps> = ({
                           e
                         )
                       }
-                      className="px-2 py-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 flex items-center gap-1 text-[11px] font-black transition-colors cursor-pointer"
+                      className="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 flex items-center gap-1 text-xs font-medium transition-colors cursor-pointer tabular-nums"
                       title="Read and post comments"
                     >
                       <MessageSquare className="w-3.5 h-3.5 text-slate-400" />
@@ -831,29 +824,31 @@ export const CurriculumCatalog: React.FC<CurriculumCatalogProps> = ({
                           soundFx.playClick();
                           onOpenWorksheet(quizData);
                         }}
-                        className="p-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer"
+                        className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer"
                         title="Print / Export Exam Worksheet"
                         aria-label="Print Worksheet"
                       >
                         <Printer className="w-3.5 h-3.5" />
                       </button>
                     )}
-
-                    {renderPedagogicalBadge(preset.pedagogical_topic, preset.pedagogical_subtopic)}
-                    {(() => {
-                      const tier = classifyAudience(quizData);
-                      const tierCfg = AUDIENCE_TIER_CONFIG[tier];
-                      return (
-                        <span
-                          className={`inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${tierCfg.badgeBg} ${tierCfg.badgeBorder} ${tierCfg.badgeText}`}
-                          title={`${tierCfg.label} - ${tierCfg.description}`}
-                        >
-                          <span>{tierCfg.emoji}</span>
-                          <span>{tierCfg.shortLabel}</span>
-                        </span>
-                      );
-                    })()}
                   </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {renderPedagogicalBadge(preset.pedagogical_topic, preset.pedagogical_subtopic)}
+                  {(() => {
+                    const tier = classifyAudience(quizData);
+                    const tierCfg = AUDIENCE_TIER_CONFIG[tier];
+                    return (
+                      <span
+                        className={`inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md border ${tierCfg.badgeBg} ${tierCfg.badgeBorder} ${tierCfg.badgeText}`}
+                        title={`${tierCfg.label} - ${tierCfg.description}`}
+                      >
+                        <span>{tierCfg.emoji}</span>
+                        <span>{tierCfg.shortLabel}</span>
+                      </span>
+                    );
+                  })()}
                 </div>
 
                 <div
@@ -861,7 +856,7 @@ export const CurriculumCatalog: React.FC<CurriculumCatalogProps> = ({
                   className="cursor-pointer group/title"
                   title="Click to view Key Takeaways & review source material"
                 >
-                  <h3 className="font-black text-base text-slate-900 dark:text-white group-hover/title:text-indigo-600 dark:group-hover/title:text-indigo-400 transition-colors">
+                  <h3 className="font-bold text-base text-slate-900 dark:text-white group-hover/title:text-indigo-600 dark:group-hover/title:text-indigo-400 transition-colors">
                     {preset.title}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed line-clamp-2">
@@ -870,9 +865,9 @@ export const CurriculumCatalog: React.FC<CurriculumCatalogProps> = ({
                   {renderTagsList(quizData.tags)}
                 </div>
 
-                <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400 pt-1 font-semibold">
-                  <span className="text-indigo-600 dark:text-indigo-400 font-bold">{quizData.questions.length} Questions</span>
-                  <span>•</span>
+                <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 pt-0.5 font-medium tabular-nums">
+                  <span>{quizData.questions.length} Questions</span>
+                  <span className="text-slate-300 dark:text-slate-700">·</span>
                   <span>{preset.mediaType.toUpperCase()}</span>
                 </div>
               </div>
@@ -882,17 +877,17 @@ export const CurriculumCatalog: React.FC<CurriculumCatalogProps> = ({
                 <button
                   type="button"
                   onClick={() => handleOpenTrackDetail(preset, quizData)}
-                  className="w-full py-2 px-3 rounded-xl bg-indigo-50/80 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-xs font-black flex items-center justify-center gap-1.5 transition-all cursor-pointer border border-indigo-200/60 dark:border-indigo-800/60 shadow-2xs hover:shadow-xs"
+                  className="w-full py-2 px-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-slate-200 dark:border-slate-700"
                 >
                   <BookOpen className="w-3.5 h-3.5 text-indigo-500" />
-                  <span>Key Takeaways & Review</span>
+                  <span>Key Takeaways &amp; Review</span>
                 </button>
 
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => handleLaunchFlashcards(preset)}
-                    className="py-2.5 px-3 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 hover:text-indigo-600 dark:hover:text-indigo-300 text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-2xs"
+                    className="py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <BrainCircuit className="w-3.5 h-3.5 text-indigo-500" />
                     <span>Flashcards</span>
@@ -901,7 +896,7 @@ export const CurriculumCatalog: React.FC<CurriculumCatalogProps> = ({
                   <button
                     type="button"
                     onClick={() => handleLaunch(preset)}
-                    className="py-2.5 px-3 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-sm shadow-indigo-500/25 hover:shadow-md hover:shadow-indigo-500/35 hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer"
+                    className="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <span>Play Quiz</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -925,15 +920,16 @@ export const CurriculumCatalog: React.FC<CurriculumCatalogProps> = ({
           return (
             <div
               key={doc.id}
-              className="group rounded-3xl p-5 sm:p-6 border-2 border-b-4 border-indigo-200 dark:border-indigo-800/80 bg-white dark:bg-slate-900 shadow-xs hover:border-indigo-500 transition-all duration-200 flex flex-col justify-between"
+              className="group rounded-2xl p-5 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs hover:border-indigo-300 dark:hover:border-indigo-700 transition-colors flex flex-col justify-between"
             >
               <div className="space-y-4">
-                <div className="flex items-center justify-between pb-2.5 border-b border-slate-100 dark:border-slate-800">
-                  <div className="flex items-center gap-2">
-                    <span className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-black uppercase tracking-wider">
-                      COMMUNITY QUIZ · {quizData.questions.length} Qs
+                <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold tabular-nums">
+                    <span className="text-emerald-600 dark:text-emerald-400">
+                      Community · {quizData.questions.length} Qs
                     </span>
-                    <span className="text-[11px] font-extrabold text-amber-600 dark:text-amber-400">
+                    <span className="text-slate-300 dark:text-slate-700">·</span>
+                    <span className="text-amber-600 dark:text-amber-400">
                       +{quizData.questions.length * 30} XP
                     </span>
                   </div>

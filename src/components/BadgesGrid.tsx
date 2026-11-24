@@ -100,17 +100,14 @@ export const BadgesGrid: React.FC<BadgesGridProps> = ({ stats, onCelebrateBadge 
   return (
     <div className="space-y-6">
       {/* Overview & Progress Summary Header */}
-      <div className="comic-panel pattern-halftone rounded-3xl p-6 sm:p-7 bg-white dark:bg-slate-900 relative overflow-hidden">
+      <div className="rounded-3xl p-6 sm:p-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs relative overflow-hidden">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-5 relative z-10">
           <div className="space-y-2">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="p-2 rounded-xl bg-amber-300 text-slate-950 border-2 border-slate-950 shadow-xs">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <span className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
                 <Trophy className="w-4 h-4" />
               </span>
-              <span className="comic-badge px-2 py-0.5 rounded-md bg-indigo-600 text-white border border-slate-950 text-[9px] font-black uppercase tracking-wider">
-                MEDAL SHOWCASE
-              </span>
-              <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+              <h3 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
                 Badges &amp; Achievements
               </h3>
             </div>
@@ -120,15 +117,15 @@ export const BadgesGrid: React.FC<BadgesGridProps> = ({ stats, onCelebrateBadge 
           </div>
 
           {/* Progress Ring / Percentage Box */}
-          <div className="comic-panel-sm flex items-center gap-4 bg-white dark:bg-slate-800/95 p-4 rounded-2xl shrink-0">
+          <div className="flex items-center gap-4 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/80 p-4 rounded-2xl shrink-0">
             <div className="space-y-1">
               <div className="flex items-center justify-between text-xs font-bold text-slate-500 dark:text-slate-400">
                 <span>Mastery Progress</span>
-                <span className="font-extrabold text-indigo-600 dark:text-indigo-400">
+                <span className="font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums">
                   {unlockedCount} / {totalCount}
                 </span>
               </div>
-              <div className="w-40 sm:w-48 bg-slate-100 dark:bg-slate-700 h-2.5 rounded-full overflow-hidden">
+              <div className="w-40 sm:w-48 bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
                 <motion.div
                   initial={{ width: 0 }}
                   animate={{ width: `${overallPercent}%` }}
@@ -136,7 +133,7 @@ export const BadgesGrid: React.FC<BadgesGridProps> = ({ stats, onCelebrateBadge 
                   className="h-full bg-gradient-to-r from-indigo-500 to-purple-600 rounded-full"
                 />
               </div>
-              <div className="text-[10px] text-slate-400 font-semibold">
+              <div className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold tabular-nums">
                 {overallPercent}% of all badges unlocked
               </div>
             </div>

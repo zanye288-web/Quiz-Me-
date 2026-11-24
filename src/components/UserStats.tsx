@@ -133,7 +133,7 @@ export const UserStats: React.FC<UserStatsProps> = ({
   return (
     <div
       onClick={onOpenAnalytics}
-      className="comic-panel-sm pattern-halftone p-3 rounded-2xl bg-white dark:bg-slate-800/95 relative overflow-hidden group transition-all cursor-pointer"
+      className="p-3 rounded-2xl bg-white dark:bg-slate-800/95 border border-slate-200 dark:border-slate-700/80 shadow-xs relative overflow-hidden group transition-all hover:border-indigo-300 dark:hover:border-indigo-700 cursor-pointer"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       title="View Progression & Mastery Roadmap"
@@ -172,10 +172,10 @@ export const UserStats: React.FC<UserStatsProps> = ({
             </defs>
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <span className="text-[11px] font-black text-slate-900 dark:text-white leading-none">
+            <span className="text-[11px] font-black text-slate-900 dark:text-white leading-none tabular-nums">
               L{currentLevel}
             </span>
-            <span className="text-[8px] font-bold text-indigo-500 dark:text-indigo-400 mt-0.5">
+            <span className="text-[8px] font-bold text-indigo-500 dark:text-indigo-400 mt-0.5 tabular-nums">
               {progressPercent}%
             </span>
           </div>
@@ -188,16 +188,16 @@ export const UserStats: React.FC<UserStatsProps> = ({
               <span>{rank.badgeEmoji}</span>
               <span className="truncate">{rank.title}</span>
             </span>
-            <span className="text-[10px] font-black text-indigo-600 dark:text-indigo-400 shrink-0">
+            <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 shrink-0 tabular-nums">
               {stats.xp.toLocaleString()} XP
             </span>
           </div>
 
-          <div className="text-[10px] text-slate-400 dark:text-slate-500 font-medium truncate mt-0.5">
+          <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium truncate mt-0.5 tabular-nums">
             {xpToNextLevel.toLocaleString()} XP to Level {currentLevel + 1}
           </div>
 
-          <div className="flex items-center gap-1.5 mt-1.5 pt-1.5 border-t border-slate-100 dark:border-slate-700/60 text-[10px] font-bold">
+          <div className="flex items-center gap-1.5 mt-1.5 pt-1.5 border-t border-slate-100 dark:border-slate-700/60 text-[10px] font-bold tabular-nums">
             <span className="flex items-center gap-0.5 text-amber-600 dark:text-amber-400" title="Daily Streak">
               <Flame className="w-3 h-3 fill-amber-500 text-amber-500 shrink-0" />
               {stats.streak}d

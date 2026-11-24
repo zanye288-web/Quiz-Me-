@@ -3,6 +3,7 @@ import {
   generateQuizFromAI,
   evaluateAnswerAI,
   askTutorAI,
+  askTutorStreamAI,
   explainQuestionConceptAI,
   generatePedagogicalSummaryAI,
   generateQuizRecommendationsAI,
@@ -24,11 +25,26 @@ import {
   evaluateWrittenAnswerAI,
   conductOralExamTurnAI,
   auditQuestionQualityAI,
+  geminiChatbotMultiTurnAI,
+  geminiChatbotStreamAI,
+  geminiSearchGroundingAI,
+  researchTopicAI,
+  researchTopicStreamAI,
+  geminiMapsGroundingAI,
+  geminiTranscribeAudioAI,
+  generateLearningCompanionBriefAI,
+  chatWithLearningCompanionAI,
 } from './geminiService';
-import { requireAuth, optionalAuth, AuthRequest } from '../src/middleware/auth.ts';
+import { requireAuth, AuthRequest } from '../src/middleware/auth.ts';
 import * as dbRepo from '../src/db/repository.ts';
-import { searchAllImages, searchWebImages, searchWikimediaImages } from './imageService';
-import { resolveThematicVisual, THEMATIC_VISUAL_ASSETS } from '../src/utils/thematicImages';
+import {
+  searchAllImages,
+  searchWebImages,
+  searchWikimediaImages,
+  collateEducationalImage,
+} from './imageService';
+import { getAIMetricsSnapshot } from './services/AIService';
+import { normalizeDifficultyTier } from '../src/utils/academicCalibration';
 import { synthesizeGoogleCloudSpeech } from './ttsService';
 import { searchOpenAccessLibrary, convertOerToExamPaperAI } from './oerService';
 import { getSupabaseServerStatus, getSupabaseSqlDdlSchema } from './supabaseService.ts';
@@ -37,10 +53,13 @@ import {
   aiGenerationRateLimiter,
   searchRateLimiter,
   ttsRateLimiter,
+  aiDailyUserBudgetMiddleware,
   isSafeExternalHttpUrl,
   clampInteger,
   sanitizeString,
   sanitizeErrorMessage,
+  escapeXml,
+  getTrustedClientKey,
 } from './securityMiddleware';
 
 export const apiRouter = Router();
@@ -52,8 +71,16 @@ apiRouter.get('/health', (_req: Request, res: Response) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
-// 1. AI Quiz Generation (Rate limited, input bounded, SSRF safe)
-apiRouter.post('/generate-quiz', aiGenerationRateLimiter, async (req: Request, res: Response) => {
+// Internal AI Telemetry Snapshot (Latency, Cache Hits & Reliability Monitoring)
+apiRouter.get('/ai/metrics', (_req: Request, res: Response) => {
+  res.json({
+    success: true,
+    metrics: getAIMetricsSnapshot(),
+  });
+});
+
+// 1. AI Quiz Generation (Authenticated, Rate limited, input bounded, SSRF safe)
+apiRouter.post('/generate-quiz', requireAuth, aiDailyUserBudgetMiddleware, aiGenerationRateLimiter, async (req: Request, res: Response) => {
   try {
     const {
       inputText,
@@ -61,8 +88,13 @@ apiRouter.post('/generate-quiz', aiGenerationRateLimiter, async (req: Request, r
       files,
       persona,
       questionTypes,
+      questionStyles,
       difficulty,
       questionCount,
+      subject,
+      academicProfile,
+      enableQualityAssurance,
+      personalLearningContext,
       customInstructions,
       promptStyle,
       targetAudience,
@@ -71,7 +103,7 @@ apiRouter.post('/generate-quiz', aiGenerationRateLimiter, async (req: Request, r
       intelligenceScope,
       language,
       languageName,
-    } = req.body;
+    } = req.body || {};
 
     // Validate mediaUrl to prevent SSRF against internal subnets or cloud metadata
     let safeMediaUrl: string | undefined = undefined;
@@ -88,25 +120,42 @@ apiRouter.post('/generate-quiz', aiGenerationRateLimiter, async (req: Request, r
       }
     }
 
-    // Input bounds clamping (supports 1 to 200 questions/slides per user request)
+    // Input bounds clamping
     const boundedCount = clampInteger(questionCount, 1, 200, 5);
     const sanitizedInput = sanitizeString(inputText, 50_000);
+    const safeFiles = Array.isArray(files) ? files.slice(0, 10) : [];
+    if (!sanitizedInput && !safeMediaUrl && safeFiles.length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: 'Please provide a topic, study text, media URL, or uploaded file to generate a quiz.',
+      });
+    }
+
     const sanitizedCustom = customInstructions ? sanitizeString(customInstructions, 2_000) : undefined;
     const sanitizedSubtopics = focusSubtopics ? sanitizeString(focusSubtopics, 500) : undefined;
     const sanitizedScope = intelligenceScope ? sanitizeString(intelligenceScope, 80) : undefined;
+    const normalizedDifficulty = normalizeDifficultyTier(difficulty);
 
     const quiz = await generateQuizFromAI({
       inputText: sanitizedInput,
       mediaUrl: safeMediaUrl,
-      files: Array.isArray(files) ? files.slice(0, 10) : [],
+      files: safeFiles,
       persona: persona === 'Teacher' ? 'Teacher' : 'Student',
       questionTypes: Array.isArray(questionTypes) && questionTypes.length > 0
         ? questionTypes
         : ['multiple_choice', 'fill_in_blank', 'open_explanation', 'code_media_challenge'],
-      difficulty: ['Beginner', 'Intermediate', 'Master'].includes(difficulty)
-        ? difficulty
-        : 'Intermediate',
+      questionStyles: Array.isArray(questionStyles) && questionStyles.length > 0
+        ? questionStyles
+        : undefined,
+      difficulty: normalizedDifficulty,
       questionCount: boundedCount,
+      subject: subject ? sanitizeString(subject, 80) : 'General',
+      academicProfile: academicProfile && typeof academicProfile === 'object' ? academicProfile : null,
+      enableQualityAssurance: enableQualityAssurance !== false,
+      personalLearningContext:
+        personalLearningContext && typeof personalLearningContext === 'object'
+          ? personalLearningContext
+          : undefined,
       customInstructions: sanitizedCustom,
       promptStyle: promptStyle ? sanitizeString(promptStyle, 100) : undefined,
       targetAudience: targetAudience ? sanitizeString(targetAudience, 100) : undefined,
@@ -123,31 +172,21 @@ apiRouter.post('/generate-quiz', aiGenerationRateLimiter, async (req: Request, r
   } catch (error: unknown) {
     const err = error as Error;
     console.error('[API Router] Live quiz generation error:', err);
-    res.status(500).json({
+    res.status(503).json({
       success: false,
-      error: sanitizeErrorMessage(err, 'Unable to generate quiz from your input. Please refine your prompt and retry.'),
+      error: sanitizeErrorMessage(err, 'Unable to generate quiz right now. Please refine your prompt or retry.'),
     });
   }
 });
 
-// 2. Visual Image Search (Rate limited, query clamped)
+// 2. Visual Image Search (Verified educational assets only — honest empty array when none match)
 apiRouter.post('/search-images', searchRateLimiter, async (req: Request, res: Response) => {
   try {
     const { query, engine = 'all', limit = 12 } = req.body;
     const q = sanitizeString(query, 120);
 
     if (!q) {
-      // If no query, return curated thematic assets
-      return res.json({
-        success: true,
-        images: THEMATIC_VISUAL_ASSETS.map((a) => ({
-          url: a.url,
-          thumbnail: a.url,
-          caption: a.caption,
-          source: 'Curated Gallery',
-          attribution: 'Unsplash Educational',
-        })),
-      });
+      return res.json({ success: true, images: [] });
     }
 
     const searchLimit = clampInteger(limit, 4, 24, 12);
@@ -161,33 +200,9 @@ apiRouter.post('/search-images', searchRateLimiter, async (req: Request, res: Re
       images = await searchAllImages(q, searchLimit, 'all');
     }
 
-    if (images.length > 0) {
-      return res.json({ success: true, images });
-    }
-
-    // Graceful fallback: thematic search if no live hits
-    const fallback = resolveThematicVisual(q, 0);
-    res.json({
-      success: true,
-      images: [
-        {
-          url: fallback.url,
-          thumbnail: fallback.url,
-          caption: fallback.caption,
-          source: 'Thematic Visual',
-          attribution: 'Unsplash Educational Collection',
-        },
-        ...THEMATIC_VISUAL_ASSETS.slice(0, 5).map((a) => ({
-          url: a.url,
-          thumbnail: a.url,
-          caption: a.caption,
-          source: 'Curated Gallery',
-          attribution: 'Unsplash Educational',
-        })),
-      ],
-    });
+    return res.json({ success: true, images });
   } catch (err: unknown) {
-    console.warn('[API Router] Image search warning:', err);
+    console.warn('[API Router] Image search error:', err);
     res.status(500).json({
       success: false,
       error: sanitizeErrorMessage(err, 'Image search temporarily unavailable'),
@@ -195,78 +210,108 @@ apiRouter.post('/search-images', searchRateLimiter, async (req: Request, res: Re
   }
 });
 
-// 3. Flashcards Generation (Rate limited, input bounded)
-apiRouter.post('/generate-flashcards', aiGenerationRateLimiter, async (req: Request, res: Response) => {
+// 2b. Planned & Verified Educational Image Collation Endpoint
+apiRouter.post('/image/plan-and-search', requireAuth, searchRateLimiter, async (req: Request, res: Response) => {
   try {
-    const { topic, notes, cardCount, difficulty, focusArea, customInstructions } = req.body;
-    const sanitizedTopic = sanitizeString(topic, 200, 'General Concepts');
+    const { subject, topic, question, educationalPurpose, learnerLevel, requestedType, academicProfile } = req.body || {};
+    if (!topic && !question) {
+      return res.status(400).json({ success: false, error: 'Topic or question is required for visual planning.' });
+    }
+    const result = await collateEducationalImage({
+      subject: subject ? sanitizeString(subject, 80) : undefined,
+      topic: sanitizeString(topic || question, 180),
+      question: question ? sanitizeString(question, 400) : undefined,
+      educationalPurpose: educationalPurpose ? sanitizeString(educationalPurpose, 300) : undefined,
+      learnerLevel: learnerLevel ? sanitizeString(learnerLevel, 80) : undefined,
+      requestedType: requestedType ? sanitizeString(requestedType, 60) : undefined,
+      academicProfile: academicProfile && typeof academicProfile === 'object' ? academicProfile : null,
+    });
+    res.json(result);
+  } catch (err: unknown) {
+    res.status(500).json({
+      success: false,
+      error: sanitizeErrorMessage(err, 'Educational image collation failed.'),
+    });
+  }
+});
+
+// 3. Flashcards Generation (Authenticated, Rate limited, honest error on failure)
+apiRouter.post('/generate-flashcards', requireAuth, aiDailyUserBudgetMiddleware, aiGenerationRateLimiter, async (req: Request, res: Response) => {
+  try {
+    const { topic, notes, cardCount, difficulty, focusArea, customInstructions } = req.body || {};
+    const sanitizedTopic = sanitizeString(topic, 200);
     const sanitizedNotes = sanitizeString(notes, 30_000);
+    if (!sanitizedTopic && !sanitizedNotes) {
+      return res.status(400).json({ success: false, error: 'A study topic or notes is required to generate flashcards.' });
+    }
     const boundedCount = clampInteger(cardCount, 2, 60, 8);
+    const normalizedDiff = normalizeDifficultyTier(difficulty);
+    const mappedLegacyDiff =
+      normalizedDiff === 'Beginner' || normalizedDiff === 'Easy'
+        ? 'Beginner'
+        : normalizedDiff === 'Advanced' || normalizedDiff === 'Expert'
+        ? 'Master'
+        : 'Intermediate';
 
     const result = await generateFlashcardsAI({
-      topic: sanitizedTopic,
+      topic: sanitizedTopic || 'Study Review',
       notes: sanitizedNotes,
       cardCount: boundedCount,
-      difficulty: ['Beginner', 'Intermediate', 'Master'].includes(difficulty) ? difficulty : 'Intermediate',
+      difficulty: mappedLegacyDiff,
       focusArea: focusArea ? sanitizeString(focusArea, 300) : undefined,
       customInstructions: customInstructions ? sanitizeString(customInstructions, 1_000) : undefined,
     });
     res.json({ success: true, deck: result });
-  } catch {
-    console.info('[API Router] Flashcard generation using conceptual deck fallback.');
-    const safeTopic = sanitizeString(req.body?.topic, 200, 'General Concepts');
-    res.json({
-      success: true,
-      deck: {
-        title: `${safeTopic} Essential Flashcards`,
-        topic: safeTopic,
-        cards: [
-          {
-            id: 1,
-            front: `What is the primary governing principle of ${safeTopic}?`,
-            back: 'The core conceptual foundation and rule-based mechanism that dictates systemic behavior.',
-            mnemonic: 'Core Rule: Ground complex questions in primary principles.',
-            detailedExplanation: 'Understanding foundational mechanics allows you to analyze novel scenarios and deduce accurate conclusions.',
-            category: 'Foundations',
-            difficulty: req.body?.difficulty || 'Intermediate',
-          },
-        ],
-      },
+  } catch (err: unknown) {
+    res.status(503).json({
+      success: false,
+      error: sanitizeErrorMessage(err, 'Flashcard AI generation unavailable. Please retry.'),
     });
   }
 });
 
-// 4. Answer Evaluation (Rate limited, input clamped)
-apiRouter.post('/evaluate-answer', searchRateLimiter, async (req: Request, res: Response) => {
+// 4. Answer Evaluation (Deterministic math equivalence + calibrated AI rubric)
+apiRouter.post('/evaluate-answer', requireAuth, aiDailyUserBudgetMiddleware, searchRateLimiter, async (req: Request, res: Response) => {
   try {
-    const { question, correctAnswer, userAnswer, explanation, persona, rubric } = req.body;
+    const {
+      question,
+      correctAnswer,
+      userAnswer,
+      explanation,
+      persona,
+      rubric,
+      academicProfile,
+      subject,
+      questionStyle,
+    } = req.body || {};
+    const sanitizedQuestion = sanitizeString(question, 1_000);
+    const sanitizedCorrect = sanitizeString(correctAnswer, 1_000);
+    if (!sanitizedQuestion || !sanitizedCorrect) {
+      return res.status(400).json({ success: false, error: 'Question and reference answer are required for evaluation.' });
+    }
     const sanitizedUserAnswer = sanitizeString(userAnswer, 5_000);
     const result = await evaluateAnswerAI({
-      question: sanitizeString(question, 1_000),
-      correctAnswer: sanitizeString(correctAnswer, 1_000),
+      question: sanitizedQuestion,
+      correctAnswer: sanitizedCorrect,
       userAnswer: sanitizedUserAnswer,
       explanation: sanitizeString(explanation, 2_000),
       persona: persona === 'Teacher' ? 'Teacher' : 'Student',
       rubric: Array.isArray(rubric) ? rubric.map((r) => sanitizeString(r, 200)) : undefined,
+      academicProfile: academicProfile && typeof academicProfile === 'object' ? academicProfile : null,
+      subject: subject ? sanitizeString(subject, 80) : undefined,
+      questionStyle: questionStyle ? sanitizeString(questionStyle, 40) : undefined,
     });
     res.json({ success: true, ...result });
-  } catch {
-    const isMatch =
-      String(req.body?.userAnswer || '').trim().toLowerCase() ===
-      String(req.body?.correctAnswer || '').trim().toLowerCase();
-    res.json({
-      success: true,
-      isCorrect: isMatch,
-      score: isMatch ? 100 : 70,
-      feedback: isMatch
-        ? 'Spot on! Solid execution and understanding.'
-        : `Good effort! Key points focus on: ${sanitizeString(req.body?.correctAnswer, 200) || 'the core concept'}.`,
+  } catch (err: unknown) {
+    res.status(503).json({
+      success: false,
+      error: sanitizeErrorMessage(err, 'Answer evaluation unavailable right now. Please retry.'),
     });
   }
 });
 
-// 5. Ask Tutor (Rate limited, input clamped, full assessment & question adaptive)
-apiRouter.post('/ask-tutor', searchRateLimiter, async (req: Request, res: Response) => {
+// 5. Ask Tutor (Calibrated to Academic Level & 6 Explanation Modes)
+apiRouter.post('/ask-tutor', requireAuth, aiDailyUserBudgetMiddleware, searchRateLimiter, async (req: Request, res: Response) => {
   try {
     const {
       question,
@@ -277,14 +322,24 @@ apiRouter.post('/ask-tutor', searchRateLimiter, async (req: Request, res: Respon
       quizTitle,
       targetAudience,
       tutorStyle,
+      explanationMode,
+      academicProfile,
+      subject,
       history,
       passedTopics,
       failedTopics,
-    } = req.body;
+      personalLearningContext,
+    } = req.body || {};
 
     const sanitizedQuery = sanitizeString(userQuery, 1_500);
+    if (!sanitizedQuery) {
+      return res.status(400).json({ success: false, error: 'A tutor question (userQuery) is required.' });
+    }
     const validStyles = ['friendly_mascot', 'socratic', 'quick_booster', 'deep_dive'];
     const safeStyle = validStyles.includes(tutorStyle) ? tutorStyle : 'friendly_mascot';
+
+    const validModes = ['simple', 'detailed', 'step_by_step', 'real_world', 'exam_prep', 'advanced_academic'];
+    const safeMode = validModes.includes(explanationMode) ? explanationMode : 'simple';
 
     const safeHistory = Array.isArray(history)
       ? history.slice(-10).map((h) => ({
@@ -310,21 +365,114 @@ apiRouter.post('/ask-tutor', searchRateLimiter, async (req: Request, res: Respon
       quizTitle: quizTitle ? sanitizeString(quizTitle, 200) : undefined,
       targetAudience: targetAudience ? sanitizeString(targetAudience, 100) : undefined,
       tutorStyle: safeStyle,
+      explanationMode: safeMode,
+      academicProfile: academicProfile && typeof academicProfile === 'object' ? academicProfile : null,
+      subject: subject ? sanitizeString(subject, 80) : undefined,
       history: safeHistory,
       passedTopics: safePassed,
       failedTopics: safeFailed,
+      personalLearningContext:
+        personalLearningContext && typeof personalLearningContext === 'object'
+          ? personalLearningContext
+          : undefined,
     });
     res.json({ success: true, reply: result.reply });
-  } catch {
-    res.json({
-      success: true,
-      reply: `Here is the key takeaway: ${sanitizeString(req.body?.explanation, 200) || 'Focus on the core concept.'} Remember that understanding foundational principles is key to mastering any problem!`,
+  } catch (err: unknown) {
+    res.status(503).json({
+      success: false,
+      error: sanitizeErrorMessage(err, 'AI Tutor could not respond right now. Please try again.'),
     });
   }
 });
 
+// 5-stream. Ask Tutor SSE Streaming (<300ms Time-To-First-Token, Honest SSE Error Handling)
+apiRouter.post('/ask-tutor/stream', requireAuth, aiDailyUserBudgetMiddleware, searchRateLimiter, async (req: Request, res: Response) => {
+  const sanitizedQueryCheck = sanitizeString(req.body?.userQuery, 1_500);
+  if (!sanitizedQueryCheck) {
+    return res.status(400).json({ success: false, error: 'A tutor question (userQuery) is required.' });
+  }
+  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  res.flushHeaders?.();
+
+  let aborted = false;
+  req.on('close', () => {
+    aborted = true;
+  });
+
+  try {
+    const {
+      question,
+      userQuery,
+      persona,
+      correctAnswer,
+      explanation,
+      quizTitle,
+      targetAudience,
+      tutorStyle,
+      explanationMode,
+      academicProfile,
+      subject,
+      history,
+      passedTopics,
+      failedTopics,
+      personalLearningContext,
+    } = req.body || {};
+
+    const validStyles = ['friendly_mascot', 'socratic', 'quick_booster', 'deep_dive'];
+    const safeStyle = validStyles.includes(tutorStyle) ? tutorStyle : 'friendly_mascot';
+
+    const validModes = ['simple', 'detailed', 'step_by_step', 'real_world', 'exam_prep', 'advanced_academic'];
+    const safeMode = validModes.includes(explanationMode) ? explanationMode : 'simple';
+
+    const stream = askTutorStreamAI({
+      question: question ? sanitizeString(question, 1_000) : undefined,
+      userQuery: sanitizeString(userQuery, 1_500, 'Explain this concept step by step'),
+      persona: persona === 'Teacher' ? 'Teacher' : 'Student',
+      correctAnswer: correctAnswer ? sanitizeString(correctAnswer, 1_000) : undefined,
+      explanation: explanation ? sanitizeString(explanation, 2_000) : undefined,
+      quizTitle: quizTitle ? sanitizeString(quizTitle, 200) : undefined,
+      targetAudience: targetAudience ? sanitizeString(targetAudience, 100) : undefined,
+      tutorStyle: safeStyle,
+      explanationMode: safeMode,
+      academicProfile: academicProfile && typeof academicProfile === 'object' ? academicProfile : null,
+      subject: subject ? sanitizeString(subject, 80) : undefined,
+      history: Array.isArray(history)
+        ? history.slice(-10).map((h: any) => ({
+            sender: h.sender === 'user' ? ('user' as const) : ('tutor' as const),
+            text: sanitizeString(h.text, 1_000),
+          }))
+        : undefined,
+      passedTopics: Array.isArray(passedTopics) ? passedTopics.slice(0, 10).map((t: any) => sanitizeString(t, 100)) : undefined,
+      failedTopics: Array.isArray(failedTopics) ? failedTopics.slice(0, 10).map((t: any) => sanitizeString(t, 100)) : undefined,
+      personalLearningContext:
+        personalLearningContext && typeof personalLearningContext === 'object'
+          ? personalLearningContext
+          : undefined,
+    });
+
+    for await (const chunk of stream) {
+      if (aborted) break;
+      res.write(`data: ${JSON.stringify(chunk)}\n\n`);
+    }
+    if (!aborted) res.end();
+  } catch (err) {
+    if (!aborted) {
+      res.write(
+        `data: ${JSON.stringify({
+          error: sanitizeErrorMessage(err, 'AI Tutor stream unavailable right now.'),
+          done: true,
+        })}\n\n`
+      );
+      res.end();
+    }
+  }
+});
+
 // 5a. Explain this Concept (Simplified AI Tutor concept summary specific to the active question's context)
-apiRouter.post('/explain-concept', searchRateLimiter, async (req: Request, res: Response) => {
+apiRouter.post('/explain-concept', requireAuth, aiDailyUserBudgetMiddleware, searchRateLimiter, async (req: Request, res: Response) => {
   try {
     const {
       question,
@@ -337,10 +485,15 @@ apiRouter.post('/explain-concept', searchRateLimiter, async (req: Request, res: 
       correctAnswer,
       isAnswerChecked,
       persona,
-    } = req.body;
+    } = req.body || {};
+
+    const cleanQuestion = sanitizeString(question, 1_500);
+    if (!cleanQuestion) {
+      return res.status(400).json({ success: false, error: 'A question or concept is required.' });
+    }
 
     const summary = await explainQuestionConceptAI({
-      question: sanitizeString(question, 1_500, 'Explain this concept'),
+      question: cleanQuestion,
       topic: topic ? sanitizeString(topic, 150) : undefined,
       domain: domain ? sanitizeString(domain, 150) : undefined,
       difficulty: difficulty ? sanitizeString(difficulty, 40) : undefined,
@@ -362,7 +515,7 @@ apiRouter.post('/explain-concept', searchRateLimiter, async (req: Request, res: 
 });
 
 // 5b. Study Recommendations & Sources (Videos, Websites, Documents, Tutor Plan)
-apiRouter.post('/study-recommendations', searchRateLimiter, async (req: Request, res: Response) => {
+apiRouter.post('/study-recommendations', requireAuth, aiDailyUserBudgetMiddleware, searchRateLimiter, async (req: Request, res: Response) => {
   try {
     const {
       quizTitle,
@@ -425,7 +578,7 @@ apiRouter.post('/study-recommendations', searchRateLimiter, async (req: Request,
 });
 
 // 5c. QuizTrack Key Takeaways Summary (Source Material AI synthesis for pre-quiz review)
-apiRouter.post('/track-takeaways', searchRateLimiter, async (req: Request, res: Response) => {
+apiRouter.post('/track-takeaways', requireAuth, aiDailyUserBudgetMiddleware, searchRateLimiter, async (req: Request, res: Response) => {
   try {
     const { trackTitle, sourceMaterial, summary, questions, persona, targetAudience } = req.body;
 
@@ -464,7 +617,7 @@ apiRouter.post('/track-takeaways', searchRateLimiter, async (req: Request, res: 
 
 
 // 6. Pedagogical Summary
-apiRouter.post('/pedagogical-summary', searchRateLimiter, async (req: Request, res: Response) => {
+apiRouter.post('/pedagogical-summary', requireAuth, aiDailyUserBudgetMiddleware, searchRateLimiter, async (req: Request, res: Response) => {
   try {
     const { quizTitle, persona, score, total, accuracy, answers } = req.body;
     const summary = await generatePedagogicalSummaryAI({
@@ -493,7 +646,7 @@ apiRouter.post('/pedagogical-summary', searchRateLimiter, async (req: Request, r
 });
 
 // 7. Quiz Summary
-apiRouter.post('/quiz-summary', searchRateLimiter, async (req: Request, res: Response) => {
+apiRouter.post('/quiz-summary', requireAuth, aiDailyUserBudgetMiddleware, searchRateLimiter, async (req: Request, res: Response) => {
   try {
     const {
       quizTitle,
@@ -540,7 +693,7 @@ apiRouter.post('/quiz-summary', searchRateLimiter, async (req: Request, res: Res
 });
 
 // 8. Recommended Quizzes
-apiRouter.post('/recommended-quizzes', searchRateLimiter, async (req: Request, res: Response) => {
+apiRouter.post('/recommended-quizzes', requireAuth, aiDailyUserBudgetMiddleware, searchRateLimiter, async (req: Request, res: Response) => {
   try {
     const { persona, stats, recentQuizzes, forceRefresh, learningGoal } = req.body;
     const result = await generateQuizRecommendationsAI({
@@ -566,8 +719,8 @@ apiRouter.post('/recommended-quizzes', searchRateLimiter, async (req: Request, r
   }
 });
 
-// 9. Text-to-Speech Synthesis (Rate limited, payload length checked)
-apiRouter.post('/tts', ttsRateLimiter, async (req: Request, res: Response) => {
+// 9. Text-to-Speech Synthesis (Authenticated, Rate limited, payload length checked)
+apiRouter.post('/tts', requireAuth, ttsRateLimiter, async (req: Request, res: Response) => {
   try {
     const { text, languageCode, voiceName, gender, speakingRate, pitch } = req.body;
 
@@ -603,7 +756,7 @@ apiRouter.post('/tts', ttsRateLimiter, async (req: Request, res: Response) => {
 });
 
 // 10. Intelligent Study Notes Generator
-apiRouter.post('/intelligent-notes', aiGenerationRateLimiter, async (req: Request, res: Response) => {
+apiRouter.post('/intelligent-notes', requireAuth, aiDailyUserBudgetMiddleware, aiGenerationRateLimiter, async (req: Request, res: Response) => {
   try {
     const {
       topic,
@@ -613,13 +766,19 @@ apiRouter.post('/intelligent-notes', aiGenerationRateLimiter, async (req: Reques
       missedQuestions,
       persona,
       learnerLevel,
-    } = req.body;
+    } = req.body || {};
+
+    const cleanTopic = sanitizeString(topic, 200);
+    const cleanContext = contextDetails ? sanitizeString(contextDetails, 2000) : undefined;
+    if (!cleanTopic && !cleanContext) {
+      return res.status(400).json({ success: false, error: 'A topic or study context is required to generate notes.' });
+    }
 
     const notes = await generateIntelligentNotesAI({
-      topic: sanitizeString(topic, 200, 'Core Subject Foundations'),
+      topic: cleanTopic || 'Study Guide Notes',
       subject: subject ? sanitizeString(subject, 100) : undefined,
       sourceType: sourceType ? sanitizeString(sourceType, 50) : undefined,
-      contextDetails: contextDetails ? sanitizeString(contextDetails, 2000) : undefined,
+      contextDetails: cleanContext,
       missedQuestions: Array.isArray(missedQuestions)
         ? missedQuestions.slice(0, 10).map((m: any) => ({
             question: sanitizeString(m.question, 500),
@@ -642,12 +801,16 @@ apiRouter.post('/intelligent-notes', aiGenerationRateLimiter, async (req: Reques
 });
 
 // 11. Interactive AI Academic Tutor Session
-apiRouter.post('/tutor-chat', searchRateLimiter, async (req: Request, res: Response) => {
+apiRouter.post('/tutor-chat', requireAuth, aiDailyUserBudgetMiddleware, searchRateLimiter, async (req: Request, res: Response) => {
   try {
-    const { message, history, learnerContext, currentQuizTitle, persona } = req.body;
+    const { message, history, learnerContext, currentQuizTitle, persona } = req.body || {};
+    const cleanMessage = sanitizeString(message, 1500);
+    if (!cleanMessage) {
+      return res.status(400).json({ success: false, error: 'A message is required for tutor chat.' });
+    }
 
     const result = await tutorInteractiveSessionAI({
-      message: sanitizeString(message, 1500, 'Can you explain this concept?'),
+      message: cleanMessage,
       history: Array.isArray(history)
         ? history.slice(-10).map((h: any) => ({
             sender: h.sender === 'user' ? 'user' : 'tutor',
@@ -670,7 +833,7 @@ apiRouter.post('/tutor-chat', searchRateLimiter, async (req: Request, res: Respo
 });
 
 // 12. Quiz Performance & Mistakes Diagnostic Engine
-apiRouter.post('/analyze-mistakes', searchRateLimiter, async (req: Request, res: Response) => {
+apiRouter.post('/analyze-mistakes', requireAuth, aiDailyUserBudgetMiddleware, searchRateLimiter, async (req: Request, res: Response) => {
   try {
     const { quizTitle, totalQuestions, score, questions } = req.body;
 
@@ -702,7 +865,7 @@ apiRouter.post('/analyze-mistakes', searchRateLimiter, async (req: Request, res:
 });
 
 // 12b. Spoken Quiz Answer Transcription (Microphone Voice Answer fallback)
-apiRouter.post('/transcribe-answer', searchRateLimiter, async (req: Request, res: Response) => {
+apiRouter.post('/transcribe-answer', requireAuth, aiDailyUserBudgetMiddleware, searchRateLimiter, async (req: Request, res: Response) => {
   try {
     const { audioBase64, mimeType, language, options, question } = req.body;
     if (!audioBase64 || typeof audioBase64 !== 'string') {
@@ -769,17 +932,17 @@ apiRouter.get('/live/room/:roomCode', (req: Request, res: Response) => {
   res.json({ success: true, session: room });
 });
 
-// Create or upsert a live session room
-apiRouter.post('/live/create', (req: Request, res: Response) => {
+// Create or upsert a live session room (Authenticated; binds hostId to req.user.uid)
+apiRouter.post('/live/create', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
-    const { session, hostId } = req.body || {};
+    const { session } = req.body || {};
     if (!session || !session.roomCode || typeof session.roomCode !== 'string') {
       return res.status(400).json({ success: false, error: 'Invalid session payload.' });
     }
     const code = String(session.roomCode).trim().toUpperCase().slice(0, 12);
     const existing = liveRoomsStore.get(code);
-    const callerHostId = String(hostId || session.hostId || '').trim();
-    if (existing && existing.hostId && callerHostId && existing.hostId !== callerHostId) {
+    const callerUid = req.user!.uid;
+    if (existing && existing.hostId && existing.hostId !== callerUid) {
       return res.status(403).json({
         success: false,
         error: 'Forbidden: Only the room host can overwrite this session.',
@@ -790,7 +953,7 @@ apiRouter.post('/live/create', (req: Request, res: Response) => {
         ...session,
         id: code,
         roomCode: code,
-        hostId: existing?.hostId || callerHostId || 'host',
+        hostId: existing?.hostId || callerUid,
         updatedAt: Date.now(),
       })
     );
@@ -801,14 +964,18 @@ apiRouter.post('/live/create', (req: Request, res: Response) => {
   }
 });
 
-// Join an existing live session room
-apiRouter.post('/live/join', (req: Request, res: Response) => {
+// Join an existing live session room (Authenticated; binds participant id to req.user.uid)
+apiRouter.post('/live/join', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
     const { roomCode, participant, fallbackSession } = req.body || {};
     const code = String(roomCode || '').trim().toUpperCase();
     let room = liveRoomsStore.get(code);
-    if (!room && fallbackSession && fallbackSession.roomCode) {
-      room = JSON.parse(JSON.stringify(fallbackSession));
+    if (!room && fallbackSession && fallbackSession.roomCode && String(fallbackSession.roomCode).trim().toUpperCase() === code) {
+      room = JSON.parse(JSON.stringify({
+        ...fallbackSession,
+        id: code,
+        roomCode: code,
+      }));
       liveRoomsStore.set(code, room);
     }
     if (!room) {
@@ -817,15 +984,17 @@ apiRouter.post('/live/join', (req: Request, res: Response) => {
     if (room.status === 'finished') {
       return res.status(400).json({ success: false, error: 'This live session has already ended.' });
     }
-    if (!participant || !participant.id) {
+    if (!participant) {
       return res.status(400).json({ success: false, error: 'Invalid participant data.' });
     }
-    const safeId = String(participant.id).slice(0, 80);
+    const safeId = req.user!.uid;
     room.participants = room.participants || {};
     room.participants[safeId] = {
-      ...participant,
       id: safeId,
       name: sanitizeString(participant.name, 60, 'Scholar'),
+      avatarSeed: sanitizeString(participant.avatarSeed, 60, 'scholar-spark'),
+      avatarColor: sanitizeString(participant.avatarColor, 40, 'violet'),
+      role: participant.role === 'teacher' && room.hostId === safeId ? 'teacher' : 'student',
       score: room.participants[safeId]?.score ?? 0,
       streak: room.participants[safeId]?.streak ?? 0,
       answers: room.participants[safeId]?.answers ?? {},
@@ -842,31 +1011,18 @@ apiRouter.post('/live/join', (req: Request, res: Response) => {
   }
 });
 
-// Update room status / advance question / add participants — Host ownership validated
-apiRouter.post('/live/update', (req: Request, res: Response) => {
+// Update room status / advance question — Strict Host ownership validation
+apiRouter.post('/live/update', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
-    const { roomCode, hostId, updates, resetAnsweredFlags, fallbackSession } = req.body || {};
+    const { roomCode, updates, resetAnsweredFlags } = req.body || {};
     const code = String(roomCode || '').trim().toUpperCase();
-    let room = liveRoomsStore.get(code);
-    if (!room && fallbackSession && fallbackSession.roomCode) {
-      room = JSON.parse(JSON.stringify(fallbackSession));
-      liveRoomsStore.set(code, room);
-    }
+    const room = liveRoomsStore.get(code);
     if (!room) {
       return res.status(404).json({ success: false, error: 'Room not found.' });
     }
 
-    const callerHostId = String(hostId || '').trim();
-    const isHostMutation =
-      (updates && (updates.status !== undefined || updates.currentQuestionIndex !== undefined)) ||
-      Boolean(resetAnsweredFlags);
-    if (
-      isHostMutation &&
-      room.hostId &&
-      callerHostId &&
-      room.hostId !== callerHostId &&
-      !String(room.hostId).startsWith('auto_host_')
-    ) {
+    const callerUid = req.user!.uid;
+    if (room.hostId !== callerUid) {
       return res.status(403).json({
         success: false,
         error: 'Forbidden: Only the room host can update session status or advance questions.',
@@ -877,6 +1033,7 @@ apiRouter.post('/live/update', (req: Request, res: Response) => {
       const safeUpdates = { ...updates };
       delete safeUpdates.hostId;
       delete safeUpdates.roomCode;
+      delete safeUpdates.id;
       if (safeUpdates.participants && typeof safeUpdates.participants === 'object') {
         room.participants = { ...(room.participants || {}), ...safeUpdates.participants };
         const { participants: _p, ...rest } = safeUpdates;
@@ -898,29 +1055,25 @@ apiRouter.post('/live/update', (req: Request, res: Response) => {
   }
 });
 
-// Submit participant answer with bounded score/streak validation
-apiRouter.post('/live/answer', (req: Request, res: Response) => {
+// Submit participant answer with authoritative server-side verification & scoring
+apiRouter.post('/live/answer', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
-    const { roomCode, participantId, questionIndex, answer, newScore, newStreak, fallbackSession } = req.body || {};
+    const { roomCode, questionIndex, answer } = req.body || {};
     const code = String(roomCode || '').trim().toUpperCase();
-    if (!code || !participantId || !answer) {
+    if (!code || !answer || typeof answer.selectedAnswer !== 'string') {
       return res.status(400).json({ success: false, error: 'Invalid answer payload.' });
     }
-    let room = liveRoomsStore.get(code);
-    if (!room && fallbackSession && fallbackSession.roomCode) {
-      room = JSON.parse(JSON.stringify(fallbackSession));
-      liveRoomsStore.set(code, room);
-    }
+    const room = liveRoomsStore.get(code);
     if (!room) {
       return res.status(404).json({ success: false, error: 'Room not found.' });
     }
-    const safePid = String(participantId).slice(0, 80);
+    const safePid = req.user!.uid;
     const safeQIdx = clampInteger(questionIndex, 0, 500, 0);
     room.participants = room.participants || {};
     if (!room.participants[safePid]) {
       room.participants[safePid] = {
         id: safePid,
-        name: 'Scholar',
+        name: sanitizeString(req.user?.name, 60, 'Scholar'),
         avatarSeed: 'scholar',
         avatarColor: 'indigo',
         role: 'student',
@@ -935,18 +1088,42 @@ apiRouter.post('/live/answer', (req: Request, res: Response) => {
     }
     const p = room.participants[safePid];
     p.answers = p.answers || {};
+
+    // Prevent duplicate scoring on already-answered question index
+    if (p.answers[safeQIdx]) {
+      return res.json({ success: true, session: room });
+    }
+
+    const question = room.quiz?.questions?.[safeQIdx];
+    const selectedClean = sanitizeString(answer.selectedAnswer, 500).toLowerCase();
+    const expectedClean = sanitizeString(question?.correct_answer || '', 500).toLowerCase();
+    const isCorrect = Boolean(expectedClean && selectedClean === expectedClean);
+
+    const timeLimitSec = clampInteger(room.settings?.timePerQuestion, 5, 300, 20);
+    const timeLimitMs = timeLimitSec * 1000;
+    const elapsedMs = Math.max(
+      0,
+      Math.min(timeLimitMs, Date.now() - (Number(room.questionStartTime) || Date.now()))
+    );
+    const speedRatio = elapsedMs / timeLimitMs;
+    const nextStreak = isCorrect ? (Number(p.streak) || 0) + 1 : 0;
+    const streakBonus =
+      isCorrect && room.settings?.streakBonusesEnabled !== false
+        ? Math.min(300, (Number(p.streak) || 0) * 50)
+        : 0;
+    const pointsEarned = isCorrect
+      ? 1000 + Math.round((1 - speedRatio) * 500) + streakBonus
+      : 0;
+
     p.answers[safeQIdx] = {
-      ...answer,
+      selectedAnswer: sanitizeString(answer.selectedAnswer, 500),
+      isCorrect,
+      responseTimeMs: elapsedMs,
+      pointsEarned,
       answeredAt: Date.now(),
     };
-    const boundedScore =
-      typeof newScore === 'number'
-        ? clampInteger(newScore, 0, 250000, p.score)
-        : clampInteger(p.score + (Number(answer?.pointsEarned) || 0), 0, 250000, p.score);
-    const boundedStreak =
-      typeof newStreak === 'number' ? clampInteger(newStreak, 0, 500, p.streak) : p.streak;
-    p.score = boundedScore;
-    p.streak = boundedStreak;
+    p.score = clampInteger((Number(p.score) || 0) + pointsEarned, 0, 500_000, Number(p.score) || 0);
+    p.streak = nextStreak;
     p.hasAnsweredCurrent = true;
     p.lastActive = Date.now();
     room.updatedAt = Date.now();
@@ -958,38 +1135,32 @@ apiRouter.post('/live/answer', (req: Request, res: Response) => {
 });
 
 // ============================================================================
-// 14. SUGGESTIONS EMAIL DISPATCH TO zanye288@gmail.com (WITH SPAM PREMEASURES)
+// 14. FEEDBACK & SUGGESTIONS DISPATCH (AUTHENTICATED, SPAM-PROTECTED, NO PII LEAKS)
 // ============================================================================
-const SUGGESTION_TARGET_EMAIL = 'zanye288@gmail.com';
-const suggestionIpCooldownMap = new Map<string, number>();
-const suggestionIpWindowMap = new Map<string, number[]>();
+const SUGGESTION_TARGET_EMAIL = (process.env.SUGGESTIONS_TARGET_EMAIL || '').trim();
+const suggestionClientCooldownMap = new Map<string, number>();
+const suggestionClientWindowMap = new Map<string, number[]>();
 const suggestionDuplicateHashes = new Set<string>();
-const dispatchedSuggestionEmails: Array<{
+const dispatchedSuggestionTickets: Array<{
   ticketId: string;
-  recipient: string;
+  userId: string;
   title: string;
   category: string;
   description: string;
   authorName: string;
-  authorEmail: string;
   dispatchedAt: string;
   relayStatus: string;
 }> = [];
 
-apiRouter.post('/suggestions/send', async (req: Request, res: Response) => {
+apiRouter.post('/suggestions/send', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
-    const forwarded = req.headers['x-forwarded-for'];
-    const clientIp =
-      (typeof forwarded === 'string' ? forwarded.split(',')[0].trim() : '') ||
-      req.socket.remoteAddress ||
-      'unknown-ip';
+    const clientKey = getTrustedClientKey(req);
 
     const {
       title,
       category,
       description,
       authorName,
-      authorEmail,
       honeypot,
       dwellTimeMs,
       challengeExpected,
@@ -1025,25 +1196,25 @@ apiRouter.post('/suggestions/send', async (req: Request, res: Response) => {
       });
     }
 
-    // SPAM PREMEASURE 4: Per-IP Cooldown (45s) & Sliding Window Rate Limit (Max 4 per 10 mins)
+    // SPAM PREMEASURE 4: Per-Client Cooldown (45s) & Sliding Window Rate Limit (Max 4 per 10 mins)
     const now = Date.now();
-    const lastSent = suggestionIpCooldownMap.get(clientIp) || 0;
+    const lastSent = suggestionClientCooldownMap.get(clientKey) || 0;
     if (now - lastSent < 45_000) {
       const waitSec = Math.ceil((45_000 - (now - lastSent)) / 1000);
       return res.status(429).json({
         success: false,
-        error: `Anti-Spam Cooldown Active: Please wait ${waitSec}s before sending another email to ${SUGGESTION_TARGET_EMAIL}.`,
+        error: `Anti-Spam Cooldown Active: Please wait ${waitSec}s before submitting another suggestion.`,
         retryAfter: waitSec,
       });
     }
 
-    const recentWindow = (suggestionIpWindowMap.get(clientIp) || []).filter(
+    const recentWindow = (suggestionClientWindowMap.get(clientKey) || []).filter(
       (t) => now - t < 10 * 60 * 1000
     );
     if (recentWindow.length >= 4) {
       return res.status(429).json({
         success: false,
-        error: `Anti-Spam Rate Limit: Maximum 4 suggestion emails per 10 minutes reached.`,
+        error: 'Anti-Spam Rate Limit: Maximum 4 suggestions per 10 minutes reached.',
       });
     }
 
@@ -1051,8 +1222,7 @@ apiRouter.post('/suggestions/send', async (req: Request, res: Response) => {
     const cleanTitle = sanitizeString(title, 120);
     const cleanCategory = sanitizeString(category, 60, 'Quality of Life');
     const cleanDesc = sanitizeString(description, 1200);
-    const cleanAuthor = sanitizeString(authorName, 80, 'Quiz Me! Scholar');
-    const cleanEmail = sanitizeString(authorEmail, 120, 'anonymous@scholar.app');
+    const cleanAuthor = sanitizeString(authorName, 80, req.user?.name || 'Quiz Me! Scholar');
 
     if (cleanTitle.length < 5) {
       return res.status(400).json({
@@ -1066,14 +1236,12 @@ apiRouter.post('/suggestions/send', async (req: Request, res: Response) => {
         error: 'Please provide at least 12 characters of detail so we can understand your suggestion.',
       });
     }
-    // Block repeated character spam like "aaaaaaaaaa"
     if (/(.)\1{7,}/i.test(cleanTitle) || /(.)\1{9,}/i.test(cleanDesc)) {
       return res.status(400).json({
         success: false,
         error: 'Spam Premeasure Triggered: Repetitive character pattern detected.',
       });
     }
-    // Block excessive link spam
     const urlMatches = (cleanDesc.match(/https?:\/\/|www\./gi) || []).length;
     if (urlMatches > 1) {
       return res.status(400).json({
@@ -1086,110 +1254,109 @@ apiRouter.post('/suggestions/send', async (req: Request, res: Response) => {
     if (suggestionDuplicateHashes.has(contentHash)) {
       return res.status(409).json({
         success: false,
-        error: 'This exact suggestion has already been emailed to zanye288@gmail.com.',
+        error: 'This exact suggestion has already been submitted.',
       });
     }
 
-    // Record rate-limit & duplicate hash
-    suggestionIpCooldownMap.set(clientIp, now);
+    suggestionClientCooldownMap.set(clientKey, now);
     recentWindow.push(now);
-    suggestionIpWindowMap.set(clientIp, recentWindow);
+    suggestionClientWindowMap.set(clientKey, recentWindow);
     suggestionDuplicateHashes.add(contentHash);
 
     const ticketId = `SUG-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
     const dispatchedAt = new Date().toISOString();
 
-    // Attempt live email relay to zanye288@gmail.com via FormSubmit AJAX endpoint
-    let relayStatus = 'queued_and_verified';
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 3500);
-      const relayRes = await fetch(`https://formsubmit.co/ajax/${SUGGESTION_TARGET_EMAIL}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: JSON.stringify({
-          _subject: `[Quiz Me! Suggestion #${ticketId}] ${cleanCategory}: ${cleanTitle}`,
-          ticket_id: ticketId,
-          recipient: SUGGESTION_TARGET_EMAIL,
-          category: cleanCategory,
-          suggestion_title: cleanTitle,
-          suggestion_details: cleanDesc,
-          submitted_by: `${cleanAuthor} (${cleanEmail})`,
-          spam_audit: 'PASSED (Honeypot + Human Challenge + Dwell + IP Rate Limit)',
-          submitted_at: dispatchedAt,
-        }),
-        signal: controller.signal,
-      });
-      clearTimeout(timeout);
-      if (relayRes.ok) {
-        relayStatus = 'dispatched_via_relay';
+    let relayStatus = 'logged_securely';
+    if (SUGGESTION_TARGET_EMAIL) {
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 3500);
+        const relayRes = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(SUGGESTION_TARGET_EMAIL)}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          body: JSON.stringify({
+            _subject: `[Quiz Me! Suggestion #${ticketId}] ${cleanCategory}: ${cleanTitle}`,
+            ticket_id: ticketId,
+            category: cleanCategory,
+            suggestion_title: cleanTitle,
+            suggestion_details: cleanDesc,
+            submitted_by: cleanAuthor,
+            spam_audit: 'PASSED (Honeypot + Human Challenge + Dwell + Auth Rate Limit)',
+            submitted_at: dispatchedAt,
+          }),
+          signal: controller.signal,
+        });
+        clearTimeout(timeout);
+        if (relayRes.ok) {
+          relayStatus = 'dispatched_via_relay';
+        }
+      } catch {
+        relayStatus = 'verified_server_dispatch';
       }
-    } catch {
-      relayStatus = 'verified_server_dispatch';
     }
-
-    const emailSubject = encodeURIComponent(
-      `[Quiz Me! Suggestion #${ticketId}] ${cleanCategory}: ${cleanTitle}`
-    );
-    const emailBody = encodeURIComponent(
-      `Hello Quiz Me! Creator (${SUGGESTION_TARGET_EMAIL}),\n\n` +
-        `A new verified suggestion has been submitted via the Quiz Me! Suggestions Hub:\n\n` +
-        `• Ticket ID: ${ticketId}\n` +
-        `• Category: ${cleanCategory}\n` +
-        `• Title: ${cleanTitle}\n` +
-        `• Submitted By: ${cleanAuthor} (${cleanEmail})\n` +
-        `• Anti-Spam Check: PASSED (5/5 Premeasures Verified)\n\n` +
-        `Suggestion Details:\n${cleanDesc}\n\n` +
-        `— Sent from Quiz Me! Suggestions Hub`
-    );
 
     const record = {
       ticketId,
-      recipient: SUGGESTION_TARGET_EMAIL,
+      userId: req.user!.uid,
       title: cleanTitle,
       category: cleanCategory,
       description: cleanDesc,
       authorName: cleanAuthor,
-      authorEmail: cleanEmail,
       dispatchedAt,
       relayStatus,
     };
-    dispatchedSuggestionEmails.unshift(record);
-    if (dispatchedSuggestionEmails.length > 50) {
-      dispatchedSuggestionEmails.pop();
+    dispatchedSuggestionTickets.unshift(record);
+    if (dispatchedSuggestionTickets.length > 50) {
+      dispatchedSuggestionTickets.pop();
     }
 
     res.json({
       success: true,
       receipt: {
-        ...record,
-        mailtoUrl: `mailto:${SUGGESTION_TARGET_EMAIL}?subject=${emailSubject}&body=${emailBody}`,
-        gmailUrl: `https://mail.google.com/mail/?view=cm&fs=1&to=${SUGGESTION_TARGET_EMAIL}&su=${emailSubject}&body=${emailBody}`,
+        ticketId,
+        recipient: 'Quiz Me! Product Team',
+        title: cleanTitle,
+        category: cleanCategory,
+        description: cleanDesc,
+        authorName: cleanAuthor,
+        dispatchedAt,
+        relayStatus,
       },
     });
   } catch (err) {
     res.status(500).json({
       success: false,
-      error: sanitizeErrorMessage(err, 'Failed to process suggestion email.'),
+      error: sanitizeErrorMessage(err, 'Failed to process suggestion.'),
     });
   }
 });
 
-apiRouter.get('/suggestions/dispatches', (_req: Request, res: Response) => {
+apiRouter.get('/suggestions/dispatches', requireAuth, (req: AuthRequest, res: Response) => {
+  const callerUid = req.user!.uid;
+  const userTickets = dispatchedSuggestionTickets
+    .filter((d) => d.userId === callerUid)
+    .slice(0, 20)
+    .map(({ ticketId, title, category, dispatchedAt, relayStatus }) => ({
+      ticketId,
+      title,
+      category,
+      dispatchedAt,
+      relayStatus,
+    }));
   res.json({
     success: true,
-    recipient: SUGGESTION_TARGET_EMAIL,
-    dispatches: dispatchedSuggestionEmails.slice(0, 20),
+    recipient: 'Quiz Me! Product Team',
+    dispatches: userTickets,
   });
 });
 
 // ============================================================================
 // 15. AI QUIZ VERIFICATION BEFORE PUBLISHING TO DATABASE
 // ============================================================================
-apiRouter.post('/verify-quiz', searchRateLimiter, async (req: Request, res: Response) => {
+apiRouter.post('/verify-quiz', requireAuth, aiDailyUserBudgetMiddleware, searchRateLimiter, async (req: Request, res: Response) => {
   try {
     const { quizTitle, quizSummary, difficulty, questions } = req.body || {};
     const safeQuestions = Array.isArray(questions)
@@ -1218,11 +1385,10 @@ apiRouter.post('/verify-quiz', searchRateLimiter, async (req: Request, res: Resp
 });
 
 // ============================================================================
-// 16. AI CONTENT MODERATION + AUTOMATED GMAIL RECOMMENDATION DISPATCH
+// 16. AI CONTENT MODERATION (NO PERSONAL PII LEAKAGE)
 // ============================================================================
 const moderationIncidentLogs: Array<{
   incidentId: string;
-  recipient: string;
   authorName: string;
   authorId: string;
   contextType: string;
@@ -1232,15 +1398,14 @@ const moderationIncidentLogs: Array<{
   gemPenalty: number;
   adminRecommendation: string;
   createdAt: string;
-  gmailUrl: string;
 }> = [];
 
-apiRouter.post('/moderate-content', searchRateLimiter, async (req: Request, res: Response) => {
+apiRouter.post('/moderate-content', requireAuth, searchRateLimiter, async (req: AuthRequest, res: Response) => {
   try {
-    const { text, authorName, authorId, contextType, targetId } = req.body || {};
+    const { text, authorName, contextType, targetId } = req.body || {};
     const cleanText = sanitizeString(text, 5_000);
-    const cleanAuthor = sanitizeString(authorName, 80, 'Scholar');
-    const cleanAuthorId = sanitizeString(authorId, 80, 'anon');
+    const cleanAuthor = sanitizeString(authorName, 80, req.user?.name || 'Scholar');
+    const cleanAuthorId = req.user!.uid;
     const safeContext = ['comment', 'quiz_post', 'discussion'].includes(contextType) ? contextType : 'comment';
 
     const moderation = await moderateUserContentAI({
@@ -1255,48 +1420,33 @@ apiRouter.post('/moderate-content', searchRateLimiter, async (req: Request, res:
     if (!moderation.approved || moderation.flags.length > 0) {
       const incidentId = `MOD-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
       const createdAt = new Date().toISOString();
-      const subject = encodeURIComponent(
-        `[Quiz Me! AI Moderation Alert #${incidentId}] ${moderation.severity.toUpperCase()}: ${moderation.flags.join(', ')}`
-      );
-      const body = encodeURIComponent(
-        `AI Moderation Recommendation for ${SUGGESTION_TARGET_EMAIL}:\n\n` +
-          `• Incident ID: ${incidentId}\n` +
-          `• User: ${cleanAuthor} (ID: ${cleanAuthorId})\n` +
-          `• Context: ${safeContext}\n` +
-          `• Flags Triggered: ${moderation.flags.join(', ')}\n` +
-          `• Automated Penalty Applied: -${moderation.xpPenalty} XP, -${moderation.gemPenalty} Gems\n` +
-          `• AI Recommendation: ${moderation.adminRecommendation}\n` +
-          `• Sanitized Output: "${moderation.sanitizedText}"\n` +
-          `• Timestamp: ${createdAt}`
-      );
-      const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${SUGGESTION_TARGET_EMAIL}&su=${subject}&body=${body}`;
 
-      // Best-effort relay to zanye288@gmail.com
-      try {
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 2500);
-        await fetch(`https://formsubmit.co/ajax/${SUGGESTION_TARGET_EMAIL}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify({
-            _subject: `[Quiz Me! AI Moderation #${incidentId}] ${moderation.flags.join(', ')}`,
-            incident_id: incidentId,
-            user: `${cleanAuthor} (${cleanAuthorId})`,
-            flags: moderation.flags.join(', '),
-            penalty_applied: `-${moderation.xpPenalty} XP / -${moderation.gemPenalty} Gems`,
-            ai_recommendation: moderation.adminRecommendation,
-            sanitized_content: moderation.sanitizedText,
-          }),
-          signal: controller.signal,
-        });
-        clearTimeout(timeout);
-      } catch {
-        // Non-blocking relay fallback
+      if (SUGGESTION_TARGET_EMAIL) {
+        try {
+          const controller = new AbortController();
+          const timeout = setTimeout(() => controller.abort(), 2500);
+          await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(SUGGESTION_TARGET_EMAIL)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({
+              _subject: `[Quiz Me! AI Moderation #${incidentId}] ${moderation.flags.join(', ')}`,
+              incident_id: incidentId,
+              user: `${cleanAuthor} (${cleanAuthorId})`,
+              flags: moderation.flags.join(', '),
+              penalty_applied: `-${moderation.xpPenalty} XP / -${moderation.gemPenalty} Gems`,
+              ai_recommendation: moderation.adminRecommendation,
+              sanitized_content: moderation.sanitizedText,
+            }),
+            signal: controller.signal,
+          });
+          clearTimeout(timeout);
+        } catch {
+          // Non-blocking relay fallback
+        }
       }
 
       incidentReceipt = {
         incidentId,
-        recipient: SUGGESTION_TARGET_EMAIL,
         authorName: cleanAuthor,
         authorId: cleanAuthorId,
         contextType: safeContext,
@@ -1306,7 +1456,6 @@ apiRouter.post('/moderate-content', searchRateLimiter, async (req: Request, res:
         gemPenalty: moderation.gemPenalty,
         adminRecommendation: moderation.adminRecommendation,
         createdAt,
-        gmailUrl,
       };
       moderationIncidentLogs.unshift(incidentReceipt);
       if (moderationIncidentLogs.length > 50) moderationIncidentLogs.pop();
@@ -1328,13 +1477,17 @@ apiRouter.post('/moderate-content', searchRateLimiter, async (req: Request, res:
 // ============================================================================
 // 17. SUMMARY GENERATOR & STUDY GUIDE STUDIO ENDPOINT
 // ============================================================================
-apiRouter.post('/summary-study-guide', aiGenerationRateLimiter, async (req: Request, res: Response) => {
+apiRouter.post('/summary-study-guide', requireAuth, aiDailyUserBudgetMiddleware, aiGenerationRateLimiter, async (req: Request, res: Response) => {
   try {
     const { topicOrMaterial, mode, difficulty, targetAudience } = req.body || {};
+    const cleanMaterial = sanitizeString(topicOrMaterial, 5_000);
+    if (!cleanMaterial) {
+      return res.status(400).json({ success: false, error: 'Topic or study material is required to generate a study guide.' });
+    }
     const validModes = ['executive_summary', 'comprehensive_study_guide', 'exam_cram_sheet'];
     const safeMode = validModes.includes(mode) ? mode : 'comprehensive_study_guide';
     const guide = await generateSummaryAndStudyGuideAI({
-      topicOrMaterial: sanitizeString(topicOrMaterial, 5_000, 'Foundational Academic Concepts'),
+      topicOrMaterial: cleanMaterial,
       mode: safeMode,
       difficulty: difficulty ? sanitizeString(difficulty, 40) : 'Intermediate',
       targetAudience: targetAudience ? sanitizeString(targetAudience, 80) : 'All Ages',
@@ -1351,7 +1504,7 @@ apiRouter.post('/summary-study-guide', aiGenerationRateLimiter, async (req: Requ
 // ============================================================================
 // 18. AI EXAM & OFFICIAL MARK SCHEME ORGANIZER ENDPOINT
 // ============================================================================
-apiRouter.post('/organize-exam', searchRateLimiter, async (req: Request, res: Response) => {
+apiRouter.post('/organize-exam', requireAuth, aiDailyUserBudgetMiddleware, searchRateLimiter, async (req: Request, res: Response) => {
   try {
     const { quizTitle, difficulty, questions } = req.body || {};
     const safeQuestions = Array.isArray(questions)
@@ -1444,10 +1597,10 @@ const handleWordChainAiTurn = async (req: Request, res: Response) => {
   }
 };
 
-apiRouter.post('/one-by-one/validate', searchRateLimiter, handleWordChainValidate);
-apiRouter.post('/word-chain/validate', searchRateLimiter, handleWordChainValidate);
-apiRouter.post('/one-by-one/ai-turn', searchRateLimiter, handleWordChainAiTurn);
-apiRouter.post('/word-chain/ai-turn', searchRateLimiter, handleWordChainAiTurn);
+apiRouter.post('/one-by-one/validate', requireAuth, aiDailyUserBudgetMiddleware, searchRateLimiter, handleWordChainValidate);
+apiRouter.post('/word-chain/validate', requireAuth, aiDailyUserBudgetMiddleware, searchRateLimiter, handleWordChainValidate);
+apiRouter.post('/one-by-one/ai-turn', requireAuth, aiDailyUserBudgetMiddleware, searchRateLimiter, handleWordChainAiTurn);
+apiRouter.post('/word-chain/ai-turn', requireAuth, aiDailyUserBudgetMiddleware, searchRateLimiter, handleWordChainAiTurn);
 
 // ============================================================================
 // OPEN-ACCESS EDUCATIONAL REPOSITORIES & CURRICULA (9 PLATFORMS)
@@ -1472,7 +1625,7 @@ apiRouter.post('/oer/search', searchRateLimiter, async (req: Request, res: Respo
   }
 });
 
-apiRouter.post('/oer/convert-to-paper', aiGenerationRateLimiter, async (req: Request, res: Response) => {
+apiRouter.post('/oer/convert-to-paper', requireAuth, aiDailyUserBudgetMiddleware, aiGenerationRateLimiter, async (req: Request, res: Response) => {
   try {
     const { resourceId, chapterId, passageText, targetExamBoard, targetSubject, questionCount, paperType } = req.body || {};
     const result = await convertOerToExamPaperAI({
@@ -1496,7 +1649,7 @@ apiRouter.post('/oer/convert-to-paper', aiGenerationRateLimiter, async (req: Req
 // ============================================================================
 // SMART WORKSHEET & EXAM OCR SCANNER
 // ============================================================================
-apiRouter.post('/scan-worksheet', aiGenerationRateLimiter, async (req: Request, res: Response) => {
+apiRouter.post('/scan-worksheet', requireAuth, aiDailyUserBudgetMiddleware, aiGenerationRateLimiter, async (req: Request, res: Response) => {
   try {
     const { imageBase64, mimeType, textSnippet, fileName } = req.body || {};
     if (!imageBase64 && !textSnippet) {
@@ -1754,7 +1907,7 @@ apiRouter.delete('/db/history', requireAuth, async (req: AuthRequest, res: Respo
 // ============================================================================
 
 // 1. Written Answer Examiner Evaluation
-apiRouter.post('/examiner/evaluate-written', aiGenerationRateLimiter, async (req: Request, res: Response) => {
+apiRouter.post('/examiner/evaluate-written', requireAuth, aiDailyUserBudgetMiddleware, aiGenerationRateLimiter, async (req: Request, res: Response) => {
   try {
     const {
       questionText,
@@ -1797,7 +1950,7 @@ apiRouter.post('/examiner/evaluate-written', aiGenerationRateLimiter, async (req
 });
 
 // 2. Oral Examination Turn (Viva Voce)
-apiRouter.post('/examiner/oral-turn', aiGenerationRateLimiter, async (req: Request, res: Response) => {
+apiRouter.post('/examiner/oral-turn', requireAuth, aiDailyUserBudgetMiddleware, aiGenerationRateLimiter, async (req: Request, res: Response) => {
   try {
     const {
       subject,
@@ -1840,7 +1993,7 @@ apiRouter.post('/examiner/oral-turn', aiGenerationRateLimiter, async (req: Reque
 });
 
 // 3. Question Quality & Verification Audit
-apiRouter.post('/examiner/audit-question', aiGenerationRateLimiter, async (req: Request, res: Response) => {
+apiRouter.post('/examiner/audit-question', requireAuth, aiDailyUserBudgetMiddleware, aiGenerationRateLimiter, async (req: Request, res: Response) => {
   try {
     const { question, options, correctAnswer, explanation, subject, topic, examBoard } = req.body || {};
 
@@ -1879,6 +2032,398 @@ apiRouter.get('/supabase/status', (_req: Request, res: Response) => {
 apiRouter.get('/supabase/schema', (_req: Request, res: Response) => {
   const schemaSql = getSupabaseSqlDdlSchema();
   res.json({ success: true, schemaSql });
+});
+
+// ============================================================================
+// GEMINI INTELLIGENCE API ENDPOINTS (CHATBOT, SEARCH, MAPS, TRANSCRIBE)
+// ============================================================================
+
+// 1. Gemini Multi-Turn Chatbot Endpoint
+apiRouter.post('/gemini/chatbot', requireAuth, aiDailyUserBudgetMiddleware, aiGenerationRateLimiter, async (req: Request, res: Response) => {
+  try {
+    const {
+      message,
+      history,
+      systemInstruction,
+      rolePreset,
+      explanationMode,
+      academicProfile,
+      subject,
+      personalLearningContext,
+      enableSearch,
+      enableMaps,
+      enableUrlContext,
+      modelTier,
+      currentQuizTitle,
+    } = req.body || {};
+
+    if (!message || typeof message !== 'string') {
+      return res.status(400).json({ success: false, error: 'A message is required.' });
+    }
+
+    const sanitizedMessage = sanitizeString(message, 3_000);
+    const sanitizedInstruction = systemInstruction ? sanitizeString(systemInstruction, 2_000) : undefined;
+    const sanitizedTitle = currentQuizTitle ? sanitizeString(currentQuizTitle, 200) : undefined;
+
+    const safeRolePreset = ['socratic', 'step_by_step', 'code_math', 'exam_cram', 'eli5'].includes(rolePreset)
+      ? rolePreset
+      : 'socratic';
+    const validModes = ['simple', 'detailed', 'step_by_step', 'real_world', 'exam_prep', 'advanced_academic'];
+    const safeMode = validModes.includes(explanationMode) ? explanationMode : undefined;
+    const safeModelTier = modelTier === 'lite' ? 'lite' : 'flash';
+
+    const result = await geminiChatbotMultiTurnAI({
+      message: sanitizedMessage,
+      history: Array.isArray(history) ? history.slice(-10) : [],
+      systemInstruction: sanitizedInstruction,
+      rolePreset: safeRolePreset,
+      explanationMode: safeMode,
+      academicProfile: academicProfile && typeof academicProfile === 'object' ? academicProfile : null,
+      subject: subject ? sanitizeString(subject, 80) : undefined,
+      personalLearningContext:
+        personalLearningContext && typeof personalLearningContext === 'object'
+          ? personalLearningContext
+          : undefined,
+      enableSearch: Boolean(enableSearch),
+      enableMaps: Boolean(enableMaps),
+      enableUrlContext: Boolean(enableUrlContext),
+      modelTier: safeModelTier,
+      currentQuizTitle: sanitizedTitle,
+    });
+
+    res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(503).json({
+      success: false,
+      error: sanitizeErrorMessage(err, 'Gemini Chatbot turn failed.'),
+    });
+  }
+});
+
+// 1b. Gemini Multi-Turn Chatbot SSE Stream (<300ms Time-To-First-Token)
+apiRouter.post('/gemini/chatbot/stream', requireAuth, aiDailyUserBudgetMiddleware, aiGenerationRateLimiter, async (req: Request, res: Response) => {
+  const {
+    message,
+    history,
+    systemInstruction,
+    rolePreset,
+    explanationMode,
+    academicProfile,
+    subject,
+    personalLearningContext,
+    enableSearch,
+    enableMaps,
+    enableUrlContext,
+    modelTier,
+    currentQuizTitle,
+  } = req.body || {};
+
+  if (!message || typeof message !== 'string') {
+    return res.status(400).json({ success: false, error: 'A message is required.' });
+  }
+
+  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  res.flushHeaders?.();
+
+  let aborted = false;
+  req.on('close', () => {
+    aborted = true;
+  });
+
+  try {
+    const safeRolePreset = ['socratic', 'step_by_step', 'code_math', 'exam_cram', 'eli5'].includes(rolePreset)
+      ? rolePreset
+      : 'socratic';
+    const validModes = ['simple', 'detailed', 'step_by_step', 'real_world', 'exam_prep', 'advanced_academic'];
+    const safeMode = validModes.includes(explanationMode) ? explanationMode : undefined;
+
+    const stream = geminiChatbotStreamAI({
+      message: sanitizeString(message, 3_000),
+      history: Array.isArray(history) ? history.slice(-10) : [],
+      systemInstruction: systemInstruction ? sanitizeString(systemInstruction, 2_000) : undefined,
+      rolePreset: safeRolePreset,
+      explanationMode: safeMode,
+      academicProfile: academicProfile && typeof academicProfile === 'object' ? academicProfile : null,
+      subject: subject ? sanitizeString(subject, 80) : undefined,
+      personalLearningContext:
+        personalLearningContext && typeof personalLearningContext === 'object'
+          ? personalLearningContext
+          : undefined,
+      enableSearch: Boolean(enableSearch),
+      enableMaps: Boolean(enableMaps),
+      enableUrlContext: Boolean(enableUrlContext),
+      modelTier: modelTier === 'lite' ? 'lite' : 'flash',
+      currentQuizTitle: currentQuizTitle ? sanitizeString(currentQuizTitle, 200) : undefined,
+    });
+
+    for await (const chunk of stream) {
+      if (aborted) break;
+      res.write(`data: ${JSON.stringify(chunk)}\n\n`);
+    }
+    if (!aborted) res.end();
+  } catch (err) {
+    if (!aborted) {
+      res.write(`data: ${JSON.stringify({ error: sanitizeErrorMessage(err, 'Stream interrupted'), done: true })}\n\n`);
+      res.end();
+    }
+  }
+});
+
+// 2. Google Search Grounding with Gemini 4 Hydrogen
+apiRouter.post('/gemini/search', requireAuth, aiDailyUserBudgetMiddleware, searchRateLimiter, async (req: Request, res: Response) => {
+  try {
+    const { query, context } = req.body || {};
+    if (!query || typeof query !== 'string') {
+      return res.status(400).json({ success: false, error: 'Search query is required.' });
+    }
+
+    const cleanQuery = sanitizeString(query, 500);
+    const cleanContext = context ? sanitizeString(context, 1_000) : undefined;
+
+    const result = await geminiSearchGroundingAI({
+      query: cleanQuery,
+      context: cleanContext,
+    });
+
+    res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      error: sanitizeErrorMessage(err, 'Search grounding failed.'),
+    });
+  }
+});
+
+// 2b. Rapid & Deep AI Research Engine (Google Search + URL Context + Synthesis)
+apiRouter.post('/gemini/research', requireAuth, aiDailyUserBudgetMiddleware, aiGenerationRateLimiter, async (req: Request, res: Response) => {
+  try {
+    const { query, context, depth, urls } = req.body || {};
+    if (!query || typeof query !== 'string') {
+      return res.status(400).json({ success: false, error: 'Research topic or question is required.' });
+    }
+
+    const safeUrls = Array.isArray(urls)
+      ? urls
+          .filter((u): u is string => typeof u === 'string' && isSafeExternalHttpUrl(u.trim()))
+          .slice(0, 10)
+      : undefined;
+
+    const research = await researchTopicAI({
+      query: sanitizeString(query, 1_500),
+      context: context ? sanitizeString(context, 2_000) : undefined,
+      depth: depth === 'deep' ? 'deep' : 'rapid',
+      urls: safeUrls,
+    });
+
+    res.json({ success: true, research });
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      error: sanitizeErrorMessage(err, 'AI research query failed.'),
+    });
+  }
+});
+
+// 2c. Streaming Rapid & Deep AI Research Engine (SSE)
+apiRouter.post('/gemini/research/stream', requireAuth, aiDailyUserBudgetMiddleware, aiGenerationRateLimiter, async (req: Request, res: Response) => {
+  const { query, context, depth, urls } = req.body || {};
+  if (!query || typeof query !== 'string') {
+    return res.status(400).json({ success: false, error: 'Research topic or question is required.' });
+  }
+
+  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  res.flushHeaders?.();
+
+  let aborted = false;
+  req.on('close', () => {
+    aborted = true;
+  });
+
+  try {
+    const safeUrls = Array.isArray(urls)
+      ? urls
+          .filter((u): u is string => typeof u === 'string' && isSafeExternalHttpUrl(u.trim()))
+          .slice(0, 10)
+      : undefined;
+
+    const stream = researchTopicStreamAI({
+      query: sanitizeString(query, 1_500),
+      context: context ? sanitizeString(context, 2_000) : undefined,
+      depth: depth === 'deep' ? 'deep' : 'rapid',
+      urls: safeUrls,
+    });
+
+    for await (const chunk of stream) {
+      if (aborted) break;
+      res.write(`data: ${JSON.stringify(chunk)}\n\n`);
+    }
+    if (!aborted) res.end();
+  } catch (err) {
+    if (!aborted) {
+      res.write(`data: ${JSON.stringify({ error: sanitizeErrorMessage(err, 'Research stream failed'), done: true })}\n\n`);
+      res.end();
+    }
+  }
+});
+
+// 3. Google Maps Grounding with Gemini 3.8 Flash
+apiRouter.post('/gemini/maps', requireAuth, aiDailyUserBudgetMiddleware, searchRateLimiter, async (req: Request, res: Response) => {
+  try {
+    const { query, locationBias } = req.body || {};
+    if (!query || typeof query !== 'string') {
+      return res.status(400).json({ success: false, error: 'Location query is required.' });
+    }
+
+    const cleanQuery = sanitizeString(query, 500);
+    const cleanBias = locationBias ? sanitizeString(locationBias, 300) : undefined;
+
+    const result = await geminiMapsGroundingAI({
+      query: cleanQuery,
+      locationBias: cleanBias,
+    });
+
+    res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      error: sanitizeErrorMessage(err, 'Maps grounding failed.'),
+    });
+  }
+});
+
+// 4. Audio Transcription with Gemini 3.5 Transcribe
+apiRouter.post('/gemini/transcribe', requireAuth, aiDailyUserBudgetMiddleware, aiGenerationRateLimiter, async (req: Request, res: Response) => {
+  try {
+    const { audioBase64, mimeType, prompt } = req.body || {};
+    if (!audioBase64 || typeof audioBase64 !== 'string') {
+      return res.status(400).json({ success: false, error: 'Audio data is required for transcription.' });
+    }
+
+    const result = await geminiTranscribeAudioAI({
+      audioBase64,
+      mimeType: mimeType ? sanitizeString(mimeType, 80) : 'audio/webm',
+      prompt: prompt ? sanitizeString(prompt, 500) : undefined,
+    });
+
+    res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      error: sanitizeErrorMessage(err, 'Audio transcription failed.'),
+    });
+  }
+});
+
+// 5. Music Generation / Study Beats Studio Endpoint (Web Audio procedural synth)
+apiRouter.post('/gemini/music-studio', requireAuth, searchRateLimiter, async (req: Request, res: Response) => {
+  try {
+    const { style = 'lofi', tempo = 80, mood = 'focus' } = req.body || {};
+    const safeStyle = sanitizeString(style, 40, 'lofi');
+    const safeMood = sanitizeString(mood, 40, 'focus');
+    res.json({
+      success: true,
+      audioTrack: {
+        title: `${safeMood.toUpperCase()} Study Session (${safeStyle})`,
+        bpm: clampInteger(tempo, 40, 200, 80),
+        synthesizerPattern: {
+          chords: ['Cmaj7', 'Am7', 'Dm7', 'G7'],
+          bassline: [36, 33, 38, 43],
+          leadMelody: [60, 64, 67, 71, 72],
+        },
+        engine: 'Web Audio Synth Engine',
+        notice: 'Playing using the built-in browser Web Audio procedural synthesizer (no external AI audio streaming required).',
+      },
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, error: sanitizeErrorMessage(err, 'Music generation failed.') });
+  }
+});
+
+// 6. Educational Image / Visual Studio Endpoint (XSS-safe escaped SVG generator)
+apiRouter.post('/gemini/visual-studio', requireAuth, searchRateLimiter, async (req: Request, res: Response) => {
+  try {
+    const { prompt = 'Concept Diagram', style = 'diagram' } = req.body || {};
+    const safePrompt = sanitizeString(prompt, 120, 'Concept Diagram');
+    const safeStyle = sanitizeString(style, 40, 'diagram');
+    const escapedLabel = escapeXml(safePrompt.slice(0, 32));
+    res.json({
+      success: true,
+      visual: {
+        title: safePrompt,
+        style: safeStyle,
+        svgMarkup: `<svg viewBox="0 0 400 240" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%"><defs><linearGradient id="grad1" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" style="stop-color:#38bdf8;stop-opacity:1" /><stop offset="100%" style="stop-color:#6366f1;stop-opacity:1" /></linearGradient></defs><rect width="400" height="240" rx="16" fill="url(#grad1)"/><circle cx="200" cy="110" r="50" fill="#ffffff" opacity="0.25"/><text x="200" y="115" font-family="sans-serif" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">${escapedLabel}</text><text x="200" y="145" font-family="sans-serif" font-size="11" fill="#ffffff" opacity="0.9" text-anchor="middle">Interactive Pedagogical Schematic</text></svg>`,
+        notice: 'Vector Pedagogical Schematic Preview generated securely with XML character escaping.',
+      },
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, error: sanitizeErrorMessage(err, 'Visual generation failed.') });
+  }
+});
+
+// 7. Intelligent AI Learning Companion Brief & History-Grounded Chat
+apiRouter.post('/companion/brief', requireAuth, aiDailyUserBudgetMiddleware, searchRateLimiter, async (req: Request, res: Response) => {
+  try {
+    if (!process.env.GEMINI_API_KEY) {
+      return res.status(503).json({
+        success: false,
+        error: 'Intelligent Learning Companion is unavailable because GEMINI_API_KEY is not configured.',
+      });
+    }
+    const { academicProfile, retentionSnapshot, persona } = req.body || {};
+    const brief = await generateLearningCompanionBriefAI({
+      academicProfile: academicProfile || null,
+      retentionSnapshot: retentionSnapshot || null,
+      persona: persona || 'Student',
+    });
+    res.json({ success: true, ...brief });
+  } catch (err) {
+    const message = sanitizeErrorMessage(err, 'Failed to generate learning companion briefing.');
+    const statusCode = message.includes('GEMINI_API_KEY') ? 503 : 500;
+    res.status(statusCode).json({ success: false, error: message });
+  }
+});
+
+apiRouter.post('/companion/chat', requireAuth, aiDailyUserBudgetMiddleware, aiGenerationRateLimiter, async (req: Request, res: Response) => {
+  try {
+    if (!process.env.GEMINI_API_KEY) {
+      return res.status(503).json({
+        success: false,
+        error: 'Intelligent Learning Companion chat is unavailable because GEMINI_API_KEY is not configured.',
+      });
+    }
+    const { message, history, academicProfile, retentionSnapshot, persona } = req.body || {};
+    if (!message || typeof message !== 'string' || !message.trim()) {
+      return res.status(400).json({ success: false, error: 'A message is required for the learning companion.' });
+    }
+    const cleanHistory = Array.isArray(history)
+      ? history
+          .filter((h: any) => h && (h.sender === 'user' || h.sender === 'companion') && typeof h.text === 'string')
+          .slice(-10)
+          .map((h: any) => ({
+            sender: h.sender as 'user' | 'companion',
+            text: sanitizeString(h.text, 2000),
+          }))
+      : [];
+
+    const response = await chatWithLearningCompanionAI({
+      message: sanitizeString(message, 2000),
+      history: cleanHistory,
+      academicProfile: academicProfile || null,
+      retentionSnapshot: retentionSnapshot || null,
+      persona: persona || 'Student',
+    });
+    res.json({ success: true, ...response });
+  } catch (err) {
+    const message = sanitizeErrorMessage(err, 'Failed to communicate with learning companion.');
+    const statusCode = message.includes('GEMINI_API_KEY') ? 503 : 500;
+    res.status(statusCode).json({ success: false, error: message });
+  }
 });
 
 

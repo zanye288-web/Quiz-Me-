@@ -5,6 +5,7 @@ import {
   PersonaType,
   CognitiveDomain,
 } from '../types/quiz';
+import { apiFetch } from '../lib/apiClient';
 
 // ============================================================================
 // STORAGE KEYS
@@ -156,7 +157,7 @@ export function getDetailedAnswerExplanation(
  * Generates a similar follow-up question (same concept, different wording)
  * immediately after a miss so the player can practice the concept before moving on.
  */
-export function generateFollowUpQuestion(missedQ: Question): Question {
+export function generateFollowUpQuestion(missedQ: Question): Question | null {
   const baseTopic = missedQ.topic || missedQ.domain || 'Core Concept';
   const correctAns = missedQ.correct_answer;
   const firstSentenceOfExp =
@@ -165,7 +166,21 @@ export function generateFollowUpQuestion(missedQ: Question): Question {
       ?.replace(/\.$/, '')
       .trim() || `understanding how ${correctAns} works`;
 
-  // Create a differently worded prompt testing the exact same concept
+  const sourceOptions =
+    missedQ.options && missedQ.options.length >= 2
+      ? missedQ.options
+      : missedQ.blank_context?.word_bank &&
+        missedQ.blank_context.word_bank.length >= 2 &&
+        missedQ.blank_context.word_bank.some(
+          (w) => w.trim().toLowerCase() === correctAns.trim().toLowerCase()
+        )
+      ? missedQ.blank_context.word_bank
+      : null;
+
+  if (!sourceOptions) {
+    return null;
+  }
+
   let followUpPrompt = '';
   if (missedQ.question.toLowerCase().startsWith('which ')) {
     followUpPrompt = `[Follow-Up Concept Check] Let's look at "${baseTopic}" from another angle: Based on the rule that ${firstSentenceOfExp.charAt(0).toLowerCase() + firstSentenceOfExp.slice(1)}, which choice best represents the correct target outcome?`;
@@ -175,22 +190,13 @@ export function generateFollowUpQuestion(missedQ: Question): Question {
     followUpPrompt = `[Follow-Up Concept Check · Same Concept, Fresh Wording] In "${baseTopic}", when applying the principle where ${firstSentenceOfExp.charAt(0).toLowerCase() + firstSentenceOfExp.slice(1)}, which answer correctly resolves the scenario: "${missedQ.question}"?`;
   }
 
-  // Rotate/shuffle options so the player thinks about the concept rather than memorizing position
-  let rotatedOptions: string[] | undefined = undefined;
-  if (missedQ.options && missedQ.options.length > 0) {
-    rotatedOptions = [...missedQ.options].reverse();
-  }
+  const rotatedOptions = [...sourceOptions].reverse();
 
   return {
     ...missedQ,
     id: missedQ.id * 1000 + 99,
     question: followUpPrompt,
-    options: rotatedOptions || [
-      correctAns,
-      'An unrelated secondary effect',
-      'The inverse of the target principle',
-      'None of the core mechanisms',
-    ],
+    options: rotatedOptions,
     type: 'multiple_choice',
     correct_answer: correctAns,
     explanation: `Nice recovery! "${correctAns}" is right because ${missedQ.explanation}`,
@@ -356,204 +362,86 @@ export function interleaveQuestionsByTopic(questions: Question[]): Question[] {
   return result;
 }
 
-/**
- * Builds a rich multi-topic Interleaved Mix Quiz that mixes questions across
- * distinct academic topics & difficulty tiers (Beginner, Intermediate, Master).
- */
-export function buildInterleavedMixQuiz(persona: PersonaType = 'Student'): QuizResponse {
-  const rawQuestions: Question[] = [
-    {
-      id: 101,
-      type: 'multiple_choice',
-      topic: 'Computer Science & Algorithms',
-      domain: 'Foundations',
-      difficulty: 'Beginner',
-      bloom_level: 'Understand',
-      question: 'Why does Binary Search require the input array to be sorted before searching?',
-      options: [
-        'So it can safely eliminate half of the remaining elements after each midpoint comparison',
-        'Because unsorted arrays cannot be stored in contiguous RAM blocks',
-        'To convert linear recursion into an O(N^2) hash lookup',
-        'Because binary numbers only work on sorted integers',
-      ],
-      correct_answer: 'So it can safely eliminate half of the remaining elements after each midpoint comparison',
-      explanation:
-        'Binary Search compares the target value to the middle element. Only when the collection is sorted can it know with certainty whether the target lies in the left half or right half, achieving O(log N) time.',
-      gamified_feedback: {
-        success_quote: 'Spot on! Halving the search space is the secret of O(log N)!',
-        hint: 'Think about how you look up a word in a physical dictionary — how do you know whether to flip left or right?',
-      },
-    },
-    {
-      id: 102,
-      type: 'multiple_choice',
-      topic: 'Cellular Biology & Genetics',
-      domain: 'Applied Logic',
-      difficulty: 'Beginner',
-      bloom_level: 'Remember',
-      question: 'Which cellular organelle is responsible for synthesizing ATP through oxidative phosphorylation?',
-      options: [
-        'Mitochondria',
-        'Golgi Apparatus',
-        'Smooth Endoplasmic Reticulum',
-        'Lysosome',
-      ],
-      correct_answer: 'Mitochondria',
-      explanation:
-        'Mitochondria generate the vast majority of cellular ATP via the electron transport chain and chemiosmosis across their inner membrane.',
-      gamified_feedback: {
-        success_quote: 'Cellular energy unlocked! Mitochondria power the cell!',
-        hint: 'This double-membraned organelle is famously known as the powerhouse of the cell.',
-      },
-    },
-    {
-      id: 103,
-      type: 'multiple_choice',
-      topic: 'Physics & Mechanics',
-      domain: 'Analytical Reasoning',
-      difficulty: 'Intermediate',
-      bloom_level: 'Apply',
-      question: 'If the net external force acting on a moving spacecraft in deep space drops to zero, what happens to its velocity?',
-      options: [
-        'It continues moving at a constant velocity in a straight line',
-        'It gradually slows down and comes to a stop',
-        'It accelerates proportionally to its mass',
-        'Its kinetic energy immediately drops to zero',
-      ],
-      correct_answer: 'It continues moving at a constant velocity in a straight line',
-      explanation:
-        'By Newton’s First Law of Motion (inertia), an object with zero net external force maintains constant velocity (zero acceleration). Objects on Earth only slow down due to friction or air resistance.',
-      gamified_feedback: {
-        success_quote: 'Newton would be proud! Inertia in action!',
-        hint: 'Remember Newton’s First Law when there is no friction or air resistance.',
-      },
-    },
-    {
-      id: 104,
-      type: 'multiple_choice',
-      topic: 'World History & Civilizations',
-      domain: 'Foundations',
-      difficulty: 'Intermediate',
-      bloom_level: 'Understand',
-      question: 'How did Johannes Gutenberg’s movable-type printing press (c. 1440) transform European society?',
-      options: [
-        'It drastically lowered the cost of books, accelerating literacy and the spread of scientific and Reformation ideas',
-        'It restricted written manuscripts exclusively to royal courts',
-        'It replaced paper with clay tablets across Western Europe',
-        'It ended trade routes between Italian city-states and Northern Europe',
-      ],
-      correct_answer:
-        'It drastically lowered the cost of books, accelerating literacy and the spread of scientific and Reformation ideas',
-      explanation:
-        'Movable metal type allowed rapid, standardized reproduction of texts, democratizing knowledge and fueling the Scientific Revolution and Renaissance.',
-      gamified_feedback: {
-        success_quote: 'Information revolution mastered!',
-        hint: 'Consider what happens when books no longer have to be copied by hand over months.',
-      },
-    },
-    {
-      id: 105,
-      type: 'multiple_choice',
-      topic: 'Mathematics & Probability',
-      domain: 'Edge Cases',
-      difficulty: 'Master',
-      bloom_level: 'Analyze',
-      question: 'You flip a fair coin 4 times and get Heads every time (HHHH). What is the probability that the 5th flip is also Heads?',
-      options: [
-        '50% (1/2) — independent events have no memory of past flips',
-        '3.125% (1/32) — because 5 Heads in a row is rare',
-        '96.875% — because Tails is overdue to balance the average',
-        '25% (1/4) — conditional on the previous streak',
-      ],
-      correct_answer: '50% (1/2) — independent events have no memory of past flips',
-      explanation:
-        'Each flip of a fair coin is an independent probabilistic event. Thinking that Tails is "due" or that the 5th flip alone has a 1/32 chance is the classic Gambler’s Fallacy.',
-      gamified_feedback: {
-        success_quote: 'You dodged the Gambler’s Fallacy like a pro statistician!',
-        hint: 'Does a physical coin remember what happened on the previous four tosses?',
-      },
-    },
-    {
-      id: 106,
-      type: 'multiple_choice',
-      topic: 'Computer Science & Algorithms',
-      domain: 'Syntax & Execution',
-      difficulty: 'Master',
-      bloom_level: 'Analyze',
-      question: 'Why can a Hash Table degrade from O(1) average lookup time to O(N) worst-case lookup time?',
-      options: [
-        'When many keys hash to the exact same bucket index (hash collisions), forcing a linear scan of that bucket',
-        'When the hash table has too many empty buckets',
-        'Because hash functions sort keys alphabetically on every read',
-        'When keys are strings instead of integers',
-      ],
-      correct_answer:
-        'When many keys hash to the exact same bucket index (hash collisions), forcing a linear scan of that bucket',
-      explanation:
-        'If a poor hash function or adversarial input causes all N keys to collide into a single bucket, looking up a key requires traversing all N entries in that bucket’s linked list or probing chain.',
-      gamified_feedback: {
-        success_quote: 'Master-level systems insight! Hash collisions decoded!',
-        hint: 'What happens if every single item gets assigned to the exact same locker number?',
-      },
-    },
-    {
-      id: 107,
-      type: 'multiple_choice',
-      topic: 'Cellular Biology & Genetics',
-      domain: 'Analytical Reasoning',
-      difficulty: 'Master',
-      bloom_level: 'Analyze',
-      question: 'Why does Meiosis I reduce chromosome ploidy from diploid (2n) to haploid (1n), whereas Mitosis keeps cells diploid (2n)?',
-      options: [
-        'Homologous chromosome pairs separate in Meiosis I, whereas sister chromatids separate in Mitosis',
-        'DNA replicates twice before Mitosis and zero times before Meiosis',
-        'Mitosis destroys half of the cell nucleus during Telophase',
-        'Meiosis only occurs in prokaryotic bacteria',
-      ],
-      correct_answer:
-        'Homologous chromosome pairs separate in Meiosis I, whereas sister chromatids separate in Mitosis',
-      explanation:
-        'In Anaphase I of Meiosis, homologous maternal and paternal chromosomes are pulled to opposite poles, halving the chromosome number per daughter cell.',
-      gamified_feedback: {
-        success_quote: 'Genetics mastery! Homologous separation vs sister chromatids nailed!',
-        hint: 'Focus on what pairs up and separates during the first meiotic division.',
-      },
-    },
-    {
-      id: 108,
-      type: 'multiple_choice',
-      topic: 'Physics & Mechanics',
-      domain: 'Edge Cases',
-      difficulty: 'Master',
-      bloom_level: 'Apply',
-      question: 'If you double the speed of a moving car, by what factor does its kinetic energy (KE = ½mv²) increase, and how does that affect braking distance?',
-      options: [
-        'Kinetic energy quadruples (4x), requiring 4 times the braking distance under constant braking force',
-        'Kinetic energy doubles (2x), requiring 2 times the braking distance',
-        'Kinetic energy stays the same because mass is constant',
-        'Kinetic energy increases 8-fold (8x)',
-      ],
-      correct_answer:
-        'Kinetic energy quadruples (4x), requiring 4 times the braking distance under constant braking force',
-      explanation:
-        'Because velocity is squared in KE = ½mv², doubling v multiplies kinetic energy by 2² = 4. By the work-energy theorem (W = F·d), dissipating 4x the energy with constant braking force takes 4x the distance.',
-      gamified_feedback: {
-        success_quote: 'Quadratic scaling mastered! Physics intuition on point!',
-        hint: 'Look at the exponent on velocity (v²) in the kinetic energy formula.',
-      },
-    },
-  ];
+async function callLiveAdaptiveQuizApi(payload: {
+  inputText: string;
+  persona: PersonaType;
+  difficulty: DifficultyType;
+  questionCount: number;
+  questionTypes?: string[];
+  customInstructions?: string;
+  quizTitle?: string;
+  summary?: string;
+  tags?: string[];
+}): Promise<QuizResponse> {
+  const response = await apiFetch('/api/generate-quiz', {
+    method: 'POST',
+    body: JSON.stringify({
+      inputText: payload.inputText,
+      persona: payload.persona,
+      difficulty: payload.difficulty,
+      questionCount: payload.questionCount,
+      questionTypes: payload.questionTypes || ['multiple_choice'],
+      customInstructions: payload.customInstructions,
+      enableQualityAssurance: true,
+    }),
+  });
+
+  const data = await response.json();
+  if (!response.ok || !data.success || !data.quiz || !Array.isArray(data.quiz.questions) || data.quiz.questions.length === 0) {
+    throw new Error(data.error || 'Could not generate adaptive quiz right now.');
+  }
 
   return {
-    app_name: 'Quiz Me!',
-    persona,
-    quiz_title: 'Interleaved Polymath Mix: CS, Biology, Physics, History & Math',
-    summary:
-      'An interleaved multi-topic training session that mixes distinct subjects and adapts difficulty dynamically to keep your accuracy in the 70–80% sweet spot.',
-    difficulty: 'Intermediate',
-    questions: interleaveQuestionsByTopic(rawQuestions),
-    tags: ['#Interleaved', '#AdaptiveDifficulty', '#MultiTopic', '#Mastery'],
+    ...data.quiz,
+    persona: payload.persona,
+    quiz_title: payload.quizTitle || data.quiz.quiz_title,
+    summary: payload.summary || data.quiz.summary,
+    questions: interleaveQuestionsByTopic(data.quiz.questions),
+    tags: payload.tags || data.quiz.tags,
   };
+}
+
+/**
+ * Generates a live multi-topic Interleaved Mix Quiz tailored to the student's
+ * active topics (or foundational cross-disciplinary subjects) via the AI engine.
+ */
+export async function generateLiveInterleavedMixQuiz(
+  persona: PersonaType = 'Student'
+): Promise<QuizResponse> {
+  const accuracyMap = loadTopicAccuracyMap();
+  const userTopics = Object.values(accuracyMap)
+    .sort((a, b) => {
+      const accA = a.totalAttempts > 0 ? a.totalCorrect / a.totalAttempts : 0.5;
+      const accB = b.totalAttempts > 0 ? b.totalCorrect / b.totalAttempts : 0.5;
+      return accA - accB;
+    })
+    .map((t) => t.topic)
+    .slice(0, 5);
+
+  const selectedTopics =
+    userTopics.length >= 2
+      ? userTopics
+      : [
+          'Computer Science & Algorithms',
+          'Cellular Biology & Genetics',
+          'Physics & Mechanics',
+          'Mathematics & Probability',
+          'World History & Civilizations',
+        ];
+
+  return callLiveAdaptiveQuizApi({
+    inputText: `Interleaved Polymath Training Mix across these distinct topics: ${selectedTopics.join(', ')}. Generate distinct, conceptually rigorous questions alternating topics with mixed Beginner, Intermediate, and Master difficulty levels and accurate explanations.`,
+    persona,
+    difficulty: 'Intermediate',
+    questionCount: 8,
+    questionTypes: ['multiple_choice'],
+    customInstructions:
+      'Interleave consecutive questions across distinct subjects/topics with clear pedagogical explanations and realistic distractors.',
+    quizTitle: `Interleaved Mix: ${selectedTopics.slice(0, 3).join(', ')}`,
+    summary:
+      'A live AI-generated interleaved multi-topic training session mixing distinct subjects and adapting difficulty toward the 70–80% mastery zone.',
+    tags: ['#Interleaved', '#AdaptiveDifficulty', '#MultiTopic', '#Mastery'],
+  });
 }
 
 // ============================================================================
@@ -614,28 +502,14 @@ export function loadMyTakeaways(): TakeawayNote[] {
     const raw = localStorage.getItem(MY_TAKEAWAYS_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed;
+      if (Array.isArray(parsed)) {
+        return parsed.filter((t) => !String(t?.id || '').startsWith('seed_'));
+      }
     }
   } catch {
     // ignore
   }
-  return [
-    {
-      id: 'seed_takeaway_1',
-      oneLineTakeaway: 'Binary Search cuts the search space in half each step (O(log N)), but only works if the data is sorted first.',
-      topic: 'Computer Science & Algorithms',
-      quizTitle: 'Algorithmic Complexity & Big-O Foundations',
-      createdAt: new Date(Date.now() - 86400000).toISOString(),
-      ownWordsExplanations: [
-        {
-          questionId: 1,
-          questionText: 'Why can a Hash Table degrade from O(1) to O(N)?',
-          userExplanation: 'If all keys collide into the same bucket, we have to check them one by one like a list.',
-          correctAnswer: 'Hash collisions in a single bucket',
-        },
-      ],
-    },
-  ];
+  return [];
 }
 
 export function saveTakeawayNote(note: Omit<TakeawayNote, 'id' | 'createdAt'>): TakeawayNote {
@@ -949,40 +823,30 @@ export const MASTERY_PROGRESS_PATH_NODES: MasteryMilestoneNode[] = [
 ];
 
 export function loadMasteryProfile(): MasteryLearningProfile {
+  const emptyProfile: MasteryLearningProfile = {
+    consistentPracticeStreakDays: 0,
+    lastPracticeDate: '',
+    fixedMistakesCount: 0,
+    masteredTopics: [],
+    takeawaysSavedCount: 0,
+    ownWordsReflectionsCount: 0,
+    interleavedSessionsCompleted: 0,
+    equippedTitle: 'Curious Learner',
+    equippedAvatarId: '🎓',
+    equippedThemeBadge: 'Classic Comic Ink',
+  };
   if (typeof window === 'undefined') {
-    return {
-      consistentPracticeStreakDays: 1,
-      lastPracticeDate: new Date().toISOString().slice(0, 10),
-      fixedMistakesCount: 0,
-      masteredTopics: [],
-      takeawaysSavedCount: 0,
-      ownWordsReflectionsCount: 0,
-      interleavedSessionsCompleted: 0,
-      equippedTitle: 'Curious Learner',
-      equippedAvatarId: '🎓',
-      equippedThemeBadge: 'Classic Comic Ink',
-    };
+    return emptyProfile;
   }
   try {
     const raw = localStorage.getItem(MASTERY_PROFILE_STORAGE_KEY);
     if (raw) {
-      return JSON.parse(raw);
+      return { ...emptyProfile, ...JSON.parse(raw) };
     }
   } catch {
     // ignore
   }
-  return {
-    consistentPracticeStreakDays: 1,
-    lastPracticeDate: new Date().toISOString().slice(0, 10),
-    fixedMistakesCount: 2,
-    masteredTopics: ['Computer Science & Algorithms'],
-    takeawaysSavedCount: 1,
-    ownWordsReflectionsCount: 1,
-    interleavedSessionsCompleted: 1,
-    equippedTitle: '🌱 Mistake Alchemist',
-    equippedAvatarId: '🦉',
-    equippedThemeBadge: 'Classic Comic Ink',
-  };
+  return emptyProfile;
 }
 
 export function saveMasteryProfile(profile: MasteryLearningProfile): void {
@@ -1191,43 +1055,19 @@ export function loadSpacedRepetitionSchedule(): Record<string, SpacedRepetitionI
   try {
     const raw = localStorage.getItem(SPACED_REPETITION_STORAGE_KEY);
     if (raw) {
-      return JSON.parse(raw);
+      const parsed = JSON.parse(raw) as Record<string, SpacedRepetitionItem>;
+      const cleaned: Record<string, SpacedRepetitionItem> = {};
+      for (const [key, item] of Object.entries(parsed)) {
+        if (!key.startsWith('sr_seed_')) {
+          cleaned[key] = item;
+        }
+      }
+      return cleaned;
     }
   } catch {
     // ignore
   }
-  // Seed 2 overdue review items so Daily Challenge & Spaced Repetition have immediate items
-  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-  return {
-    sr_seed_hash_collision: {
-      cardKey: 'sr_seed_hash_collision',
-      questionId: 701,
-      questionText: 'Why can a Hash Table degrade from O(1) average lookup time to O(N) worst-case lookup time?',
-      correctAnswer: 'When many keys hash to the exact same bucket index (hash collisions), forcing a linear scan of that bucket',
-      explanation: 'Hash collisions in a single bucket require scanning all entries stored at that index.',
-      topic: 'Computer Science & Algorithms',
-      box: 0,
-      intervalDays: 0,
-      nextReviewDate: yesterday,
-      lastReviewedAt: yesterday,
-      knewItCount: 1,
-      didntKnowCount: 2,
-    },
-    sr_seed_meiosis: {
-      cardKey: 'sr_seed_meiosis',
-      questionId: 702,
-      questionText: 'Why does Meiosis I reduce chromosome ploidy from diploid (2n) to haploid (1n), whereas Mitosis keeps cells diploid (2n)?',
-      correctAnswer: 'Homologous chromosome pairs separate in Meiosis I, whereas sister chromatids separate in Mitosis',
-      explanation: 'Separating homologous chromosome pairs in Anaphase I halves the chromosome count per daughter cell.',
-      topic: 'Cellular Biology & Genetics',
-      box: 0,
-      intervalDays: 0,
-      nextReviewDate: yesterday,
-      lastReviewedAt: yesterday,
-      knewItCount: 0,
-      didntKnowCount: 2,
-    },
-  };
+  return {};
 }
 
 export function saveSpacedRepetitionSchedule(map: Record<string, SpacedRepetitionItem>): void {
@@ -1300,20 +1140,19 @@ export interface DailyChallengeState {
 }
 
 export function loadDailyChallengeState(): DailyChallengeState {
-  if (typeof window === 'undefined') {
-    return { dailyStreak: 1, lastCompletedDate: null, completedDates: [] };
+  if (typeof window === 'undefined' || typeof window.localStorage === 'undefined') {
+    return { dailyStreak: 0, lastCompletedDate: null, completedDates: [] };
   }
   try {
-    const raw = localStorage.getItem(DAILY_CHALLENGE_STORAGE_KEY);
+    const raw = window.localStorage.getItem(DAILY_CHALLENGE_STORAGE_KEY);
     if (raw) return JSON.parse(raw);
   } catch {
     // ignore
   }
-  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
   return {
-    dailyStreak: 2,
-    lastCompletedDate: yesterday,
-    completedDates: [yesterday],
+    dailyStreak: 0,
+    lastCompletedDate: null,
+    completedDates: [],
   };
 }
 
@@ -1356,76 +1195,52 @@ export function recordDailyChallengeCompletion(score: number, total: number): Da
   return updated;
 }
 
-export function buildDailyChallengeQuiz(persona: PersonaType = 'Student'): QuizResponse {
+export async function generateLiveDailyChallengeQuiz(
+  persona: PersonaType = 'Student'
+): Promise<QuizResponse> {
   const today = new Date().toISOString().slice(0, 10);
   const accuracyMap = loadTopicAccuracyMap();
   const weakestTopics = Object.values(accuracyMap)
     .map((t) => ({
       topic: t.topic,
-      acc: t.totalAttempts > 0 ? Math.round((t.totalCorrect / t.totalAttempts) * 100) : 65,
+      acc: t.totalAttempts > 0 ? Math.round((t.totalCorrect / t.totalAttempts) * 100) : 50,
     }))
     .sort((a, b) => a.acc - b.acc)
-    .map((t) => t.topic);
+    .map((t) => t.topic)
+    .slice(0, 4);
 
-  const overdueItems = getOverdueSpacedRepetitionItems();
-  const basePool = buildInterleavedMixQuiz(persona).questions;
+  const overdueItems = getOverdueSpacedRepetitionItems().slice(0, 3);
+  const focusSummaryParts: string[] = [];
 
-  const selectedQuestions: Question[] = [];
-
-  // 1. Pull up to 2 most overdue Spaced Repetition review items first
-  overdueItems.slice(0, 2).forEach((sr, idx) => {
-    selectedQuestions.push({
-      id: 800 + idx,
-      type: 'multiple_choice',
-      topic: sr.topic,
-      domain: 'Analytical Reasoning',
-      difficulty: 'Intermediate',
-      bloom_level: 'Analyze',
-      question: `[Overdue Review • ${sr.topic}] ${sr.questionText}`,
-      options: [
-        sr.correctAnswer,
-        'An unrelated secondary side-effect that bypasses the primary mechanism',
-        'The exact inverse of the governing rule in this domain',
-        'A static condition that only applies when variables are zero',
-      ],
-      correct_answer: sr.correctAnswer,
-      explanation: sr.explanation,
-      gamified_feedback: {
-        success_quote: '🔥 Overdue review conquered! Spaced repetition interval extended!',
-        hint: `Recall the key mechanism of ${sr.topic}.`,
-      },
-    });
-  });
-
-  // 2. Pull remaining questions prioritizing weakest topics first
-  const sortedPool = [...basePool].sort((a, b) => {
-    const aWeakIdx = weakestTopics.indexOf(a.topic || '');
-    const bWeakIdx = weakestTopics.indexOf(b.topic || '');
-    const aScore = aWeakIdx === -1 ? 99 : aWeakIdx;
-    const bScore = bWeakIdx === -1 ? 99 : bWeakIdx;
-    return aScore - bScore;
-  });
-
-  for (const q of sortedPool) {
-    if (selectedQuestions.length >= 5) break;
-    if (!selectedQuestions.some((sq) => sq.correct_answer === q.correct_answer)) {
-      selectedQuestions.push({
-        ...q,
-        id: 810 + selectedQuestions.length,
-      });
-    }
+  if (overdueItems.length > 0) {
+    focusSummaryParts.push(
+      `Overdue Spaced Repetition Concepts to re-test with fresh wording: ${overdueItems
+        .map((sr) => `${sr.topic} ("${sr.questionText.slice(0, 120)}")`)
+        .join('; ')}`
+    );
+  }
+  if (weakestTopics.length > 0) {
+    focusSummaryParts.push(`Lowest-accuracy student topics to strengthen: ${weakestTopics.join(', ')}`);
+  }
+  if (focusSummaryParts.length === 0) {
+    focusSummaryParts.push(
+      'Balanced daily cross-subject challenge spanning Mathematics, Sciences, Computing, and Critical Reasoning.'
+    );
   }
 
-  return {
-    app_name: 'Quiz Me!',
+  return callLiveAdaptiveQuizApi({
+    inputText: `Generate a 5-question Daily Challenge for ${today}.\n${focusSummaryParts.join('\n')}`,
     persona,
-    quiz_title: `Daily Challenge (${today}): Weakest Topics & Overdue Reviews`,
-    summary:
-      'Your personalized 5-question Daily Challenge synthesized from your weakest topics and most overdue Spaced Repetition review items.',
     difficulty: 'Intermediate',
-    questions: selectedQuestions.slice(0, 5),
+    questionCount: 5,
+    questionTypes: ['multiple_choice'],
+    customInstructions:
+      'Prioritize fresh scenario-based questions on the overdue concepts and weak topics listed, with 4 plausible domain-accurate options and clear explanations.',
+    quizTitle: `Daily Challenge (${today}): Targeted Review`,
+    summary:
+      'Your personalized 5-question Daily Challenge generated from your weakest topics and overdue Spaced Repetition concepts.',
     tags: ['#DailyChallenge', '#SpacedRepetition', '#WeakestTopics', `#Date_${today}`],
-  };
+  });
 }
 
 // ============================================================================
@@ -1457,40 +1272,7 @@ export function loadTopicBossProgressMap(): Record<string, TopicBossProgress> {
   } catch {
     // ignore
   }
-  // Seed initial progression: 1 topic Mastered, 1 topic at "Solid" (Boss Challenge Unlocked & Ready to test!), 3 Developing
-  return {
-    'Computer Science & Algorithms': {
-      topic: 'Computer Science & Algorithms',
-      solidQuestionsCount: 4,
-      targetSolidQuestions: 4,
-      status: 'Mastered',
-      bossPassedAt: new Date(Date.now() - 86400000).toISOString(),
-    },
-    'Cellular Biology & Genetics': {
-      topic: 'Cellular Biology & Genetics',
-      solidQuestionsCount: 4,
-      targetSolidQuestions: 4,
-      status: 'Solid',
-    },
-    'Physics & Mechanics': {
-      topic: 'Physics & Mechanics',
-      solidQuestionsCount: 3,
-      targetSolidQuestions: 4,
-      status: 'Developing',
-    },
-    'World History & Civilizations': {
-      topic: 'World History & Civilizations',
-      solidQuestionsCount: 2,
-      targetSolidQuestions: 4,
-      status: 'Developing',
-    },
-    'Mathematics & Probability': {
-      topic: 'Mathematics & Probability',
-      solidQuestionsCount: 1,
-      targetSolidQuestions: 4,
-      status: 'Developing',
-    },
-  };
+  return {};
 }
 
 export function saveTopicBossProgressMap(map: Record<string, TopicBossProgress>): void {
@@ -1569,127 +1351,22 @@ export function recordBossChallengePassed(topic: string): TopicBossProgress {
   return updated;
 }
 
-export function buildTopicBossChallengeQuiz(
+export async function generateLiveTopicBossChallengeQuiz(
   topic: string,
   persona: PersonaType = 'Student'
-): QuizResponse {
-  const cleanTopic = topic.trim() || 'Cellular Biology & Genetics';
-  const questions: Question[] = [
-    {
-      id: 901,
-      type: 'multiple_choice',
-      topic: cleanTopic,
-      domain: 'Foundations',
-      difficulty: 'Intermediate',
-      bloom_level: 'Apply',
-      question: `[BOSS STAGE 1/5 • ${cleanTopic}] When synthesizing core principles in ${cleanTopic}, which condition ensures the primary mechanism operates at peak efficiency without feedback collapse?`,
-      options: [
-        `Maintaining dynamic equilibrium between the primary driver and regulatory boundary conditions in ${cleanTopic}`,
-        `Removing all regulatory constraints so the reaction runs unchecked to exhaustion`,
-        `Isolating surface variables while ignoring conservation laws`,
-        `Replacing causal mechanisms with random stochastic drift`,
-      ],
-      correct_answer: `Maintaining dynamic equilibrium between the primary driver and regulatory boundary conditions in ${cleanTopic}`,
-      explanation: `In ${cleanTopic}, peak systemic function relies on balanced regulation and boundary invariants rather than unchecked runaway cascades.`,
-      gamified_feedback: {
-        success_quote: '⚔️ Boss Stage 1 Cleared! Equilibrium verified!',
-        hint: 'Think about how biological and physical systems stay stable under load.',
-      },
-    },
-    {
-      id: 902,
-      type: 'multiple_choice',
-      topic: cleanTopic,
-      domain: 'Analytical Reasoning',
-      difficulty: 'Master',
-      bloom_level: 'Analyze',
-      question: `[BOSS STAGE 2/5 • Cross-Topic Synthesis] How does ${cleanTopic} interact with quantitative scaling when an input stimulus is doubled?`,
-      options: [
-        `Output scales according to the governing rate law until saturation or negative feedback limits further growth`,
-        `Output drops to zero immediately upon any input increase`,
-        `Output becomes completely independent of input magnitude`,
-        `The direction of causality reverses permanently`,
-      ],
-      correct_answer: `Output scales according to the governing rate law until saturation or negative feedback limits further growth`,
-      explanation: `Across ${cleanTopic}, rate laws govern proportional scaling up to the point where limiting factors or saturation engage.`,
-      gamified_feedback: {
-        success_quote: '⚔️ Boss Stage 2 Cleared! Rate scaling mastered!',
-        hint: 'Consider both initial scaling and what prevents infinite growth.',
-      },
-    },
-    {
-      id: 903,
-      type: 'fill_in_blank',
-      topic: cleanTopic,
-      domain: 'Syntax & Execution',
-      difficulty: 'Master',
-      bloom_level: 'Apply',
-      question: `[BOSS STAGE 3/5 • Precision Terminology] Complete the core mastery principle for ${cleanTopic}:`,
-      blank_context: {
-        prefix: `To prevent runaway instability in ${cleanTopic}, systems rely on`,
-        suffix: `loops that counteract extreme deviations from the setpoint.`,
-        word_bank: ['negative feedback', 'unchecked positive', 'random noise', 'zero-sum'],
-      },
-      correct_answer: 'negative feedback',
-      explanation: `Negative feedback loops sense deviations from a target setpoint and apply a corrective counter-response to restore stability.`,
-      gamified_feedback: {
-        success_quote: '⚔️ Boss Stage 3 Cleared! Precision terminology locked in!',
-        hint: 'Which type of feedback stabilizes a thermostat or homeostatic process?',
-      },
-    },
-    {
-      id: 904,
-      type: 'multiple_choice',
-      topic: cleanTopic,
-      domain: 'Edge Cases',
-      difficulty: 'Master',
-      bloom_level: 'Analyze',
-      question: `[BOSS STAGE 4/5 • Diagnostic Edge Case] A scholar observes an unexpected bottleneck in a ${cleanTopic} scenario. What is the most rigorous diagnostic first step?`,
-      options: [
-        `Isolate the rate-limiting step and test whether boundary preconditions are satisfied`,
-        `Change all variables simultaneously without a control group`,
-        `Assume the measurement instrument is broken and ignore the data`,
-        `Extrapolate linear behavior beyond the system's breakdown threshold`,
-      ],
-      correct_answer: `Isolate the rate-limiting step and test whether boundary preconditions are satisfied`,
-      explanation: `Rigorous diagnosis in ${cleanTopic} requires isolating the rate-limiting bottleneck and verifying preconditions one variable at a time.`,
-      gamified_feedback: {
-        success_quote: '⚔️ Boss Stage 4 Cleared! Diagnostic precision!',
-        hint: 'How do scientists or engineers isolate a bottleneck systematically?',
-      },
-    },
-    {
-      id: 905,
-      type: 'multiple_choice',
-      topic: cleanTopic,
-      domain: 'Applied Logic',
-      difficulty: 'Master',
-      bloom_level: 'Analyze',
-      question: `[FINAL BOSS STAGE 5/5 • Mastery Verification] What distinguishes true conceptual mastery of ${cleanTopic} from rote memorization?`,
-      options: [
-        `Being able to transfer first-principles reasoning to novel, unfamiliar scenarios and explain why distractors fail`,
-        `Memorizing option letters without understanding the underlying mechanism`,
-        `Answering as fast as possible by guessing keywords`,
-        `Avoiding edge cases where standard heuristics break down`,
-      ],
-      correct_answer: `Being able to transfer first-principles reasoning to novel, unfamiliar scenarios and explain why distractors fail`,
-      explanation: `True mastery of ${cleanTopic} means transferring first principles to novel problems and articulating why alternative misconceptions fail.`,
-      gamified_feedback: {
-        success_quote: '👑 BOSS DEFEATED! Topic Mastered & Next Map Area Unlocked!',
-        hint: 'Focus on transfer of learning and first-principles understanding.',
-      },
-    },
-  ];
-
-  return {
-    app_name: 'Quiz Me!',
+): Promise<QuizResponse> {
+  const cleanTopic = topic.trim() || 'Core Curriculum';
+  return callLiveAdaptiveQuizApi({
+    inputText: `Boss Challenge mastery assessment on "${cleanTopic}". Create 5 challenging synthesis, quantitative scaling, edge-case diagnostic, and transfer-of-learning questions that test deep first-principles mastery of ${cleanTopic}.`,
     persona,
-    quiz_title: `👑 BOSS CHALLENGE: ${cleanTopic}`,
-    summary: `Mixed Boss Challenge for ${cleanTopic}. Pass with 75%+ accuracy to mark "${cleanTopic}" as Mastered and unlock the next area on your Progress Map!`,
     difficulty: 'Master',
-    questions,
+    questionCount: 5,
+    questionTypes: ['multiple_choice', 'fill_in_blank'],
+    customInstructions: `Topic Boss Challenge for "${cleanTopic}". Every question must test genuine domain content in "${cleanTopic}" rather than generic study skills.`,
+    quizTitle: `👑 BOSS CHALLENGE: ${cleanTopic}`,
+    summary: `Mixed Boss Challenge for ${cleanTopic}. Pass with 75%+ accuracy to mark "${cleanTopic}" as Mastered and unlock the next area on your Progress Map!`,
     tags: ['#BossChallenge', `#BossTopic_${cleanTopic}`, '#MasteryUnlock'],
-  };
+  });
 }
 
 // ============================================================================
@@ -1716,29 +1393,7 @@ export function loadMistakePatterns(): Record<string, ConfusedConceptPair> {
   } catch {
     // ignore
   }
-  // Seed realistic confusion patterns so the learner can immediately inspect & launch a comparison drill
-  return {
-    conf_meiosis_mitosis: {
-      id: 'conf_meiosis_mitosis',
-      topic: 'Cellular Biology & Genetics',
-      conceptA: 'Homologous chromosome pairs separate (Meiosis I)',
-      conceptB: 'Sister chromatids separate (Mitosis)',
-      confusionCount: 2,
-      lastConfusedAt: new Date(Date.now() - 3600000 * 5).toISOString(),
-      sampleQuestion: 'Why does Meiosis I reduce chromosome ploidy from diploid (2n) to haploid (1n)?',
-      explanation: 'Meiosis I separates homologous chromosomes (reducing ploidy 2n → 1n), whereas Mitosis separates sister chromatids (preserving 2n).',
-    },
-    conf_hash_collision: {
-      id: 'conf_hash_collision',
-      topic: 'Computer Science & Algorithms',
-      conceptA: 'Hash bucket collisions forcing O(N) linear scan',
-      conceptB: 'Binary Search unsorted midpoint elimination',
-      confusionCount: 2,
-      lastConfusedAt: new Date(Date.now() - 3600000 * 12).toISOString(),
-      sampleQuestion: 'Why can a Hash Table degrade from O(1) average lookup to O(N) worst-case?',
-      explanation: 'Hash tables rely on uniform key hashing; when keys collide into one bucket, lookup degrades to O(N) traversal.',
-    },
-  };
+  return {};
 }
 
 export function recordWrongAnswerChoice(q: Question, chosenWrongAnswer: string): ConfusedConceptPair | null {
@@ -1782,88 +1437,25 @@ export function getDetectedConfusionPatterns(): ConfusedConceptPair[] {
   );
 }
 
-export function buildConceptComparisonDrillQuiz(
+export async function generateLiveConceptComparisonDrillQuiz(
   pair: ConfusedConceptPair,
   persona: PersonaType = 'Student'
-): QuizResponse {
+): Promise<QuizResponse> {
   const shortA = pair.conceptA.length > 55 ? pair.conceptA.slice(0, 52) + '...' : pair.conceptA;
   const shortB = pair.conceptB.length > 55 ? pair.conceptB.slice(0, 52) + '...' : pair.conceptB;
 
-  const questions: Question[] = [
-    {
-      id: 951,
-      type: 'multiple_choice',
-      topic: pair.topic,
-      domain: 'Analytical Reasoning',
-      difficulty: 'Intermediate',
-      bloom_level: 'Analyze',
-      question: `[Comparison Drill 1/4 • Spot the Distinction] You previously confused "${shortB}" with "${shortA}". For the question: "${pair.sampleQuestion}", which concept is the true governing answer?`,
-      options: [
-        pair.conceptA,
-        pair.conceptB,
-        'Neither concept applies to this domain',
-        'Both concepts mean the exact same thing under all conditions',
-      ],
-      correct_answer: pair.conceptA,
-      explanation: `${pair.explanation} Notice how "${pair.conceptA}" directly answers the prompt, whereas "${pair.conceptB}" is a contrasting distractor.`,
-      gamified_feedback: {
-        success_quote: '🎯 Distinction locked in! You separated the two concepts!',
-        hint: `Remember: ${pair.explanation.split('.')[0]}.`,
-      },
-    },
-    {
-      id: 952,
-      type: 'multiple_choice',
-      topic: pair.topic,
-      domain: 'Foundations',
-      difficulty: 'Intermediate',
-      bloom_level: 'Understand',
-      question: `[Comparison Drill 2/4 • Why the Distractor Fails] Why is "${shortB}" NOT the right choice when solving "${pair.sampleQuestion}"?`,
-      options: [
-        `Because "${shortB}" addresses a different mechanism or boundary condition than "${shortA}"`,
-        `Because "${shortB}" is spelled longer than "${shortA}"`,
-        `Because "${shortB}" is always correct in every question`,
-        `There is no difference between the two options`,
-      ],
-      correct_answer: `Because "${shortB}" addresses a different mechanism or boundary condition than "${shortA}"`,
-      explanation: `Confusing "${shortA}" and "${shortB}" happens when their boundary conditions are blurred. Separating what each one governs eliminates the trap!`,
-      gamified_feedback: {
-        success_quote: '🔍 Trap disarmed! You know why the distractor fails!',
-        hint: 'Focus on the boundary conditions that separate the two concepts.',
-      },
-    },
-    {
-      id: 953,
-      type: 'multiple_choice',
-      topic: pair.topic,
-      domain: 'Applied Logic',
-      difficulty: 'Master',
-      bloom_level: 'Apply',
-      question: `[Comparison Drill 3/4 • Side-by-Side Application] In ${pair.topic}, when a scenario specifically calls for the mechanism explained by "${pair.explanation.slice(0, 90)}...", which target outcome must you select?`,
-      options: [
-        pair.conceptA,
-        pair.conceptB,
-        'Random oscillation between both states',
-        'Zero systemic output',
-      ],
-      correct_answer: pair.conceptA,
-      explanation: `Awesome application! Connecting the explanation directly to "${pair.conceptA}" cements your mental model.`,
-      gamified_feedback: {
-        success_quote: '⚡ Side-by-side mastery verified!',
-        hint: `Match the mechanism directly to "${shortA}".`,
-      },
-    },
-  ];
-
-  return {
-    app_name: 'Quiz Me!',
+  return callLiveAdaptiveQuizApi({
+    inputText: `Targeted 3-question concept comparison drill in "${pair.topic}" contrasting "${pair.conceptA}" against the frequently confused misconception "${pair.conceptB}". Context: ${pair.sampleQuestion} | Key explanation: ${pair.explanation}`,
     persona,
-    quiz_title: `🔬 Concept Comparison Drill: ${shortA} vs. ${shortB}`,
-    summary: `Targeted 3-question comparison drill designed to resolve the confusion between "${pair.conceptA}" and "${pair.conceptB}" in ${pair.topic}.`,
     difficulty: 'Intermediate',
-    questions,
+    questionCount: 3,
+    questionTypes: ['multiple_choice'],
+    customInstructions:
+      'Generate 3 crisp, authentic questions that explicitly contrast the two confused concepts with clear explanations of boundary conditions.',
+    quizTitle: `🔬 Concept Comparison Drill: ${shortA} vs. ${shortB}`,
+    summary: `Targeted 3-question comparison drill designed to resolve the confusion between "${pair.conceptA}" and "${pair.conceptB}" in ${pair.topic}.`,
     tags: ['#ComparisonDrill', '#MistakePatternFix', `#Topic_${pair.topic}`],
-  };
+  });
 }
 
 // ============================================================================
@@ -1889,7 +1481,7 @@ export function loadStreakFreezeAndReminderConfig(): StreakFreezeAndReminderStat
   const today = new Date().toISOString().slice(0, 10);
   if (typeof window === 'undefined') {
     return {
-      streakFreezesAvailable: 1,
+      streakFreezesAvailable: 0,
       maxStreakFreezes: 3,
       streakFreezeAutoApply: true,
       lastStreakFreezeEarnedDate: null,
@@ -1897,8 +1489,8 @@ export function loadStreakFreezeAndReminderConfig(): StreakFreezeAndReminderStat
       gentleRemindersEnabled: true,
       preferredReminderTime: '18:00',
       reminderDismissedToday: false,
-      dailyMinutesPracticedToday: 4,
-      dailyQuestionsAnsweredToday: 5,
+      dailyMinutesPracticedToday: 0,
+      dailyQuestionsAnsweredToday: 0,
       lastTrackedDate: today,
     };
   }
@@ -1921,16 +1513,16 @@ export function loadStreakFreezeAndReminderConfig(): StreakFreezeAndReminderStat
     // ignore
   }
   return {
-    streakFreezesAvailable: 1,
+    streakFreezesAvailable: 0,
     maxStreakFreezes: 3,
     streakFreezeAutoApply: true,
-    lastStreakFreezeEarnedDate: today,
+    lastStreakFreezeEarnedDate: null,
     lastStreakFreezeUsedDate: null,
     gentleRemindersEnabled: true,
     preferredReminderTime: '18:00',
     reminderDismissedToday: false,
-    dailyMinutesPracticedToday: 4,
-    dailyQuestionsAnsweredToday: 5,
+    dailyMinutesPracticedToday: 0,
+    dailyQuestionsAnsweredToday: 0,
     lastTrackedDate: today,
   };
 }
@@ -2004,39 +1596,12 @@ export function loadTopicMasteryTimeSeries(): TopicMasterySnapshot[] {
     const raw = localStorage.getItem(TOPIC_MASTERY_SERIES_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed)) return parsed;
     }
   } catch {
     // ignore
   }
-  // Seed a 5-point historical growth trajectory across core topics so the Line & Bar charts show rich growth over time immediately
-  const d4 = new Date(Date.now() - 86400000 * 4).toISOString().slice(5, 10);
-  const d3 = new Date(Date.now() - 86400000 * 3).toISOString().slice(5, 10);
-  const d2 = new Date(Date.now() - 86400000 * 2).toISOString().slice(5, 10);
-  const d1 = new Date(Date.now() - 86400000 * 1).toISOString().slice(5, 10);
-  const d0 = new Date().toISOString().slice(5, 10);
-
-  return [
-    { date: d4, topic: 'Computer Science & Algorithms', masteryPercent: 52, questionsAnswered: 4 },
-    { date: d3, topic: 'Computer Science & Algorithms', masteryPercent: 65, questionsAnswered: 8 },
-    { date: d2, topic: 'Computer Science & Algorithms', masteryPercent: 74, questionsAnswered: 12 },
-    { date: d1, topic: 'Computer Science & Algorithms', masteryPercent: 82, questionsAnswered: 16 },
-    { date: d0, topic: 'Computer Science & Algorithms', masteryPercent: 88, questionsAnswered: 20 },
-
-    { date: d4, topic: 'Cellular Biology & Genetics', masteryPercent: 45, questionsAnswered: 3 },
-    { date: d3, topic: 'Cellular Biology & Genetics', masteryPercent: 58, questionsAnswered: 6 },
-    { date: d2, topic: 'Cellular Biology & Genetics', masteryPercent: 68, questionsAnswered: 10 },
-    { date: d1, topic: 'Cellular Biology & Genetics', masteryPercent: 75, questionsAnswered: 14 },
-    { date: d0, topic: 'Cellular Biology & Genetics', masteryPercent: 79, questionsAnswered: 18 },
-
-    { date: d4, topic: 'Physics & Mechanics', masteryPercent: 40, questionsAnswered: 3 },
-    { date: d2, topic: 'Physics & Mechanics', masteryPercent: 55, questionsAnswered: 7 },
-    { date: d0, topic: 'Physics & Mechanics', masteryPercent: 72, questionsAnswered: 12 },
-
-    { date: d3, topic: 'Mathematics & Probability', masteryPercent: 48, questionsAnswered: 4 },
-    { date: d1, topic: 'Mathematics & Probability', masteryPercent: 64, questionsAnswered: 8 },
-    { date: d0, topic: 'Mathematics & Probability', masteryPercent: 76, questionsAnswered: 11 },
-  ];
+  return [];
 }
 
 export function recordTopicMasterySnapshot(
@@ -2100,12 +1665,12 @@ export function getWeeklyImprovementStats(): {
     }
   });
 
-  const gains = Object.values(topicMap).map((t) => Math.max(5, t.last - t.first));
+  const gains = Object.values(topicMap).map((t) => Math.max(0, t.last - t.first));
   const masteryGainedPercent =
-    gains.length > 0 ? gains.reduce((a, b) => a + b, 0) : 18;
+    gains.length > 0 ? gains.reduce((a, b) => a + b, 0) : 0;
 
-  const mistakesFixedThisWeek = Math.max(2, profile.fixedMistakesCount);
-  const topicsMasteredCount = Math.max(1, profile.masteredTopics.length);
+  const mistakesFixedThisWeek = Math.max(0, profile.fixedMistakesCount);
+  const topicsMasteredCount = Math.max(0, profile.masteredTopics.length);
 
   // Weekly Improvement Score ranks players strictly by learning growth (mistakes fixed + mastery gained + topics mastered)
   const weeklyImprovementScore =

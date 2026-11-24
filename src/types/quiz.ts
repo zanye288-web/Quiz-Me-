@@ -1,6 +1,14 @@
+import type {
+  AcademicProfile,
+  QuestionStyle,
+  QuestionSubPart,
+  QuestionVerificationReport,
+  StructuredImageMetadata,
+} from './academicProfile';
+
 export type QuestionType = 'multiple_choice' | 'fill_in_blank' | 'open_explanation' | 'code_media_challenge';
 export type PersonaType = 'Teacher' | 'Student';
-export type DifficultyType = 'Beginner' | 'Intermediate' | 'Master';
+export type DifficultyType = 'Beginner' | 'Easy' | 'Intermediate' | 'Advanced' | 'Expert' | 'Master';
 export type CognitiveDomain = 'Foundations' | 'Applied Logic' | 'Syntax & Execution' | 'Analytical Reasoning' | 'Edge Cases';
 export type AssessmentMode = 'practice' | 'exam' | 'taxonomy';
 export type ExamFormatId =
@@ -39,6 +47,7 @@ export interface GamifiedFeedback {
 export interface Question {
   id: number;
   type: QuestionType;
+  question_style?: QuestionStyle;
   question: string;
   options?: string[] | null;
   correct_answer: string;
@@ -46,6 +55,7 @@ export interface Question {
   option_explanations?: Record<string, string> | null;
   difficulty?: DifficultyType;
   topic?: string;
+  subject?: string;
   image_url?: string | null;
   image_caption?: string | null;
   image_layout?: 'top' | 'left' | 'split' | 'background' | 'none';
@@ -53,6 +63,7 @@ export interface Question {
   image_source?: string | null;
   image_source_url?: string | null;
   image_attribution?: string | null;
+  image_metadata?: StructuredImageMetadata | null;
   media_timestamp?: string | null;
   code_snippet?: string | null;
   language?: string | null;
@@ -61,12 +72,15 @@ export interface Question {
     suffix?: string;
     word_bank?: string[];
   };
+  sub_parts?: QuestionSubPart[] | null;
+  verification?: QuestionVerificationReport | null;
   gamified_feedback: GamifiedFeedback;
   pedagogy_note?: string | null;
   rubric?: string[] | null;
   domain?: CognitiveDomain;
   points?: number;
   bloom_level?: 'Remember' | 'Understand' | 'Apply' | 'Analyze';
+  academic_level_label?: string;
 }
 
 export interface StudyGuide {
@@ -100,7 +114,14 @@ export interface QuizResponse {
   aiVerified?: boolean;
   aiVerificationScore?: number;
   aiVerificationSummary?: string;
+  academicProfile?: AcademicProfile | null;
+  subject?: string;
   examFormat?: ExamFormatId;
+  timedMode?: boolean;
+  timerType?: 'total' | 'per_question';
+  timeLimitMinutes?: number;
+  perQuestionSeconds?: number;
+  autoSubmitOnExpiry?: boolean;
 }
 
 export type TimerRangePresetId = 'untimed' | 'blitz_1_3' | 'standard_3_10' | 'exam_10_25' | 'custom_range';

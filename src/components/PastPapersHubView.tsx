@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { apiFetch } from '../lib/apiClient';
 import {
   BookOpen,
   FileText,
@@ -32,7 +33,7 @@ import {
 import {
   EXAM_FORMAT_CATALOG,
   getExamFormatSpec,
-  buildPrebuiltExamByFormat,
+  generateLiveExamByFormat,
   evaluateExamBoardGrade,
 } from '../utils/examFormats';
 import {
@@ -757,8 +758,8 @@ export const PastPapersHubView: React.FC<PastPapersHubViewProps> = ({
   const [previewResource, setPreviewResource] = useState<AcademicResourceItem | null>(null);
   const [showMarkingSchemeInPreview, setShowMarkingSchemeInPreview] = useState<boolean>(true);
   const [paperStudyMode, setPaperStudyMode] = useState<'written_paper' | 'split_qp_ms' | 'mark_scheme_table'>('split_qp_ms');
-  const [candidateName, setCandidateName] = useState<string>('Candidate Student');
-  const [candidateCentreNo, setCandidateCentreNo] = useState<string>('NG001 / GB402');
+  const [candidateName, setCandidateName] = useState<string>('');
+  const [candidateCentreNo, setCandidateCentreNo] = useState<string>('');
   const [studentWrittenWorking, setStudentWrittenWorking] = useState<Record<string, string>>({});
   const [studentFinalAnswers, setStudentFinalAnswers] = useState<Record<string, string>>({});
   const [studentSelfMarks, setStudentSelfMarks] = useState<Record<string, number>>({});
@@ -827,9 +828,8 @@ export const PastPapersHubView: React.FC<PastPapersHubViewProps> = ({
     const combinedResponse = `Working Steps: ${working || '(None shown)'} | Final Answer: ${finalAns || '(None written)'}`;
 
     try {
-      const res = await fetch('/api/evaluate-answer', {
+      const res = await apiFetch('/api/evaluate-answer', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           question: `[${paperTitle} · Q${q.number} (${q.marks} Marks)] ${q.question}`,
           correctAnswer: q.answer,
@@ -857,24 +857,12 @@ export const PastPapersHubView: React.FC<PastPapersHubViewProps> = ({
         }));
         setShowMarkingSchemeInPreview(true);
       } else {
-        throw new Error('Fallback mark evaluation');
+        throw new Error('AI examiner request failed.');
       }
     } catch {
-      const cleanUser = (finalAns + ' ' + working).trim().toLowerCase();
-      const cleanOfficial = q.answer.trim().toLowerCase();
-      const fullMatch = cleanUser.includes(cleanOfficial) && cleanOfficial.length > 0;
-      const hasMethod = working.trim().length > 10;
-      const awardedMarks = fullMatch ? q.marks : hasMethod ? Math.max(1, Math.floor(q.marks / 2)) : 0;
-      setStudentSelfMarks((prev) => ({ ...prev, [qKey]: awardedMarks }));
       setAiQuestionFeedback((prev) => ({
         ...prev,
-        [qKey]: `[Examiner Rubric Check: ${awardedMarks}/${q.marks} Marks] ${
-          fullMatch
-            ? 'Full Method [M1] and Accuracy [A1] marks awarded.'
-            : hasMethod
-            ? 'Partial Method [M1] credit awarded for working steps; verify final accuracy [A1] against the Official Mark Scheme.'
-            : 'Please show intermediate working steps [M1] and final answer [A1].'
-        }`,
+        [qKey]: 'AI Examiner is currently unavailable. Please compare your working steps directly against the Official Mark Scheme below.',
       }));
       setShowMarkingSchemeInPreview(true);
     } finally {
@@ -891,9 +879,8 @@ export const PastPapersHubView: React.FC<PastPapersHubViewProps> = ({
     soundFx.playSelect();
     setExplainingQuestionKey(qKey);
     try {
-      const res = await fetch('/api/ask-tutor', {
+      const res = await apiFetch('/api/ask-tutor', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           question: `[${paperTitle} · Q${q.number}] ${q.question}`,
           correctAnswer: q.answer,
@@ -910,12 +897,12 @@ export const PastPapersHubView: React.FC<PastPapersHubViewProps> = ({
           [qKey]: data.reply || data.explanation || q.markingSchemeNotes,
         }));
       } else {
-        throw new Error('Fallback tutor explanation');
+        throw new Error('AI tutor request failed');
       }
     } catch {
       setAiTutorExplanation((prev) => ({
         ...prev,
-        [qKey]: `Step-by-Step Tutor Walkthrough: 1) Identify the command word and given values in Q${q.number}. 2) Apply the official method: ${q.markingSchemeNotes}. 3) Confirm your final answer matches "${q.answer}" with appropriate units.`,
+        [qKey]: 'AI Personal Tutor is currently unavailable. Please check your connection and try again.',
       }));
     } finally {
       setExplainingQuestionKey(null);
@@ -943,9 +930,8 @@ export const PastPapersHubView: React.FC<PastPapersHubViewProps> = ({
         explanation: `Method [M1] and Accuracy [A1] rubric for ${spec.shortName} ${cleanSubj}`,
       }));
 
-      const res = await fetch('/api/organize-exam', {
+      const res = await apiFetch('/api/organize-exam', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           quizTitle: `${spec.shortName} ${importPaperYear} ${cleanSubj} Imported Past Paper`,
           difficulty: 'Intermediate',
@@ -972,14 +958,9 @@ export const PastPapersHubView: React.FC<PastPapersHubViewProps> = ({
       }
 
       if (parsedQuestions.length === 0) {
-        parsedQuestions = seedQuestions.map((sq, idx) => ({
-          number: idx + 1,
-          section: `${spec.shortName} ${importPaperYear} · Structured Paper`,
-          marks: 4,
-          question: sq.question,
-          answer: 'Refer to step-by-step derivation',
-          markingSchemeNotes: `[Imported Paper Rubric · Q${idx + 1}] Award [M1] for correct formula/principle and [A1] for accurate final evaluation.`,
-        }));
+        setDownloadToast('Unable to parse this paper via the AI examiner service right now. Please check your connection and try again.');
+        setTimeout(() => setDownloadToast(null), 4000);
+        return;
       }
 
       const totalMarks = parsedQuestions.reduce((acc, q) => acc + q.marks, 0);
@@ -1361,40 +1342,28 @@ export const PastPapersHubView: React.FC<PastPapersHubViewProps> = ({
   };
 
   // Convert any Past Paper or Textbook into a live interactive QuizResponse and launch in QuizRunner
-  const handlePracticePastPaperInteractive = (item: AcademicResourceItem) => {
+  const handlePracticePastPaperInteractive = async (item: AcademicResourceItem) => {
     soundFx.playSelect();
     if (item.questions && item.questions.length > 0) {
-      const convertedQuestions: Question[] = item.questions.map((q, idx) => ({
-        id: idx + 1,
-        type: 'multiple_choice',
-        question: `[${item.paperCode} · ${q.section}] ${q.question}`,
-        options:
-          q.options && q.options.length >= 2
-            ? q.options
-            : [
-                q.answer,
-                'Cannot be determined from the given values',
-                'Half of the calculated magnitude',
-                'Double the standard reference value',
-              ],
-        correct_answer: q.answer,
-        explanation: q.markingSchemeNotes,
-        topic: item.subject,
-        bloom_level: 'Apply',
-        domain: 'Applied Logic',
-        gamified_feedback: {
-          success_quote: 'Official Past Paper Mark Awarded!',
-          hint: 'Review the syllabus formula and marking scheme conventions.',
-        },
-      }));
-
-      const prebuiltExtra = buildPrebuiltExamByFormat(item.examFormat, persona);
-      const combinedQuestions = [
-        ...convertedQuestions,
-        ...prebuiltExtra.questions
-          .slice(0, 3)
-          .map((eq, i) => ({ ...eq, id: convertedQuestions.length + i + 1 })),
-      ];
+      const convertedQuestions: Question[] = item.questions.map((q, idx) => {
+        const hasRealOptions = Boolean(q.options && q.options.length >= 2);
+        return {
+          id: idx + 1,
+          type: hasRealOptions ? 'multiple_choice' : 'open_explanation',
+          question: `[${item.paperCode} · ${q.section}] ${q.question}`,
+          options: hasRealOptions ? q.options : undefined,
+          correct_answer: q.answer,
+          explanation: q.markingSchemeNotes,
+          rubric: !hasRealOptions ? [q.markingSchemeNotes] : undefined,
+          topic: item.subject,
+          bloom_level: 'Apply',
+          domain: 'Applied Logic',
+          gamified_feedback: {
+            success_quote: 'Official Past Paper Mark Awarded!',
+            hint: 'Review the syllabus formula and marking scheme conventions.',
+          },
+        };
+      });
 
       onStartQuiz({
         app_name: 'Quiz Me!',
@@ -1403,17 +1372,31 @@ export const PastPapersHubView: React.FC<PastPapersHubViewProps> = ({
         summary: item.description,
         difficulty: 'Intermediate',
         examFormat: item.examFormat,
-        questions: combinedQuestions,
-        study_guide: prebuiltExtra.study_guide,
+        questions: convertedQuestions,
         tags: item.tags,
       });
     } else {
-      const prebuilt = buildPrebuiltExamByFormat(item.examFormat, persona);
-      onStartQuiz({
-        ...prebuilt,
-        quiz_title: `${item.title} — Chapter Checkpoint Exam`,
-        examFormat: item.examFormat,
-      });
+      setIsSynthesizingCustom(true);
+      setDownloadToast(`Generating live checkpoint exam for ${item.title}...`);
+      try {
+        const liveQuiz = await generateLiveExamByFormat(item.examFormat, persona, {
+          subjectTopic: `${item.subject} — ${item.title}`,
+          questionCount: 6,
+          difficulty: 'Intermediate',
+        });
+        setDownloadToast(null);
+        onStartQuiz({
+          ...liveQuiz,
+          quiz_title: `${item.title} — Chapter Checkpoint Exam`,
+          examFormat: item.examFormat,
+        });
+      } catch (err: any) {
+        soundFx.playIncorrect();
+        setDownloadToast(err?.message || 'Unable to generate chapter checkpoint exam right now. Please try again.');
+        setTimeout(() => setDownloadToast(null), 4000);
+      } finally {
+        setIsSynthesizingCustom(false);
+      }
     }
   };
 
@@ -1425,9 +1408,8 @@ export const PastPapersHubView: React.FC<PastPapersHubViewProps> = ({
     const cleanSubj = customSubject.trim() || 'Mathematics';
 
     try {
-      const res = await fetch('/api/quiz', {
+      const res = await apiFetch('/api/generate-quiz', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           persona,
           inputText: `${spec.fullName} (${spec.governingBody}) ${customYear} ${cleanSubj} ${
@@ -1443,8 +1425,9 @@ export const PastPapersHubView: React.FC<PastPapersHubViewProps> = ({
 
       let synthesizedQuestions: PastPaperQuestionItem[] = [];
       if (res.ok) {
-        const quizData: QuizResponse = await res.json();
-        synthesizedQuestions = (quizData.questions || []).map((q, i) => ({
+        const rawPayload: any = await res.json();
+        const quizData: QuizResponse = rawPayload?.quiz || rawPayload;
+        synthesizedQuestions = (quizData?.questions || []).map((q, i) => ({
           number: i + 1,
           section: `${spec.shortName} ${customYear} · Section A`,
           marks: 3,
@@ -1456,16 +1439,10 @@ export const PastPapersHubView: React.FC<PastPapersHubViewProps> = ({
       }
 
       if (synthesizedQuestions.length === 0) {
-        const fallbackQuiz = buildPrebuiltExamByFormat(customExamBoard, persona);
-        synthesizedQuestions = fallbackQuiz.questions.map((q, i) => ({
-          number: i + 1,
-          section: `${spec.shortName} ${customYear} · Core Paper`,
-          marks: 3,
-          question: q.question,
-          options: q.options || undefined,
-          answer: q.correct_answer,
-          markingSchemeNotes: q.explanation,
-        }));
+        soundFx.playIncorrect();
+        setDownloadToast(`Unable to generate live ${spec.shortName} practice questions right now. Please check your connection and try again.`);
+        setTimeout(() => setDownloadToast(null), 4000);
+        return;
       }
 
       const newResource: AcademicResourceItem = {
@@ -2068,7 +2045,7 @@ export const PastPapersHubView: React.FC<PastPapersHubViewProps> = ({
               </span>
             </div>
 
-            <div className="p-2.5 space-y-1.5 max-h-[calc(100vh-240px)] min-h-[480px] overflow-y-auto">
+            <div className="p-2.5 space-y-1.5 max-h-[calc(100dvh-240px)] min-h-[260px] lg:min-h-[460px] overflow-y-auto">
               {filteredSubjectFolders.map((folder) => {
                 const isSelected = folder.id === activeSubjectFolder.id;
                 const boardSpec = getExamFormatSpec(folder.examFormat);

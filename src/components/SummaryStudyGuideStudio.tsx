@@ -18,6 +18,7 @@ import {
   Award,
 } from 'lucide-react';
 import { soundFx } from '../utils/audio';
+import { apiFetch } from '../lib/apiClient';
 
 interface SummaryStudyGuideStudioProps {
   onGenerateQuizFromTopic?: (topic: string) => void;
@@ -76,9 +77,8 @@ export const SummaryStudyGuideStudio: React.FC<SummaryStudyGuideStudioProps> = (
     soundFx.playClick();
 
     try {
-      const res = await fetch('/api/summary-study-guide', {
+      const res = await apiFetch('/api/summary-study-guide', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           topicOrMaterial: input.slice(0, 5000),
           mode,
@@ -156,28 +156,23 @@ export const SummaryStudyGuideStudio: React.FC<SummaryStudyGuideStudioProps> = (
   return (
     <div className="space-y-6">
       {/* Studio Header Card */}
-      <div className="comic-panel pattern-blueprint-grid p-6 sm:p-7 rounded-3xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-6 sm:p-7 bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="comic-badge px-2.5 py-0.5 rounded-lg bg-amber-300 text-slate-950 border-2 border-slate-950 text-[10px] font-black uppercase tracking-wider">
-                AI CRAM SHEET
-              </span>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/70 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-xs font-black uppercase tracking-wider">
-                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                <span>AI Summary &amp; Study Guide Studio</span>
-              </div>
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Summary &amp; Study Guide Studio</span>
             </div>
-            <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-white">
-              Sleek Executive Summaries &amp; Master Study Guides
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+              Executive Summaries &amp; Master Study Guides
             </h2>
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-2xl font-medium">
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 max-w-2xl">
               Paste up to 5,000 characters of lecture notes, textbook chapters, or any academic topic to synthesize a structured, exam-ready visual study guide.
             </p>
           </div>
 
           {/* Mode Selector */}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1 p-1 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shrink-0">
             {[
               { id: 'executive_summary', label: 'Executive Summary', icon: FileText },
               { id: 'comprehensive_study_guide', label: 'Master Study Guide', icon: BookOpen },
@@ -190,10 +185,10 @@ export const SummaryStudyGuideStudio: React.FC<SummaryStudyGuideStudioProps> = (
                   key={m.id}
                   type="button"
                   onClick={() => setMode(m.id as any)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer ${
+                  className={`px-3.5 py-2 min-h-[38px] rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     active
-                      ? 'bg-white text-slate-950 shadow-lg'
-                      : 'bg-white/10 hover:bg-white/20 text-indigo-100 border border-white/10'
+                      ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-2xs border border-slate-200 dark:border-slate-700'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -218,16 +213,16 @@ export const SummaryStudyGuideStudio: React.FC<SummaryStudyGuideStudioProps> = (
                   handleGenerate();
                 }
               }}
-              className="w-full p-4 rounded-2xl bg-slate-950/70 border border-indigo-400/30 text-sm text-white placeholder-indigo-300/40 focus:outline-none focus:border-indigo-400 resize-y"
+              className="w-full p-4 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-indigo-500 resize-y"
             />
-            <div className="absolute bottom-3 right-3 text-[11px] font-mono text-indigo-300/70">
+            <div className="absolute bottom-3 right-3 text-[11px] font-mono tabular-nums text-slate-400">
               {topicOrMaterial.length} / 5000 chars
             </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-bold text-indigo-300">Quick Presets:</span>
+              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Quick Presets:</span>
               {samplePresets.map((preset) => (
                 <button
                   key={preset}
@@ -236,18 +231,18 @@ export const SummaryStudyGuideStudio: React.FC<SummaryStudyGuideStudioProps> = (
                     setTopicOrMaterial(preset);
                     handleGenerate(preset);
                   }}
-                  className="px-2.5 py-1 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/20 text-[11px] font-bold text-indigo-100 cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer whitespace-nowrap"
                 >
                   {preset.split(':')[0]}
                 </button>
               ))}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               <select
                 value={difficulty}
                 onChange={(e) => setDifficulty(e.target.value as any)}
-                className="px-3 py-2 rounded-xl bg-slate-900 border border-indigo-400/30 text-xs font-bold text-white"
+                className="px-3 py-2 min-h-[40px] rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200"
               >
                 <option value="Beginner">Beginner Depth</option>
                 <option value="Intermediate">Intermediate Depth</option>
@@ -258,10 +253,10 @@ export const SummaryStudyGuideStudio: React.FC<SummaryStudyGuideStudioProps> = (
                 type="button"
                 onClick={() => handleGenerate()}
                 disabled={loading || !topicOrMaterial.trim()}
-                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 via-orange-500 to-pink-500 hover:opacity-95 disabled:opacity-50 text-slate-950 font-black text-xs flex items-center gap-2 shadow-lg cursor-pointer"
+                className="px-5 py-2 min-h-[40px] rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-semibold text-xs flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Sparkles className="w-4 h-4" />
-                <span>{loading ? 'Synthesizing Guide...' : 'Generate Sleek Guide'}</span>
+                <span>{loading ? 'Synthesizing Guide...' : 'Generate Study Guide'}</span>
               </button>
             </div>
           </div>
@@ -271,7 +266,7 @@ export const SummaryStudyGuideStudio: React.FC<SummaryStudyGuideStudioProps> = (
       {/* Rendered Study Guide Canvas */}
       {guide && (
         <div
-          className={`rounded-3xl border p-6 sm:p-8 transition-all shadow-xl space-y-6 ${
+          className={`rounded-2xl border p-6 sm:p-8 transition-colors space-y-6 ${
             themeStyle === 'midnight'
               ? 'bg-slate-950 border-slate-800 text-slate-100'
               : themeStyle === 'emerald'
@@ -281,12 +276,13 @@ export const SummaryStudyGuideStudio: React.FC<SummaryStudyGuideStudioProps> = (
         >
           {/* Top Action & Theme Bar */}
           <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
-            <div className="flex items-center gap-2">
-              <span className="px-3 py-1 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 text-xs font-black flex items-center gap-1.5">
+            <div className="flex items-center gap-2 text-xs font-semibold tabular-nums text-slate-500 dark:text-slate-400">
+              <span className="inline-flex items-center gap-1.5 text-indigo-600 dark:text-indigo-400">
                 <Clock className="w-3.5 h-3.5" />
                 <span>{guide.readingTimeMinutes} min read</span>
               </span>
-              <span className="px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 text-xs font-black flex items-center gap-1.5">
+              <span aria-hidden="true">·</span>
+              <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
                 <Award className="w-3.5 h-3.5" />
                 <span>{difficulty} Rigor</span>
               </span>
@@ -384,8 +380,8 @@ export const SummaryStudyGuideStudio: React.FC<SummaryStudyGuideStudioProps> = (
                 </div>
 
                 <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[11px]">
-                  <span className="font-black text-amber-600 dark:text-amber-400 uppercase tracking-wider block mb-0.5">
-                    💡 High-Yield Exam Tip
+                  <span className="font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider block mb-0.5">
+                    High-Yield Exam Tip
                   </span>
                   <span className="opacity-90">{pillar.examTip}</span>
                 </div>
@@ -396,8 +392,8 @@ export const SummaryStudyGuideStudio: React.FC<SummaryStudyGuideStudioProps> = (
           {/* Formula / Rule Box + Glossary */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             <div className="lg:col-span-5 p-5 rounded-2xl border border-purple-500/30 bg-purple-500/5 space-y-3">
-              <h3 className="text-sm font-black uppercase tracking-wider text-purple-600 dark:text-purple-400">
-                📐 Governing Rules, Axioms & Formulas
+              <h3 className="text-sm font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400">
+                Governing Rules, Axioms & Formulas
               </h3>
               <div className="space-y-2">
                 {guide.formulaOrRuleBox.map((rule, idx) => (
@@ -412,8 +408,8 @@ export const SummaryStudyGuideStudio: React.FC<SummaryStudyGuideStudioProps> = (
             </div>
 
             <div className="lg:col-span-7 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3">
-              <h3 className="text-sm font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                📖 Essential Terminology Glossary
+              <h3 className="text-sm font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                Essential Terminology Glossary
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {guide.keyTermsGlossary.map((item, idx) => (

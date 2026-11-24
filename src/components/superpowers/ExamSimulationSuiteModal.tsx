@@ -17,6 +17,7 @@ import {
 import { soundFx } from '../../utils/audio';
 import { ExamSimTab, CandidateSlipData } from '../../types/extendedSuperpowers';
 import { EXAM_PACKING_LIST } from '../../data/extendedExaminationData';
+import { apiFetch } from '../../lib/apiClient';
 
 interface ExamSimulationSuiteModalProps {
   isOpen: boolean;
@@ -34,26 +35,26 @@ export const ExamSimulationSuiteModal: React.FC<ExamSimulationSuiteModalProps> =
   const [activeTab, setActiveTab] = useState<ExamSimTab>(initialTab);
 
   // JAMB 8-Key Simulator State
+  const [cbtSubject, setCbtSubject] = useState<string>('Use of English, Mathematics, Physics & Chemistry');
+  const [cbtQuestions, setCbtQuestions] = useState<Array<{ q: string; a: string; b: string; c: string; d: string; key: string }>>([]);
+  const [isGeneratingCbt, setIsGeneratingCbt] = useState<boolean>(false);
+  const [cbtError, setCbtError] = useState<string | null>(null);
   const [jambQuestionIndex, setJambQuestionIndex] = useState<number>(0);
   const [jambAnswers, setJambAnswers] = useState<Record<number, string>>({});
   const [jambSubmitted, setJambSubmitted] = useState<boolean>(false);
   const [jambTimeRemaining, setJambTimeRemaining] = useState<number>(1800); // 30 mins
 
-  // Candidate Seat Slip State
+  // Candidate Seat Slip State (starts empty for real user input)
   const [slipData, setSlipData] = useState<CandidateSlipData>({
-    candidateName: studentName,
-    registrationNumber: `JAMB2026/894120`,
-    centerNumber: `CTR-WA-489`,
-    centerName: `Apex International Examination CBT Center, Hall A`,
-    examinationBoard: `Joint Admissions and Matriculation Board (JAMB UTME)`,
-    sessionYear: `2026/2027 Academic Session`,
-    subjects: [
-      { code: 'ENG101', name: 'Use of English', date: 'April 22, 2026', time: '08:30 AM', paper: 'Paper 1 (CBT)' },
-      { code: 'MTH102', name: 'Mathematics', date: 'April 22, 2026', time: '10:45 AM', paper: 'Paper 1 (CBT)' },
-      { code: 'PHY103', name: 'Physics', date: 'April 23, 2026', time: '08:30 AM', paper: 'Paper 1 (CBT)' },
-      { code: 'CHM104', name: 'Chemistry', date: 'April 23, 2026', time: '10:45 AM', paper: 'Paper 1 (CBT)' },
-    ],
+    candidateName: studentName === 'Scholar Candidate' ? '' : studentName,
+    registrationNumber: '',
+    centerNumber: '',
+    centerName: '',
+    examinationBoard: '',
+    sessionYear: new Date().getFullYear().toString(),
+    subjects: [],
   });
+  const [newSubjectRow, setNewSubjectRow] = useState({ name: '', date: '', time: '', paper: 'CBT Paper 1' });
 
   // Time Budget Advisor State
   const [totalExamMinutes, setTotalExamMinutes] = useState<number>(120);
@@ -61,25 +62,78 @@ export const ExamSimulationSuiteModal: React.FC<ExamSimulationSuiteModalProps> =
   const [readingTimeMinutes, setReadingTimeMinutes] = useState<number>(10);
   const [reviewBufferMinutes, setReviewBufferMinutes] = useState<number>(15);
 
-  // Packing Checklist State
-  const [packingChecked, setPackingChecked] = useState<Record<string, boolean>>({
-    p1: true,
-    p2: true,
-    p3: true,
-    p4: true,
-    p5: true,
-    p6: true,
-    p7: true,
-  });
+  // Packing Checklist State (starts unchecked)
+  const [packingChecked, setPackingChecked] = useState<Record<string, boolean>>({});
 
   // Negative Marking Simulator State
   const [questionsAnswered, setQuestionsAnswered] = useState<number>(40);
-  const [confidenceLevel, setConfidenceLevel] = useState<number>(60); // % confidence in knowledge
-  const [penaltyPerWrong, setPenaltyPerWrong] = useState<number>(0.25); // -0.25 or -1.0
+  const [confidenceLevel, setConfidenceLevel] = useState<number>(60);
+  const [penaltyPerWrong, setPenaltyPerWrong] = useState<number>(0.25);
+
+  const handleGenerateLiveCbtQuestions = async () => {
+    soundFx.playClick();
+    setIsGeneratingCbt(true);
+    setCbtError(null);
+    setJambSubmitted(false);
+    setJambAnswers({});
+    setJambQuestionIndex(0);
+    setJambTimeRemaining(1800);
+    try {
+      const res = await apiFetch('/api/generate-quiz', {
+        method: 'POST',
+        body: JSON.stringify({
+          inputText: `JAMB UTME Computer Based Test (CBT) practice exam covering: ${cbtSubject.trim() || 'Use of English, Mathematics, Physics & Chemistry'}`,
+          questionCount: 10,
+          questionTypes: ['multiple_choice'],
+          difficulty: 'Intermediate',
+          persona: 'Student',
+          intelligenceScope: 'exam_olympiad_rigor',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success || !Array.isArray(data?.quiz?.questions) || data.quiz.questions.length === 0) {
+        throw new Error(data?.error || 'Could not generate live CBT questions right now.');
+      }
+      const mapped = data.quiz.questions.slice(0, 10).map((item: any) => {
+        const opts: string[] = Array.isArray(item.options) && item.options.length >= 4 ? item.options.slice(0, 4) : [item.correct_answer || 'Option A', 'Option B', 'Option C', 'Option D'];
+        const correctIdx = opts.findIndex((o) => o.trim().toLowerCase() === String(item.correct_answer || '').trim().toLowerCase());
+        const keyLetter = ['A', 'B', 'C', 'D'][correctIdx >= 0 ? correctIdx : 0];
+        return {
+          q: item.question,
+          a: opts[0],
+          b: opts[1],
+          c: opts[2],
+          d: opts[3],
+          key: keyLetter,
+        };
+      });
+      setCbtQuestions(mapped);
+      soundFx.playComplete();
+    } catch (err: any) {
+      setCbtError(err?.message || 'Unable to generate CBT questions. Please check your connection and try again.');
+    } finally {
+      setIsGeneratingCbt(false);
+    }
+  };
+
+  // Real countdown timer when live CBT session is active
+  useEffect(() => {
+    if (!isOpen || activeTab !== 'jamb_cbt' || cbtQuestions.length === 0 || jambSubmitted) return;
+    const timer = setInterval(() => {
+      setJambTimeRemaining((prev) => {
+        if (prev <= 1) {
+          setJambSubmitted(true);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [isOpen, activeTab, cbtQuestions.length, jambSubmitted]);
 
   // 8-Key Keyboard listener for JAMB CBT
   useEffect(() => {
-    if (!isOpen || activeTab !== 'jamb_cbt') return;
+    if (!isOpen || activeTab !== 'jamb_cbt' || cbtQuestions.length === 0) return;
 
     const handleJambKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
@@ -93,7 +147,7 @@ export const ExamSimulationSuiteModal: React.FC<ExamSimulationSuiteModalProps> =
       } else if (key === 'N') {
         e.preventDefault();
         soundFx.playClick();
-        setJambQuestionIndex((prev) => Math.min(9, prev + 1));
+        setJambQuestionIndex((prev) => Math.min(cbtQuestions.length - 1, prev + 1));
       } else if (key === 'P') {
         e.preventDefault();
         soundFx.playClick();
@@ -115,22 +169,14 @@ export const ExamSimulationSuiteModal: React.FC<ExamSimulationSuiteModalProps> =
 
     window.addEventListener('keydown', handleJambKey);
     return () => window.removeEventListener('keydown', handleJambKey);
-  }, [isOpen, activeTab, jambQuestionIndex]);
+  }, [isOpen, activeTab, jambQuestionIndex, cbtQuestions.length]);
 
   if (!isOpen) return null;
 
-  const mockQuestions = [
-    { q: 'Which of the following organic compounds decolorizes bromine water most rapidly?', a: 'Ethene (C₂H₄)', b: 'Ethane (C₂H₆)', c: 'Benzene (C₆H₆)', d: 'Ethanol (C₂H₅OH)', key: 'A' },
-    { q: 'In the simple pendulum experiment, doubling the mass of the bob will cause the period T to:', a: 'Double', b: 'Halve', c: 'Remain unchanged', d: 'Quadruple', key: 'C' },
-    { q: 'What is the value of x if 2^(2x + 1) = 32?', a: 'x = 1', b: 'x = 2', c: 'x = 3', d: 'x = 4', key: 'B' },
-    { q: 'The organelle primarily responsible for cellular aerobic respiration and ATP synthesis is the:', a: 'Ribosome', b: 'Golgi body', c: 'Mitochondrion', d: 'Chloroplast', key: 'C' },
-    { q: 'Which constitutional conference introduced direct election to the central legislature in Nigeria?', a: 'Clifford 1922', b: 'Richards 1946', c: 'Macpherson 1951', d: 'Lyttelton 1954', key: 'C' },
-    { q: 'If sin θ = 3/5 for an acute angle θ, what is the exact value of tan θ?', a: '3/4', b: '4/3', c: '4/5', d: '5/4', key: 'A' },
-    { q: 'Which of the following is an amphoteric oxide?', a: 'Na₂O', b: 'SO₂', c: 'Al₂O₃', d: 'CaO', key: 'C' },
-    { q: 'A car traveling at 20 m/s decelerates uniformly to rest in 5 seconds. What is the braking distance?', a: '25 m', b: '50 m', c: '100 m', d: '200 m', key: 'B' },
-    { q: 'In literary analysis, when an inanimate object is given human feelings or moods, the device is:', a: 'Hyperbole', b: 'Pathetic Fallacy', c: 'Metonymy', d: 'Chiasmus', key: 'B' },
-    { q: 'The boiling point of water decreases at higher altitudes because:', a: 'Atmospheric pressure is lower', b: 'Temperature is lower', c: 'Gravity is weaker', d: 'Humidity is higher', key: 'A' },
-  ];
+  const activeCbtQuestion = cbtQuestions[jambQuestionIndex];
+  const jambScoreCount = cbtQuestions.reduce((acc, q, idx) => acc + (jambAnswers[idx] === q.key ? 1 : 0), 0);
+  const jambMins = Math.floor(jambTimeRemaining / 60).toString().padStart(2, '0');
+  const jambSecs = (jambTimeRemaining % 60).toString().padStart(2, '0');
 
   // Time Budget calculations
   const netSolvingMinutes = Math.max(10, totalExamMinutes - readingTimeMinutes - reviewBufferMinutes);
@@ -146,22 +192,17 @@ export const ExamSimulationSuiteModal: React.FC<ExamSimulationSuiteModalProps> =
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/70 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-5xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/70 dark:bg-slate-850/70">
+        <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/60">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center border border-rose-500/20">
+            <div className="w-10 h-10 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center border border-rose-500/20 shrink-0">
               <Monitor className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h2 className="font-editorial text-lg sm:text-xl font-black text-slate-900 dark:text-white">
-                  Examination Simulation &amp; Hall Pass Suite
-                </h2>
-                <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-md bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 font-bold border border-rose-200 dark:border-rose-800">
-                  JAMB 8-Key CBT · Hall Pass · Budgeting
-                </span>
-              </div>
+              <h2 className="font-editorial text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">
+                Examination Simulation &amp; Hall Pass Suite
+              </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Official 8-Key Computer Based Testing, Candidate Docket Generator, Time Budgeting &amp; Equipment Checklist
+                8-Key Computer Based Testing · Candidate Docket Generator · Time Budgeting · Equipment Checklist
               </p>
             </div>
           </div>
@@ -216,41 +257,83 @@ export const ExamSimulationSuiteModal: React.FC<ExamSimulationSuiteModalProps> =
           {activeTab === 'jamb_cbt' && (
             <div className="space-y-5">
               {/* CBT Topbar Banner */}
-              <div className="p-3.5 rounded-2xl bg-slate-900 text-white flex items-center justify-between text-xs font-mono shadow-md">
+              <div className="p-3.5 rounded-2xl bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2 text-xs font-mono border border-slate-800">
                 <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
                   <span className="font-bold">JAMB UTME CBT ONLINE SYSTEM</span>
                 </div>
-                <div className="flex items-center gap-4">
-                  <span>Candidate: <strong>{studentName}</strong></span>
-                  <span className="text-amber-400 font-bold">Time Left: 29:45</span>
+                <div className="flex items-center gap-4 tabular-nums">
+                  <span>Candidate: <strong>{slipData.candidateName || studentName}</strong></span>
+                  <span className="text-amber-400 font-bold">Time Left: {jambMins}:{jambSecs}</span>
                 </div>
               </div>
 
-              {/* Question Stage + Palette */}
+              {/* Generate Live AI CBT Set Bar */}
+              <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800">
+                <input
+                  type="text"
+                  value={cbtSubject}
+                  onChange={(e) => setCbtSubject(e.target.value)}
+                  placeholder="Enter CBT subject combination (e.g., Physics, Chemistry & Math)"
+                  className="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-900 dark:text-white"
+                />
+                <button
+                  type="button"
+                  onClick={handleGenerateLiveCbtQuestions}
+                  disabled={isGeneratingCbt}
+                  className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs font-bold cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>{isGeneratingCbt ? 'Generating CBT Set...' : cbtQuestions.length > 0 ? 'Regenerate New 10-Q CBT Set' : 'Generate Live 10-Q CBT Set'}</span>
+                </button>
+              </div>
+
+              {cbtError && (
+                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-semibold">
+                  {cbtError}
+                </div>
+              )}
+
+              {cbtQuestions.length === 0 ? (
+                <div className="p-8 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-dashed border-slate-300 dark:border-slate-700 text-center space-y-3">
+                  <Monitor className="w-8 h-8 text-rose-500 mx-auto" />
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">Ready to Start Your 8-Key CBT Practice</h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+                    Click &ldquo;Generate Live 10-Q CBT Set&rdquo; above to practice with fresh AI-generated exam questions using keys A–D, N, P, R, and S.
+                  </p>
+                </div>
+              ) : (
+              /* Question Stage + Palette */
               <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
                 {/* Question Area */}
-                <div className="lg:col-span-3 p-5 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-4">
+                <div className="lg:col-span-3 p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-4">
                   <div className="flex items-center justify-between text-xs font-mono">
                     <span className="text-rose-600 dark:text-rose-400 font-bold">
-                      Question {jambQuestionIndex + 1} of 10
+                      Question {jambQuestionIndex + 1} of {cbtQuestions.length}
                     </span>
                     <span className="text-slate-500">
-                      Answered: {Object.keys(jambAnswers).length} / 10
+                      Answered: {Object.keys(jambAnswers).length} / {cbtQuestions.length}
                     </span>
                   </div>
 
+                  {jambSubmitted && (
+                    <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 text-xs font-bold flex items-center justify-between">
+                      <span>CBT Submitted! Final Score: {jambScoreCount} / {cbtQuestions.length} ({Math.round((jambScoreCount / Math.max(1, cbtQuestions.length)) * 100)}%)</span>
+                      <span>Correct Answer: [{activeCbtQuestion?.key}]</span>
+                    </div>
+                  )}
+
                   <h3 className="text-base font-bold text-slate-900 dark:text-white leading-relaxed">
-                    {mockQuestions[jambQuestionIndex].q}
+                    {activeCbtQuestion?.q}
                   </h3>
 
                   {/* Options A, B, C, D */}
                   <div className="space-y-2 pt-2">
                     {[
-                      { key: 'A', text: mockQuestions[jambQuestionIndex].a },
-                      { key: 'B', text: mockQuestions[jambQuestionIndex].b },
-                      { key: 'C', text: mockQuestions[jambQuestionIndex].c },
-                      { key: 'D', text: mockQuestions[jambQuestionIndex].d },
+                      { key: 'A', text: activeCbtQuestion?.a },
+                      { key: 'B', text: activeCbtQuestion?.b },
+                      { key: 'C', text: activeCbtQuestion?.c },
+                      { key: 'D', text: activeCbtQuestion?.d },
                     ].map((opt) => {
                       const isSelected = jambAnswers[jambQuestionIndex] === opt.key;
                       return (
@@ -321,7 +404,7 @@ export const ExamSimulationSuiteModal: React.FC<ExamSimulationSuiteModalProps> =
                         type="button"
                         onClick={() => {
                           soundFx.playClick();
-                          setJambQuestionIndex((prev) => Math.min(9, prev + 1));
+                          setJambQuestionIndex((prev) => Math.min(cbtQuestions.length - 1, prev + 1));
                         }}
                         className="py-2.5 rounded-xl font-mono font-bold text-xs bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 transition-colors cursor-pointer"
                       >
@@ -358,10 +441,10 @@ export const ExamSimulationSuiteModal: React.FC<ExamSimulationSuiteModalProps> =
                 </div>
 
                 {/* Question Palette Grid */}
-                <div className="p-4 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-3">
+                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-3">
                   <div className="font-bold text-xs text-slate-900 dark:text-white">Question Palette</div>
                   <div className="grid grid-cols-5 gap-2">
-                    {mockQuestions.map((_, idx) => {
+                    {cbtQuestions.map((_, idx) => {
                       const isAnswered = !!jambAnswers[idx];
                       const isCurrent = jambQuestionIndex === idx;
                       return (
@@ -393,11 +476,12 @@ export const ExamSimulationSuiteModal: React.FC<ExamSimulationSuiteModalProps> =
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="w-3 h-3 rounded-md bg-white dark:bg-slate-800 border border-slate-300" />
-                      <span>Unattempted ({10 - Object.keys(jambAnswers).length})</span>
+                      <span>Unattempted ({cbtQuestions.length - Object.keys(jambAnswers).length})</span>
                     </div>
                   </div>
                 </div>
               </div>
+              )}
             </div>
           )}
 
@@ -407,9 +491,9 @@ export const ExamSimulationSuiteModal: React.FC<ExamSimulationSuiteModalProps> =
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                    Official Examination Docket &amp; Photo Admission Pass
+                    Examination Seat Slip &amp; Admission Pass Organizer
                   </h3>
-                  <p className="text-xs text-slate-500">Printable admission pass required at the examination hall gate</p>
+                  <p className="text-xs text-slate-500">Enter your real examination details and schedule below to print a personal hall checklist docket</p>
                 </div>
 
                 <button
@@ -422,15 +506,86 @@ export const ExamSimulationSuiteModal: React.FC<ExamSimulationSuiteModalProps> =
                 </button>
               </div>
 
+              {/* Editable Docket Form */}
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                <input
+                  type="text"
+                  value={slipData.candidateName}
+                  onChange={(e) => setSlipData((prev) => ({ ...prev, candidateName: e.target.value }))}
+                  placeholder="Candidate Full Name"
+                  className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                />
+                <input
+                  type="text"
+                  value={slipData.examinationBoard}
+                  onChange={(e) => setSlipData((prev) => ({ ...prev, examinationBoard: e.target.value }))}
+                  placeholder="Examination Board (e.g., WAEC, JAMB, IGCSE)"
+                  className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                />
+                <input
+                  type="text"
+                  value={slipData.registrationNumber}
+                  onChange={(e) => setSlipData((prev) => ({ ...prev, registrationNumber: e.target.value }))}
+                  placeholder="Registration Number"
+                  className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                />
+                <input
+                  type="text"
+                  value={slipData.centerName}
+                  onChange={(e) => setSlipData((prev) => ({ ...prev, centerName: e.target.value }))}
+                  placeholder="Examination Center Name"
+                  className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                />
+                <input
+                  type="text"
+                  value={slipData.centerNumber}
+                  onChange={(e) => setSlipData((prev) => ({ ...prev, centerNumber: e.target.value }))}
+                  placeholder="Center Code / Number"
+                  className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                />
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={newSubjectRow.name}
+                    onChange={(e) => setNewSubjectRow((p) => ({ ...p, name: e.target.value }))}
+                    placeholder="Add Subject..."
+                    className="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!newSubjectRow.name.trim()) return;
+                      setSlipData((prev) => ({
+                        ...prev,
+                        subjects: [
+                          ...prev.subjects,
+                          {
+                            code: `SUBJ-${prev.subjects.length + 1}`,
+                            name: newSubjectRow.name.trim(),
+                            date: newSubjectRow.date || 'TBD',
+                            time: newSubjectRow.time || 'TBD',
+                            paper: newSubjectRow.paper,
+                          },
+                        ],
+                      }));
+                      setNewSubjectRow({ name: '', date: '', time: '', paper: 'CBT Paper 1' });
+                    }}
+                    className="px-3 py-2 rounded-xl bg-indigo-600 text-white font-bold cursor-pointer shrink-0"
+                  >
+                    + Add
+                  </button>
+                </div>
+              </div>
+
               {/* Admission Pass Document */}
-              <div className="p-6 rounded-3xl bg-white dark:bg-slate-850 border-2 border-slate-300 dark:border-slate-700 shadow-md space-y-5 max-w-2xl mx-auto">
-                <div className="flex items-start justify-between border-b-2 border-slate-900 dark:border-white pb-4">
+              <div className="p-6 rounded-2xl bg-white dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 shadow-sm space-y-5 max-w-2xl mx-auto">
+                <div className="flex items-start justify-between border-b border-slate-900 dark:border-slate-700 pb-4">
                   <div>
                     <span className="text-[10px] font-mono uppercase tracking-widest text-rose-600 dark:text-rose-400 font-black">
-                      OFFICIAL EXAMINATION DOCKET
+                      CANDIDATE SCHEDULE DOCKET
                     </span>
                     <h2 className="text-lg font-black text-slate-900 dark:text-white mt-0.5">
-                      {slipData.examinationBoard}
+                      {slipData.examinationBoard || 'Enter Examination Board Above'}
                     </h2>
                     <div className="text-xs font-mono text-slate-500">{slipData.sessionYear}</div>
                   </div>
@@ -443,47 +598,55 @@ export const ExamSimulationSuiteModal: React.FC<ExamSimulationSuiteModalProps> =
                   <div>
                     <div className="text-slate-400 text-[10px]">CANDIDATE FULL NAME</div>
                     <div className="font-bold text-slate-900 dark:text-white text-sm mt-0.5">
-                      {slipData.candidateName}
+                      {slipData.candidateName || '—'}
                     </div>
                   </div>
                   <div>
                     <div className="text-slate-400 text-[10px]">REGISTRATION NUMBER</div>
                     <div className="font-bold text-rose-600 dark:text-rose-400 text-sm mt-0.5">
-                      {slipData.registrationNumber}
+                      {slipData.registrationNumber || '—'}
                     </div>
                   </div>
                   <div className="col-span-2">
                     <div className="text-slate-400 text-[10px]">EXAMINATION CENTER</div>
                     <div className="font-bold text-slate-900 dark:text-white mt-0.5">
-                      {slipData.centerName} ({slipData.centerNumber})
+                      {slipData.centerName ? `${slipData.centerName}${slipData.centerNumber ? ` (${slipData.centerNumber})` : ''}` : '—'}
                     </div>
                   </div>
                 </div>
 
                 {/* Registered Subjects Table */}
-                <div className="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden text-xs">
-                  <div className="grid grid-cols-4 bg-slate-100 dark:bg-slate-800 p-2.5 font-bold font-mono text-[11px]">
-                    <span>Subject</span>
-                    <span>Date</span>
-                    <span>Time</span>
-                    <span>Paper</span>
-                  </div>
-                  {slipData.subjects.map((s, idx) => (
-                    <div
-                      key={idx}
-                      className="grid grid-cols-4 p-2.5 border-b border-slate-100 dark:border-slate-800 font-mono text-[11px]"
-                    >
-                      <span className="font-bold text-slate-900 dark:text-white">{s.name}</span>
-                      <span className="text-slate-600 dark:text-slate-400">{s.date}</span>
-                      <span className="text-slate-600 dark:text-slate-400">{s.time}</span>
-                      <span className="text-rose-600 dark:text-rose-400 font-semibold">{s.paper}</span>
+                <div className="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-x-auto text-xs">
+                  <div className="min-w-[440px]">
+                    <div className="grid grid-cols-4 bg-slate-100 dark:bg-slate-800 p-2.5 font-bold font-mono text-[11px]">
+                      <span>Subject</span>
+                      <span>Date</span>
+                      <span>Time</span>
+                      <span>Paper</span>
                     </div>
-                  ))}
+                    {slipData.subjects.length === 0 ? (
+                      <div className="p-4 text-center text-slate-400 font-mono text-[11px]">
+                        No exam subjects added yet. Use the form above to add your registered papers.
+                      </div>
+                    ) : (
+                      slipData.subjects.map((s, idx) => (
+                        <div
+                          key={idx}
+                          className="grid grid-cols-4 p-2.5 border-b border-slate-100 dark:border-slate-800 font-mono text-[11px]"
+                        >
+                          <span className="font-bold text-slate-900 dark:text-white">{s.name}</span>
+                          <span className="text-slate-600 dark:text-slate-400">{s.date}</span>
+                          <span className="text-slate-600 dark:text-slate-400">{s.time}</span>
+                          <span className="text-rose-600 dark:text-rose-400 font-semibold">{s.paper}</span>
+                        </div>
+                      ))
+                    )}
+                  </div>
                 </div>
 
                 <div className="pt-2 flex items-center justify-between text-[10px] text-slate-400 font-mono">
-                  <span>Authorized Signature &amp; Stamp Required</span>
-                  <span>Watermark: VERIFIED_CANDIDATE_2026</span>
+                  <span>Personal Study Planner Copy</span>
+                  <span>Quiz Me! Candidate Organizer</span>
                 </div>
               </div>
             </div>
@@ -492,7 +655,7 @@ export const ExamSimulationSuiteModal: React.FC<ExamSimulationSuiteModalProps> =
           {/* TAB 3: TIME BUDGET ADVISOR */}
           {activeTab === 'time_budget' && (
             <div className="space-y-6">
-              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-5">
+              <div className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-5">
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                   Examination Time-Allocation Budgeting Calculator
                 </h3>
@@ -560,7 +723,7 @@ export const ExamSimulationSuiteModal: React.FC<ExamSimulationSuiteModalProps> =
           {/* TAB 4: NEGATIVE MARKING SIMULATOR */}
           {activeTab === 'guessing_penalty' && (
             <div className="space-y-6">
-              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-5">
+              <div className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-5">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                     Negative Marking Penalty &amp; Guessing Risk Calculator
@@ -634,12 +797,12 @@ export const ExamSimulationSuiteModal: React.FC<ExamSimulationSuiteModalProps> =
           {/* TAB 5: PACKING CHECKLIST */}
           {activeTab === 'packing_checklist' && (
             <div className="space-y-6">
-              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-4">
+              <div className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                     Official Exam Day Equipment &amp; Stationery Checklist
                   </h3>
-                  <span className="text-xs font-mono text-emerald-600 dark:text-emerald-400 font-bold">
+                  <span className="text-xs font-mono text-emerald-600 dark:text-emerald-400 font-bold tabular-nums">
                     {Object.values(packingChecked).filter(Boolean).length} / {EXAM_PACKING_LIST.length} Packed
                   </span>
                 </div>

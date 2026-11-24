@@ -99,47 +99,16 @@ export const MistakeNotebookView: React.FC<MistakeNotebookViewProps> = ({
 
   useEffect(() => {
     const records = loadSavedMistakes();
-    // Seed initial pedagogical examples if completely empty so the learner immediately sees how it works
-    if (records.length === 0) {
-      const initialSeed: SavedMistakeItem[] = [
-        {
-          id: 'mistake_seed_1',
-          quizTitle: 'WAEC & IGCSE Physics — Mechanics',
-          subject: 'Physics',
-          topic: "Newton's Second Law & Momentum",
-          question: 'A 2 kg mass accelerates at 4 m/s². What net resultant force is acting upon it?',
-          userAnswer: '2 N',
-          correctAnswer: '8 N',
-          explanation: 'Using Newton’s 2nd law: F = m × a = 2 kg × 4 m/s² = 8 N.',
-          misconceptionReason: 'Divided mass by acceleration instead of multiplying (F = m × a). Common confusion between work, force, and power equations.',
-          options: ['2 N', '6 N', '8 N', '16 N'],
-          dateSaved: 'Yesterday',
-          status: 'needs_review',
-          practiceAttempts: 1,
-        },
-        {
-          id: 'mistake_seed_2',
-          quizTitle: 'Cambridge IGCSE Chemistry — Acids & Bases',
-          subject: 'Chemistry',
-          topic: 'pH Scale & Autoionization',
-          question: 'If a solution has a pH of 3, what is its hydronium ion concentration [H+]?',
-          userAnswer: '10^3 mol/dm³',
-          correctAnswer: '10^-3 mol/dm³',
-          explanation: 'pH = -log10[H+], so [H+] = 10^-pH = 10^-3 mol/dm³.',
-          misconceptionReason: 'Forgot the negative exponent in the logarithmic definition of pH.',
-          options: ['10^3 mol/dm³', '10^-3 mol/dm³', '3 mol/dm³', '0.003 mol/dm³'],
-          dateSaved: '3 days ago',
-          status: 'practicing',
-          practiceAttempts: 2,
-        },
-      ];
-      setMistakes(initialSeed);
+    // Only display genuine user mistakes; strip out any legacy demo seed entries
+    const authenticRecords = records.filter(
+      (m) => !m.id.startsWith('mistake_seed_')
+    );
+    if (authenticRecords.length !== records.length) {
       try {
-        localStorage.setItem(MISTAKES_STORAGE_KEY, JSON.stringify(initialSeed));
+        localStorage.setItem(MISTAKES_STORAGE_KEY, JSON.stringify(authenticRecords));
       } catch {}
-    } else {
-      setMistakes(records);
     }
+    setMistakes(authenticRecords);
   }, []);
 
   const subjects = useMemo(() => {
@@ -165,6 +134,7 @@ export const MistakeNotebookView: React.FC<MistakeNotebookViewProps> = ({
 
   const handleUpdateStatus = (id: string, newStatus: SavedMistakeItem['status']) => {
     soundFx.playClick();
+    const target = mistakes.find((m) => m.id === id);
     const updated = mistakes.map((m) =>
       m.id === id ? { ...m, status: newStatus } : m
     );
@@ -175,6 +145,20 @@ export const MistakeNotebookView: React.FC<MistakeNotebookViewProps> = ({
     try {
       localStorage.setItem(MISTAKES_STORAGE_KEY, JSON.stringify(updated));
     } catch {}
+    if (newStatus === 'mastered' || newStatus === 'practicing') {
+      try {
+        window.dispatchEvent(
+          new CustomEvent('quizme-mistake-reviewed', {
+            detail: {
+              id,
+              subject: target?.subject || 'General',
+              topic: target?.topic || 'Mistake Review',
+              mastered: newStatus === 'mastered',
+            },
+          })
+        );
+      } catch {}
+    }
   };
 
   const handleDeleteMistake = (id: string) => {
@@ -213,21 +197,21 @@ export const MistakeNotebookView: React.FC<MistakeNotebookViewProps> = ({
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-16">
       {/* Header Banner */}
-      <div className="comic-panel rounded-3xl p-6 sm:p-8 bg-gradient-to-br from-rose-500/10 via-amber-500/5 to-indigo-500/10 border-2 border-slate-900 dark:border-slate-700">
+      <div className="rounded-3xl p-6 sm:p-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div className="space-y-2">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="p-2 rounded-2xl bg-rose-500 text-white border-2 border-slate-950 shadow-xs">
-                <AlertTriangle className="w-5 h-5" />
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <span className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800">
+                <AlertTriangle className="w-4 h-4" />
               </span>
-              <span className="comic-badge px-2.5 py-1 rounded bg-rose-400 text-slate-950 border border-slate-950 text-xs font-black uppercase tracking-wider">
-                COGNITIVE MISTAKE NOTEBOOK
+              <span className="text-xs font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wider">
+                Cognitive Mistake Notebook
               </span>
-              <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
-                {mistakes.length} Saved Learning Moments
+              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
+                · {mistakes.length} Saved Learning Moments
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
               Personalized Mistake Notebook
             </h1>
             <p className="text-sm text-slate-600 dark:text-slate-300 max-w-2xl leading-relaxed">
@@ -235,17 +219,17 @@ export const MistakeNotebookView: React.FC<MistakeNotebookViewProps> = ({
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
-            <div className="p-3 rounded-2xl bg-white dark:bg-slate-800 border-2 border-slate-950 dark:border-slate-700 shadow-xs text-center min-w-[110px]">
-              <div className="text-2xl font-black text-rose-500">
+          <div className="flex flex-wrap items-center gap-3 shrink-0 w-full md:w-auto">
+            <div className="flex-1 sm:flex-initial p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-center min-w-[110px]">
+              <div className="text-2xl font-black text-rose-600 dark:text-rose-400 tabular-nums">
                 {mistakes.filter((m) => m.status === 'needs_review').length}
               </div>
               <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                 Needs Review
               </div>
             </div>
-            <div className="p-3 rounded-2xl bg-white dark:bg-slate-800 border-2 border-slate-950 dark:border-slate-700 shadow-xs text-center min-w-[110px]">
-              <div className="text-2xl font-black text-emerald-500">
+            <div className="flex-1 sm:flex-initial p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-center min-w-[110px]">
+              <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400 tabular-nums">
                 {mistakes.filter((m) => m.status === 'mastered').length}
               </div>
               <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
@@ -257,7 +241,7 @@ export const MistakeNotebookView: React.FC<MistakeNotebookViewProps> = ({
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="comic-panel rounded-2xl p-4 bg-white dark:bg-slate-900 border-2 border-slate-900/20 dark:border-slate-800 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+      <div className="rounded-2xl p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
         {/* Search */}
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -319,9 +303,9 @@ export const MistakeNotebookView: React.FC<MistakeNotebookViewProps> = ({
         {/* Left Column: Mistake Cards List */}
         <div className="lg:col-span-5 space-y-3">
           {filteredMistakes.length === 0 ? (
-            <div className="comic-panel rounded-2xl p-8 bg-white dark:bg-slate-900 border-2 border-slate-900/20 dark:border-slate-800 text-center space-y-3">
+            <div className="rounded-2xl p-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs text-center space-y-3">
               <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto" />
-              <h3 className="font-black text-slate-900 dark:text-white text-base">
+              <h3 className="font-bold text-slate-900 dark:text-white text-base">
                 Zero Missed Questions in View
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -338,10 +322,10 @@ export const MistakeNotebookView: React.FC<MistakeNotebookViewProps> = ({
                   setRetryAnswer(null);
                   setRetryResult(null);
                 }}
-                className={`comic-panel-sm rounded-2xl p-4 transition-all cursor-pointer border-2 ${
+                className={`rounded-2xl p-4 transition-all cursor-pointer border ${
                   selectedMistake?.id === m.id
-                    ? 'bg-rose-50/90 dark:bg-rose-950/30 border-rose-500 ring-2 ring-rose-400/40'
-                    : 'bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/60 border-slate-900/15 dark:border-slate-800'
+                    ? 'bg-rose-50/70 dark:bg-rose-950/30 border-rose-400 dark:border-rose-600 ring-2 ring-rose-500/20'
+                    : 'bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/60 border-slate-200 dark:border-slate-800'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -389,7 +373,7 @@ export const MistakeNotebookView: React.FC<MistakeNotebookViewProps> = ({
         {/* Right Column: Detailed Drilldown & Interactive Retry */}
         <div className="lg:col-span-7">
           {selectedMistake ? (
-            <div className="comic-panel rounded-3xl p-6 sm:p-7 bg-white dark:bg-slate-900 border-2 border-slate-900/20 dark:border-slate-800 space-y-6 sticky top-20">
+            <div className="rounded-3xl p-6 sm:p-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-6 sticky top-20">
               {/* Question Header & Status Actions */}
               <div className="flex items-start justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
                 <div>
@@ -540,7 +524,7 @@ export const MistakeNotebookView: React.FC<MistakeNotebookViewProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      const dummyQuestion: Question = {
+                      const remediatedQuestion: Question = {
                         id: 9999,
                         type: 'multiple_choice',
                         question: selectedMistake.question,
@@ -552,7 +536,7 @@ export const MistakeNotebookView: React.FC<MistakeNotebookViewProps> = ({
                           hint: 'Focus on first principles.',
                         },
                       };
-                      onAskTutor?.(dummyQuestion);
+                      onAskTutor?.(remediatedQuestion);
                     }}
                     className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-all cursor-pointer"
                   >
@@ -578,11 +562,11 @@ export const MistakeNotebookView: React.FC<MistakeNotebookViewProps> = ({
               </div>
             </div>
           ) : (
-            <div className="comic-panel rounded-3xl p-12 bg-white dark:bg-slate-900 border-2 border-slate-900/15 dark:border-slate-800 text-center space-y-4">
-              <div className="w-16 h-16 rounded-3xl bg-rose-50 dark:bg-rose-950/40 text-rose-500 mx-auto flex items-center justify-center border-2 border-rose-300 dark:border-rose-800">
+            <div className="rounded-3xl p-12 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs text-center space-y-4">
+              <div className="w-16 h-16 rounded-2xl bg-rose-50 dark:bg-rose-950/40 text-rose-500 mx-auto flex items-center justify-center border border-rose-200 dark:border-rose-800">
                 <AlertTriangle className="w-8 h-8" />
               </div>
-              <h3 className="text-lg font-black text-slate-900 dark:text-white">
+              <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">
                 Select a Missed Question to Inspect
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">

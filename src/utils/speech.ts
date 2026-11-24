@@ -1,4 +1,5 @@
 import { SUPPORTED_LANGUAGES, getLanguageByCode, SupportedLanguage } from '../data/languages';
+import { apiFetch } from '../lib/apiClient';
 
 export interface SpeechSettings {
   voiceURI: string | null;
@@ -295,9 +296,8 @@ class SpeechEngine {
       this.notifyState(true, currentReqId);
       options?.onStart?.();
 
-      const response = await fetch('/api/tts', {
+      const response = await apiFetch('/api/tts', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         signal: this.abortController.signal,
         body: JSON.stringify({
           text: cleanText,

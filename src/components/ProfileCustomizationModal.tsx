@@ -237,9 +237,9 @@ export const ProfileCustomizationModal: React.FC<ProfileCustomizationModalProps>
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto animate-fadeIn">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
       <div
-        className="relative w-full max-w-2xl bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 sm:p-7 my-8 text-slate-900 dark:text-slate-100 transition-all max-h-[90vh] overflow-y-auto"
+        className="relative w-full max-w-2xl bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl p-4 sm:p-7 text-slate-900 dark:text-slate-100 transition-all max-h-[90dvh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -274,7 +274,7 @@ export const ProfileCustomizationModal: React.FC<ProfileCustomizationModalProps>
 
         {/* Live Profile Card Preview Banner */}
         <div className="mt-5 p-4 rounded-2xl bg-gradient-to-r from-slate-50 to-indigo-50/40 dark:from-slate-850 dark:to-indigo-950/20 border border-slate-200/80 dark:border-slate-800/80 flex flex-col sm:flex-row items-center sm:items-start justify-between gap-4">
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3.5 sm:gap-4 min-w-0 w-full sm:w-auto">
             <div className="relative">
               {avatarType === 'mascot' ? (
                 <div
@@ -438,7 +438,7 @@ export const ProfileCustomizationModal: React.FC<ProfileCustomizationModalProps>
                       Pose: {currentMascotMeta.uniquePose}
                     </span>
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
                     {MASCOT_CATALOG.map((m) => {
                       const isUnlocked = unlockedMascots.includes(m.id);
                       const isSelected = mascotCharacter === m.id;
@@ -568,9 +568,9 @@ export const ProfileCustomizationModal: React.FC<ProfileCustomizationModalProps>
                             soundFx.playClick();
                             setMascotTheme(t.id);
                           }}
-                          className={`flex-1 h-7 rounded-xl ${t.swatchClass} transition-transform cursor-pointer ${
+                          className={`flex-1 h-7 rounded-xl ${t.swatchClass} transition-all cursor-pointer ${
                             mascotTheme === t.id
-                              ? 'ring-2 ring-offset-2 ring-indigo-500 scale-105'
+                              ? 'ring-2 ring-offset-2 ring-indigo-500'
                               : 'opacity-75 hover:opacity-100'
                           }`}
                           title={t.label}
@@ -628,7 +628,7 @@ export const ProfileCustomizationModal: React.FC<ProfileCustomizationModalProps>
                         }}
                         className={`flex flex-col items-center justify-center p-2 rounded-xl transition-all cursor-pointer border ${
                           isSelected
-                            ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/40 scale-105 shadow-2xs'
+                            ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/40 shadow-2xs'
                             : 'border-transparent hover:bg-white dark:hover:bg-slate-800'
                         }`}
                         title={av.label}

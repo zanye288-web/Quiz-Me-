@@ -1,25 +1,36 @@
 /**
- * Educational & Web Image Retrieval Engine
- * 
- * Fetches real, authentic, highly specific visual media for any question concept,
- * historical event, scientific phenomenon, geographic location, anatomical structure,
- * mathematical formula, or technical artifact.
- * 
- * Combines Google & Web Image indexing (unlimited breadth, diagrams, photos, real-world media)
- * with Wikipedia / Wikimedia Commons API (high-authority encyclopedic diagrams)
- * and multi-stage entity-level query expansion.
+ * Advanced Educational Image Intelligence & Verification Engine
+ *
+ * Replaces blind stock fallbacks with:
+ * 1. Visual Intent Planning (AI / semantic concept -> 1 of 12 educational categories + labels + observation guide)
+ * 2. Authoritative multi-engine search (Wikimedia Commons, Wikipedia, verified clean web educational sources)
+ * 3. Strict quality, resolution, watermark/stock rejection & academic suitability validation
+ * 4. Honest Null Policy: returns null cleanly when no genuinely relevant, verified visual exists
  */
 
-import { resolveThematicVisual } from '../src/utils/thematicImages';
+import { Type } from '@google/genai';
+import type {
+  AcademicProfile,
+  EducationalImageCategory,
+  StructuredImageMetadata,
+} from '../src/types/academicProfile';
+import { getSubLevelMeta } from '../src/data/academicCatalog';
+import {
+  executeCentralGeminiCall,
+  getCachedAIResponse,
+  safeParseJsonResponse,
+  setCachedAIResponse,
+} from './services/AIService';
 
 export interface EducationalImageResult {
   url: string;
   thumbnail?: string;
   caption: string;
   layout: 'top' | 'left' | 'split';
-  source: 'Google & Web Images' | 'Wikipedia' | 'Wikimedia Commons' | 'thematic' | string;
+  source: 'Google & Web Images' | 'Wikipedia' | 'Wikimedia Commons' | string;
   sourceUrl?: string;
   attribution?: string;
+  metadata?: StructuredImageMetadata;
 }
 
 export interface SearchImageResult {
@@ -29,14 +40,24 @@ export interface SearchImageResult {
   source: string;
   sourceUrl?: string;
   attribution?: string;
+  license?: string;
   score?: number;
   width?: number;
   height?: number;
 }
 
-const imageCache = new Map<string, EducationalImageResult>();
+export interface PlannedVisualSpec {
+  shouldFetch: boolean;
+  concept: string;
+  searchQuery: string;
+  imageType: EducationalImageCategory;
+  labels: string[];
+  whatToObserve: string;
+  academicSuitability: string;
+}
 
-// Sanitize query string for search APIs
+const imageCache = new Map<string, EducationalImageResult | null>();
+
 export function sanitizeQuery(query: string): string {
   return (query || '')
     .replace(/[^\w\s-]/g, ' ')
@@ -44,10 +65,6 @@ export function sanitizeQuery(query: string): string {
     .trim();
 }
 
-/**
- * Normalizes Wikimedia URLs to allowed caching buckets (960px / 1280px).
- * Wikimedia blocks arbitrary dimensions (like 1000px, 800px) with HTTP 400.
- */
 export function normalizeWikimediaUrl(url: string): string {
   if (!url) return url;
   return url.replace(/\/(\d{3,4})px-/g, (match, sizeStr) => {
@@ -60,9 +77,9 @@ export function normalizeWikimediaUrl(url: string): string {
 }
 
 /**
- * Checks if an image is a non-educational generic placeholder or icon.
+ * Rejects placeholders, watermarks, paid stock preview sites, icons, flags, and tiny tracking pixels.
  */
-function isGenericOrPlaceholder(url: string, title: string): boolean {
+export function isUnacceptableOrWatermarkedImage(url: string, title: string): boolean {
   const lowerUrl = (url || '').toLowerCase();
   const lowerTitle = (title || '').toLowerCase();
 
@@ -94,32 +111,81 @@ function isGenericOrPlaceholder(url: string, title: string): boolean {
     'istockphoto',
     '123rf',
     'dreamstime',
+    'alamy',
+    'depositphotos',
+    'vecteezy',
+    'stock.adobe',
+    'unsplash.com',
+    'pexels.com',
     'Portrait_Placeholder',
     'No_image',
+    'favicon',
+    'avatar',
+    'banner_ad',
   ];
 
-  return badPatterns.some((pat) => lowerUrl.includes(pat.toLowerCase()) || lowerTitle.includes(pat.toLowerCase()));
+  return badPatterns.some(
+    (pat) => lowerUrl.includes(pat.toLowerCase()) || lowerTitle.includes(pat.toLowerCase())
+  );
 }
 
-/**
- * Computes pedagogical relevance score between a candidate image and query keywords.
- */
+export function classifyEducationalImageCategory(
+  text: string,
+  subject?: string
+): EducationalImageCategory {
+  const combined = `${text} ${subject || ''}`.toLowerCase();
+
+  if (/\b(anatom|heart|brain|skeleton|organ|lung|kidney|neuron|muscle|artery|eye)\b/.test(combined)) {
+    return 'anatomical_diagram';
+  }
+  if (/\b(cell|mitochond|chloroplast|photosynthesis|dna|enzyme|mitosis|plant|leaf|flower|fungi|bacteria)\b/.test(combined)) {
+    return 'biological_illustration';
+  }
+  if (/\b(molecule|atom|orbital|covalent|ionic|benzene|alkane|titration|periodic|crystal|chemistry|polymer)\b/.test(combined)) {
+    return 'chemistry_structure';
+  }
+  if (/\b(circuit|pendulum|wave|optic|lens|magnet|force|vector|newton|gravity|spectrum|thermodynamic|physics)\b/.test(combined)) {
+    return 'physics_diagram';
+  }
+  if (/\b(graph|parabola|trigonometr|triangle|circle|coordinate|histogram|function|curve|geometry|axis)\b/.test(combined)) {
+    return 'mathematical_graph';
+  }
+  if (/\b(bridge|turbine|gear|truss|beam|motor|cad|microchip|logic gate|architecture|engineering)\b/.test(combined)) {
+    return 'engineering_diagram';
+  }
+  if (/\b(map|continent|tectonic|volcano|river|delta|glacier|climate|latitude|atlas|ocean|basin)\b/.test(combined)) {
+    return 'geographical_map';
+  }
+  if (/\b(war|treaty|ancient|empire|revolution|dynasty|century|historic|monument|artifact|medieval|pharaoh)\b/.test(combined)) {
+    return 'historical_photograph';
+  }
+  if (/\b(label|labeled|labelled|model|cross-section|parts of)\b/.test(combined)) {
+    return 'labelled_model';
+  }
+  if (/\b(diagram|scheme|cycle|pathway|system|process)\b/.test(combined)) {
+    return 'scientific_diagram';
+  }
+  if (/\b(illustration|infographic|cartoon|visual guide)\b/.test(combined)) {
+    return 'educational_illustration';
+  }
+  return 'real_world_photograph';
+}
+
 function scoreImageRelevance(
   title: string,
   caption: string,
   index: number,
-  queryWords: string[]
+  queryWords: string[],
+  category: EducationalImageCategory
 ): number {
-  let score = Math.max(0, 100 - index * 5);
+  let score = Math.max(0, 75 - index * 6);
   const text = `${title} ${caption}`.toLowerCase();
   const fullQuery = queryWords.join(' ').toLowerCase();
 
-  // Exact phrase matching in title/caption
-  if (text.includes(fullQuery)) {
-    score += 65;
+  if (fullQuery && text.includes(fullQuery)) {
+    score += 45;
   }
 
-  // Count individual word matches
   let matched = 0;
   for (const word of queryWords) {
     if (word.length >= 3 && text.includes(word.toLowerCase())) {
@@ -128,39 +194,149 @@ function scoreImageRelevance(
     }
   }
 
-  if (queryWords.length > 0 && matched === queryWords.length) {
-    score += 40; // Complete topical alignment
+  if (queryWords.length > 0 && matched === 0) {
+    // Severe penalty if zero query words match title/caption! Prevents irrelevant matches.
+    score -= 45;
+  } else if (queryWords.length > 0 && matched === queryWords.length) {
+    score += 30;
   }
 
-  // Prioritize diagrams, charts, structures, and educational illustrations
+  // Diagram / map / educational keywords boost
   if (
-    text.includes('diagram') ||
-    text.includes('structure') ||
-    text.includes('illustration') ||
-    text.includes('scheme') ||
-    text.includes('anatomy') ||
-    text.includes('formula') ||
-    text.includes('map') ||
-    text.includes('chart') ||
-    text.includes('cycle') ||
-    text.includes('process') ||
-    text.includes('labeled') ||
-    text.includes('mechanism')
+    /\b(diagram|structure|illustration|scheme|anatomy|formula|map|chart|cycle|labeled|labelled|cross section|micrograph)\b/.test(
+      text
+    )
   ) {
-    score += 28;
+    score += 20;
   }
 
-  // Penalize generic biographies or unrelated administrative files when searching for concepts
-  if (text.includes('politician') || text.includes('actor') || text.includes('album cover') || text.includes('logo')) {
-    score -= 35;
+  // Category alignment bonus
+  if (category.includes('diagram') && text.includes('diagram')) score += 12;
+  if (category === 'geographical_map' && text.includes('map')) score += 15;
+  if (category === 'chemistry_structure' && /(molecule|structure|bond|chemical)/.test(text)) score += 15;
+
+  // Reject entertainment/stock noise
+  if (/(celebrity|album|wallpaper|meme|stock photo|screenshot|trailer)/.test(text)) {
+    score -= 50;
   }
 
   return score;
 }
 
 /**
- * Searches Google & Web Images for high-definition educational photos, diagrams, and illustrations.
- * Utilizes multi-source web index with direct media asset resolution.
+ * AI + Deterministic Visual Intent Planner:
+ * Decides whether a question genuinely benefits from an educational visual, plans the exact concept,
+ * chooses 1 of 12 categories, suggests diagram labels, and gives "What to Observe" guidance.
+ */
+export async function planEducationalVisual(params: {
+  concept?: string;
+  question?: string;
+  subject?: string;
+  academicProfile?: Partial<AcademicProfile> | null;
+  questionStyle?: string;
+}): Promise<PlannedVisualSpec> {
+  const rawConcept = sanitizeQuery(
+    params.concept || extractCoreSubject(params.question || '') || 'Scientific Concept'
+  );
+  const subMeta = getSubLevelMeta(params.academicProfile?.subLevel);
+  const defaultCategory = classifyEducationalImageCategory(
+    `${rawConcept} ${params.question || ''}`,
+    params.subject
+  );
+
+  const alwaysVisual =
+    params.questionStyle === 'diagram_interpretation' ||
+    /\b(diagram|structure|map|anatomy|graph|cell|organ|molecule|circuit|volcano|planet|heart|skeleton|flower|microscope)\b/i.test(
+      `${rawConcept} ${params.question || ''}`
+    );
+
+  // Skip image bloat for pure grammar/abstract logic drills unless explicitly visual
+  const abstractPureText =
+    !alwaysVisual &&
+    /\b(synonym|antonym|grammar|verb tense|spell|solve for x|evaluate|true or false|moral philosophy)\b/i.test(
+      params.question || ''
+    );
+
+  if (abstractPureText) {
+    return {
+      shouldFetch: false,
+      concept: rawConcept,
+      searchQuery: rawConcept,
+      imageType: defaultCategory,
+      labels: [],
+      whatToObserve: '',
+      academicSuitability: subMeta.shortLabel,
+    };
+  }
+
+  const cacheKey = { c: rawConcept.toLowerCase(), s: params.subject, lvl: subMeta.id };
+  const cached = getCachedAIResponse<PlannedVisualSpec>('visualPlan', cacheKey);
+  if (cached) return cached;
+
+  if (process.env.GEMINI_API_KEY && rawConcept.length >= 3) {
+    try {
+      const prompt = `Plan an accurate educational visual search for a ${subMeta.label} (${params.subject || 'General'}) student.
+Concept: "${rawConcept}"
+${params.question ? `Question context: "${params.question.slice(0, 220)}"` : ''}
+
+Rules:
+- Decide if a genuine educational diagram, map, historical photograph, or illustration clarifies this concept (shouldFetch=true/false).
+- Craft a clean 2-5 word Wikimedia/academic searchQuery targeting labeled diagrams or factual visuals.
+- Choose 1 exact imageType from: scientific_diagram, biological_illustration, anatomical_diagram, historical_photograph, geographical_map, mathematical_graph, physics_diagram, chemistry_structure, engineering_diagram, real_world_photograph, educational_illustration, labelled_model.
+- List 2-4 key visual labels to inspect and 1 concise "whatToObserve" sentence calibrated to ${subMeta.label}.`;
+
+      const res = await executeCentralGeminiCall({
+        profile: 'instant',
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              shouldFetch: { type: Type.BOOLEAN },
+              searchQuery: { type: Type.STRING },
+              imageType: { type: Type.STRING },
+              labels: { type: Type.ARRAY, items: { type: Type.STRING } },
+              whatToObserve: { type: Type.STRING },
+            },
+            required: ['shouldFetch', 'searchQuery', 'imageType', 'labels', 'whatToObserve'],
+          },
+        },
+      });
+
+      const parsed = safeParseJsonResponse<any>(res.text, {});
+      if (parsed.searchQuery) {
+        const plan: PlannedVisualSpec = {
+          shouldFetch: params.questionStyle === 'diagram_interpretation' ? true : Boolean(parsed.shouldFetch),
+          concept: rawConcept,
+          searchQuery: sanitizeQuery(parsed.searchQuery).slice(0, 60) || rawConcept,
+          imageType: parsed.imageType || defaultCategory,
+          labels: Array.isArray(parsed.labels) ? parsed.labels.slice(0, 5) : [],
+          whatToObserve: parsed.whatToObserve || `Inspect key structural features of ${rawConcept}.`,
+          academicSuitability: subMeta.label,
+        };
+        setCachedAIResponse('visualPlan', cacheKey, plan, 20 * 60 * 1000);
+        return plan;
+      }
+    } catch {
+      // Fall through cleanly to deterministic planner
+    }
+  }
+
+  const deterministicPlan: PlannedVisualSpec = {
+    shouldFetch: true,
+    concept: rawConcept,
+    searchQuery: defaultCategory.includes('diagram') ? `${rawConcept} diagram` : rawConcept,
+    imageType: defaultCategory,
+    labels: [rawConcept],
+    whatToObserve: `Examine the structural relationships and labeled parts of ${rawConcept} at ${subMeta.shortLabel} depth.`,
+    academicSuitability: subMeta.label,
+  };
+  return deterministicPlan;
+}
+
+/**
+ * Web image search excluding watermarked/stock clutter.
  */
 export async function searchWebImages(
   rawQuery: string,
@@ -170,6 +346,7 @@ export async function searchWebImages(
   if (!query || query.length < 2) return [];
 
   const queryTokens = query.split(/\s+/).filter((w) => w.length > 2);
+  const category = classifyEducationalImageCategory(query);
   const candidates: SearchImageResult[] = [];
   const seenUrls = new Set<string>();
 
@@ -177,45 +354,32 @@ export async function searchWebImages(
     const userAgent =
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36';
 
-    // 1. Fetch search session token (vqd)
     const tokenRes = await fetch(
       `https://duckduckgo.com/?q=${encodeURIComponent(query)}&iar=images&iax=images&ia=images`,
       {
         headers: {
           'User-Agent': userAgent,
-          Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+          Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
           'Accept-Language': 'en-US,en;q=0.9',
-          'Sec-Fetch-Dest': 'document',
-          'Sec-Fetch-Mode': 'navigate',
-          'Sec-Fetch-Site': 'none',
-          'Sec-Fetch-User': '?1',
-          'Upgrade-Insecure-Requests': '1',
         },
-        signal: AbortSignal.timeout(4500),
+        signal: AbortSignal.timeout(4000),
       }
     );
 
     if (!tokenRes.ok) return [];
     const html = await tokenRes.text();
     const vqdMatch = html.match(/vqd=['"]?([0-9-]+)['"]?/) || html.match(/vqd=([0-9-]+)&/);
-    if (!vqdMatch || !vqdMatch[1]) return [];
+    if (!vqdMatch?.[1]) return [];
 
-    const vqd = vqdMatch[1];
-
-    // 2. Fetch live web image results
     const apiRes = await fetch(
-      `https://duckduckgo.com/i.js?l=us-en&o=json&q=${encodeURIComponent(query)}&vqd=${vqd}&f=,,,`,
+      `https://duckduckgo.com/i.js?l=us-en&o=json&q=${encodeURIComponent(query)}&vqd=${vqdMatch[1]}&f=,,,`,
       {
         headers: {
           'User-Agent': userAgent,
           Referer: 'https://duckduckgo.com/',
           Accept: 'application/json, text/javascript, */*; q=0.01',
-          'X-Requested-With': 'XMLHttpRequest',
-          'Sec-Fetch-Dest': 'empty',
-          'Sec-Fetch-Mode': 'cors',
-          'Sec-Fetch-Site': 'same-origin',
         },
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(4500),
       }
     );
 
@@ -230,43 +394,36 @@ export async function searchWebImages(
 
       const lower = imgUrl.toLowerCase();
       if (!lower.startsWith('http://') && !lower.startsWith('https://')) continue;
-      if (
-        lower.includes('1x1') ||
-        lower.includes('pixel') ||
-        lower.includes('tracking') ||
-        lower.includes('blank.gif')
-      ) {
-        continue;
-      }
+      if (item.width && item.height && (item.width < 220 || item.height < 160)) continue;
 
-      let hostname = '';
+      let hostname = 'Web Source';
       try {
         hostname = new URL(item.url || imgUrl).hostname.replace(/^www\./, '');
       } catch {
-        hostname = 'Google & Web Images';
+        // ignore
       }
 
-      const cleanTitle = (item.title || '')
+      const cleanTitle = String(item.title || '')
         .replace(/&amp;/g, '&')
         .replace(/&quot;/g, '"')
         .replace(/&#39;/g, "'")
-        .replace(/&lt;/g, '<')
-        .replace(/&gt;/g, '>')
         .trim();
 
-      if (isGenericOrPlaceholder(imgUrl, cleanTitle)) continue;
+      if (isUnacceptableOrWatermarkedImage(imgUrl, cleanTitle)) continue;
 
-      const score = scoreImageRelevance(cleanTitle, '', i, queryTokens);
+      const score = scoreImageRelevance(cleanTitle, '', i, queryTokens, category);
+      if (score < 60) continue; // Strict relevance gate
 
       seenUrls.add(imgUrl);
       candidates.push({
         url: imgUrl,
         thumbnail: item.thumbnail,
         caption: cleanTitle,
-        source: 'Google & Web Images',
+        source: hostname,
         sourceUrl: item.url,
-        attribution: hostname,
-        score: score + 20, // Prioritize high-resolution real web images
+        attribution: `Source: ${hostname}`,
+        license: 'Educational Fair Reference — Check source URL for reuse rights',
+        score,
         width: item.width,
         height: item.height,
       });
@@ -281,8 +438,7 @@ export async function searchWebImages(
 }
 
 /**
- * Searches Wikimedia Commons & Wikipedia for high-resolution educational images.
- * Runs Wikipedia and Wikimedia Commons in parallel with strict search-ranking order.
+ * Searches Wikimedia Commons & Wikipedia with extmetadata license attribution.
  */
 export async function searchWikimediaImages(
   rawQuery: string,
@@ -292,27 +448,24 @@ export async function searchWikimediaImages(
   if (!query || query.length < 2) return [];
 
   const queryTokens = query.split(/\s+/).filter((w) => w.length > 2);
+  const category = classifyEducationalImageCategory(query);
   const candidates: SearchImageResult[] = [];
   const seenUrls = new Set<string>();
 
   const wikiHeaders = {
-    'User-Agent': 'QuizMeEducationalPlatform/2.0 (https://quizme-app.edu; zanye288@gmail.com) NodeFetch/1.0',
+    'User-Agent': 'QuizMeEducationalPlatform/3.0 (Educational Verification Engine) NodeFetch/1.0',
   };
 
-  // Run Wikipedia PageImages API and Wikimedia Commons search in parallel
   const [wikiResult, commonsResult] = await Promise.allSettled([
-    // 1. Wikipedia PageImages API
     (async () => {
       const wikiUrl = `https://en.wikipedia.org/w/api.php?action=query&format=json&prop=pageimages|extracts&exintro=true&explaintext=true&exsentences=1&pithumbsize=960&generator=search&gsrsearch=${encodeURIComponent(query)}&gsrlimit=${Math.max(8, limit)}&origin=*`;
       const res = await fetch(wikiUrl, {
         headers: wikiHeaders,
         signal: AbortSignal.timeout(4500),
       });
-
       if (!res.ok) return [];
       const data = await res.json();
       const pages = Object.values(data?.query?.pages || {}) as any[];
-
       pages.sort((a, b) => (a.index || 999) - (b.index || 999));
 
       const pageItems: SearchImageResult[] = [];
@@ -320,40 +473,40 @@ export async function searchWikimediaImages(
         const rawThumb = page.thumbnail?.source;
         if (!rawThumb) continue;
         const normalized = normalizeWikimediaUrl(rawThumb);
-        if (isGenericOrPlaceholder(normalized, page.title || '')) continue;
+        if (isUnacceptableOrWatermarkedImage(normalized, page.title || '')) continue;
 
         const score = scoreImageRelevance(
           page.title || '',
           page.extract || '',
           page.index || 999,
-          queryTokens
+          queryTokens,
+          category
         );
+        if (score < 58) continue;
 
         pageItems.push({
           url: normalized,
           thumbnail: normalized,
-          caption: page.extract ? `${page.title} — ${page.extract.slice(0, 120)}...` : page.title,
+          caption: page.extract ? `${page.title} — ${page.extract.slice(0, 120)}` : page.title,
           source: 'Wikipedia',
           sourceUrl: `https://en.wikipedia.org/wiki/${encodeURIComponent(String(page.title || '').replace(/ /g, '_'))}`,
-          attribution: 'Wikipedia / Wikimedia Foundation',
-          score,
+          attribution: 'Wikipedia / Wikimedia Commons',
+          license: 'CC BY-SA / Public Domain (Wikimedia)',
+          score: score + 10,
         });
       }
       return pageItems;
     })(),
 
-    // 2. Wikimedia Commons API
     (async () => {
       const commonsUrl = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(query)}&gsrlimit=${Math.max(8, limit * 2)}&prop=imageinfo&iiprop=url|size|extmetadata&iiurlwidth=960&format=json&origin=*`;
       const res = await fetch(commonsUrl, {
         headers: wikiHeaders,
         signal: AbortSignal.timeout(4500),
       });
-
       if (!res.ok) return [];
       const data = await res.json();
       const pages = Object.values(data?.query?.pages || {}) as any[];
-
       pages.sort((a, b) => (a.index || 999) - (b.index || 999));
 
       const commonsItems: SearchImageResult[] = [];
@@ -364,31 +517,26 @@ export async function searchWikimediaImages(
 
         const normalized = normalizeWikimediaUrl(rawThumb);
         const lower = normalized.toLowerCase();
-        if (
-          !lower.includes('.jpg') &&
-          !lower.includes('.jpeg') &&
-          !lower.includes('.png') &&
-          !lower.includes('.svg') &&
-          !lower.includes('.webp')
-        ) {
-          continue;
-        }
+        if (!/\.(jpg|jpeg|png|svg|webp)(\?|$)/.test(lower)) continue;
+        if (info?.width && info?.height && (info.width < 220 || info.height < 160)) continue;
 
         const cleanTitle = (page.title || '')
           .replace(/^File:/i, '')
           .replace(/\.[^/.]+$/, '')
           .replace(/_/g, ' ');
 
-        if (isGenericOrPlaceholder(normalized, cleanTitle)) continue;
+        if (isUnacceptableOrWatermarkedImage(normalized, cleanTitle)) continue;
 
-        const score = scoreImageRelevance(
-          cleanTitle,
-          '',
-          page.index || 999,
-          queryTokens
-        );
+        const extMeta = info?.extmetadata || {};
+        const licenseName = extMeta.LicenseShortName?.value || 'CC BY-SA / Public Domain';
+        const descText = String(extMeta.ImageDescription?.value || '').replace(/<[^>]*>/g, '').slice(0, 140);
 
-        const descUrl = info.descriptionurl || `https://commons.wikimedia.org/wiki/${encodeURIComponent(String(page.title || '').replace(/ /g, '_'))}`;
+        const score = scoreImageRelevance(cleanTitle, descText, page.index || 999, queryTokens, category);
+        if (score < 58) continue;
+
+        const descUrl =
+          info.descriptionurl ||
+          `https://commons.wikimedia.org/wiki/${encodeURIComponent(String(page.title || '').replace(/ /g, '_'))}`;
 
         commonsItems.push({
           url: normalized,
@@ -396,19 +544,23 @@ export async function searchWikimediaImages(
           caption: cleanTitle,
           source: 'Wikimedia Commons',
           sourceUrl: descUrl,
-          attribution: 'Wikimedia Commons (Public Domain / CC)',
-          score,
+          attribution: extMeta.Artist?.value
+            ? `${String(extMeta.Artist.value).replace(/<[^>]*>/g, '').slice(0, 60)} (${licenseName})`
+            : `Wikimedia Commons (${licenseName})`,
+          license: licenseName,
+          score: score + 14, // Prefer clean licensed educational Wikimedia diagrams
+          width: info?.width,
+          height: info?.height,
         });
       }
       return commonsItems;
     })(),
   ]);
 
-  const wikiItems = wikiResult.status === 'fulfilled' ? wikiResult.value : [];
-  const commonsItems = commonsResult.status === 'fulfilled' ? commonsResult.value : [];
-
-  const combined = [...wikiItems, ...commonsItems];
-  combined.sort((a, b) => (b.score || 0) - (a.score || 0));
+  const combined = [
+    ...(commonsResult.status === 'fulfilled' ? commonsResult.value : []),
+    ...(wikiResult.status === 'fulfilled' ? wikiResult.value : []),
+  ].sort((a, b) => (b.score || 0) - (a.score || 0));
 
   for (const item of combined) {
     if (!seenUrls.has(item.url)) {
@@ -422,7 +574,7 @@ export async function searchWikimediaImages(
 }
 
 /**
- * Unified multi-engine search across Google & Web Images and Wikimedia Commons.
+ * Unified multi-engine search returning ONLY relevance-checked candidates (empty array if none qualify).
  */
 export async function searchAllImages(
   rawQuery: string,
@@ -432,26 +584,18 @@ export async function searchAllImages(
   const query = sanitizeQuery(rawQuery);
   if (!query) return [];
 
-  if (engine === 'web') {
-    return searchWebImages(query, limit);
-  }
-  if (engine === 'wikimedia') {
-    return searchWikimediaImages(query, limit);
-  }
+  if (engine === 'web') return searchWebImages(query, limit);
+  if (engine === 'wikimedia') return searchWikimediaImages(query, limit);
 
-  // 'all': Query Web and Wikimedia in parallel
-  const [webRes, wikiRes] = await Promise.allSettled([
-    searchWebImages(query, limit),
+  const [wikiRes, webRes] = await Promise.allSettled([
     searchWikimediaImages(query, limit),
+    searchWebImages(query, limit),
   ]);
 
-  const webImages = webRes.status === 'fulfilled' ? webRes.value : [];
   const wikiImages = wikiRes.status === 'fulfilled' ? wikiRes.value : [];
+  const webImages = webRes.status === 'fulfilled' ? webRes.value : [];
 
-  // Web results are prioritized first, combined with authoritative Wikipedia results
-  const combined = [...webImages, ...wikiImages];
-  combined.sort((a, b) => (b.score || 0) - (a.score || 0));
-
+  const combined = [...wikiImages, ...webImages].sort((a, b) => (b.score || 0) - (a.score || 0));
   const seen = new Set<string>();
   const results: SearchImageResult[] = [];
   for (const item of combined) {
@@ -461,27 +605,21 @@ export async function searchAllImages(
       if (results.length >= limit) break;
     }
   }
-
   return results;
 }
 
-/**
- * Extracts high-signal search entities from question text, removing boilerplate prompt language.
- */
 export function extractCoreSubject(question: string, correctAnswer?: string): string {
   if (!question) return sanitizeQuery(correctAnswer || '');
 
-  // 1. Quoted terms like "Battle of Waterloo" or 'mitochondria'
   const quoteMatch = question.match(/["']([^"']{3,40})["']/);
-  if (quoteMatch && quoteMatch[1]) {
+  if (quoteMatch?.[1]) {
     const candidate = sanitizeQuery(quoteMatch[1]);
     if (candidate.length > 2) return candidate;
   }
 
-  // 2. Strip assessment boilerplate
-  let clean = question
+  const clean = question
     .replace(
-      /^(which of the following|what is the primary|what is|what are|explain how|describe the|who was|who discovered|where is|in what year did|in the context of|according to the|why do|how does|what role does|which event|which organelle|which law|which principle|what term describes)\s+/i,
+      /^(which of the following|what is the primary|what is|what are|explain how|describe the|who was|who discovered|where is|in what year did|why do|how does|what role does|which event|which organelle|which law|which principle|what term describes)\s+/i,
       ''
     )
     .replace(
@@ -496,42 +634,19 @@ export function extractCoreSubject(question: string, correctAnswer?: string): st
     .filter(
       (w) =>
         w.length > 2 &&
-        ![
-          'about',
-          'their',
-          'which',
-          'these',
-          'those',
-          'when',
-          'where',
-          'whose',
-          'would',
-          'could',
-          'should',
-        ].includes(w.toLowerCase())
+        !['about', 'their', 'which', 'these', 'those', 'when', 'where', 'whose', 'would', 'could', 'should'].includes(
+          w.toLowerCase()
+        )
     );
 
-  if (words.length > 0) {
-    return words.slice(0, 4).join(' ');
-  }
-
-  // 3. Fallback to correct answer if available
-  if (correctAnswer && correctAnswer.length < 50) {
-    return sanitizeQuery(correctAnswer);
-  }
-
+  if (words.length > 0) return words.slice(0, 4).join(' ');
+  if (correctAnswer && correctAnswer.length < 50) return sanitizeQuery(correctAnswer);
   return '';
 }
 
 /**
- * Resolves a real, directly related educational image for a quiz question.
- * Employs an expanded multi-engine strategy:
- * 1. Google & Web Images on hyper-specific query
- * 2. Web search on entity + diagram/photo
- * 3. Correct answer concept search on Web & Wikipedia
- * 4. Question core subject search
- * 5. Wikipedia & Commons search
- * 6. High-quality thematic fallback
+ * Resolves a verified educational image for a quiz question.
+ * Returns null cleanly if no relevant educational visual exists (zero blind Unsplash fallback).
  */
 export async function resolveDirectQuestionImage(
   searchQuery: string,
@@ -539,175 +654,92 @@ export async function resolveDirectQuestionImage(
   quizTitle: string,
   index: number = 0,
   usedUrls?: Set<string>,
-  correctAnswer?: string
-): Promise<EducationalImageResult> {
-  const cacheKey = `${(searchQuery || '').toLowerCase()}_${(correctAnswer || '').slice(0, 20).toLowerCase()}_${(questionText || '').slice(0, 30).toLowerCase()}`;
+  correctAnswer?: string,
+  options?: {
+    subject?: string;
+    academicProfile?: Partial<AcademicProfile> | null;
+    questionStyle?: string;
+  }
+): Promise<EducationalImageResult | null> {
+  const plan = await planEducationalVisual({
+    concept: searchQuery || extractCoreSubject(questionText, correctAnswer),
+    question: questionText,
+    subject: options?.subject,
+    academicProfile: options?.academicProfile,
+    questionStyle: options?.questionStyle,
+  });
 
+  if (!plan.shouldFetch) {
+    return null;
+  }
+
+  const cacheKey = `${plan.searchQuery.toLowerCase()}_${(correctAnswer || '').slice(0, 20).toLowerCase()}_${options?.academicProfile?.subLevel || 'general'}`;
   if (!usedUrls && imageCache.has(cacheKey)) {
-    return imageCache.get(cacheKey)!;
+    return imageCache.get(cacheKey) ?? null;
   }
 
-  // Helper to pick the highest-ranked unused candidate
-  const pickBestCandidate = (candidates: SearchImageResult[]): SearchImageResult | null => {
-    if (!candidates || candidates.length === 0) return null;
-    if (usedUrls) {
-      for (const candidate of candidates) {
-        if (!usedUrls.has(candidate.url)) {
-          return candidate;
-        }
-      }
-    }
-    return candidates[0];
-  };
-
-  // Compile prioritized queries in descending order of specificity
   const queriesToTry: string[] = [];
-
-  const primary = sanitizeQuery(searchQuery);
-  if (primary.length >= 3) {
-    queriesToTry.push(primary);
-    // Add diagram/structure specific variant if not present
-    if (!primary.includes('diagram') && !primary.includes('photo') && !primary.includes('map')) {
-      queriesToTry.push(`${primary} diagram`);
+  const pushUnique = (q: string) => {
+    const clean = sanitizeQuery(q);
+    if (clean.length >= 3 && !queriesToTry.includes(clean)) {
+      queriesToTry.push(clean);
     }
-    const words = primary.split(/\s+/);
-    if (words.length > 2) {
-      queriesToTry.push(words.slice(0, 2).join(' '));
-    }
-  }
-
-  // Answer entity query
-  if (correctAnswer) {
-    const cleanAnswer = sanitizeQuery(correctAnswer);
-    if (
-      cleanAnswer.length >= 3 &&
-      cleanAnswer.length <= 40 &&
-      !cleanAnswer.includes('all of the') &&
-      !cleanAnswer.includes('none of the')
-    ) {
-      if (!queriesToTry.includes(cleanAnswer)) {
-        queriesToTry.push(cleanAnswer);
-      }
-      if (quizTitle) {
-        const topicAnswer = `${cleanAnswer} ${sanitizeQuery(quizTitle)}`.slice(0, 50);
-        if (!queriesToTry.includes(topicAnswer)) {
-          queriesToTry.push(topicAnswer);
-        }
-      }
-    }
-  }
-
-  // Question-extracted subject
-  const extractedSubject = extractCoreSubject(questionText, correctAnswer);
-  if (extractedSubject && !queriesToTry.includes(extractedSubject)) {
-    queriesToTry.push(extractedSubject);
-  }
-
-  // Combined subject with quiz title
-  if (quizTitle && extractedSubject && !quizTitle.toLowerCase().includes(extractedSubject.toLowerCase())) {
-    const cleanTopic = sanitizeQuery(quizTitle);
-    const combined = `${extractedSubject} ${cleanTopic}`.slice(0, 50);
-    if (!queriesToTry.includes(combined)) {
-      queriesToTry.push(combined);
-    }
-  }
-
-  // TIER 1: Search Google & Web Images across candidate queries
-  for (const q of queriesToTry) {
-    try {
-      const webResults = await searchWebImages(q, 8);
-      const best = pickBestCandidate(webResults);
-      if (best) {
-        if (usedUrls) usedUrls.add(best.url);
-        const res: EducationalImageResult = {
-          url: best.url,
-          thumbnail: best.thumbnail,
-          caption: best.caption || q,
-          layout: index % 2 === 0 ? 'top' : 'split',
-          source: best.source,
-          sourceUrl: best.sourceUrl,
-          attribution: best.attribution,
-        };
-        imageCache.set(cacheKey, res);
-        return res;
-      }
-    } catch (err: unknown) {
-      console.warn(`[ImageService] Web query "${q}" warning:`, (err as Error).message);
-    }
-  }
-
-  // TIER 2: Search Wikipedia & Wikimedia Commons for diagrams
-  for (const q of queriesToTry) {
-    try {
-      const wikiResults = await searchWikimediaImages(q, 8);
-      const best = pickBestCandidate(wikiResults);
-      if (best) {
-        if (usedUrls) usedUrls.add(best.url);
-        const res: EducationalImageResult = {
-          url: best.url,
-          thumbnail: best.thumbnail,
-          caption: best.caption || q,
-          layout: index % 2 === 0 ? 'top' : 'split',
-          source: best.source,
-          sourceUrl: best.sourceUrl,
-          attribution: best.attribution,
-        };
-        imageCache.set(cacheKey, res);
-        return res;
-      }
-    } catch (err: unknown) {
-      console.warn(`[ImageService] Wiki query "${q}" warning:`, (err as Error).message);
-    }
-  }
-
-  // TIER 3: Quiz title web search
-  if (quizTitle && quizTitle.trim()) {
-    try {
-      const cleanTitle = sanitizeQuery(quizTitle);
-      const topicResults = await searchAllImages(cleanTitle, 10, 'all');
-      const best = pickBestCandidate(topicResults);
-      if (best) {
-        if (usedUrls) usedUrls.add(best.url);
-        const res: EducationalImageResult = {
-          url: best.url,
-          thumbnail: best.thumbnail,
-          caption: best.caption || cleanTitle,
-          layout: index % 2 === 0 ? 'top' : 'split',
-          source: best.source,
-          sourceUrl: best.sourceUrl,
-          attribution: best.attribution,
-        };
-        imageCache.set(cacheKey, res);
-        return res;
-      }
-    } catch (err: unknown) {
-      console.warn(`[ImageService] Quiz title query warning:`, (err as Error).message);
-    }
-  }
-
-  // TIER 4: Curated thematic educational fallback matching context keywords
-  const context = `${quizTitle} ${searchQuery} ${correctAnswer || ''} ${questionText}`;
-  const fallbackThematic = resolveThematicVisual(context, index, usedUrls);
-
-  const fallbackResult: EducationalImageResult = {
-    url: fallbackThematic.url,
-    thumbnail: fallbackThematic.url,
-    caption: fallbackThematic.caption,
-    layout: fallbackThematic.layout,
-    source: 'Unsplash',
-    sourceUrl: 'https://unsplash.com',
-    attribution: 'Unsplash Educational Collection',
   };
 
-  if (usedUrls) usedUrls.add(fallbackResult.url);
-  imageCache.set(cacheKey, fallbackResult);
-  return fallbackResult;
+  pushUnique(plan.searchQuery);
+  pushUnique(searchQuery);
+  const extracted = extractCoreSubject(questionText, correctAnswer);
+  pushUnique(extracted);
+
+  for (const q of queriesToTry.slice(0, 3)) {
+    try {
+      // Wikimedia prioritized first for clean CC-licensed diagrams & micrographs, then general educational web search
+      const candidates = await searchAllImages(q, 8, 'all');
+      const best = candidates.find((c) => !usedUrls || !usedUrls.has(c.url));
+      if (best && (best.score || 0) >= 62) {
+        if (usedUrls) usedUrls.add(best.url);
+        const metadata: StructuredImageMetadata = {
+          url: best.url,
+          thumbnail: best.thumbnail || best.url,
+          title: best.caption || plan.concept,
+          description: `Verified ${plan.imageType.replace(/_/g, ' ')} illustrating ${plan.concept}.`,
+          source: best.source,
+          sourceUrl: best.sourceUrl,
+          attribution: best.attribution || best.source,
+          license: best.license || 'Verified Open Educational Reference',
+          imageType: plan.imageType,
+          labels: plan.labels,
+          whatToObserve: plan.whatToObserve,
+          academicSuitability: plan.academicSuitability,
+          relevanceScore: Math.min(99, Math.round(best.score || 75)),
+          verified: true,
+        };
+        const result: EducationalImageResult = {
+          url: best.url,
+          thumbnail: best.thumbnail,
+          caption: best.caption || plan.concept,
+          layout: index % 2 === 0 ? 'top' : 'split',
+          source: best.source,
+          sourceUrl: best.sourceUrl,
+          attribution: best.attribution,
+          metadata,
+        };
+        imageCache.set(cacheKey, result);
+        return result;
+      }
+    } catch (err: unknown) {
+      console.warn(`[ImageService] Query "${q}" warning:`, (err as Error).message);
+    }
+  }
+
+  // Honest null policy: never inject unrelated Unsplash stock clutter
+  imageCache.set(cacheKey, null);
+  return null;
 }
 
 /**
- * FEATURE 3: Intelligent Image Collation System
- * Analyzes subject, topic, question, and pedagogical purpose to formulate multi-stage search queries,
- * deduplicate candidates, classify image type, verify quality, and compute contextual relevance scores.
+ * Planned & Verified Educational Image Collation Endpoint Handler.
+ * Returns { success: true, bestMatch: null, candidates: [] } transparently if no relevant visual qualifies.
  */
 export async function collateEducationalImage(params: {
   subject?: string;
@@ -716,104 +748,73 @@ export async function collateEducationalImage(params: {
   educationalPurpose?: string;
   learnerLevel?: string;
   requestedType?: string;
+  academicProfile?: Partial<AcademicProfile> | null;
 }) {
-  const cleanTopic = sanitizeQuery(params.topic || 'General Science');
-  const cleanSubject = sanitizeQuery(params.subject || '');
-  const cleanQuestion = sanitizeQuery(params.question || '');
+  const cleanTopic = sanitizeQuery(params.topic || 'Science Concept');
+  const plan = await planEducationalVisual({
+    concept: cleanTopic,
+    question: params.question,
+    subject: params.subject,
+    academicProfile: params.academicProfile,
+  });
 
-  // 1. Construct multi-stage intelligent search query variations
   const queryVariations: string[] = [];
-
   if (params.requestedType && params.requestedType !== 'any') {
-    queryVariations.push(`${cleanTopic} ${params.requestedType} educational`);
+    queryVariations.push(`${cleanTopic} ${params.requestedType}`);
   }
+  queryVariations.push(plan.searchQuery);
+  queryVariations.push(`${cleanTopic} labeled diagram`);
+  queryVariations.push(cleanTopic);
 
-  // Science / STEM specific queries
-  queryVariations.push(`${cleanTopic} labeled diagram structure parts`);
-  queryVariations.push(`${cleanTopic} scientific illustration high resolution`);
-
-  // History / Geography specific queries
-  if (cleanSubject.toLowerCase().includes('history') || cleanTopic.toLowerCase().includes('war') || cleanTopic.toLowerCase().includes('empire')) {
-    queryVariations.push(`${cleanTopic} historical map educational`);
-    queryVariations.push(`${cleanTopic} historical photograph archive`);
-  }
-
-  // Question-focused query
-  if (cleanQuestion) {
-    const questionTokens = cleanQuestion.split(/\s+/).filter((w) => w.length > 3).slice(0, 4).join(' ');
-    if (questionTokens) {
-      queryVariations.push(`${cleanTopic} ${questionTokens} visual`);
-    }
-  }
-
-  // Broad educational fallback query
-  queryVariations.push(`${cleanTopic} educational infographic chart`);
-
-  // 2. Fetch candidates across queries with deduplication
   const candidatePool: SearchImageResult[] = [];
   const seenUrls = new Set<string>();
 
-  for (const q of queryVariations.slice(0, 3)) {
+  for (const q of Array.from(new Set(queryVariations)).slice(0, 3)) {
     try {
       const results = await searchAllImages(q, 8, 'all');
       for (const img of results) {
-        if (!seenUrls.has(img.url) && !isGenericOrPlaceholder(img.url, img.caption)) {
+        if (!seenUrls.has(img.url) && !isUnacceptableOrWatermarkedImage(img.url, img.caption)) {
           seenUrls.add(img.url);
           candidatePool.push(img);
         }
       }
       if (candidatePool.length >= 10) break;
     } catch {
-      // continue next variation
+      // continue
     }
   }
 
-  // 3. Classify Image Type & Determine Pedagogical Relevance
-  const classifyType = (caption: string, url: string): string => {
-    const t = `${caption} ${url}`.toLowerCase();
-    if (t.includes('diagram') || t.includes('labeled') || t.includes('parts') || t.includes('scheme')) return 'Diagram';
-    if (t.includes('map') || t.includes('geography') || t.includes('atlas')) return 'Map';
-    if (t.includes('chart') || t.includes('graph') || t.includes('plot') || t.includes('table')) return 'Chart';
-    if (t.includes('illustration') || t.includes('drawing') || t.includes('sketch')) return 'Scientific Illustration';
-    if (t.includes('historic') || t.includes('archive') || t.includes('century') || t.includes('portrait')) return 'Historical Photograph';
-    if (t.includes('infographic') || t.includes('summary')) return 'Infographic';
-    return 'Photograph';
-  };
-
-  const scoredCandidates = candidatePool.map((candidate, idx) => {
-    const imgType = classifyType(candidate.caption, candidate.url);
-    let score = candidate.score || (90 - idx * 3);
-
-    // Boost diagrams and illustrations for educational contexts
-    if (imgType === 'Diagram' || imgType === 'Scientific Illustration') {
-      score += 15;
-    }
-
-    // Boost exact topic match
-    if (candidate.caption.toLowerCase().includes(cleanTopic.toLowerCase())) {
-      score += 20;
-    }
-
-    const boundedScore = Math.min(99, Math.max(60, score));
-
-    return {
-      url: candidate.url,
-      thumbnail: candidate.thumbnail || candidate.url,
-      title: candidate.caption || `${cleanTopic} Visual`,
-      description: `Educational ${imgType.toLowerCase()} depicting ${cleanTopic} for conceptual clarification.`,
-      source: candidate.source || 'Verified Educational Archive',
-      sourceUrl: candidate.sourceUrl,
-      attribution: candidate.attribution || 'Wikimedia / Educational Index',
-      imageType: imgType,
-      relevanceScore: boundedScore,
-      educationalPurpose: params.educationalPurpose || `Visualizes ${cleanTopic} to ground abstract concepts in concrete perceptual representations.`,
-      qualityVerified: boundedScore >= 75,
-      width: candidate.width,
-      height: candidate.height,
-    };
-  });
-
-  scoredCandidates.sort((a, b) => b.relevanceScore - a.relevanceScore);
+  const scoredCandidates = candidatePool
+    .map((candidate) => {
+      const imgCategory = classifyEducationalImageCategory(
+        `${candidate.caption} ${cleanTopic}`,
+        params.subject
+      );
+      const boundedScore = Math.min(99, Math.max(50, Math.round(candidate.score || 70)));
+      const meta: StructuredImageMetadata & { qualityVerified: boolean; educationalPurpose: string } = {
+        url: candidate.url,
+        thumbnail: candidate.thumbnail || candidate.url,
+        title: candidate.caption || `${cleanTopic} Visual`,
+        description: `Verified ${imgCategory.replace(/_/g, ' ')} depicting ${cleanTopic}.`,
+        source: candidate.source || 'Wikimedia Commons',
+        sourceUrl: candidate.sourceUrl,
+        attribution: candidate.attribution || 'Wikimedia Commons / Educational Archive',
+        license: candidate.license || 'CC BY-SA / Public Domain',
+        imageType: imgCategory,
+        labels: plan.labels.length > 0 ? plan.labels : [cleanTopic],
+        whatToObserve: plan.whatToObserve,
+        academicSuitability: plan.academicSuitability || params.learnerLevel || 'Standard Academic',
+        relevanceScore: boundedScore,
+        educationalPurpose:
+          params.educationalPurpose ||
+          `Supports conceptual clarity on ${cleanTopic} (${plan.academicSuitability}).`,
+        verified: boundedScore >= 65,
+        qualityVerified: boundedScore >= 65,
+      };
+      return meta;
+    })
+    .filter((c) => c.relevanceScore >= 60)
+    .sort((a, b) => b.relevanceScore - a.relevanceScore);
 
   if (scoredCandidates.length > 0) {
     return {
@@ -821,30 +822,16 @@ export async function collateEducationalImage(params: {
       bestMatch: scoredCandidates[0],
       candidates: scoredCandidates.slice(0, 6),
       queryUsed: queryVariations[0],
+      noSuitableImageReason: null,
     };
   }
 
-  // Graceful fallback to thematic curated visual
-  const thematic = resolveThematicVisual(cleanTopic, 0);
-  const fallbackMatch = {
-    url: thematic.url,
-    thumbnail: thematic.url,
-    title: thematic.caption || `${cleanTopic} Study Visual`,
-    description: `Curated educational reference visual for ${cleanTopic}.`,
-    source: 'Curated Educational Gallery',
-    sourceUrl: 'https://unsplash.com',
-    attribution: 'Unsplash Educational Collection',
-    imageType: 'Photograph',
-    relevanceScore: 82,
-    educationalPurpose: `Contextual visual reference representing ${cleanTopic}.`,
-    qualityVerified: true,
-  };
-
   return {
     success: true,
-    bestMatch: fallbackMatch,
-    candidates: [fallbackMatch],
+    bestMatch: null,
+    candidates: [],
     queryUsed: cleanTopic,
+    noSuitableImageReason:
+      'No verified, non-watermarked educational visual met relevance and quality thresholds for this concept.',
   };
 }
-

@@ -28,6 +28,7 @@ import { speechEngine } from '../utils/speech';
 import { classifyAudience, AUDIENCE_TIER_CONFIG } from '../utils/audienceClassifier';
 import { MascotAvatar } from './MascotAvatar';
 import { TopCreatorBadge } from './TopCreatorBadge';
+import { apiFetch } from '../lib/apiClient';
 
 export interface SelectedTrackInfo {
   id: string;
@@ -58,7 +59,7 @@ interface QuizTrackDetailDrawerProps {
 
 const takeawaysCache = new Map<string, TrackKeyTakeaways>();
 
-function generateLocalTakeaways(track: SelectedTrackInfo): TrackKeyTakeaways {
+function generateLocalTakeaways(track: SelectedTrackInfo): TrackKeyTakeaways | null {
   const rawMaterial = (track.inputText || track.quiz?.summary || track.description || '').trim();
   const cleanLines = rawMaterial
     .split(/\n+/)
@@ -83,31 +84,24 @@ function generateLocalTakeaways(track: SelectedTrackInfo): TrackKeyTakeaways {
     });
   }
 
-  if (bullets.length === 0) {
-    bullets.push(
-      `Foundational mechanics and principles governing ${track.title}.`,
-      'Key definitions, core relationships, and cause-and-effect dynamics.',
-      'Practical applications and standard problem-solving rules.'
-    );
+  if (bullets.length === 0 && !rawMaterial) {
+    return null;
   }
 
   const coreConcepts = (track.quiz?.questions || []).slice(0, 3).map((q) => ({
     term: q.correct_answer.slice(0, 35),
     explanation: q.explanation
       ? q.explanation.slice(0, 150)
-      : `Core principle tested in this track.`,
+      : q.question.slice(0, 150),
   }));
 
   return {
     executiveSummary: rawMaterial
-      ? `${rawMaterial.slice(0, 240)}... Reviewing these foundational principles before the quiz will sharpen your recall and applied reasoning.`
-      : `This curriculum track evaluates core conceptual mastery of "${track.title}". Use these key takeaways to prime your memory before taking the assessment.`,
+      ? rawMaterial.slice(0, 280)
+      : `Summary of ${track.quiz?.questions?.length || 0} concepts covered in "${track.title}".`,
     keyTakeaways: bullets.slice(0, 4),
-    coreConcepts: coreConcepts.length > 0 ? coreConcepts : [
-      { term: 'Foundations', explanation: `Core terminology and governing laws of ${track.title}.` },
-      { term: 'Applied Logic', explanation: 'How theoretical rules apply to solve practical scenarios.' },
-    ],
-    prepTip: 'Focus on the exact relationships between cause and effect. Pay special attention to precise terminology when eliminating distractor options.',
+    coreConcepts,
+    prepTip: 'Review explanations carefully and focus on the reasoning behind each answer.',
     sourceSnippet: rawMaterial ? rawMaterial.slice(0, 300) : undefined,
     estimatedReadMinutes: 2,
   };
@@ -165,9 +159,8 @@ export const QuizTrackDetailDrawer: React.FC<QuizTrackDetailDrawerProps> = ({
 
     async function fetchTakeaways() {
       try {
-        const response = await fetch('/api/track-takeaways', {
+        const response = await apiFetch('/api/track-takeaways', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             trackTitle: track?.title,
             sourceMaterial: track?.inputText,
@@ -187,16 +180,16 @@ export const QuizTrackDetailDrawer: React.FC<QuizTrackDetailDrawerProps> = ({
           setTakeaways(data.takeaways);
           takeawaysCache.set(cacheKey, data.takeaways);
         } else if (isMounted) {
-          const fallback = generateLocalTakeaways(track!);
-          setTakeaways(fallback);
-          takeawaysCache.set(cacheKey, fallback);
+          const derived = generateLocalTakeaways(track!);
+          setTakeaways(derived);
+          if (derived) takeawaysCache.set(cacheKey, derived);
         }
       } catch (err) {
-        console.warn('Failed to load track takeaways, using local synthesizer:', err);
+        console.warn('Failed to load track takeaways:', err);
         if (isMounted) {
-          const fallback = generateLocalTakeaways(track!);
-          setTakeaways(fallback);
-          takeawaysCache.set(cacheKey, fallback);
+          const derived = generateLocalTakeaways(track!);
+          setTakeaways(derived);
+          if (derived) takeawaysCache.set(cacheKey, derived);
         }
       } finally {
         if (isMounted) setLoading(false);
@@ -284,34 +277,29 @@ ${takeaways.coreConcepts.map((c) => `• ${c.term}: ${c.explanation}`).join('\n'
       }}
       className="fixed inset-0 z-50 overflow-hidden bg-slate-950/60 backdrop-blur-xs flex justify-end animate-in fade-in duration-200"
     >
-      <div className="comic-modal-panel w-full max-w-xl bg-white dark:bg-slate-900 h-full shadow-2xl flex flex-col justify-between border-l-2 border-slate-950 dark:border-slate-700 animate-in slide-in-from-right duration-300 transition-colors">
+      <div className="w-full max-w-xl bg-white dark:bg-slate-900 h-full shadow-2xl flex flex-col justify-between border-l border-slate-200 dark:border-slate-800 animate-in slide-in-from-right duration-300 transition-colors">
         {/* Drawer Header */}
-        <div className="pattern-halftone p-5 sm:p-6 border-b-2 border-slate-900/15 dark:border-slate-800 flex items-start justify-between bg-indigo-50/50 dark:bg-slate-900/80 gap-4">
+        <div className="p-5 sm:p-6 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between bg-slate-50/80 dark:bg-slate-900/90 gap-4">
           <div className="space-y-2 min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="comic-badge px-2 py-0.5 rounded-md bg-amber-300 text-slate-950 border border-slate-950 text-[10px] font-black uppercase tracking-wider">
-                DECK BRIEFING
+            <div className="flex items-center gap-2 flex-wrap text-[11px] font-semibold text-slate-600 dark:text-slate-400">
+              <span className="inline-flex items-center gap-1 font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Deck Briefing</span>
               </span>
-              <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-black bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-                <Sparkles className="w-3.5 h-3.5 text-indigo-500" />
-                <span>QuizTrack Overview</span>
-              </span>
-
-              <span
-                className={`inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full border ${tierCfg.badgeBg} ${tierCfg.badgeBorder} ${tierCfg.badgeText}`}
-              >
+              <span aria-hidden="true">·</span>
+              <span className={`inline-flex items-center gap-1 font-semibold ${tierCfg.badgeText}`}>
                 <span>{tierCfg.emoji}</span>
                 <span>{tierCfg.shortLabel}</span>
               </span>
-
               {track.pedagogical_topic && (
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                  {track.pedagogical_topic}
-                </span>
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>{track.pedagogical_topic}</span>
+                </>
               )}
             </div>
 
-            <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white leading-tight">
+            <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white leading-tight">
               {track.title}
             </h2>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 line-clamp-2">
@@ -419,7 +407,7 @@ ${takeaways.coreConcepts.map((c) => `• ${c.term}: ${c.explanation}`).join('\n'
                     onClick={handleToggleSpeak}
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
                       isSpeaking
-                        ? 'bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 border-amber-300 animate-pulse'
+                        ? 'bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800'
                         : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/60'
                     }`}
                     title={isSpeaking ? 'Stop audio' : 'Listen to Key Takeaways'}
@@ -433,11 +421,11 @@ ${takeaways.coreConcepts.map((c) => `• ${c.term}: ${c.explanation}`).join('\n'
 
             {loading ? (
               <div className="p-8 text-center space-y-3">
-                <div className="inline-flex p-2.5 rounded-2xl bg-indigo-100 dark:bg-indigo-950 text-indigo-600 animate-pulse">
+                <div className="inline-flex p-2.5 rounded-xl bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400">
                   <Sparkles className="w-6 h-6 animate-spin" />
                 </div>
-                <h4 className="text-sm font-extrabold text-slate-800 dark:text-slate-200">
-                  Synthesizing Source Material & High-Yield Takeaways...
+                <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                  Synthesizing Source Material &amp; High-Yield Takeaways...
                 </h4>
                 <p className="text-xs text-slate-500 max-w-sm mx-auto">
                   Distilling key rules, definitions, and facts to help you prepare before playing.

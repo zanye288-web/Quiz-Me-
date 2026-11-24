@@ -228,23 +228,23 @@ export const QuizUploadModal: React.FC<QuizUploadModalProps> = ({
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-sm overflow-y-auto">
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-slate-950/70 backdrop-blur-sm">
         <motion.div
           initial={{ opacity: 0, scale: 0.95, y: 15 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 15 }}
           transition={{ duration: 0.2 }}
-          className="comic-modal-panel relative w-full max-w-2xl my-8 bg-white dark:bg-slate-900 rounded-3xl overflow-hidden flex flex-col max-h-[90vh]"
+          className="relative w-full max-w-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl rounded-2xl overflow-hidden flex flex-col max-h-[90dvh]"
           id="quiz-upload-modal-card"
         >
           {/* Header */}
-          <div className="pattern-halftone flex items-center justify-between px-6 py-5 border-b-2 border-slate-900/15 dark:border-slate-800 bg-indigo-50/50 dark:bg-slate-800/30 shrink-0">
+          <div className="flex items-center justify-between px-6 py-5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900 shrink-0">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-indigo-50 dark:bg-indigo-950/70 border border-indigo-200 dark:border-indigo-800 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/70 border border-indigo-200 dark:border-indigo-800 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0">
                 <Upload className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="text-lg font-black text-slate-900 dark:text-white tracking-tight">
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">
                   Upload Created Quiz
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -321,9 +321,9 @@ export const QuizUploadModal: React.FC<QuizUploadModalProps> = ({
                 onDragLeave={handleDragLeave}
                 onDrop={handleDrop}
                 onClick={() => fileInputRef.current?.click()}
-                className={`border-2 border-dashed rounded-3xl p-8 sm:p-10 text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-3 ${
+                className={`border-2 border-dashed rounded-2xl p-8 sm:p-10 text-center transition-colors cursor-pointer flex flex-col items-center justify-center gap-3 ${
                   isDragging
-                    ? 'border-indigo-500 bg-indigo-50/60 dark:bg-indigo-950/40 scale-[1.01]'
+                    ? 'border-indigo-500 bg-indigo-50/60 dark:bg-indigo-950/40'
                     : 'border-slate-300 dark:border-slate-700 hover:border-indigo-400 dark:hover:border-indigo-600 bg-slate-50/50 dark:bg-slate-800/30'
                 }`}
               >
@@ -335,12 +335,12 @@ export const QuizUploadModal: React.FC<QuizUploadModalProps> = ({
                   className="hidden"
                 />
 
-                <div className="w-14 h-14 rounded-3xl bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shadow-inner">
+                <div className="w-14 h-14 rounded-2xl bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
                   <FileCode className="w-7 h-7" />
                 </div>
 
                 <div>
-                  <p className="text-sm font-black text-slate-900 dark:text-white">
+                  <p className="text-sm font-bold text-slate-900 dark:text-white">
                     Drop your quiz file here, or{' '}
                     <span className="text-indigo-600 dark:text-indigo-400 underline">browse files</span>
                   </p>
@@ -349,16 +349,12 @@ export const QuizUploadModal: React.FC<QuizUploadModalProps> = ({
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2 mt-2">
-                  <span className="px-2.5 py-1 rounded-lg bg-slate-200/80 dark:bg-slate-700/80 text-[11px] font-bold text-slate-600 dark:text-slate-300">
-                    .JSON
-                  </span>
-                  <span className="px-2.5 py-1 rounded-lg bg-slate-200/80 dark:bg-slate-700/80 text-[11px] font-bold text-slate-600 dark:text-slate-300">
-                    .TXT
-                  </span>
-                  <span className="px-2.5 py-1 rounded-lg bg-slate-200/80 dark:bg-slate-700/80 text-[11px] font-bold text-slate-600 dark:text-slate-300">
-                    .MD
-                  </span>
+                <div className="flex items-center gap-2 mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  <span>.JSON</span>
+                  <span aria-hidden="true">·</span>
+                  <span>.TXT</span>
+                  <span aria-hidden="true">·</span>
+                  <span>.MD</span>
                 </div>
               </div>
             )}
@@ -532,7 +528,7 @@ export const QuizUploadModal: React.FC<QuizUploadModalProps> = ({
 
                           {q.explanation && (
                             <p className="pl-7 text-[11px] text-slate-500 dark:text-slate-400 italic">
-                              💡 {q.explanation}
+                              Explanation: {q.explanation}
                             </p>
                           )}
                         </div>

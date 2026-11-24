@@ -78,22 +78,17 @@ export const MnemonicsMemoryVaultModal: React.FC<MnemonicsMemoryVaultModalProps>
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/70 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-5xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/70 dark:bg-slate-850/70">
+        <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/70 dark:bg-slate-800/60">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center border border-purple-500/20">
+            <div className="w-10 h-10 rounded-2xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center border border-purple-500/20 shrink-0">
               <Brain className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h2 className="font-editorial text-lg sm:text-xl font-black text-slate-900 dark:text-white">
-                  Mnemonics Vault &amp; Spaced Memory Engine
-                </h2>
-                <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-md bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 font-bold border border-purple-200 dark:border-purple-800">
-                  SM-2 · Forgetting Curve · Acronyms
-                </span>
-              </div>
+              <h2 className="font-editorial text-lg sm:text-xl font-black text-slate-900 dark:text-white">
+                Mnemonics Vault &amp; Spaced Memory Engine
+              </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Examination Mnemonics Library, Ebbinghaus Forgetting Curve Simulator &amp; SuperMemo SM-2 Interval Engine
+                SM-2 · Forgetting Curve · Acronyms · Mnemonics Library &amp; SuperMemo Interval Engine
               </p>
             </div>
           </div>
@@ -170,7 +165,7 @@ export const MnemonicsMemoryVaultModal: React.FC<MnemonicsMemoryVaultModalProps>
                       className={`px-3 py-1.5 rounded-xl font-bold cursor-pointer transition-colors ${
                         selectedSubject === sub
                           ? 'bg-purple-600 text-white'
-                          : 'bg-white dark:bg-slate-850 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800'
+                          : 'bg-white dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800'
                       }`}
                     >
                       {sub}
@@ -183,7 +178,7 @@ export const MnemonicsMemoryVaultModal: React.FC<MnemonicsMemoryVaultModalProps>
                 {filteredMnemonics.map((m) => (
                   <div
                     key={m.id}
-                    className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-3"
+                    className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-3"
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-md bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 font-bold">
@@ -225,7 +220,7 @@ export const MnemonicsMemoryVaultModal: React.FC<MnemonicsMemoryVaultModalProps>
           {/* TAB 2: FORGETTING CURVE */}
           {activeTab === 'forgetting_curve' && (
             <div className="space-y-6">
-              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-5">
+              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-5">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                     Hermann Ebbinghaus Forgetting Curve &amp; Spaced Retrieval Visualizer
@@ -235,42 +230,44 @@ export const MnemonicsMemoryVaultModal: React.FC<MnemonicsMemoryVaultModalProps>
                   </p>
                 </div>
 
-                <div className="border border-slate-200 dark:border-slate-800 rounded-2xl p-4 bg-white dark:bg-slate-900 space-y-3 text-xs">
-                  <div className="grid grid-cols-5 text-center font-mono text-[11px] text-slate-400 border-b pb-2">
-                    <span>Immediately</span>
-                    <span>24 Hours</span>
-                    <span>Day 3</span>
-                    <span>Day 7</span>
-                    <span>Day 30</span>
-                  </div>
+                <div className="border border-slate-200 dark:border-slate-800 rounded-2xl p-4 bg-white dark:bg-slate-900 overflow-x-auto text-xs">
+                  <div className="min-w-[380px] space-y-3">
+                    <div className="grid grid-cols-5 text-center font-mono text-[10px] sm:text-[11px] text-slate-400 border-b pb-2">
+                      <span>Now</span>
+                      <span>24 Hours</span>
+                      <span>Day 3</span>
+                      <span>Day 7</span>
+                      <span>Day 30</span>
+                    </div>
 
-                  {/* Curve 1: No Review */}
-                  <div className="space-y-1">
-                    <div className="flex justify-between font-bold text-rose-600 dark:text-rose-400">
-                      <span>Without Review (Cramming Fallacy)</span>
-                      <span>Drops to 18%</span>
+                    {/* Curve 1: No Review */}
+                    <div className="space-y-1">
+                      <div className="flex justify-between font-bold text-rose-600 dark:text-rose-400">
+                        <span>Without Review (Cramming Fallacy)</span>
+                        <span>Drops to 18%</span>
+                      </div>
+                      <div className="grid grid-cols-5 gap-1 h-5 text-center font-mono text-[10px] text-white">
+                        <span className="bg-rose-500 rounded-md flex items-center justify-center">100%</span>
+                        <span className="bg-rose-600 rounded-md flex items-center justify-center">54%</span>
+                        <span className="bg-rose-700 rounded-md flex items-center justify-center">35%</span>
+                        <span className="bg-rose-800 rounded-md flex items-center justify-center">25%</span>
+                        <span className="bg-rose-950 rounded-md flex items-center justify-center">18%</span>
+                      </div>
                     </div>
-                    <div className="grid grid-cols-5 gap-1 h-5 text-center font-mono text-[10px] text-white">
-                      <span className="bg-rose-500 rounded-md flex items-center justify-center">100%</span>
-                      <span className="bg-rose-600 rounded-md flex items-center justify-center">54%</span>
-                      <span className="bg-rose-700 rounded-md flex items-center justify-center">35%</span>
-                      <span className="bg-rose-800 rounded-md flex items-center justify-center">25%</span>
-                      <span className="bg-rose-950 rounded-md flex items-center justify-center">18%</span>
-                    </div>
-                  </div>
 
-                  {/* Curve 2: With Spaced Retrieval */}
-                  <div className="space-y-1 pt-3">
-                    <div className="flex justify-between font-bold text-emerald-600 dark:text-emerald-400">
-                      <span>With Quiz Me! 4-Stage Spaced Repetition</span>
-                      <span>Sustained 94%</span>
-                    </div>
-                    <div className="grid grid-cols-5 gap-1 h-5 text-center font-mono text-[10px] text-white">
-                      <span className="bg-emerald-500 rounded-md flex items-center justify-center">100%</span>
-                      <span className="bg-emerald-500 rounded-md flex items-center justify-center">92%</span>
-                      <span className="bg-emerald-600 rounded-md flex items-center justify-center">95%</span>
-                      <span className="bg-emerald-600 rounded-md flex items-center justify-center">96%</span>
-                      <span className="bg-emerald-700 rounded-md flex items-center justify-center">94%</span>
+                    {/* Curve 2: With Spaced Retrieval */}
+                    <div className="space-y-1 pt-3">
+                      <div className="flex justify-between font-bold text-emerald-600 dark:text-emerald-400">
+                        <span>With Quiz Me! 4-Stage Spaced Repetition</span>
+                        <span>Sustained 94%</span>
+                      </div>
+                      <div className="grid grid-cols-5 gap-1 h-5 text-center font-mono text-[10px] text-white">
+                        <span className="bg-emerald-500 rounded-md flex items-center justify-center">100%</span>
+                        <span className="bg-emerald-500 rounded-md flex items-center justify-center">92%</span>
+                        <span className="bg-emerald-600 rounded-md flex items-center justify-center">95%</span>
+                        <span className="bg-emerald-600 rounded-md flex items-center justify-center">96%</span>
+                        <span className="bg-emerald-700 rounded-md flex items-center justify-center">94%</span>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -281,7 +278,7 @@ export const MnemonicsMemoryVaultModal: React.FC<MnemonicsMemoryVaultModalProps>
           {/* TAB 3: SM-2 CALCULATOR */}
           {activeTab === 'sm2_calculator' && (
             <div className="space-y-6">
-              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-5">
+              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-5">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                     SuperMemo SM-2 Interval Calculation Engine
@@ -353,7 +350,7 @@ export const MnemonicsMemoryVaultModal: React.FC<MnemonicsMemoryVaultModalProps>
           {/* TAB 4: CUSTOM ACRONYM BUILDER */}
           {activeTab === 'custom_mnemonic' && (
             <div className="space-y-6">
-              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-4 text-xs">
+              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-4 text-xs">
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                   Custom Mnemonic &amp; Acronym Phrase Generator
                 </h3>

@@ -355,7 +355,7 @@ export const OralExaminationStudio: React.FC<OralExaminationStudioProps> = ({
           <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-6 shadow-sm">
             {/* Progress Turn Indicator */}
             <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
-              <span className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+              <span className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 tabular-nums">
                 Viva Turn {currentTurnIndex} of {totalTurns}
               </span>
               <div className="flex items-center gap-1.5">
@@ -382,14 +382,14 @@ export const OralExaminationStudio: React.FC<OralExaminationStudioProps> = ({
                 </span>
                 <button
                   onClick={() => speakQuestion(currentQuestion)}
-                  className="p-1.5 rounded-lg bg-white dark:bg-slate-800 text-indigo-600 hover:bg-indigo-50 shadow-xs"
+                  className={`p-1.5 rounded-lg shadow-2xs transition-colors ${
+                    isSpeakingQuestion
+                      ? 'bg-indigo-100 dark:bg-indigo-900 text-indigo-700 dark:text-indigo-300'
+                      : 'bg-white dark:bg-slate-800 text-slate-500 hover:bg-indigo-50'
+                  }`}
                   title="Replay audio question"
                 >
-                  {isSpeakingQuestion ? (
-                    <Volume2 className="w-4 h-4 animate-pulse text-indigo-600" />
-                  ) : (
-                    <Volume2 className="w-4 h-4 text-slate-500" />
-                  )}
+                  <Volume2 className="w-4 h-4" />
                 </button>
               </div>
 
@@ -405,9 +405,8 @@ export const OralExaminationStudio: React.FC<OralExaminationStudioProps> = ({
                   Your Verbal Response:
                 </label>
                 {isRecording && (
-                  <span className="flex items-center gap-1.5 text-xs text-red-500 font-semibold animate-pulse">
-                    <span className="w-2.5 h-2.5 rounded-full bg-red-500" />
-                    Recording audio...
+                  <span className="text-xs text-rose-600 dark:text-rose-400 font-semibold">
+                    Recording audio
                   </span>
                 )}
               </div>
@@ -417,10 +416,10 @@ export const OralExaminationStudio: React.FC<OralExaminationStudioProps> = ({
                 <button
                   type="button"
                   onClick={toggleRecording}
-                  className={`px-4 py-2 text-xs font-bold rounded-xl flex items-center gap-2 transition-all ${
+                  className={`px-4 py-2 min-h-[40px] text-xs font-semibold rounded-xl flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     isRecording
-                      ? 'bg-red-600 hover:bg-red-700 text-white shadow-md animate-pulse'
-                      : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm'
+                      ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                      : 'bg-indigo-600 hover:bg-indigo-700 text-white'
                   }`}
                 >
                   {isRecording ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
@@ -489,7 +488,7 @@ export const OralExaminationStudio: React.FC<OralExaminationStudioProps> = ({
                     key={idx}
                     className="p-3.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-2 text-xs"
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between tabular-nums">
                       <span className="font-bold text-slate-800 dark:text-slate-200">
                         Turn {turn.questionNumber}
                       </span>
@@ -505,14 +504,9 @@ export const OralExaminationStudio: React.FC<OralExaminationStudioProps> = ({
                     {turn.keyTerminologyUsed.length > 0 && (
                       <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px]">
                         <span className="text-slate-500 font-semibold">Key Terms:</span>
-                        {turn.keyTerminologyUsed.map((term, i) => (
-                          <span
-                            key={i}
-                            className="bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 px-1.5 py-0.5 rounded"
-                          >
-                            {term}
-                          </span>
-                        ))}
+                        <span className="text-emerald-700 dark:text-emerald-400 font-medium">
+                          {turn.keyTerminologyUsed.join(' · ')}
+                        </span>
                       </div>
                     )}
                   </div>
@@ -525,7 +519,7 @@ export const OralExaminationStudio: React.FC<OralExaminationStudioProps> = ({
 
       {/* Completed Viva Voce Certificate & Performance Summary */}
       {sessionRecord?.isComplete && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-8 space-y-6 shadow-sm">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-8 space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-6 border-b border-slate-200 dark:border-slate-800 gap-4">
             <div>
               <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mb-1">
@@ -533,13 +527,13 @@ export const OralExaminationStudio: React.FC<OralExaminationStudioProps> = ({
                 <span aria-hidden="true">·</span>
                 <span>{sessionRecord.subject}</span>
               </div>
-              <h2 className="text-2xl font-black text-slate-900 dark:text-white">
+              <h2 className="text-2xl font-bold text-slate-900 dark:text-white">
                 Official Viva Voce Examination Assessment
               </h2>
             </div>
 
-            <div className="text-right">
-              <div className="text-3xl font-black text-indigo-600 dark:text-indigo-400">
+            <div className="text-right tabular-nums">
+              <div className="text-3xl font-bold text-indigo-600 dark:text-indigo-400">
                 Band {sessionRecord.overallBandScore} / 9
               </div>
               <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">

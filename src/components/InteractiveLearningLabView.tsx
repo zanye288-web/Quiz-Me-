@@ -184,21 +184,22 @@ export const InteractiveLearningLabView: React.FC = () => {
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-16">
       {/* Banner */}
-      <div className="comic-panel rounded-3xl p-6 sm:p-8 bg-gradient-to-br from-teal-500/10 via-indigo-500/5 to-cyan-500/10 border-2 border-slate-900 dark:border-slate-700">
+      <div className="rounded-2xl p-6 sm:p-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div className="space-y-2">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="p-2 rounded-2xl bg-teal-600 text-white border-2 border-slate-950 shadow-xs">
-                <FlaskConical className="w-5 h-5" />
+            <div className="flex items-center gap-2 flex-wrap text-xs">
+              <span className="p-2 rounded-xl bg-teal-600 text-white">
+                <FlaskConical className="w-4 h-4" />
               </span>
-              <span className="comic-badge px-2.5 py-1 rounded bg-teal-400 text-slate-950 border border-slate-950 text-xs font-black uppercase tracking-wider">
-                INTERACTIVE LEARNING LAB
+              <span className="font-semibold uppercase tracking-wider text-teal-600 dark:text-teal-400 text-[11px]">
+                Interactive Learning Lab
               </span>
-              <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
-                Physics • Chemistry • Biology • Mathematics
+              <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+              <span className="font-medium text-slate-500 dark:text-slate-400">
+                Physics · Chemistry · Biology · Mathematics
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
               Interactive STEM &amp; Mathematics Sandbox
             </h1>
             <p className="text-sm text-slate-600 dark:text-slate-300 max-w-2xl leading-relaxed">
@@ -207,7 +208,7 @@ export const InteractiveLearningLabView: React.FC = () => {
           </div>
 
           {/* Discipline Selector */}
-          <div className="flex items-center gap-2 flex-wrap bg-white dark:bg-slate-800 p-1.5 rounded-2xl border-2 border-slate-900/15 dark:border-slate-700">
+          <div className="flex items-center gap-1 flex-wrap bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
             {(['physics', 'chemistry', 'biology', 'mathematics'] as const).map((d) => (
               <button
                 key={d}
@@ -216,9 +217,9 @@ export const InteractiveLearningLabView: React.FC = () => {
                   soundFx.playClick();
                   setActiveDiscipline(d);
                 }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase transition-all cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition-colors cursor-pointer whitespace-nowrap ${
                   activeDiscipline === d
-                    ? 'bg-teal-600 text-white shadow-xs'
+                    ? 'bg-teal-600 text-white shadow-2xs'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
@@ -233,8 +234,8 @@ export const InteractiveLearningLabView: React.FC = () => {
       {activeDiscipline === 'physics' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-4 space-y-4">
-            <div className="comic-panel rounded-3xl p-6 bg-white dark:bg-slate-900 border-2 border-slate-900/20 dark:border-slate-800 space-y-4">
-              <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+            <div className="rounded-2xl p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <Sliders className="w-4 h-4 text-teal-500" />
                 <span>Kinematic Controls</span>
               </h3>
@@ -309,17 +310,17 @@ export const InteractiveLearningLabView: React.FC = () => {
           </div>
 
           <div className="lg:col-span-8 space-y-4">
-            <div className="comic-panel rounded-3xl p-6 bg-white dark:bg-slate-900 border-2 border-slate-900/20 dark:border-slate-800 space-y-4">
+            <div className="rounded-2xl p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-base font-black text-slate-900 dark:text-white">
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
                   Trajectory Simulation Canvas
                 </h3>
-                <span className="text-xs font-mono font-bold text-slate-500">
+                <span className="text-xs font-mono font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
                   Range: {(((velocity * velocity * Math.sin((2 * angle * Math.PI) / 180)) / gravity)).toFixed(1)} m
                 </span>
               </div>
 
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden bg-slate-950/5 dark:bg-slate-950/40 p-2">
+              <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden bg-slate-950/5 dark:bg-slate-950/40 p-2">
                 <canvas
                   ref={physicsCanvasRef}
                   width={640}
@@ -328,7 +329,7 @@ export const InteractiveLearningLabView: React.FC = () => {
                 />
               </div>
 
-              <div className="p-3.5 rounded-2xl bg-teal-50 dark:bg-teal-950/30 border border-teal-300 dark:border-teal-800 text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+              <div className="p-3.5 rounded-xl bg-teal-50/70 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800 text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
                 <strong>Core Physical Law:</strong> Horizontal displacement x = (v₀ cos &theta;)t; Vertical displacement y = (v₀ sin &theta;)t - ½gt². Maximum range occurs at &theta; = 45&deg; on level ground.
               </div>
             </div>
@@ -340,14 +341,14 @@ export const InteractiveLearningLabView: React.FC = () => {
       {activeDiscipline === 'chemistry' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-5 space-y-4">
-            <div className="comic-panel rounded-3xl p-6 bg-white dark:bg-slate-900 border-2 border-slate-900/20 dark:border-slate-800 space-y-4">
-              <h3 className="text-base font-black text-slate-900 dark:text-white">
+            <div className="rounded-2xl p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
                 Burette &amp; Titration Setup
               </h3>
 
               <div className="space-y-4 text-xs">
                 <div>
-                  <div className="flex justify-between font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  <div className="flex justify-between font-semibold text-slate-700 dark:text-slate-300 mb-1 tabular-nums">
                     <span>0.1 M NaOH Titrant Added:</span>
                     <span className="font-mono text-teal-600">{titrantVolume} mL</span>
                   </div>
@@ -362,32 +363,32 @@ export const InteractiveLearningLabView: React.FC = () => {
                   />
                 </div>
 
-                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-2 text-center">
-                  <div className="text-[11px] font-bold text-slate-400 uppercase">Calculated pH:</div>
+                <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-2 text-center">
+                  <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Calculated pH</div>
                   <div
-                    className={`text-4xl font-black font-mono transition-colors ${
+                    className={`text-4xl font-bold font-mono tabular-nums transition-colors ${
                       Number(calculatedPH) > 8
-                        ? 'text-pink-500'
+                        ? 'text-pink-600 dark:text-pink-400'
                         : Number(calculatedPH) === 7
-                        ? 'text-emerald-500'
-                        : 'text-rose-500'
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : 'text-rose-600 dark:text-rose-400'
                     }`}
                   >
                     {calculatedPH}
                   </div>
-                  <div className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                  <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                     {Number(calculatedPH) > 8.2
-                      ? '🌸 Phenolphthalein: Pink (Basic endpoint reached)'
+                      ? 'Phenolphthalein: Pink (Basic endpoint reached)'
                       : Number(calculatedPH) === 7
-                      ? '⚖️ Exact Neutral Equivalence Point (pH 7.00)'
-                      : '💧 Phenolphthalein: Colorless (Acidic excess)'}
+                      ? 'Exact Neutral Equivalence Point (pH 7.00)'
+                      : 'Phenolphthalein: Colorless (Acidic excess)'}
                   </div>
                 </div>
 
                 <button
                   type="button"
                   onClick={() => setTitrantVolume(25)}
-                  className="w-full py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold transition-all cursor-pointer"
+                  className="w-full py-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold transition-colors cursor-pointer"
                 >
                   Jump to Equivalence Point (25.0 mL)
                 </button>
@@ -396,11 +397,11 @@ export const InteractiveLearningLabView: React.FC = () => {
           </div>
 
           <div className="lg:col-span-7 space-y-4">
-            <div className="comic-panel rounded-3xl p-6 bg-white dark:bg-slate-900 border-2 border-slate-900/20 dark:border-slate-800 space-y-4">
-              <h3 className="text-base font-black text-slate-900 dark:text-white">
+            <div className="rounded-2xl p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
                 Titration Curve Analysis (Strong Acid vs Strong Base)
               </h3>
-              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3 text-xs leading-relaxed">
+              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3 text-xs leading-relaxed">
                 <p>
                   <strong>Reaction:</strong> HCl + NaOH &rarr; NaCl + H₂O.
                 </p>
@@ -415,12 +416,12 @@ export const InteractiveLearningLabView: React.FC = () => {
 
       {/* Biology: Osmosis & Tonicity */}
       {activeDiscipline === 'biology' && (
-        <div className="comic-panel rounded-3xl p-6 bg-white dark:bg-slate-900 border-2 border-slate-900/20 dark:border-slate-800 space-y-6">
+        <div className="rounded-2xl p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-6">
           <div className="flex items-center justify-between flex-wrap gap-3">
-            <h3 className="text-base font-black text-slate-900 dark:text-white">
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">
               Cell Osmosis &amp; Water Flux Simulator
             </h3>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
               {(['hypotonic', 'isotonic', 'hypertonic'] as const).map((t) => (
                 <button
                   key={t}
@@ -429,10 +430,10 @@ export const InteractiveLearningLabView: React.FC = () => {
                     soundFx.playClick();
                     setTonicity(t);
                   }}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase transition-all cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition-colors cursor-pointer ${
                     tonicity === t
-                      ? 'bg-teal-600 text-white shadow-xs'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                      ? 'bg-teal-600 text-white shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
                   {t}
@@ -443,49 +444,49 @@ export const InteractiveLearningLabView: React.FC = () => {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
             <div
-              className={`p-6 rounded-2xl border-2 transition-all ${
+              className={`p-6 rounded-xl border transition-colors ${
                 tonicity === 'hypotonic'
-                  ? 'border-teal-500 bg-teal-50/50 dark:bg-teal-950/30'
+                  ? 'border-teal-500 bg-teal-50/50 dark:bg-teal-950/30 ring-2 ring-teal-500/20'
                   : 'border-slate-200 dark:border-slate-800'
               }`}
             >
-              <div className="w-20 h-20 rounded-full bg-teal-400 border-4 border-slate-950 mx-auto mb-3 flex items-center justify-center font-black text-xs">
+              <div className="w-20 h-20 rounded-full bg-teal-100 dark:bg-teal-900/60 border-2 border-teal-500 text-teal-900 dark:text-teal-200 mx-auto mb-3 flex items-center justify-center font-semibold text-xs">
                 Turgid / Lysis
               </div>
               <h4 className="font-bold text-sm text-slate-900 dark:text-white">Hypotonic Solution</h4>
-              <p className="text-xs text-slate-500 mt-1">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
                 Net water enters the cell. Animal cells burst (lysis); plant cells become firm/turgid.
               </p>
             </div>
 
             <div
-              className={`p-6 rounded-2xl border-2 transition-all ${
+              className={`p-6 rounded-xl border transition-colors ${
                 tonicity === 'isotonic'
-                  ? 'border-teal-500 bg-teal-50/50 dark:bg-teal-950/30'
+                  ? 'border-teal-500 bg-teal-50/50 dark:bg-teal-950/30 ring-2 ring-teal-500/20'
                   : 'border-slate-200 dark:border-slate-800'
               }`}
             >
-              <div className="w-16 h-16 rounded-full bg-amber-400 border-4 border-slate-950 mx-auto mb-3 flex items-center justify-center font-black text-xs">
+              <div className="w-16 h-16 rounded-full bg-amber-100 dark:bg-amber-900/60 border-2 border-amber-500 text-amber-900 dark:text-amber-200 mx-auto mb-3 flex items-center justify-center font-semibold text-xs">
                 Normal
               </div>
               <h4 className="font-bold text-sm text-slate-900 dark:text-white">Isotonic Solution</h4>
-              <p className="text-xs text-slate-500 mt-1">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
                 Equilibrium: rate of water entering equals water leaving. Cell volume is stable.
               </p>
             </div>
 
             <div
-              className={`p-6 rounded-2xl border-2 transition-all ${
+              className={`p-6 rounded-xl border transition-colors ${
                 tonicity === 'hypertonic'
-                  ? 'border-teal-500 bg-teal-50/50 dark:bg-teal-950/30'
+                  ? 'border-teal-500 bg-teal-50/50 dark:bg-teal-950/30 ring-2 ring-teal-500/20'
                   : 'border-slate-200 dark:border-slate-800'
               }`}
             >
-              <div className="w-12 h-12 rounded-full bg-rose-400 border-4 border-slate-950 mx-auto mb-3 flex items-center justify-center font-black text-xs">
+              <div className="w-14 h-14 rounded-full bg-rose-100 dark:bg-rose-900/60 border-2 border-rose-500 text-rose-900 dark:text-rose-200 mx-auto mb-3 flex items-center justify-center font-semibold text-[11px]">
                 Shriveled
               </div>
               <h4 className="font-bold text-sm text-slate-900 dark:text-white">Hypertonic Solution</h4>
-              <p className="text-xs text-slate-500 mt-1">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
                 Net water leaves the cell. Animal cells shrivel (crenation); plant cells plasmolyze.
               </p>
             </div>
@@ -497,14 +498,14 @@ export const InteractiveLearningLabView: React.FC = () => {
       {activeDiscipline === 'mathematics' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-4 space-y-4">
-            <div className="comic-panel rounded-3xl p-6 bg-white dark:bg-slate-900 border-2 border-slate-900/20 dark:border-slate-800 space-y-4">
-              <h3 className="text-base font-black text-slate-900 dark:text-white">
+            <div className="rounded-2xl p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
                 Quadratic Coefficients: y = ax&sup2; + bx + c
               </h3>
 
               <div className="space-y-4 text-xs">
                 <div>
-                  <div className="flex justify-between font-bold mb-1">
+                  <div className="flex justify-between font-semibold mb-1 tabular-nums">
                     <span>Coefficient a:</span>
                     <span className="font-mono text-teal-600">{paramA}</span>
                   </div>
@@ -520,7 +521,7 @@ export const InteractiveLearningLabView: React.FC = () => {
                 </div>
 
                 <div>
-                  <div className="flex justify-between font-bold mb-1">
+                  <div className="flex justify-between font-semibold mb-1 tabular-nums">
                     <span>Coefficient b:</span>
                     <span className="font-mono text-teal-600">{paramB}</span>
                   </div>
@@ -535,7 +536,7 @@ export const InteractiveLearningLabView: React.FC = () => {
                 </div>
 
                 <div>
-                  <div className="flex justify-between font-bold mb-1">
+                  <div className="flex justify-between font-semibold mb-1 tabular-nums">
                     <span>Constant c:</span>
                     <span className="font-mono text-teal-600">{paramC}</span>
                   </div>
@@ -550,13 +551,13 @@ export const InteractiveLearningLabView: React.FC = () => {
                 </div>
 
                 <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-1">
-                  <div className="font-bold text-slate-700 dark:text-slate-300">
+                  <div className="font-semibold text-slate-700 dark:text-slate-300">
                     Discriminant &Delta; = b&sup2; - 4ac:
                   </div>
-                  <div className="font-mono font-bold text-teal-600">
+                  <div className="font-mono font-bold text-teal-600 tabular-nums">
                     {paramB * paramB - 4 * paramA * paramC}
                   </div>
-                  <div className="text-[11px] text-slate-500">
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
                     {paramB * paramB - 4 * paramA * paramC > 0
                       ? 'Two distinct real roots'
                       : paramB * paramB - 4 * paramA * paramC === 0
@@ -569,11 +570,11 @@ export const InteractiveLearningLabView: React.FC = () => {
           </div>
 
           <div className="lg:col-span-8 space-y-4">
-            <div className="comic-panel rounded-3xl p-6 bg-white dark:bg-slate-900 border-2 border-slate-900/20 dark:border-slate-800 space-y-4">
-              <h3 className="text-base font-black text-slate-900 dark:text-white">
+            <div className="rounded-2xl p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
                 Interactive Cartesian Graph
               </h3>
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden bg-white dark:bg-slate-950/60 p-2">
+              <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden bg-white dark:bg-slate-950/60 p-2">
                 <canvas
                   ref={mathCanvasRef}
                   width={600}

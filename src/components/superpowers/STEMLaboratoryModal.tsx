@@ -137,22 +137,17 @@ export const STEMLaboratoryModal: React.FC<STEMLaboratoryModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/70 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-5xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/70 dark:bg-slate-850/70">
+        <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/70 dark:bg-slate-800/60">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center border border-teal-500/20">
+            <div className="w-10 h-10 rounded-2xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center border border-teal-500/20 shrink-0">
               <FlaskConical className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h2 className="font-editorial text-lg sm:text-xl font-black text-slate-900 dark:text-white">
-                  Interactive Science &amp; STEM Laboratory
-                </h2>
-                <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-md bg-teal-100 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 font-bold border border-teal-200 dark:border-teal-800">
-                  WAEC · IGCSE · AP · IB
-                </span>
-              </div>
+              <h2 className="font-editorial text-lg sm:text-xl font-black text-slate-900 dark:text-white">
+                Interactive Science &amp; STEM Laboratory
+              </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                118-Element Periodic Table, Stoichiometry Balancer, pH Spectrogram, Optics Ray Tracer &amp; Kinematics
+                WAEC · IGCSE · AP · IB · 118-Element Periodic Table, Stoichiometry, pH, Ray Optics &amp; Kinematics
               </p>
             </div>
           </div>
@@ -241,7 +236,7 @@ export const STEMLaboratoryModal: React.FC<STEMLaboratoryModalProps> = ({
 
               {/* Grid + Inspector */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="lg:col-span-2 grid grid-cols-4 sm:grid-cols-6 gap-2 max-h-[460px] overflow-y-auto pr-1">
+                <div className="lg:col-span-2 grid grid-cols-3 sm:grid-cols-6 gap-2 max-h-[42dvh] lg:max-h-[460px] overflow-y-auto pr-1">
                   {filteredElements.map((el) => {
                     const isSelected = activeElement?.number === el.number;
                     return (
@@ -255,7 +250,7 @@ export const STEMLaboratoryModal: React.FC<STEMLaboratoryModalProps> = ({
                         className={`p-2.5 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
                           isSelected
                             ? 'bg-teal-50 dark:bg-teal-950/40 border-teal-500 ring-2 ring-teal-500/30'
-                            : 'bg-white dark:bg-slate-850 border-slate-200/80 dark:border-slate-800 hover:border-teal-400'
+                            : 'bg-white dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-800 hover:border-teal-400'
                         }`}
                       >
                         <div className="flex items-center justify-between">
@@ -271,7 +266,7 @@ export const STEMLaboratoryModal: React.FC<STEMLaboratoryModalProps> = ({
 
                 {/* Element Detail Drawer */}
                 {activeElement && (
-                  <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-4">
+                  <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-4">
                     <div className="flex items-start justify-between">
                       <div>
                         <div className="text-xs font-mono text-teal-600 dark:text-teal-400 font-bold uppercase">
@@ -338,7 +333,7 @@ export const STEMLaboratoryModal: React.FC<STEMLaboratoryModalProps> = ({
           {/* TAB 2: CHEMICAL EQUATIONS & STOICHIOMETRY */}
           {activeTab === 'chemical_equations' && (
             <div className="space-y-6">
-              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-4">
+              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-4">
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                   Chemical Reaction &amp; Stoichiometric Solver
                 </h3>
@@ -444,7 +439,7 @@ export const STEMLaboratoryModal: React.FC<STEMLaboratoryModalProps> = ({
           {/* TAB 3: pH & ACID-BASE BUFFERS */}
           {activeTab === 'ph_calculator' && (
             <div className="space-y-6">
-              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-5">
+              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-5">
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="text-sm font-bold text-slate-900 dark:text-white">
@@ -556,7 +551,7 @@ export const STEMLaboratoryModal: React.FC<STEMLaboratoryModalProps> = ({
           {/* TAB 4: PROJECTILE MOTION */}
           {activeTab === 'kinematics' && (
             <div className="space-y-6">
-              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-5">
+              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-5">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                     2D Projectile Trajectory &amp; Kinematics Engine
@@ -632,7 +627,7 @@ export const STEMLaboratoryModal: React.FC<STEMLaboratoryModalProps> = ({
           {/* TAB 5: DC CIRCUITS */}
           {activeTab === 'circuits' && (
             <div className="space-y-6">
-              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-5">
+              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-5">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                     Ohm&apos;s Law &amp; Resistor Network Solver
@@ -715,7 +710,7 @@ export const STEMLaboratoryModal: React.FC<STEMLaboratoryModalProps> = ({
           {/* TAB 6: OPTICS & SNELL'S LAW */}
           {activeTab === 'optics' && (
             <div className="space-y-6">
-              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-5">
+              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-5">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                     Snell&apos;s Law Refraction &amp; Total Internal Reflection
@@ -790,7 +785,7 @@ export const STEMLaboratoryModal: React.FC<STEMLaboratoryModalProps> = ({
           {/* TAB 7: PUNNETT SQUARE GENETICS */}
           {activeTab === 'genetics' && (
             <div className="space-y-6">
-              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-5">
+              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-5">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                     Monohybrid Punnett Square Genetic Cross
@@ -855,7 +850,7 @@ export const STEMLaboratoryModal: React.FC<STEMLaboratoryModalProps> = ({
           {/* TAB 8: SI METRIC UNIT CONVERTER */}
           {activeTab === 'units' && (
             <div className="space-y-6">
-              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-5">
+              <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-5">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                     SI Metric &amp; Scientific Physical Unit Converter

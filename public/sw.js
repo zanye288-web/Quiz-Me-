@@ -1,19 +1,20 @@
 // Quiz Me! Progressive Web App Service Worker
-// Provides full offline functionality for core assets, quiz runners, and curriculum data.
+// Offline-first caching engine for app shell, static assets, Mistake Notebook, and Quiz History.
 
-const SHELL_CACHE_NAME = 'quizme-shell-v4';
-const DATA_CACHE_NAME = 'quizme-data-v4';
+const SHELL_CACHE_NAME = 'quizme-shell-v5';
+const DATA_CACHE_NAME = 'quizme-data-v5';
 
-// Core assets to precache on installation
+// Core essential app shell assets
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',
   '/manifest.json',
+  '/favicon.svg',
   '/icon-192.svg',
   '/icon-512.svg',
 ];
 
-// Install Event: Precache core shell assets
+// Install Event: Precache core app shell immediately
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
@@ -24,12 +25,12 @@ self.addEventListener('install', (event) => {
       })
       .then(() => self.skipWaiting())
       .catch((err) => {
-        console.warn('[ServiceWorker] Precache failed:', err);
+        console.warn('[ServiceWorker] Precache notice:', err);
       })
   );
 });
 
-// Activate Event: Cleanup old caches and claim clients immediately
+// Activate Event: Clear stale legacy caches and claim all clients immediately
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
@@ -38,7 +39,7 @@ self.addEventListener('activate', (event) => {
         return Promise.all(
           cacheNames.map((cacheName) => {
             if (cacheName !== SHELL_CACHE_NAME && cacheName !== DATA_CACHE_NAME) {
-              console.log('[ServiceWorker] Clearing legacy cache:', cacheName);
+              console.log('[ServiceWorker] Purging legacy cache:', cacheName);
               return caches.delete(cacheName);
             }
           })
@@ -48,7 +49,7 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Fetch Event: Intelligent offline caching strategy
+// Fetch Event: Intelligent offline-first strategy
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   const url = new URL(request.url);
@@ -58,72 +59,95 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Skip chrome-extension, internal, or non-http protocols
+  // Skip non-http/https protocols (extensions, chrome://, data:)
   if (!url.protocol.startsWith('http')) {
     return;
   }
 
-  // 1. Navigation requests: Network-first with cached index.html fallback
+  // 1. Offline-First Virtual Data Endpoints (Mistake Notebook & History)
+  if (url.pathname.startsWith('/offline-data/')) {
+    event.respondWith(
+      caches.open(DATA_CACHE_NAME).then(async (cache) => {
+        const cachedResponse = await cache.match(request);
+        if (cachedResponse) {
+          return cachedResponse;
+        }
+        return new Response(JSON.stringify({ items: [], offlineFallback: true }), {
+          headers: { 'Content-Type': 'application/json' },
+        });
+      })
+    );
+    return;
+  }
+
+  // 2. Navigation Requests: Network-First with cached index.html / app shell fallback
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          // Clone and cache the latest HTML
           if (response && response.status === 200) {
             const copy = response.clone();
-            caches.open(SHELL_CACHE_NAME).then((cache) => cache.put('/', copy));
+            caches.open(SHELL_CACHE_NAME).then((cache) => {
+              cache.put('/', copy.clone());
+              cache.put('/index.html', copy);
+            });
           }
           return response;
         })
         .catch(async () => {
-          // Offline fallback to cached index
+          // Offline fallback to precached app shell
           const cachedResponse = await caches.match('/');
           if (cachedResponse) return cachedResponse;
           const cachedIndex = await caches.match('/index.html');
           if (cachedIndex) return cachedIndex;
-          return new Response('<h1>Quiz Me! Offline</h1><p>Application shell cached. Please refresh or reconnect.</p>', {
-            headers: { 'Content-Type': 'text/html' },
-          });
+
+          return new Response(
+            `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Quiz Me! Offline</title></head><body style="font-family:sans-serif;padding:2rem;text-align:center;background:#0f172a;color:#fff;"><h1>⚡ Quiz Me! Offline Mode</h1><p>Your Mistake Notebook and Quiz History are cached locally.</p><button onclick="window.location.reload()" style="padding:0.75rem 1.5rem;background:#4f46e5;color:#fff;border:none;border-radius:1rem;font-weight:bold;cursor:pointer;">Refresh App</button></body></html>`,
+            { headers: { 'Content-Type': 'text/html' } }
+          );
         })
     );
     return;
   }
 
-  // 2. Static Assets (Scripts, Styles, Fonts, Images, SVGs)
+  // 3. Static Assets: JS bundles, CSS, SVG, PNG, fonts
   const isStaticAsset =
     url.pathname.endsWith('.js') ||
     url.pathname.endsWith('.css') ||
     url.pathname.endsWith('.svg') ||
     url.pathname.endsWith('.png') ||
+    url.pathname.endsWith('.ico') ||
     url.pathname.endsWith('.woff2') ||
     url.pathname.includes('/assets/') ||
     url.hostname.includes('fonts.gstatic.com') ||
     url.hostname.includes('fonts.googleapis.com');
 
   if (isStaticAsset) {
+    // Cache-First with background network update (Stale-While-Revalidate)
     event.respondWith(
-      fetch(request)
-        .then((response) => {
-          const contentType = response.headers.get('content-type') || '';
-          const isValidMime =
-            !url.pathname.endsWith('.js') || !contentType.includes('text/html');
-          if (response && response.status === 200 && isValidMime) {
-            const copy = response.clone();
-            caches.open(SHELL_CACHE_NAME).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(async () => {
-          const cached = await caches.match(request);
-          if (cached) return cached;
-          return new Response('', { status: 408 });
-        })
+      caches.match(request).then((cached) => {
+        const fetchPromise = fetch(request)
+          .then((networkResponse) => {
+            const contentType = networkResponse.headers.get('content-type') || '';
+            const isValidMime =
+              !url.pathname.endsWith('.js') || !contentType.includes('text/html');
+
+            if (networkResponse && networkResponse.status === 200 && isValidMime) {
+              const clone = networkResponse.clone();
+              caches.open(SHELL_CACHE_NAME).then((cache) => cache.put(request, clone));
+            }
+            return networkResponse;
+          })
+          .catch(() => cached || new Response('', { status: 408 }));
+
+        return cached || fetchPromise;
+      })
     );
     return;
   }
 
-  // 3. Quiz Data & API calls: Network-first, fallback to DATA cache
-  if (url.pathname.includes('/api/')) {
+  // 4. API Endpoints: Network-first, fallback to data cache
+  if (url.pathname.startsWith('/api/')) {
     event.respondWith(
       fetch(request)
         .then((response) => {
@@ -136,10 +160,13 @@ self.addEventListener('fetch', (event) => {
         .catch(async () => {
           const cached = await caches.match(request);
           if (cached) return cached;
-          return new Response(JSON.stringify({ error: 'Network offline. Using local cached data.' }), {
-            status: 503,
-            headers: { 'Content-Type': 'application/json' },
-          });
+          return new Response(
+            JSON.stringify({
+              error: 'Offline mode active. Using local cached records.',
+              isOffline: true,
+            }),
+            { status: 503, headers: { 'Content-Type': 'application/json' } }
+          );
         })
     );
     return;
@@ -147,27 +174,83 @@ self.addEventListener('fetch', (event) => {
 
   // Default: Network with Cache fallback
   event.respondWith(
-    fetch(request).catch(() => caches.match(request))
+    fetch(request).catch(async () => {
+      const match = await caches.match(request);
+      if (match) return match;
+      return new Response('', { status: 408 });
+    })
   );
 });
 
-// Message Listener for client triggers
+// Message Listener for explicit client synchronization
 self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'SKIP_WAITING') {
+  if (!event.data) return;
+
+  if (event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
   }
 
-  if (event.data && event.data.type === 'CACHE_QUIZ_DATA') {
+  // Cache Mistake Notebook data into persistent service worker cache
+  if (event.data.type === 'CACHE_MISTAKES_DATA') {
+    const payload = event.data.payload;
+    caches.open(DATA_CACHE_NAME).then((cache) => {
+      const req = new Request('/offline-data/mistakes.json');
+      const res = new Response(JSON.stringify(payload), {
+        headers: { 'Content-Type': 'application/json', 'X-Offline-Saved': String(Date.now()) },
+      });
+      cache.put(req, res);
+      console.log('[ServiceWorker] Mistake Notebook cached offline:', payload?.length || 0, 'items');
+    });
+  }
+
+  // Cache Past Quiz History records into persistent service worker cache
+  if (event.data.type === 'CACHE_HISTORY_DATA') {
+    const payload = event.data.payload;
+    caches.open(DATA_CACHE_NAME).then((cache) => {
+      const req = new Request('/offline-data/history.json');
+      const res = new Response(JSON.stringify(payload), {
+        headers: { 'Content-Type': 'application/json', 'X-Offline-Saved': String(Date.now()) },
+      });
+      cache.put(req, res);
+      console.log('[ServiceWorker] Quiz History cached offline:', payload?.length || 0, 'records');
+    });
+  }
+
+  // Cache individual quiz for offline simulation
+  if (event.data.type === 'CACHE_QUIZ_DATA') {
     const { key, payload } = event.data;
     if (key && payload) {
       caches.open(DATA_CACHE_NAME).then((cache) => {
-        const fakeRequest = new Request(`/offline-quiz/${encodeURIComponent(key)}`);
-        const response = new Response(JSON.stringify(payload), {
+        const req = new Request(`/offline-quiz/${encodeURIComponent(key)}`);
+        const res = new Response(JSON.stringify(payload), {
           headers: { 'Content-Type': 'application/json' },
         });
-        cache.put(fakeRequest, response);
-        console.log('[ServiceWorker] Cached quiz data for offline play:', key);
+        cache.put(req, res);
+        console.log('[ServiceWorker] Offline quiz cached:', key);
       });
     }
   }
 });
+
+// Background Sync Event: Wake active client windows to flush pending quiz logs & XP updates
+self.addEventListener('sync', (event) => {
+  if (event.tag === 'quizme-sync-outbox') {
+    event.waitUntil(
+      self.clients
+        .matchAll({ type: 'window', includeUncontrolled: true })
+        .then((clients) => {
+          clients.forEach((client) => {
+            client.postMessage({
+              type: 'TRIGGER_BACKGROUND_SYNC',
+              tag: event.tag,
+              triggeredAt: Date.now(),
+            });
+          });
+        })
+        .catch((err) => {
+          console.warn('[ServiceWorker] Background sync dispatch notice:', err);
+        })
+    );
+  }
+});
+

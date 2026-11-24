@@ -316,19 +316,19 @@ export const AudioRecorderStudio: React.FC<AudioRecorderStudioProps> = ({
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div>
           <h3 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-            <Radio className="w-4 h-4 text-rose-500 animate-pulse" />
-            <span>Voice & Audio Lecture Ingestion</span>
+            <Radio className="w-4 h-4 text-rose-500" />
+            <span>Voice &amp; Audio Lecture Ingestion</span>
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Speak your notes, lecture thoughts, or study concepts aloud. Gemini's native multimodal audio model will analyze your speech and create a custom quiz.
+            Speak your notes, lecture thoughts, or study concepts aloud to generate a custom quiz from your audio.
           </p>
         </div>
 
-        {/* Max Duration Badge */}
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+        {/* Max Duration */}
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0 tabular-nums">
           <FileAudio className="w-3.5 h-3.5 text-indigo-500" />
           <span>Max 3 min audio</span>
-        </div>
+        </span>
       </div>
 
       {/* Permission Error Alert */}
@@ -343,7 +343,7 @@ export const AudioRecorderStudio: React.FC<AudioRecorderStudioProps> = ({
       )}
 
       {/* Interactive Recording Deck */}
-      <div className="comic-panel pattern-halftone relative rounded-3xl p-6 sm:p-8 bg-slate-50/80 dark:bg-slate-800/60 overflow-hidden text-center transition-all">
+      <div className="relative rounded-2xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 bg-slate-50 dark:bg-slate-800/50 overflow-hidden text-center transition-colors">
         {/* Background glow when recording */}
         {isRecording && (
           <motion.div
@@ -398,7 +398,7 @@ export const AudioRecorderStudio: React.FC<AudioRecorderStudioProps> = ({
 
           {/* Time and Status Display */}
           <div className="space-y-1">
-            <div className="text-3xl sm:text-4xl font-mono font-black text-slate-900 dark:text-white tracking-tight">
+            <div className="text-3xl sm:text-4xl font-mono font-extrabold text-slate-900 dark:text-white tracking-tight tabular-nums">
               {isRecording
                 ? formatTime(recordingSeconds)
                 : audioUrl
@@ -408,7 +408,7 @@ export const AudioRecorderStudio: React.FC<AudioRecorderStudioProps> = ({
             <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               {isRecording ? (
                 <span className="inline-flex items-center gap-1.5 text-rose-600 dark:text-rose-400">
-                  <span className="w-2 h-2 rounded-full bg-rose-600 animate-ping" />
+                  <span className="w-2 h-2 rounded-full bg-rose-600" />
                   Recording Audio...
                 </span>
               ) : audioUrl ? (
@@ -425,31 +425,27 @@ export const AudioRecorderStudio: React.FC<AudioRecorderStudioProps> = ({
           {/* Controls Bar */}
           <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
             {!isRecording && !audioUrl && (
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
+              <button
                 type="button"
                 id="start-audio-record-btn"
                 onClick={startRecording}
-                className="px-6 py-3.5 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-sm shadow-lg shadow-rose-600/30 flex items-center gap-2.5 cursor-pointer transition-all"
+                className="px-6 py-3.5 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow-sm flex items-center gap-2.5 cursor-pointer transition-colors whitespace-nowrap"
               >
                 <Mic className="w-5 h-5" />
                 <span>Start Recording</span>
-              </motion.button>
+              </button>
             )}
 
             {isRecording && (
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
+              <button
                 type="button"
                 id="stop-audio-record-btn"
                 onClick={stopRecording}
-                className="px-6 py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 font-extrabold text-sm shadow-lg shadow-slate-900/20 flex items-center gap-2.5 cursor-pointer transition-all"
+                className="px-6 py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 font-bold text-sm shadow-sm flex items-center gap-2.5 cursor-pointer transition-colors whitespace-nowrap"
               >
                 <Square className="w-5 h-5 fill-current" />
                 <span>Finish Recording</span>
-              </motion.button>
+              </button>
             )}
 
             {audioUrl && !isRecording && (

@@ -1,5 +1,20 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { soundFx } from '../utils/audio';
+import {
+  startCardDecorationEngine,
+  reshuffleCardDecorations,
+} from '../utils/cardDecorationEngine';
+import {
+  RTX_GLOW_STORAGE_KEYS,
+  computeNextGlowToggle,
+  computeNextRtxToggle,
+  loadInitialRtxGlowState,
+  resolveEffectiveRtxGlowFlags,
+} from '../utils/rtxGlowDefaults';
+import {
+  isPerformanceModeActive,
+  setPerformanceModeActive,
+} from '../utils/deviceOptimization';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 export type AccentColor = 'indigo' | 'emerald' | 'amber' | 'rose' | 'cyan' | 'violet' | 'slate';
@@ -19,14 +34,32 @@ export type FontFamilyChoice =
 export type CardCornerRadius = '3xl' | '2xl' | 'xl' | 'md';
 export type UiDensity = 'comfortable' | 'compact';
 export type QuestionLayoutStyle = 'stacked' | 'split' | 'focus';
-export type UiStyleMode = 'default' | '3d' | 'modern' | 'legacy' | 'playful';
+export type UiStyleMode =
+  | 'default'
+  | '3d'
+  | 'modern'
+  | 'legacy'
+  | 'playful'
+  | 'neobrutalism'
+  | 'cyber_hud'
+  | 'minimalist'
+  | 'soft_clay';
+
 export type UiThemeId =
   | 'comic_pop'
   | 'sunset_manga'
   | 'cyber_arcade'
   | 'emerald_academy'
   | 'royal_amethyst'
-  | 'paper_ink';
+  | 'paper_ink'
+  | 'cyberpunk_neon'
+  | 'nordic_frost'
+  | 'solar_flare'
+  | 'tokyo_midnight'
+  | 'monochrome_minimal'
+  | 'cosmic_nebula'
+  | 'forest_moss'
+  | 'dracula_dark';
 
 export interface UiThemeCatalogItem {
   id: UiThemeId;
@@ -45,7 +78,7 @@ export const UI_THEME_CATALOG: UiThemeCatalogItem[] = [
     name: 'Comic Pop Studio',
     tagline: 'Royal Blue & Electric Indigo command deck with Ben-Day halftone dots & crisp ink borders.',
     emoji: '⚡',
-    badge: 'Default Comic',
+    badge: 'Classic Pop',
     swatchGradient: 'from-blue-600 via-indigo-600 to-violet-600',
     recommendedMode: 'light',
     recommendedAccent: 'indigo',
@@ -93,12 +126,92 @@ export const UI_THEME_CATALOG: UiThemeCatalogItem[] = [
   {
     id: 'paper_ink',
     name: 'Sunday Ink & Paper',
-    tagline: 'Warm vintage comic-strip newsprint cream canvas with bold editorial black ink frames.',
+    tagline: 'Warm vintage editorial newsprint canvas with crisp black ink frames.',
     emoji: '📰',
-    badge: 'Editorial Strip',
-    swatchGradient: 'from-amber-600 via-stone-700 to-slate-900',
+    badge: 'Editorial Print',
+    swatchGradient: 'from-amber-600 via-slate-700 to-slate-900',
     recommendedMode: 'light',
     recommendedAccent: 'amber',
+  },
+  {
+    id: 'cyberpunk_neon',
+    name: 'Cyberpunk 2077 Night',
+    tagline: 'High-voltage electric amber, toxic yellow and hot cyan with midnight matrix gridlines.',
+    emoji: '⚡',
+    badge: 'High Voltage',
+    swatchGradient: 'from-amber-400 via-yellow-500 to-cyan-400',
+    recommendedMode: 'dark',
+    recommendedAccent: 'amber',
+  },
+  {
+    id: 'nordic_frost',
+    name: 'Nordic Polar Frost',
+    tagline: 'Glacial crystalline cyan, arctic starlight whites and deep fjord twilight surfaces.',
+    emoji: '❄️',
+    badge: 'Glacial Calm',
+    swatchGradient: 'from-cyan-400 via-sky-500 to-blue-700',
+    recommendedMode: 'light',
+    recommendedAccent: 'cyan',
+  },
+  {
+    id: 'solar_flare',
+    name: 'Solar Flare Plasma',
+    tagline: 'Blazing supernova orange, solar gold corona and molten obsidian core panels.',
+    emoji: '☀️',
+    badge: 'Supernova',
+    swatchGradient: 'from-orange-500 via-amber-500 to-rose-600',
+    recommendedMode: 'dark',
+    recommendedAccent: 'amber',
+  },
+  {
+    id: 'tokyo_midnight',
+    name: 'Tokyo Midnight Neon',
+    tagline: 'Shinjuku rain, glowing magenta-pink kanji neon, and deep midnight indigo shadows.',
+    emoji: '🌸',
+    badge: 'Synthwave',
+    swatchGradient: 'from-pink-500 via-purple-600 to-indigo-800',
+    recommendedMode: 'dark',
+    recommendedAccent: 'violet',
+  },
+  {
+    id: 'monochrome_minimal',
+    name: 'Swiss Bauhaus Mono',
+    tagline: 'High-precision stark black & pure white architectural drafting with slate crosshairs.',
+    emoji: '📐',
+    badge: 'Bauhaus Focus',
+    swatchGradient: 'from-slate-900 via-slate-700 to-slate-400',
+    recommendedMode: 'light',
+    recommendedAccent: 'slate',
+  },
+  {
+    id: 'cosmic_nebula',
+    name: 'Cosmic Deep Nebula',
+    tagline: 'Interstellar deep space purple, starlight cyan wisps and iridescent planetary halos.',
+    emoji: '🌌',
+    badge: 'Deep Space',
+    swatchGradient: 'from-purple-700 via-indigo-700 to-cyan-500',
+    recommendedMode: 'dark',
+    recommendedAccent: 'violet',
+  },
+  {
+    id: 'forest_moss',
+    name: 'Earthy Forest Moss',
+    tagline: 'Deep evergreen pine, moss lichen greens and warm autumnal gold bark accents.',
+    emoji: '🌲',
+    badge: 'Zen Nature',
+    swatchGradient: 'from-emerald-700 via-green-600 to-lime-500',
+    recommendedMode: 'light',
+    recommendedAccent: 'emerald',
+  },
+  {
+    id: 'dracula_dark',
+    name: 'Gothic Dracula Velvet',
+    tagline: 'Vampiric dark charcoal, rich orchid purple, and blood ruby highlight accents.',
+    emoji: '🦇',
+    badge: 'Gothic Luxury',
+    swatchGradient: 'from-purple-900 via-slate-900 to-rose-700',
+    recommendedMode: 'dark',
+    recommendedAccent: 'rose',
   },
 ];
 
@@ -123,10 +236,34 @@ export const UI_STYLE_CATALOG: UiStyleCatalogItem[] = [
     badge: '3D Depth',
   },
   {
+    id: 'neobrutalism',
+    name: 'Neo-Brutalism Pop',
+    tagline: 'Bold 3px solid black ink borders, hard unblurred drop-shadows, and punchy pop geometry.',
+    badge: 'Retro Pop',
+  },
+  {
+    id: 'cyber_hud',
+    name: 'Cyber Tactical HUD',
+    tagline: 'Futuristic sci-fi terminal styling with cyan glowing borders, corner bracket markers & telemetry.',
+    badge: 'Sci-Fi HUD',
+  },
+  {
     id: 'modern',
     name: 'Modern Glass',
     tagline: 'Sleek translucent glassmorphism, hairline specular edges, and ultra-clean hierarchy.',
-    badge: 'Sleek',
+    badge: 'Sleek Glass',
+  },
+  {
+    id: 'soft_clay',
+    name: 'Soft Claymorphism',
+    tagline: 'Tactile pillowy clay cards with dual-depth soft ambient highlights and organic curves.',
+    badge: 'Soft Clay',
+  },
+  {
+    id: 'minimalist',
+    name: 'Architectural Minimal',
+    tagline: 'Pure distraction-free flat styling with hairline borders, zero bottom lips & airy whitespace.',
+    badge: 'Pure Clean',
   },
   {
     id: 'legacy',
@@ -664,6 +801,9 @@ interface ThemeContextType {
   setButtonBounceEnabled: (val: boolean) => void;
   cardHoverLiftEnabled: boolean;
   setCardHoverLiftEnabled: (val: boolean) => void;
+  cardDecorationsEnabled: boolean;
+  setCardDecorationsEnabled: (val: boolean) => void;
+  shuffleCardDecorations: () => void;
   confettiEnabled: boolean;
   setConfettiEnabled: (val: boolean) => void;
   particlesEnabled: boolean;
@@ -676,6 +816,8 @@ interface ThemeContextType {
   setParticleSpeed: (speed: ParticleSpeedType) => void;
   particleInteractive: boolean;
   setParticleInteractive: (val: boolean) => void;
+  glowEnabled: boolean;
+  setGlowEnabled: (val: boolean) => void;
   ambientOrbsEnabled: boolean;
   setAmbientOrbsEnabled: (val: boolean) => void;
   eyeComfortWarmth: number;
@@ -722,21 +864,23 @@ const ANIM_STYLE_KEY = 'quizme_animation_style_v1';
 const ANIM_INTENSITY_KEY = 'quizme_animation_intensity_v1';
 const BTN_BOUNCE_KEY = 'quizme_btn_bounce_v1';
 const CARD_LIFT_KEY = 'quizme_card_lift_v1';
+const CARD_DECORATIONS_KEY = 'quizme_card_decorations_v1';
 const CONFETTI_KEY = 'quizme_confetti_enabled_v1';
 const PARTICLES_ENABLED_KEY = 'quizme_particles_enabled_v1';
 const PARTICLE_PRESET_KEY = 'quizme_particle_preset_v1';
 const PARTICLE_DENSITY_KEY = 'quizme_particle_density_v1';
 const PARTICLE_SPEED_KEY = 'quizme_particle_speed_v1';
 const PARTICLE_INTERACTIVE_KEY = 'quizme_particle_interactive_v1';
-const AMBIENT_ORBS_KEY = 'quizme_ambient_orbs_v1';
+const GLOW_ENABLED_KEY = RTX_GLOW_STORAGE_KEYS.glowEnabled;
+const AMBIENT_ORBS_KEY = RTX_GLOW_STORAGE_KEYS.ambientOrbsEnabled;
 const EYE_WARMTH_KEY = 'quizme_eye_warmth_v1';
 const ADAPTIVE_DIFF_KEY = 'quizme_adaptive_diff_v1';
 const STREAK_SHIELD_KEY = 'quizme_streak_shield_v1';
-const GRAPHICS_MODE_KEY = 'quizme_graphics_mode_v1';
-const RTX_ENABLED_KEY = 'quizme_rtx_enabled_v1';
-const RTX_GI_KEY = 'quizme_rtx_gi_v1';
-const RTX_REFLECTIONS_KEY = 'quizme_rtx_reflections_v1';
-const RTX_BLOOM_KEY = 'quizme_rtx_bloom_v1';
+const GRAPHICS_MODE_KEY = RTX_GLOW_STORAGE_KEYS.graphicsMode;
+const RTX_ENABLED_KEY = RTX_GLOW_STORAGE_KEYS.rtxEnabled;
+const RTX_GI_KEY = RTX_GLOW_STORAGE_KEYS.rtxGlobalIllumination;
+const RTX_REFLECTIONS_KEY = RTX_GLOW_STORAGE_KEYS.rtxReflections;
+const RTX_BLOOM_KEY = RTX_GLOW_STORAGE_KEYS.rtxVolumetricBloom;
 const FPS_COUNTER_KEY = 'quizme_fps_counter_v1';
 const VOLUME_KEY = 'quizme_sound_volume';
 const LAYOUT_KEY = 'quizme_question_layout_v1';
@@ -763,7 +907,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const [uiStyle, setUiStyleState] = useState<UiStyleMode>(() => {
     const saved = safeGetStorage(UI_STYLE_KEY) as UiStyleMode;
-    if (['default', '3d', 'modern', 'legacy', 'playful'].includes(saved)) return saved;
+    if (UI_STYLE_CATALOG.some((s) => s.id === saved)) return saved;
     return 'default';
   });
 
@@ -813,6 +957,10 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return safeGetStorage(CARD_LIFT_KEY) !== 'false';
   });
 
+  const [cardDecorationsEnabled, setCardDecorationsEnabledState] = useState<boolean>(() => {
+    return safeGetStorage(CARD_DECORATIONS_KEY) !== 'false';
+  });
+
   const [confettiEnabled, setConfettiEnabledState] = useState<boolean>(() => {
     return safeGetStorage(CONFETTI_KEY) !== 'false';
   });
@@ -843,8 +991,12 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return safeGetStorage(PARTICLE_INTERACTIVE_KEY) !== 'false';
   });
 
+  const [glowEnabled, setGlowEnabledState] = useState<boolean>(() => {
+    return loadInitialRtxGlowState(safeGetStorage).glowEnabled;
+  });
+
   const [ambientOrbsEnabled, setAmbientOrbsEnabledState] = useState<boolean>(() => {
-    return safeGetStorage(AMBIENT_ORBS_KEY) !== 'false';
+    return loadInitialRtxGlowState(safeGetStorage).ambientOrbsEnabled;
   });
 
   const [eyeComfortWarmth, setEyeComfortWarmthState] = useState<number>(() => {
@@ -871,19 +1023,19 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   });
 
   const [rtxEnabled, setRtxEnabledState] = useState<boolean>(() => {
-    return safeGetStorage(RTX_ENABLED_KEY) !== 'false';
+    return loadInitialRtxGlowState(safeGetStorage).rtxEnabled;
   });
 
   const [rtxGlobalIllumination, setRtxGlobalIlluminationState] = useState<boolean>(() => {
-    return safeGetStorage(RTX_GI_KEY) !== 'false';
+    return loadInitialRtxGlowState(safeGetStorage).rtxGlobalIllumination;
   });
 
   const [rtxReflections, setRtxReflectionsState] = useState<boolean>(() => {
-    return safeGetStorage(RTX_REFLECTIONS_KEY) !== 'false';
+    return loadInitialRtxGlowState(safeGetStorage).rtxReflections;
   });
 
   const [rtxVolumetricBloom, setRtxVolumetricBloomState] = useState<boolean>(() => {
-    return safeGetStorage(RTX_BLOOM_KEY) !== 'false';
+    return loadInitialRtxGlowState(safeGetStorage).rtxVolumetricBloom;
   });
 
   const [fpsCounterEnabled, setFpsCounterEnabledState] = useState<boolean>(() => {
@@ -927,7 +1079,9 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     isRtx: boolean = rtxEnabled,
     isRtxGi: boolean = rtxGlobalIllumination,
     isRtxRefl: boolean = rtxReflections,
-    isRtxBloom: boolean = rtxVolumetricBloom
+    isRtxBloom: boolean = rtxVolumetricBloom,
+    isGlow: boolean = glowEnabled,
+    isOrbs: boolean = ambientOrbsEnabled
   ) => {
     if (typeof document === 'undefined') return;
     const root = document.documentElement;
@@ -946,6 +1100,17 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
 
     const effectiveStyle = isReducedMotion ? 'minimal' : currentAnimStyle;
+    const effectiveRtxGlow = resolveEffectiveRtxGlowFlags(
+      {
+        rtxEnabled: isRtx,
+        rtxGlobalIllumination: isRtxGi,
+        rtxReflections: isRtxRefl,
+        rtxVolumetricBloom: isRtxBloom,
+        glowEnabled: isGlow,
+        ambientOrbsEnabled: isOrbs,
+      },
+      currentGfx
+    );
 
     root.setAttribute('data-accent', currentAccent);
     root.setAttribute('data-ui-style', uiStyle);
@@ -959,11 +1124,13 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     root.setAttribute('data-animation-intensity', currentAnimIntensity);
     root.setAttribute('data-button-bounce', isBtnBounce && effectiveStyle !== 'minimal' ? 'true' : 'false');
     root.setAttribute('data-card-lift', isCardLift && effectiveStyle !== 'minimal' ? 'true' : 'false');
+    root.setAttribute('data-card-decorations', cardDecorationsEnabled ? 'on' : 'off');
     root.setAttribute('data-graphics-mode', currentGfx);
-    root.setAttribute('data-rtx', isRtx && currentGfx !== 'simple' ? 'true' : 'false');
-    root.setAttribute('data-rtx-gi', isRtx && isRtxGi && currentGfx !== 'simple' ? 'true' : 'false');
-    root.setAttribute('data-rtx-reflections', isRtx && isRtxRefl && currentGfx !== 'simple' ? 'true' : 'false');
-    root.setAttribute('data-rtx-bloom', isRtx && isRtxBloom && currentGfx !== 'simple' ? 'true' : 'false');
+    root.setAttribute('data-rtx', effectiveRtxGlow.rtx ? 'true' : 'false');
+    root.setAttribute('data-rtx-gi', effectiveRtxGlow.rtxGi ? 'true' : 'false');
+    root.setAttribute('data-rtx-reflections', effectiveRtxGlow.rtxReflections ? 'true' : 'false');
+    root.setAttribute('data-rtx-bloom', effectiveRtxGlow.rtxBloom ? 'true' : 'false');
+    root.setAttribute('data-glow', effectiveRtxGlow.glow ? 'true' : 'false');
 
     const palette = ACCENT_PALETTES[currentAccent] || ACCENT_PALETTES.indigo;
     root.style.setProperty('--accent-hex', palette.primaryHex);
@@ -997,7 +1164,9 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         rtxEnabled,
         rtxGlobalIllumination,
         rtxReflections,
-        rtxVolumetricBloom
+        rtxVolumetricBloom,
+        glowEnabled,
+        ambientOrbsEnabled
       );
     };
 
@@ -1023,12 +1192,21 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     animationIntensity,
     buttonBounceEnabled,
     cardHoverLiftEnabled,
+    cardDecorationsEnabled,
     graphicsMode,
     rtxEnabled,
     rtxGlobalIllumination,
     rtxReflections,
     rtxVolumetricBloom,
+    glowEnabled,
+    ambientOrbsEnabled,
   ]);
+
+  useEffect(() => {
+    if (!cardDecorationsEnabled) return;
+    const stopEngine = startCardDecorationEngine();
+    return () => stopEngine();
+  }, [cardDecorationsEnabled]);
 
   const setTheme = (newTheme: ThemeMode) => {
     setThemeState(newTheme);
@@ -1083,6 +1261,22 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setFontFamily('fredoka');
       setCardRadius('3xl');
       setAnimationStyle('bouncy');
+    } else if (newStyle === 'neobrutalism') {
+      setFontFamily('space');
+      setCardRadius('md');
+      setAnimationStyle('snappy');
+    } else if (newStyle === 'cyber_hud') {
+      setFontFamily('mono');
+      setCardRadius('md');
+      setAnimationStyle('snappy');
+    } else if (newStyle === 'soft_clay') {
+      setFontFamily('rounded');
+      setCardRadius('3xl');
+      setAnimationStyle('smooth');
+    } else if (newStyle === 'minimalist') {
+      setFontFamily('sans');
+      setCardRadius('xl');
+      setAnimationStyle('smooth');
     } else if (newStyle === 'legacy') {
       setFontFamily('lora');
       setCardRadius('md');
@@ -1256,6 +1450,18 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     );
   };
 
+  const setCardDecorationsEnabled = (val: boolean) => {
+    setCardDecorationsEnabledState(val);
+    safeSetStorage(CARD_DECORATIONS_KEY, String(val));
+    if (typeof document !== 'undefined') {
+      document.documentElement.setAttribute('data-card-decorations', val ? 'on' : 'off');
+    }
+  };
+
+  const shuffleCardDecorations = () => {
+    reshuffleCardDecorations();
+  };
+
   const setConfettiEnabled = (val: boolean) => {
     setConfettiEnabledState(val);
     safeSetStorage(CONFETTI_KEY, String(val));
@@ -1286,9 +1492,23 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     safeSetStorage(PARTICLE_INTERACTIVE_KEY, String(val));
   };
 
+  const setGlowEnabled = (val: boolean) => {
+    const next = computeNextGlowToggle(val);
+    setGlowEnabledState(next.glowEnabled);
+    setAmbientOrbsEnabledState(next.ambientOrbsEnabled);
+    safeSetStorage(GLOW_ENABLED_KEY, String(next.glowEnabled));
+    safeSetStorage(AMBIENT_ORBS_KEY, String(next.ambientOrbsEnabled));
+    if (val && isPerformanceModeActive()) {
+      setPerformanceModeActive(false);
+    }
+  };
+
   const setAmbientOrbsEnabled = (val: boolean) => {
     setAmbientOrbsEnabledState(val);
     safeSetStorage(AMBIENT_ORBS_KEY, String(val));
+    if (val && isPerformanceModeActive()) {
+      setPerformanceModeActive(false);
+    }
   };
 
   const setEyeComfortWarmth = (val: number) => {
@@ -1313,7 +1533,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     if (mode === 'simple') {
       setParticlesEnabled(false);
-      setAmbientOrbsEnabled(false);
+      setGlowEnabled(false);
       setRtxEnabled(false);
       setAnimationStyle('smooth');
       setCardHoverLiftEnabled(false);
@@ -1321,7 +1541,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setParticlesEnabled(true);
       setParticleDensity('medium');
       setParticleSpeed('normal');
-      setAmbientOrbsEnabled(true);
+      setGlowEnabled(false);
       setRtxEnabled(false);
       setAnimationStyle('smooth');
       setCardHoverLiftEnabled(true);
@@ -1329,22 +1549,29 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setParticlesEnabled(true);
       setParticleDensity('low');
       setParticleSpeed('fast');
-      setAmbientOrbsEnabled(false);
+      setGlowEnabled(false);
       setRtxEnabled(false);
       setAnimationStyle('snappy');
       setAnimationIntensity('normal');
       setButtonBounceEnabled(true);
       setCardHoverLiftEnabled(true);
     } else if (mode === 'ultra') {
+      if (isPerformanceModeActive()) {
+        setPerformanceModeActive(false);
+      }
       setParticlesEnabled(true);
       setParticleDensity('high');
       setParticleSpeed('normal');
       setParticleInteractive(true);
-      setAmbientOrbsEnabled(true);
-      setRtxEnabled(true);
-      setRtxGlobalIllumination(true);
-      setRtxReflections(true);
-      setRtxVolumetricBloom(true);
+      setGlowEnabled(true);
+      setRtxEnabledState(true);
+      setRtxGlobalIlluminationState(true);
+      setRtxReflectionsState(true);
+      setRtxVolumetricBloomState(true);
+      safeSetStorage(RTX_ENABLED_KEY, 'true');
+      safeSetStorage(RTX_GI_KEY, 'true');
+      safeSetStorage(RTX_REFLECTIONS_KEY, 'true');
+      safeSetStorage(RTX_BLOOM_KEY, 'true');
       setAnimationStyle('bouncy');
       setAnimationIntensity('extra');
       setButtonBounceEnabled(true);
@@ -1353,23 +1580,45 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const setRtxEnabled = (val: boolean) => {
-    setRtxEnabledState(val);
-    safeSetStorage(RTX_ENABLED_KEY, String(val));
+    const next = computeNextRtxToggle(
+      { rtxGlobalIllumination, rtxReflections, rtxVolumetricBloom },
+      val
+    );
+    setRtxEnabledState(next.rtxEnabled);
+    setRtxGlobalIlluminationState(next.rtxGlobalIllumination);
+    setRtxReflectionsState(next.rtxReflections);
+    setRtxVolumetricBloomState(next.rtxVolumetricBloom);
+    safeSetStorage(RTX_ENABLED_KEY, String(next.rtxEnabled));
+    safeSetStorage(RTX_GI_KEY, String(next.rtxGlobalIllumination));
+    safeSetStorage(RTX_REFLECTIONS_KEY, String(next.rtxReflections));
+    safeSetStorage(RTX_BLOOM_KEY, String(next.rtxVolumetricBloom));
+    if (val && isPerformanceModeActive()) {
+      setPerformanceModeActive(false);
+    }
   };
 
   const setRtxGlobalIllumination = (val: boolean) => {
     setRtxGlobalIlluminationState(val);
     safeSetStorage(RTX_GI_KEY, String(val));
+    if (val && isPerformanceModeActive()) {
+      setPerformanceModeActive(false);
+    }
   };
 
   const setRtxReflections = (val: boolean) => {
     setRtxReflectionsState(val);
     safeSetStorage(RTX_REFLECTIONS_KEY, String(val));
+    if (val && isPerformanceModeActive()) {
+      setPerformanceModeActive(false);
+    }
   };
 
   const setRtxVolumetricBloom = (val: boolean) => {
     setRtxVolumetricBloomState(val);
     safeSetStorage(RTX_BLOOM_KEY, String(val));
+    if (val && isPerformanceModeActive()) {
+      setPerformanceModeActive(false);
+    }
   };
 
   const setFpsCounterEnabled = (val: boolean) => {
@@ -1419,21 +1668,27 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setAnimationIntensity('normal');
     setButtonBounceEnabled(true);
     setCardHoverLiftEnabled(true);
+    setCardDecorationsEnabled(true);
     setConfettiEnabled(true);
     setParticlesEnabled(true);
     setParticlePreset('constellation');
     setParticleDensity('medium');
     setParticleSpeed('normal');
     setParticleInteractive(true);
-    setAmbientOrbsEnabled(true);
+    setGlowEnabled(false);
+    setAmbientOrbsEnabled(false);
     setEyeComfortWarmth(0);
     setAdaptiveDifficultyEnabled(true);
     setStreakShieldAutoEnabled(true);
-    setGraphicsMode('ultra');
-    setRtxEnabled(true);
-    setRtxGlobalIllumination(true);
-    setRtxReflections(true);
-    setRtxVolumetricBloom(true);
+    setGraphicsMode('performance');
+    setRtxEnabledState(false);
+    setRtxGlobalIlluminationState(false);
+    setRtxReflectionsState(false);
+    setRtxVolumetricBloomState(false);
+    safeSetStorage(RTX_ENABLED_KEY, 'false');
+    safeSetStorage(RTX_GI_KEY, 'false');
+    safeSetStorage(RTX_REFLECTIONS_KEY, 'false');
+    safeSetStorage(RTX_BLOOM_KEY, 'false');
     setFpsCounterEnabled(false);
     setSoundVolume(0.85);
     setQuestionLayout('stacked');
@@ -1473,6 +1728,9 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setButtonBounceEnabled,
         cardHoverLiftEnabled,
         setCardHoverLiftEnabled,
+        cardDecorationsEnabled,
+        setCardDecorationsEnabled,
+        shuffleCardDecorations,
         confettiEnabled,
         setConfettiEnabled,
         particlesEnabled,
@@ -1485,6 +1743,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setParticleSpeed,
         particleInteractive,
         setParticleInteractive,
+        glowEnabled,
+        setGlowEnabled,
         ambientOrbsEnabled,
         setAmbientOrbsEnabled,
         eyeComfortWarmth,

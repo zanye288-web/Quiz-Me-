@@ -2,369 +2,41 @@ import { PresentationDeck, PresentationSlide } from '../utils/presentationExport
 import { resolveThematicVisual } from '../utils/thematicImages';
 import { QuizResponse } from '../types/quiz';
 
-export const CURATED_PRESENTATION_TEMPLATES: PresentationDeck[] = [
-  {
-    id: 'tpl-bioenergetics-masterclass',
-    title: 'Cellular Bioenergetics: Photosynthesis & ATP Synthesis',
-    subtitle: 'Interactive Visual Masterclass with Live Checkpoints, 3D Flip Cards & Rate Simulators',
-    author: 'Gamma AI+ Interactive Studio',
-    themeId: 'gamma-emerald',
+export const CURATED_PRESENTATION_TEMPLATES: PresentationDeck[] = [];
+
+export function createBlankPresentationDeck(themeId = 'gamma-dark'): PresentationDeck {
+  return {
+    id: `deck-${Date.now()}`,
+    title: 'Untitled Interactive Presentation',
+    subtitle: 'Enter a topic in the AI Generator or edit this slide to start building.',
+    author: 'Quiz Me! Studio',
+    themeId,
     difficulty: 'Intermediate',
-    subjectOrExam: 'IGCSE / WAEC / AP Biology',
-    createdAt: '2026-10-08',
+    subjectOrExam: 'Custom Deck',
+    createdAt: new Date().toISOString().split('T')[0],
     slides: [
       {
-        id: 'slide-1',
+        id: `slide-1-${Date.now()}`,
         slideNumber: 1,
         layout: 'hero-cover',
-        kicker: 'Module 01 · Cellular Bioenergetics',
-        title: 'How Living Cells Capture & Transform Solar Energy',
-        subtitle:
-          'From chloroplast thylakoid membranes to mitochondrial cristae: mastering coupled energy transfer for WAEC, IGCSE, and AP Biology.',
+        kicker: 'Slide 01 · Title & Overview',
+        title: 'Untitled Presentation Title',
+        subtitle: 'Describe your subject or generate slides using the AI Presentation Generator.',
         bullets: [
-          'Light-dependent photophosphorylation vs. the Calvin-Benson cycle',
-          'Chemiosmotic proton gradients and rotary ATP Synthase catalysis',
-          'Limiting factors and quantitative rate simulation',
+          'Core learning objective or key thesis',
+          'Supporting concept or evidence',
+          'Practical application or takeaway',
         ],
-        imageUrl: 'https://images.unsplash.com/photo-1530026405186-ed1f139313f8?w=1200&auto=format&fit=crop&q=80',
-        imageCaption: 'High-resolution cellular imaging of chloroplast and mitochondrial energy networks.',
+        imageUrl: '',
+        imageCaption: '',
         imageLayout: 'right',
-        interactiveType: 'poll',
-        pollWidget: {
-          prompt: 'Audience Warm-Up Poll: Which stage of cellular respiration generates the largest yield of ATP?',
-          options: [
-            { label: 'Glycolysis in the cytosol (2 ATP net)', votes: 8 },
-            { label: 'Krebs / Citric Acid Cycle (2 ATP)', votes: 14 },
-            { label: 'Oxidative Phosphorylation & Electron Transport Chain (~32–34 ATP)', votes: 68 },
-          ],
-        },
-        speakerNotes:
-          'Welcome everyone! Start by launching the live warm-up poll to gauge prior knowledge on ATP yield before diving into chloroplast structure.',
-        keyTakeaway: 'Autotrophs convert electromagnetic photon energy into chemical bond energy (ATP and NADPH).',
-      },
-      {
-        id: 'slide-2',
-        slideNumber: 2,
-        layout: 'bento-grid',
-        kicker: 'Core Architecture · 4 Pillars',
-        title: 'Chloroplast Ultrastructure & Functional Compartments',
-        subtitle: 'Each structural compartment of the chloroplast is specialized for a distinct biochemical phase.',
-        bullets: [],
-        bentoItems: [
-          {
-            title: 'Thylakoid Lumen & Membrane',
-            metricOrBadge: 'Light Phase',
-            description:
-              'Houses Photosystem II (P680), Photosystem I (P700), cytochrome b6f, and ATP synthase for photolysis and chemiosmosis.',
-          },
-          {
-            title: 'Chloroplast Stroma',
-            metricOrBadge: 'Calvin Cycle',
-            description:
-              'Enzyme-rich fluid matrix containing RuBisCO where CO2 is fixed into ribulose bisphosphate (RuBP) to synthesize triose phosphate.',
-          },
-          {
-            title: 'Photosynthetic Pigments',
-            metricOrBadge: '430nm & 660nm',
-            description:
-              'Chlorophyll a, chlorophyll b, and carotenoids harvest blue and red wavelengths while reflecting green light.',
-          },
-          {
-            title: 'Double Membrane Envelope',
-            metricOrBadge: 'Selective Transport',
-            description:
-              'Regulates metabolite flux of phosphate, triose sugars, and dicarboxylates between the cytosol and stroma.',
-          },
-        ],
-        interactiveType: 'flashcards',
-        flashcardsWidget: [
-          {
-            front: 'What is Photolysis of Water?',
-            back: '2H2O → 4H+ + 4e- + O2. Catalyzed by the oxygen-evolving complex in Photosystem II to replace excited electrons.',
-          },
-          {
-            front: 'Role of NADP+ Reductase?',
-            back: 'Transfers high-energy electrons at the end of Photosystem I to reduce NADP+ + H+ into NADPH for the Calvin cycle.',
-          },
-          {
-            front: 'Why does Cyclic Photophosphorylation occur?',
-            back: 'Generates extra ATP without producing NADPH when stromal ATP:NADPH ratio drops below the 3:2 requirement of carbon fixation.',
-          },
-        ],
-        speakerNotes:
-          'Walk through the 4 Bento cards first, then click each interactive flashcard below to test student recall on photolysis and NADP+ reduction.',
-        keyTakeaway: 'Spatial separation between thylakoid lumen (high H+) and stroma (low H+) drives ATP synthesis.',
-      },
-      {
-        id: 'slide-3',
-        slideNumber: 3,
-        layout: 'timeline-process',
-        kicker: 'Step-by-Step Pathway',
-        title: 'The Z-Scheme & Non-Cyclic Electron Flow',
-        subtitle: 'Tracing a single photon strike from water oxidation to carbon fixation.',
-        bullets: [],
-        timelineSteps: [
-          {
-            step: 'Stage 01',
-            title: 'Photoexcitation at PSII (P680)',
-            detail: 'Photons excite chlorophyll electrons; water is split (photolysis) releasing O2 gas and protons into the lumen.',
-          },
-          {
-            step: 'Stage 02',
-            title: 'Plastoquinone & Cytochrome b6f Proton Pump',
-            detail: 'Electrons cascade down the transport chain, actively pumping H+ ions across the thylakoid membrane.',
-          },
-          {
-            step: 'Stage 03',
-            title: 'Re-excitation at PSI (P700) & Ferredoxin',
-            detail: 'A second photon boosts electron energy at PSI, reducing NADP+ to NADPH via ferredoxin-NADP+ reductase.',
-          },
-          {
-            step: 'Stage 04',
-            title: 'Chemiosmosis & Calvin Cycle Carbon Fixation',
-            detail: 'Protons flow through CF0-CF1 ATP Synthase to form ATP, which powers RuBisCO-mediated CO2 assimilation.',
-          },
-        ],
-        interactiveType: 'simulator',
-        simulatorWidget: {
-          title: 'Interactive Photosynthetic Rate & Light Intensity Simulator',
-          variableLabel: 'Incident Light Intensity (PAR)',
-          unit: 'μmol·m⁻²·s⁻¹',
-          min: 50,
-          max: 1200,
-          step: 50,
-          defaultValue: 450,
-          formulaDescription: 'Models O2 evolution rate as photon flux increases toward RuBisCO saturation.',
-          multiplier: 0.18,
-          outputLabel: 'Estimated O2 Evolution Rate',
-          outputUnit: 'mL O2 / hr',
-        },
-        speakerNotes:
-          'Use the interactive slider during the presentation to show how increasing light intensity boosts O2 output proportionally.',
-        keyTakeaway: 'Every 1 molecule of CO2 fixed in the Calvin cycle requires 3 ATP and 2 NADPH molecules.',
-      },
-      {
-        id: 'slide-4',
-        slideNumber: 4,
-        layout: 'comparison-table',
-        kicker: 'Comparative Biochemistry',
-        title: 'C3 vs. C4 & CAM Photosynthetic Adaptations',
-        subtitle: 'How tropical and arid plants overcome RuBisCO photorespiration.',
-        bullets: [],
-        comparisonData: {
-          leftHeader: 'C3 Pathway (Rice, Wheat)',
-          rightHeader: 'C4 Pathway (Maize, Sugarcane)',
-          rows: [
-            {
-              feature: 'Primary CO2 Acceptor',
-              leftValue: '5-Carbon RuBP (via RuBisCO)',
-              rightValue: '3-Carbon PEP (via PEP Carboxylase)',
-            },
-            {
-              feature: 'First Stable Product',
-              leftValue: '3-Phosphoglycerate (3-PGA, 3C)',
-              rightValue: 'Oxaloacetate (OAA, 4C)',
-            },
-            {
-              feature: 'Kranz Leaf Anatomy',
-              leftValue: 'Absent (Mesophyll cells only)',
-              rightValue: 'Present (Mesophyll + Bundle Sheath)',
-            },
-            {
-              feature: 'Photorespiration Loss',
-              leftValue: 'High under heat/drought (up to 25%)',
-              rightValue: 'Negligible (CO2 concentrated at RuBisCO)',
-            },
-          ],
-        },
-        interactiveType: 'quiz',
-        quizWidget: {
-          question: 'Why does PEP Carboxylase in C4 plants prevent wasteful photorespiration at high temperatures?',
-          options: [
-            'PEP Carboxylase has a high affinity for HCO3- and zero affinity for O2 gas',
-            'PEP Carboxylase directly splits water molecules without sunlight',
-            'C4 plants do not use the Calvin cycle or RuBisCO at any point',
-            'PEP Carboxylase operates exclusively inside mitochondrial cristae',
-          ],
-          correctAnswer: 'PEP Carboxylase has a high affinity for HCO3- and zero affinity for O2 gas',
-          explanation:
-            'Unlike RuBisCO, which competitively binds O2 at high temperatures, PEP carboxylase exclusively fixes bicarbonate into 4-carbon acids that are shuttled to bundle-sheath cells.',
-          hint: 'Think about substrate specificity between CO2/bicarbonate and oxygen.',
-          points: 25,
-        },
-        speakerNotes:
-          'Have students compare row 1 and row 4 in the comparison matrix before attempting the interactive checkpoint question.',
-        keyTakeaway: 'C4 plants spatially separate initial carbon capture (mesophyll) from the Calvin cycle (bundle sheath).',
+        interactiveType: 'none',
+        speakerNotes: '',
+        keyTakeaway: '',
       },
     ],
-  },
-  {
-    id: 'tpl-ai-neural-networks',
-    title: 'Modern Deep Learning & Transformer Architectures',
-    subtitle: 'From Perceptrons and Backpropagation to Multi-Head Self-Attention',
-    author: 'Gamma AI+ Interactive Studio',
-    themeId: 'gamma-dark',
-    difficulty: 'Master',
-    subjectOrExam: 'Computer Science & AI Engineering',
-    createdAt: '2026-10-08',
-    slides: [
-      {
-        id: 'ai-slide-1',
-        slideNumber: 1,
-        layout: 'hero-cover',
-        kicker: 'Artificial Intelligence · Deep Learning Deck',
-        title: 'Inside Transformer Neural Networks & Attention Mechanisms',
-        subtitle: 'Understanding how parallel token embeddings and scaled dot-product attention revolutionized sequence modeling.',
-        bullets: [
-          'Why Recurrent Neural Networks (RNNs) struggled with long-range dependencies',
-          'Query (Q), Key (K), and Value (V) matrix projections explained visually',
-          'Scaling laws, compute budgets, and inference optimization',
-        ],
-        imageUrl: 'https://images.unsplash.com/photo-1620712943543-bcc4688e7485?w=1200&auto=format&fit=crop&q=80',
-        imageCaption: 'High-dimensional representation of neural network weights and attention heads.',
-        imageLayout: 'right',
-        interactiveType: 'accordion',
-        accordionWidget: [
-          {
-            title: '1. Why scale dot products by 1 / √d_k?',
-            content:
-              'For large key dimensions d_k, the dot products Q·K^T grow large in magnitude, pushing the softmax function into regions with vanishingly small gradients. Dividing by √d_k stabilizes variance to 1.',
-          },
-          {
-            title: '2. Role of Positional Encoding',
-            content:
-              'Because self-attention is permutation-invariant and processes all tokens simultaneously, sinusoidal or rotary positional embeddings (RoPE) inject token order information.',
-          },
-        ],
-        speakerNotes: 'Open the two interactive accordions on Slide 1 to explain scaling factors and RoPE positional encodings.',
-        keyTakeaway: 'Self-attention connects all tokens in O(1) sequential operations compared to O(n) in RNNs.',
-      },
-      {
-        id: 'ai-slide-2',
-        slideNumber: 2,
-        layout: 'data-chart',
-        kicker: 'Performance Benchmarks',
-        title: 'Context Window & Training Throughput Comparison',
-        subtitle: 'Comparing sequential recurrent architectures against parallelized Multi-Head Attention.',
-        bullets: [
-          'Parallel matrix multiplication saturates modern GPU tensor cores',
-          'FlashAttention reduces memory I/O complexity by tiling SRAM blocks',
-        ],
-        chartData: {
-          chartTitle: 'Relative Training Throughput (Tokens / Sec Normalized)',
-          bars: [
-            { label: 'Vanilla RNN', value: 18, unit: 'x' },
-            { label: 'Bi-Directional LSTM', value: 32, unit: 'x' },
-            { label: 'Standard Transformer', value: 78, unit: 'x' },
-            { label: 'FlashAttention-2 Transformer', value: 96, unit: 'x' },
-          ],
-        },
-        interactiveType: 'quiz',
-        quizWidget: {
-          question: 'What is the computational complexity of standard self-attention with respect to sequence length N?',
-          options: ['O(N²) quadratic complexity', 'O(log N) logarithmic complexity', 'O(1) constant complexity', 'O(N!) factorial complexity'],
-          correctAnswer: 'O(N²) quadratic complexity',
-          explanation: 'Every token attends to every other token in the sequence, producing an N × N attention weight matrix.',
-          hint: 'Think of the dimensions of the attention matrix when multiplying Q (N×d) by K^T (d×N).',
-          points: 30,
-        },
-        speakerNotes: 'Highlight the bar chart showing FlashAttention-2 throughput gains before asking the complexity question.',
-        keyTakeaway: 'Standard self-attention scales quadratically O(N²) with sequence length N.',
-      },
-    ],
-  },
-  {
-    id: 'tpl-waec-jamb-physics',
-    title: 'Electromagnetism, Faraday’s Law & AC Generators',
-    subtitle: 'Complete Exam Revision Presentation for WAEC, JAMB UTME & Cambridge IGCSE Physics',
-    author: 'Gamma AI+ Interactive Studio',
-    themeId: 'gamma-ocean',
-    difficulty: 'Intermediate',
-    subjectOrExam: 'WAEC / JAMB / IGCSE Physics',
-    createdAt: '2026-10-08',
-    slides: [
-      {
-        id: 'phys-1',
-        slideNumber: 1,
-        layout: 'split-visual',
-        kicker: 'Electromagnetic Induction · Exam Revision',
-        title: 'Faraday’s & Lenz’s Laws of Electromagnetic Induction',
-        subtitle: 'How changing magnetic flux linkage induces electromotive force (EMF) in conductors.',
-        bullets: [
-          'Faraday’s Law: Induced EMF is directly proportional to the rate of change of magnetic flux linkage (E = -N ΔΦ / Δt)',
-          'Lenz’s Law: The direction of induced current always opposes the change in magnetic flux that produces it (Conservation of Energy)',
-          'Fleming’s Right-Hand Dynamo Rule predicts induced current direction',
-        ],
-        imageUrl: 'https://images.unsplash.com/photo-1509228468518-180dd4864904?w=1200&auto=format&fit=crop&q=80',
-        imageCaption: 'Magnetic field lines, solenoid induction, and alternating current dynamo principles.',
-        imageLayout: 'right',
-        interactiveType: 'simulator',
-        simulatorWidget: {
-          title: 'Interactive Transformer Turns-Ratio Voltage Calculator',
-          variableLabel: 'Secondary Coil Turns (Ns) [with Primary Np = 100, Vp = 240V]',
-          unit: 'turns',
-          min: 25,
-          max: 500,
-          step: 25,
-          defaultValue: 200,
-          formulaDescription: 'Applies the ideal transformer equation Vs = Vp × (Ns / Np) where Vp = 240V and Np = 100 turns.',
-          multiplier: 2.4,
-          outputLabel: 'Induced Secondary Voltage (Vs)',
-          outputUnit: 'Volts (V)',
-        },
-        speakerNotes: 'Demonstrate step-down (<100 turns) vs step-up (>100 turns) transformer operation live using the slider.',
-        keyTakeaway: 'Lenz’s negative sign in E = -N(dΦ/dt) is a direct consequence of the Law of Conservation of Energy.',
-      },
-      {
-        id: 'phys-2',
-        slideNumber: 2,
-        layout: 'bento-grid',
-        kicker: 'High-Yield Exam Traps',
-        title: 'Minimizing Power Losses in Real Transformers',
-        subtitle: 'Frequently tested Paper 2 theory table for WAEC, NECO, and IGCSE Physics.',
-        bullets: [],
-        bentoItems: [
-          {
-            title: 'Eddy Current Losses',
-            metricOrBadge: 'Laminated Core',
-            description: 'Insulated iron laminations block circulating eddy current loops inside the core, preventing I²R heating.',
-          },
-          {
-            title: 'Hysteresis Loss',
-            metricOrBadge: 'Soft Iron Core',
-            description: 'Soft iron magnetizes and demagnetizes easily 50/60 times per second with minimal magnetic energy retention.',
-          },
-          {
-            title: 'Copper (Joule) Heating',
-            metricOrBadge: 'Thick Low-R Wire',
-            description: 'High-current windings use thick, low-resistance copper wire to minimize P = I²R thermal dissipation.',
-          },
-          {
-            title: 'Flux Leakage',
-            metricOrBadge: 'Shell Core Design',
-            description: 'Winding secondary coils directly over primary coils ensures maximum magnetic flux linkage.',
-          },
-        ],
-        interactiveType: 'quiz',
-        quizWidget: {
-          question: 'Why is electrical power transmitted across national grids at very high voltages (e.g., 330 kV) and low current?',
-          options: [
-            'To minimize power loss as heat in transmission cables since P_loss = I²R',
-            'Because electrons travel faster in air than in copper cables',
-            'To increase the resistance of the aluminum transmission pylons',
-            'Because step-down transformers only work with direct current (DC)',
-          ],
-          correctAnswer: 'To minimize power loss as heat in transmission cables since P_loss = I²R',
-          explanation: 'Stepping up voltage by a factor of 10 reduces current I by a factor of 10, cutting I²R heating loss by a factor of 100.',
-          hint: 'Recall the formula for resistive power dissipation in a cable of resistance R.',
-          points: 20,
-        },
-        speakerNotes: 'Emphasize the four causes of transformer inefficiency—this appears almost every year in WAEC and IGCSE Paper 2.',
-        keyTakeaway: 'Laminating the soft-iron core reduces eddy currents; using thick copper wire reduces I²R Joule heating.',
-      },
-    ],
-  },
-];
+  };
+}
 
 /**
  * Converts a QuizResponse (either from AI generation or imported deck) into a rich,
@@ -654,7 +326,10 @@ export function expandPresentationDeckToTargetSlides(
     };
   }
 
-  const seedSlides = deck.slides.length > 0 ? deck.slides : CURATED_PRESENTATION_TEMPLATES[0].slides;
+  const seedSlides = deck.slides;
+  if (seedSlides.length === 0) {
+    return deck;
+  }
   const expanded: PresentationSlide[] = [...seedSlides];
 
   while (expanded.length < clampedTarget) {
@@ -719,14 +394,7 @@ export function expandPresentationDeckToTargetSlides(
           detail: seed.keyTakeaway || 'Confirm result against exam marking scheme.',
         },
       ],
-      chartData: seed.chartData || {
-        chartTitle: `Module ${moduleNum} Performance & Mastery Distribution`,
-        bars: [
-          { label: 'Foundation Recall', value: 78 + (nextIdx % 15), unit: '%' },
-          { label: 'Analytical Application', value: 84 + (nextIdx % 12), unit: '%' },
-          { label: 'Exam Problem Synthesis', value: 89 + (nextIdx % 10), unit: '%' },
-        ],
-      },
+      chartData: seed.chartData,
       comparisonData: seed.comparisonData || {
         leftHeader: 'Standard Equilibrium State',
         rightHeader: 'Perturbed / High-Load State',

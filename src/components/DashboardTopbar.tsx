@@ -1,4 +1,6 @@
 import React from 'react';
+import { motion, useReducedMotion } from 'motion/react';
+import { getSpringTransition, shouldAnimateUI } from '../utils/motionPresets';
 import {
   Menu,
   Sparkles,
@@ -30,20 +32,72 @@ import {
   Palette,
   Compass,
   Database,
+  Zap,
+  RefreshCw,
+  CloudUpload,
+  CheckCircle2,
+  Bell,
+  BellOff,
+  Check,
+  Trash2,
 } from 'lucide-react';
+import {
+  subscribeBackgroundSync,
+  flushPendingSync,
+  BackgroundSyncStatus,
+} from '../services/backgroundSyncService';
 import { DashboardTab } from './DashboardSidebar';
 import { QuizResponse, UserStats, PersonaType } from '../types/quiz';
+import type { AcademicProfile } from '../types/academicProfile';
+import { GraduationCap } from 'lucide-react';
 import { useTheme, GRAPHICS_MODE_CATALOG, UI_THEME_CATALOG, UI_STYLE_CATALOG } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { usePomodoro } from '../context/PomodoroContext';
 import { useFoundation } from '../context/FoundationContext';
-import { soundFx } from '../utils/audio';
+import { audioEngine, soundFx } from '../utils/audioEngine';
+import { isPerformanceModeActive, setPerformanceModeActive } from '../utils/deviceOptimization';
 import { UserAvatar } from './UserAvatar';
 import { AppLogo } from './AppLogo';
 import { useMascotPreferences, MascotCharacter, MascotColorTheme, MascotAccessory } from './MascotAvatar';
 import { getLevelProgress, getDailyRetentionCheckIn } from '../utils/levelingSystem';
 import { getDailyEffortVerificationStatus } from '../utils/xpIntegrity';
 import { loadMasteryProfile } from '../utils/adaptiveLearningEngine';
+import {
+  loadRetentionState,
+  saveRetentionState,
+  subscribeRetentionState,
+  createDefaultNotificationPreferences,
+} from '../services/retentionEngine';
+import { saveRetentionStateToFirestore } from '../services/firestore';
+import type { StudentRetentionState, NotificationFrequency, NotificationPreferences } from '../types/retention';
+
+const RegionalClock = React.memo(() => {
+  const [time, setTime] = React.useState<string>(() => {
+    try {
+      return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    } catch {
+      return '';
+    }
+  });
+
+  React.useEffect(() => {
+    const timer = setInterval(() => {
+      try {
+        setTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+      } catch {
+        // ignore
+      }
+    }, 15000);
+    return () => clearInterval(timer);
+  }, []);
+
+  if (!time) return null;
+  return (
+    <span className="hidden 2xl:inline text-[11px] font-mono font-bold tabular-nums text-slate-500 dark:text-slate-400">
+      {time}
+    </span>
+  );
+});
 
 interface DashboardTopbarProps {
   activeTab: DashboardTab;
@@ -63,6 +117,8 @@ interface DashboardTopbarProps {
   onToggleSound: () => void;
   persona: PersonaType;
   onPersonaChange?: (p: PersonaType) => void;
+  academicProfile?: AcademicProfile | null;
+  onOpenAcademicProfileModal?: () => void;
 }
 
 export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
@@ -83,6 +139,8 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
   persona,
   onPersonaChange,
   onOpenSupabaseModal,
+  academicProfile,
+  onOpenAcademicProfileModal,
 }) => {
   const {
     resolvedTheme,
@@ -98,7 +156,16 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
     setUiTheme,
     uiStyle,
     setUiStyle,
+    reducedMotion,
+    animationStyle,
   } = useTheme();
+  const osReducedMotion = useReducedMotion();
+  const canAnimate = shouldAnimateUI({
+    reducedMotion,
+    animationStyle,
+    graphicsMode,
+    osReducedMotion,
+  });
   const { isFoundationMode, toggleFoundationMode } = useFoundation();
   const [isGfxMenuOpen, setIsGfxMenuOpen] = React.useState(false);
   const [isThemeMenuOpen, setIsThemeMenuOpen] = React.useState(false);
@@ -127,8 +194,36 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
   } = usePomodoro();
 
   const [isOnline, setIsOnline] = React.useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
+  const [syncStatus, setSyncStatus] = React.useState<BackgroundSyncStatus | null>(null);
+  const [showJustSynced, setShowJustSynced] = React.useState(false);
+  const prevSyncedAtRef = React.useRef<string | null>(null);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = React.useState(false);
   const [masteryProfile, setMasteryProfile] = React.useState(() => loadMasteryProfile());
+  const [isPerfMode, setIsPerfMode] = React.useState(() => isPerformanceModeActive());
+
+  React.useEffect(() => {
+    let hideTimer: ReturnType<typeof setTimeout> | null = null;
+    const unsub = subscribeBackgroundSync((next) => {
+      setSyncStatus(next);
+      setIsOnline(next.isOnline);
+      if (
+        next.lastSyncedAt &&
+        next.lastSyncedAt !== prevSyncedAtRef.current &&
+        prevSyncedAtRef.current !== null &&
+        next.lastSyncedCount > 0 &&
+        next.pendingCount === 0
+      ) {
+        setShowJustSynced(true);
+        if (hideTimer) clearTimeout(hideTimer);
+        hideTimer = setTimeout(() => setShowJustSynced(false), 3500);
+      }
+      prevSyncedAtRef.current = next.lastSyncedAt;
+    });
+    return () => {
+      if (hideTimer) clearTimeout(hideTimer);
+      unsub();
+    };
+  }, []);
 
   React.useEffect(() => {
     const syncMastery = () => {
@@ -145,37 +240,86 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
       window.removeEventListener('storage', syncMastery);
     };
   }, [setUiTheme]);
-  const [regionalClock, setRegionalClock] = React.useState<{ time: string; region: string }>(() => {
-    try {
-      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local';
-      const shortRegion = tz.split('/').pop()?.replace(/_/g, ' ') || tz;
-      return {
-        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
-        region: shortRegion,
-      };
-    } catch {
-      return { time: new Date().toLocaleTimeString(), region: 'Local' };
-    }
-  });
 
-  React.useEffect(() => {
-    const timer = setInterval(() => {
-      try {
-        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local';
-        const shortRegion = tz.split('/').pop()?.replace(/_/g, ' ') || tz;
-        setRegionalClock({
-          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
-          region: shortRegion,
-        });
-      } catch {
-        // ignore
-      }
-    }, 1000);
-    return () => clearInterval(timer);
-  }, []);
+  const persistAndSyncRetention = (updated: StudentRetentionState) => {
+    const saved = saveRetentionState(updated);
+    if (user?.uid && typeof navigator !== 'undefined' && navigator.onLine) {
+      saveRetentionStateToFirestore(user.uid, saved).catch(() => {});
+    }
+  };
+
+  const updateNotificationPrefs = (updater: (prev: NotificationPreferences) => NotificationPreferences) => {
+    const current = loadRetentionState(academicProfile);
+    const updated: StudentRetentionState = {
+      ...current,
+      notificationPrefs: updater(current.notificationPrefs || createDefaultNotificationPreferences(academicProfile)),
+      updatedAt: new Date().toISOString(),
+    };
+    persistAndSyncRetention(updated);
+  };
+
+  const markNotificationRead = (id: string) => {
+    const current = loadRetentionState(academicProfile);
+    const updated: StudentRetentionState = {
+      ...current,
+      notifications: current.notifications.map((n) => (n.id === id ? { ...n, read: true } : n)),
+      updatedAt: new Date().toISOString(),
+    };
+    persistAndSyncRetention(updated);
+  };
+
+  const markAllNotificationsRead = () => {
+    const current = loadRetentionState(academicProfile);
+    const updated: StudentRetentionState = {
+      ...current,
+      notifications: current.notifications.map((n) => ({ ...n, read: true })),
+      updatedAt: new Date().toISOString(),
+    };
+    persistAndSyncRetention(updated);
+  };
+
+  const clearNotifications = () => {
+    const current = loadRetentionState(academicProfile);
+    const updated: StudentRetentionState = {
+      ...current,
+      notifications: [],
+      updatedAt: new Date().toISOString(),
+    };
+    persistAndSyncRetention(updated);
+  };
+
   const [isBgMusicPlaying, setIsBgMusicPlaying] = React.useState<boolean>(soundFx.isBgMusicPlaying);
   const [bgMusicEnabled, setBgMusicEnabled] = React.useState<boolean>(soundFx.bgMusicEnabled);
   const profileMenuRef = React.useRef<HTMLDivElement>(null);
+  const [isNotifOpen, setIsNotifOpen] = React.useState(false);
+  const [showNotifSettings, setShowNotifSettings] = React.useState(false);
+  const notifMenuRef = React.useRef<HTMLDivElement>(null);
+  const [retentionSnapshot, setRetentionSnapshot] = React.useState<StudentRetentionState>(() =>
+    loadRetentionState(academicProfile)
+  );
+
+  React.useEffect(() => {
+    setRetentionSnapshot(loadRetentionState(academicProfile));
+    const unsub = subscribeRetentionState((next) => setRetentionSnapshot(next));
+    return unsub;
+  }, [academicProfile]);
+
+  React.useEffect(() => {
+    const handleClickOutsideNotif = (e: MouseEvent) => {
+      if (notifMenuRef.current && !notifMenuRef.current.contains(e.target as Node)) {
+        setIsNotifOpen(false);
+      }
+    };
+    if (isNotifOpen) {
+      document.addEventListener('mousedown', handleClickOutsideNotif);
+    }
+    return () => document.removeEventListener('mousedown', handleClickOutsideNotif);
+  }, [isNotifOpen]);
+
+  const unreadNotifCount = React.useMemo(
+    () => (retentionSnapshot.notifications || []).filter((n) => !n.read).length,
+    [retentionSnapshot.notifications]
+  );
 
   React.useEffect(() => {
     const unsub = soundFx.subscribeBgMusic(() => {
@@ -210,6 +354,11 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
 
   const getPageInfo = () => {
     switch (activeTab) {
+      case 'home':
+        return {
+          title: 'My Learning Hub',
+          subtitle: 'Personalized mastery progress, adaptive daily missions, AI companion & study goals',
+        };
       case 'studio':
         return {
           title: 'Quiz Maker & Quick-Play Arena',
@@ -329,13 +478,13 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
     onToggleSound();
   };
 
-  const primaryArcadePills: Array<{ id: DashboardTab; emoji: string; label: string; badge?: string }> = [
-    { id: 'studio', emoji: '⚡', label: 'Quiz Studio' },
-    { id: 'past_papers', emoji: '📚', label: 'Past Papers', badge: '19 BOARDS' },
-    { id: 'exam', emoji: '🎓', label: 'Exam Mode', badge: 'CBT' },
-    { id: 'gamma', emoji: '🖥️', label: 'Slides Maker', badge: '100+ PPTX' },
-    { id: 'notes', emoji: '📝', label: 'AI Notes' },
-    { id: 'curricula', emoji: '🎯', label: 'Quiz Decks' },
+  const primaryNavItems: Array<{ id: DashboardTab; label: string }> = [
+    { id: 'home', label: 'Hub' },
+    { id: 'studio', label: 'Studio' },
+    { id: 'past_papers', label: 'Past Papers' },
+    { id: 'exam', label: 'Exam' },
+    { id: 'gamma', label: 'Slides' },
+    { id: 'notes', label: 'Notes' },
   ];
 
   const lvlProg = getLevelProgress(stats.xp || 0, stats.streak || 1);
@@ -343,135 +492,216 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
   const effortStatus = getDailyEffortVerificationStatus();
 
   return (
-    <header className="sticky top-0 z-20 w-full bg-white/95 dark:bg-slate-950/95 backdrop-blur-xl border-b-2 border-slate-900 dark:border-slate-800 transition-colors shadow-xs">
-      <div className="w-full max-w-[1600px] mx-auto px-2.5 sm:px-5 h-14 sm:h-16 flex items-center justify-between gap-2 min-w-0">
-        {/* ZONE 1: All Modes Drawer Button & Vibrant QuizMe! Arcade Brand */}
-        <div className="flex items-center gap-2 shrink-0">
+    <header className="sticky top-0 z-20 w-full bg-white/85 dark:bg-slate-950/85 backdrop-blur-xl border-b border-indigo-200/60 dark:border-indigo-900/50 transition-colors">
+      <div className="w-full max-w-[1600px] mx-auto px-2 sm:px-4 lg:px-5 h-14 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-2.5 lg:gap-3 min-w-0">
+        {/* ZONE 1: Drawer Toggle & Luminous Brand Wordmark */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={() => {
               soundFx.playClick();
               onToggleMobileSidebar();
             }}
-            className="comic-panel-sm arcade-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 hover:bg-amber-50 dark:hover:bg-slate-800 transition-all cursor-pointer text-xs font-black whitespace-nowrap"
+            className="flex items-center justify-center gap-1.5 min-w-[40px] min-h-[40px] px-2 sm:px-2.5 py-1.5 rounded-xl border border-indigo-200/80 dark:border-indigo-800/70 bg-gradient-to-b from-white to-indigo-50/60 dark:from-slate-900 dark:to-indigo-950/40 text-slate-700 dark:text-slate-200 hover:border-indigo-400 transition-colors cursor-pointer text-xs font-bold whitespace-nowrap shrink-0 shadow-xs"
             aria-label="Open All Modes & Game Menu"
-            title="Open All 16 Quiz Modes, Trophies & Tools"
+            title="Open All Learning Modes, Trophies & Tools"
           >
-            <Menu className="w-4 h-4 text-indigo-600 dark:text-cyan-400" />
-            <span className="hidden sm:inline">All Modes</span>
+            <Menu className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+            <span className="hidden sm:inline">Modes</span>
           </button>
 
           <button
             type="button"
             onClick={() => {
               soundFx.playClick();
-              onSelectTab('studio');
+              onSelectTab('home');
             }}
-            className="flex items-center gap-1.5 group cursor-pointer"
+            className="flex items-center gap-2 group cursor-pointer whitespace-nowrap shrink-0"
           >
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-indigo-600 border-2 border-slate-950 border-b-4 border-b-slate-950 flex items-center justify-center text-amber-300 font-black text-base shadow-sm group-hover:scale-105 transition-transform">
-              ⚡
-            </div>
-            <div className="text-left">
-              <div className="flex items-center gap-1">
-                <span className="text-base sm:text-lg font-black tracking-tight text-slate-900 dark:text-white">
-                  QuizMe!
-                </span>
-                <span className="comic-badge hidden xl:inline-block px-1.5 py-0.5 rounded-md bg-amber-300 border border-slate-950 text-slate-950 text-[9px] font-black uppercase tracking-wider">
-                  ARCADE
-                </span>
-              </div>
-            </div>
+            <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-violet-600 via-indigo-600 to-cyan-500 flex items-center justify-center text-white shadow-md shadow-indigo-500/25 border border-white/25 group-hover:scale-110 group-hover:-rotate-6 transition-transform duration-200">
+              <svg viewBox="0 0 32 32" fill="none" className="w-4 h-4" aria-hidden="true">
+                <path
+                  d="M18.5 3L7 17.5H15.5L13.5 29L25 14.5H16.5L18.5 3Z"
+                  fill="currentColor"
+                  stroke="rgba(255,255,255,0.4)"
+                  strokeWidth="1.5"
+                  strokeLinejoin="round"
+                />
+                <circle cx="24.5" cy="7.5" r="2.2" fill="#FDE047" className="animate-sparkle-twinkle" />
+              </svg>
+            </span>
+            <span className="text-sm sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">
+              QuizMe!
+            </span>
           </button>
         </div>
 
-        {/* ZONE 2: Modern Floating Glass Arcade Pill Dock */}
+        {/* ZONE 2: Vibrant Single-Line Segmented Navigation */}
         <nav
-          aria-label="Primary Quiz Arcade Navigation"
-          className="comic-panel-sm hidden lg:flex items-center gap-1 p-1 rounded-2xl bg-slate-100/95 dark:bg-slate-900/95 max-w-full overflow-x-auto scrollbar-none min-w-0"
+          aria-label="Primary Quiz Navigation"
+          className="hidden md:flex items-center gap-1 p-1 rounded-xl bg-indigo-50/75 dark:bg-slate-900/90 border border-indigo-200/70 dark:border-slate-800 shrink-0"
         >
-          {primaryArcadePills.map((item, idx) => {
+          {primaryNavItems.map((item, idx) => {
             const isActive = activeTab === item.id;
+            const responsiveVis =
+              idx >= 5
+                ? 'hidden 2xl:inline-flex'
+                : idx === 4
+                ? 'hidden xl:inline-flex'
+                : 'inline-flex';
             return (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => {
-                  soundFx.playClick();
+                  soundFx.playEvent('ui.tab');
                   onSelectTab(item.id);
                 }}
-                className={`arcade-btn relative px-2.5 xl:px-3 py-1.5 rounded-xl flex items-center gap-1.5 text-[11px] xl:text-xs font-black transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-                  idx >= 5 ? 'hidden xl:flex' : 'flex'
-                } ${
+                className={`relative px-2 lg:px-2.5 xl:px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 z-0 ${responsiveVis} ${
                   isActive
-                    ? 'bg-gradient-to-r from-blue-600 via-indigo-600 to-cyan-600 text-white border-2 border-slate-950 shadow-xs'
-                    : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800'
+                    ? 'text-white'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-indigo-700 dark:hover:text-white hover:bg-white/80 dark:hover:bg-slate-800/80 border border-transparent'
                 }`}
               >
-                <span className="text-xs leading-none">{item.emoji}</span>
-                <span>{item.label}</span>
-                {item.badge && !isActive && (
-                  <span className="comic-badge hidden 2xl:inline-block px-1.5 py-0.2 rounded-md bg-rose-500 border border-slate-950 text-white text-[8px] font-black uppercase tracking-wider">
-                    {item.badge}
-                  </span>
+                {isActive && (
+                  <motion.span
+                    layoutId={canAnimate ? 'topbar-desktop-nav-pill' : undefined}
+                    transition={getSpringTransition(animationStyle)}
+                    className="absolute inset-0 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-sm shadow-indigo-500/25 border border-indigo-500/50 -z-10"
+                  />
+                )}
+                {item.id === 'past_papers' ? (
+                  <>
+                    <span className="xl:hidden">Papers</span>
+                    <span className="hidden xl:inline">{item.label}</span>
+                  </>
+                ) : (
+                  item.label
                 )}
               </button>
             );
           })}
         </nav>
 
-        {/* ZONE 3: Gamified Player HUD (Streak Flame, XP Gem, Clock & Controls) */}
-        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-          {/* Gamified Streak + Level XP Pill */}
+        {/* ZONE 3: Player HUD & Essential Controls */}
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+          {/* Active Academic Level & Curriculum Quick Control */}
+          {onOpenAcademicProfileModal && (
+            <button
+              type="button"
+              onClick={() => {
+                soundFx.playClick();
+                onOpenAcademicProfileModal();
+              }}
+              className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-indigo-200 dark:border-indigo-800/80 bg-indigo-50/70 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 hover:border-indigo-400 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              title={
+                academicProfile?.isConfigured
+                  ? `Calibrated Level: ${academicProfile.subLevelLabel} · ${academicProfile.curriculum} (${academicProfile.country}) — Click to change`
+                  : 'Select your Academic Level, Country & Curriculum'
+              }
+            >
+              <GraduationCap className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+              <span className="max-w-[115px] truncate">
+                {academicProfile?.isConfigured ? academicProfile.subLevelLabel : 'Set Academic Level'}
+              </span>
+            </button>
+          )}
+
+          {/* Streak + Level XP Summary */}
           <button
             type="button"
             onClick={() => {
               soundFx.playClick();
               onSelectTab('ascension');
             }}
-            className="comic-panel-sm pattern-stripes-amber arcade-btn flex items-center gap-1.5 sm:gap-2.5 px-2 py-1 sm:px-3 sm:py-1.5 rounded-xl sm:rounded-2xl bg-amber-50/90 dark:bg-slate-900 transition-all cursor-pointer whitespace-nowrap min-h-[36px]"
-            title={`Project Ascension • Lv.${lvlProg.level} ${lvlProg.rank.title} • ${stats.xp.toLocaleString()} XP • Click for RPG Progression, Skill Trees & Quests`}
+            className="flex items-center gap-1.5 sm:gap-2 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-amber-400/70 dark:hover:border-amber-500/60 transition-colors cursor-pointer whitespace-nowrap shrink-0 min-h-[32px] sm:min-h-[34px] tabular-nums group"
+            title={`Project Ascension · Lv.${lvlProg.level} ${lvlProg.rank.title} · ${stats.xp.toLocaleString()} XP`}
           >
-            <span className="flex items-center gap-1 text-xs font-black text-orange-600 dark:text-orange-400">
-              <span>🔥</span>
+            <span className="flex items-center gap-0.5 sm:gap-1 text-[11px] sm:text-xs font-semibold text-amber-600 dark:text-amber-400">
+              <Flame className={`w-3 h-3 sm:w-3.5 sm:h-3.5 ${stats.streak > 0 ? 'animate-streak-flame fill-amber-400/30' : ''}`} />
               <span>{stats.streak}d</span>
             </span>
-            <span className="w-px h-3.5 bg-amber-300 dark:bg-amber-800" />
-            <span className="flex items-center gap-1 text-xs font-black text-indigo-700 dark:text-indigo-300">
-              <span>💎</span>
-              <span>Lv.{lvlProg.level}</span>
+            <span className="w-px h-3 bg-slate-200 dark:bg-slate-700" />
+            <span className="text-[11px] sm:text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+              Lv.{lvlProg.level}
             </span>
             <span
-              className={`hidden xl:inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-black uppercase ${
+              className={`hidden 2xl:inline-flex items-center gap-1 text-[11px] font-mono font-semibold ${
                 effortStatus.unlocked
-                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'
-                  : 'bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                  ? 'text-emerald-600 dark:text-emerald-400'
+                  : 'text-slate-500 dark:text-slate-400'
               }`}
-              title={`Zero-Loophole XP Shield: ${effortStatus.verifiedCorrectToday}/${effortStatus.requiredCorrect} verified correct today`}
+              title={`Daily Verified Mastery: ${effortStatus.verifiedCorrectToday}/${effortStatus.requiredCorrect} verified correct today`}
             >
-              <ShieldCheck className="w-3 h-3 text-emerald-500" />
-              <span>{effortStatus.verifiedCorrectToday}✓</span>
+              <ShieldCheck className="w-3 h-3" />
+              <span>{effortStatus.verifiedCorrectToday}</span>
             </span>
-            <span className="hidden 2xl:inline text-[11px] font-mono font-bold text-slate-500 dark:text-slate-400">
-              {regionalClock.time}
-            </span>
-            {!dailyCheck.claimedToday && (
-              <span
-                className="w-2 h-2 rounded-full bg-emerald-500 animate-ping"
-                title="Daily Bonus Ready!"
-              />
-            )}
+            <RegionalClock />
           </button>
+
+          {/* Connectivity & Background Sync Status (shown only when offline, syncing, pending, or just synced) */}
+          {(!isOnline || syncStatus?.isSyncing || (syncStatus?.pendingCount ?? 0) > 0 || showJustSynced) && (
+            <button
+              type="button"
+              onClick={() => {
+                if (isOnline && (syncStatus?.pendingCount ?? 0) > 0) {
+                  void flushPendingSync({ force: true, reason: 'manual_click' });
+                }
+              }}
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                !isOnline
+                  ? 'border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
+                  : syncStatus?.isSyncing
+                  ? 'border-indigo-300 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300'
+                  : showJustSynced
+                  ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+                  : 'border-sky-300 dark:border-sky-700 bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 cursor-pointer hover:border-sky-500'
+              }`}
+              title={
+                !isOnline
+                  ? 'Offline mode — quiz logs and XP updates will auto-sync when reconnected'
+                  : syncStatus?.isSyncing
+                  ? 'Syncing pending quiz logs and XP updates to Firestore & Supabase'
+                  : showJustSynced
+                  ? 'All offline progress synced to Firestore & Supabase'
+                  : 'Click to sync pending updates now'
+              }
+            >
+              {!isOnline ? (
+                <>
+                  <WifiOff className="w-3.5 h-3.5 shrink-0" />
+                  <span className="hidden sm:inline tabular-nums">
+                    Offline{(syncStatus?.pendingCount ?? 0) > 0 ? ` · ${syncStatus?.pendingCount}` : ''}
+                  </span>
+                </>
+              ) : syncStatus?.isSyncing ? (
+                <>
+                  <RefreshCw className="w-3.5 h-3.5 shrink-0 animate-spin" />
+                  <span className="hidden sm:inline">Syncing</span>
+                </>
+              ) : showJustSynced ? (
+                <>
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  <span className="hidden sm:inline">Synced</span>
+                </>
+              ) : (
+                <>
+                  <CloudUpload className="w-3.5 h-3.5 shrink-0" />
+                  <span className="hidden sm:inline tabular-nums">{syncStatus?.pendingCount} pending</span>
+                </>
+              )}
+            </button>
+          )}
 
           {/* Search / Command Trigger */}
           {onOpenCommandPalette && (
             <button
               type="button"
               onClick={() => {
-                soundFx.playClick();
+                soundFx.playEvent('ui.search');
                 onOpenCommandPalette();
               }}
-              className="p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-violet-400 hover:text-violet-600 dark:hover:text-violet-400 transition-colors cursor-pointer"
+              className="min-w-[40px] min-h-[40px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center p-1.5 sm:p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer shrink-0"
               title="Quick Search & Jump (Cmd + K)"
               aria-label="Open Command Palette"
             >
@@ -483,22 +713,19 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
           <button
             type="button"
             onClick={toggleFoundationMode}
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 sm:py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer shadow-2xs whitespace-nowrap ${
+            className={`hidden 2xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               isFoundationMode
-                ? 'bg-amber-500 text-white border-amber-500 shadow-amber-500/25 ring-2 ring-amber-500/20'
+                ? 'bg-amber-500 text-white border-amber-600'
                 : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-amber-400'
             }`}
-            title="Foundation Mode: When active, shows prerequisite axioms, first-principles derivations, and step-by-step scaffolding across all features"
+            title="Foundation Mode: Shows prerequisite axioms and step-by-step scaffolding"
             aria-label="Toggle Foundation Mode"
           >
             <Compass className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">Foundation</span>
-            <span className="text-[10px] uppercase font-mono px-1 py-0.5 rounded bg-black/15 dark:bg-white/15 font-black">
-              {isFoundationMode ? 'ON' : 'OFF'}
-            </span>
+            <span>Foundation</span>
           </button>
 
-          {/* Supabase & Relational Database Engine Indicator */}
+          {/* Supabase Engine Inspector */}
           {onOpenSupabaseModal && (
             <button
               type="button"
@@ -506,40 +733,62 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                 soundFx.playClick();
                 onOpenSupabaseModal();
               }}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 sm:py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-400 text-xs font-bold transition-all cursor-pointer shadow-2xs whitespace-nowrap"
-              title="Supabase & Relational Database Architecture: Inspect connection status, tables, and copy SQL DDL"
+              className="hidden 2xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-400 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              title="Supabase Sync Status & Schema"
               aria-label="Open Supabase Database Panel"
             >
               <Database className="w-3.5 h-3.5 text-indigo-500" />
-              <span className="hidden xl:inline">Supabase</span>
-              <span className="w-2 h-2 rounded-full bg-emerald-500" title="PostgreSQL Engine Connected" />
+              <span>Sync DB</span>
             </button>
           )}
 
+          {/* Low-End Device Eco / Performance Mode Toggle */}
+          <button
+            type="button"
+            onClick={() => {
+              soundFx.playClick();
+              const next = !isPerfMode;
+              setIsPerfMode(next);
+              setPerformanceModeActive(next);
+            }}
+            className={`hidden 2xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              isPerfMode
+                ? 'bg-emerald-600 text-white border-emerald-700'
+                : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-slate-300'
+            }`}
+            title={
+              isPerfMode
+                ? 'Performance Mode Active (Click to disable)'
+                : 'Enable Low-End Device Performance Mode'
+            }
+            aria-label="Toggle Performance Mode"
+          >
+            <Zap className={`w-3.5 h-3.5 ${isPerfMode ? 'text-white' : 'text-amber-500'}`} />
+            <span>{isPerfMode ? 'Eco On' : 'Eco'}</span>
+          </button>
+
           {/* UI Themes Studio Popover + Light/Dark Toggle */}
-          <div ref={themeMenuRef} className="relative flex items-center gap-1.5">
+          <div ref={themeMenuRef} className="relative flex items-center gap-1 sm:gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => {
                 soundFx.playClick();
                 setIsThemeMenuOpen((prev) => !prev);
               }}
-              className="arcade-btn flex items-center gap-1.5 px-2.5 py-2 rounded-xl border-2 border-slate-900 dark:border-slate-700 bg-amber-300 hover:bg-amber-200 text-slate-950 text-xs font-black transition-all cursor-pointer shadow-2xs"
-              title="Switch UI Theme (6 Comic & Arcade Palettes + 5 UI Geometry Styles)"
+              className="hidden sm:flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-indigo-400 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+              title="Switch UI Theme & Geometry"
               aria-label="Open UI Themes Menu"
             >
-              <Palette className="w-3.5 h-3.5 text-slate-950" />
-              <span className="hidden xl:inline">
-                {UI_THEME_CATALOG.find((t) => t.id === uiTheme)?.emoji || '⚡'} Themes
-              </span>
+              <Palette className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+              <span className="hidden 2xl:inline">Themes</span>
             </button>
 
             <button
               type="button"
               id="theme-mode-toggle"
               onClick={handleThemeClick}
-              className="p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-violet-400 transition-colors cursor-pointer"
-              title={resolvedTheme === 'dark' ? 'Switch to Bright Day Mode' : 'Switch to Neon Night Mode'}
+              className="min-w-[40px] min-h-[40px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center p-1.5 sm:p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-indigo-400 transition-colors cursor-pointer"
+              title={resolvedTheme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
               aria-label="Toggle Light and Dark Mode"
             >
               {resolvedTheme === 'dark' ? (
@@ -550,27 +799,27 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
             </button>
 
             {isThemeMenuOpen && (
-              <div className="absolute right-0 top-12 w-80 sm:w-96 rounded-3xl comic-pop-card bg-white dark:bg-slate-900 border-2 border-slate-900 dark:border-slate-200 p-4 z-50 space-y-3.5 shadow-2xl animate-in fade-in duration-150">
-                <div className="flex items-center justify-between border-b-2 border-slate-200 dark:border-slate-800 pb-2.5">
-                  <div className="flex items-center gap-2">
-                    <span className="comic-badge px-2 py-0.5 rounded bg-amber-300 text-slate-950 text-[10px] font-black uppercase">
-                      6 UI THEMES
-                    </span>
-                    <span className="text-xs font-black text-slate-900 dark:text-white">
+              <div className="fixed sm:absolute right-2 sm:right-0 left-2 sm:left-auto top-16 sm:top-full sm:mt-2 w-auto sm:w-96 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-4 z-50 space-y-3.5 shadow-xl animate-in fade-in duration-150">
+                <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2.5">
+                  <div>
+                    <div className="text-xs font-bold text-slate-900 dark:text-white">
                       Visual Theme &amp; Geometry
-                    </span>
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Customize palette and card style
+                    </div>
                   </div>
                   <button
                     type="button"
                     onClick={handleThemeClick}
-                    className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[10px] font-black text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 cursor-pointer"
                   >
-                    {resolvedTheme === 'dark' ? '☀️ Day Mode' : '🌙 Night Mode'}
+                    {resolvedTheme === 'dark' ? 'Light Mode' : 'Dark Mode'}
                   </button>
                 </div>
 
-                {/* 6 Curated UI Themes */}
-                <div className="grid grid-cols-2 gap-2">
+                {/* Curated UI Themes */}
+                <div className="grid grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-1">
                   {UI_THEME_CATALOG.map((themeItem) => {
                     const isSelected = uiTheme === themeItem.id;
                     return (
@@ -581,22 +830,22 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                           soundFx.playPop();
                           setUiTheme(themeItem.id);
                         }}
-                        className={`flex flex-col items-start p-2.5 rounded-2xl border-2 text-left transition-all cursor-pointer ${
+                        className={`flex flex-col items-start p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
                           isSelected
-                            ? 'border-slate-950 dark:border-amber-300 bg-indigo-50/90 dark:bg-indigo-950/60 ring-2 ring-indigo-500/30'
-                            : 'border-slate-200 dark:border-slate-800 hover:border-slate-400 bg-slate-50/60 dark:bg-slate-800/50'
+                            ? 'border-indigo-600 dark:border-indigo-400 bg-indigo-50/70 dark:bg-indigo-950/50'
+                            : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-slate-50/60 dark:bg-slate-900/50'
                         }`}
                       >
                         <div className="w-full flex items-center justify-between mb-1">
-                          <span className="text-base">{themeItem.emoji}</span>
+                          <span className="text-sm">{themeItem.emoji}</span>
                           <span
-                            className={`w-6 h-2.5 rounded-full bg-gradient-to-r ${themeItem.swatchGradient} border border-slate-900/30`}
+                            className={`w-6 h-2 rounded-full bg-gradient-to-r ${themeItem.swatchGradient}`}
                           />
                         </div>
-                        <span className="text-[11px] font-black text-slate-900 dark:text-white leading-tight">
+                        <span className="text-xs font-semibold text-slate-900 dark:text-white leading-tight">
                           {themeItem.name}
                         </span>
-                        <span className="text-[9px] font-bold text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
+                        <span className="text-[10px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
                           {themeItem.badge}
                         </span>
                       </button>
@@ -604,10 +853,10 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                   })}
                 </div>
 
-                {/* 5 Geometry Styles (Default, 3D Tactile, Modern Glass, Playful, Legacy) */}
+                {/* Geometry Styles */}
                 <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-1.5">
-                  <div className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    Card Shape &amp; Button Physics
+                  <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                    Surface &amp; Button Style
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {UI_STYLE_CATALOG.map((st) => (
@@ -618,10 +867,10 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                           soundFx.playSelect();
                           setUiStyle(st.id);
                         }}
-                        className={`px-2.5 py-1 rounded-xl text-[10px] font-black border transition-all cursor-pointer ${
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
                           uiStyle === st.id
-                            ? 'bg-indigo-600 text-white border-slate-900'
-                            : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700'
+                            ? 'bg-indigo-600 text-white border-indigo-600'
+                            : 'bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
                         }`}
                       >
                         {st.name}
@@ -633,13 +882,247 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
             )}
           </div>
 
+          {/* Smart Notification Center */}
+          <div ref={notifMenuRef} className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                soundFx.playClick();
+                setIsNotifOpen((prev) => !prev);
+              }}
+              className="relative min-w-[40px] min-h-[40px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center p-1.5 sm:p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-indigo-400 transition-colors cursor-pointer"
+              title="Learning Notifications & Preferences"
+              aria-label="Open Notification Center"
+            >
+              {retentionSnapshot.notificationPrefs?.enabled ? (
+                <Bell className="w-4 h-4" />
+              ) : (
+                <BellOff className="w-4 h-4 text-slate-400" />
+              )}
+              {unreadNotifCount > 0 && retentionSnapshot.notificationPrefs?.enabled && (
+                <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-indigo-600 text-white text-[10px] font-bold tabular-nums flex items-center justify-center animate-badge-halo">
+                  {unreadNotifCount > 9 ? '9+' : unreadNotifCount}
+                </span>
+              )}
+            </button>
+
+            {isNotifOpen && (
+              <div className="fixed sm:absolute right-2 sm:right-0 left-2 sm:left-auto top-16 sm:top-full sm:mt-2 w-auto sm:w-96 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 shadow-xl z-50">
+                <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-bold text-slate-900 dark:text-white">
+                      Learning Reminders &amp; Milestones
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {retentionSnapshot.notificationPrefs?.enabled
+                        ? `${retentionSnapshot.notificationPrefs.frequency.replace('_', ' ')} · Quiet ${retentionSnapshot.notificationPrefs.quietHoursStart}:00–${retentionSnapshot.notificationPrefs.quietHoursEnd}:00`
+                        : 'Notifications paused'}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowNotifSettings((prev) => !prev)}
+                      className={`px-2 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
+                        showNotifSettings
+                          ? 'bg-indigo-600 text-white'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                      }`}
+                    >
+                      {showNotifSettings ? 'Inbox' : 'Settings'}
+                    </button>
+                  </div>
+                </div>
+
+                {showNotifSettings ? (
+                  <div className="p-4 space-y-3 text-xs max-h-80 overflow-y-auto">
+                    {retentionSnapshot.notificationPrefs?.childSafeguardMode && (
+                      <div className="p-2.5 rounded-xl bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 text-sky-900 dark:text-sky-200 text-[11px]">
+                        Child Safeguard active for your academic stage: capped at 2 calm educational reminders per day with zero countdown pressure.
+                      </div>
+                    )}
+
+                    <label className="flex items-center justify-between gap-2 cursor-pointer">
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">Enable Notifications</span>
+                      <input
+                        type="checkbox"
+                        checked={retentionSnapshot.notificationPrefs?.enabled ?? true}
+                        onChange={(e) =>
+                          updateNotificationPrefs((prev) => ({ ...prev, enabled: e.target.checked }))
+                        }
+                        className="w-4 h-4 accent-indigo-600"
+                      />
+                    </label>
+
+                    <div className="space-y-1">
+                      <div className="font-semibold text-slate-700 dark:text-slate-300">Frequency</div>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {(['minimal', 'balanced', 'daily_digest'] as NotificationFrequency[]).map((freq) => (
+                          <button
+                            key={freq}
+                            type="button"
+                            onClick={() =>
+                              updateNotificationPrefs((prev) => ({ ...prev, frequency: freq }))
+                            }
+                            className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer ${
+                              retentionSnapshot.notificationPrefs?.frequency === freq
+                                ? 'bg-indigo-600 text-white border-indigo-600'
+                                : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                            }`}
+                          >
+                            {freq === 'daily_digest' ? 'Daily Digest' : freq.charAt(0).toUpperCase() + freq.slice(1)}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="space-y-1">
+                        <span className="font-semibold text-slate-700 dark:text-slate-300 block">Quiet Start (Hr)</span>
+                        <select
+                          value={retentionSnapshot.notificationPrefs?.quietHoursStart ?? 21}
+                          onChange={(e) =>
+                            updateNotificationPrefs((prev) => ({
+                              ...prev,
+                              quietHoursStart: Number(e.target.value),
+                            }))
+                          }
+                          className="w-full px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
+                        >
+                          {Array.from({ length: 24 }, (_, h) => (
+                            <option key={h} value={h}>
+                              {String(h).padStart(2, '0')}:00
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-semibold text-slate-700 dark:text-slate-300 block">Quiet End (Hr)</span>
+                        <select
+                          value={retentionSnapshot.notificationPrefs?.quietHoursEnd ?? 7}
+                          onChange={(e) =>
+                            updateNotificationPrefs((prev) => ({
+                              ...prev,
+                              quietHoursEnd: Number(e.target.value),
+                            }))
+                          }
+                          className="w-full px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
+                        >
+                          {Array.from({ length: 24 }, (_, h) => (
+                            <option key={h} value={h}>
+                              {String(h).padStart(2, '0')}:00
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+
+                    <div className="space-y-1.5 pt-1 border-t border-slate-200 dark:border-slate-800">
+                      <div className="font-semibold text-slate-700 dark:text-slate-300">Categories</div>
+                      {(
+                        [
+                          ['missions', 'Daily mission ready reminders'],
+                          ['spacedRevision', 'Spaced revision due alerts'],
+                          ['weeklyReport', 'Weekly progress summaries'],
+                          ['milestones', 'Mastery & streak milestones'],
+                          ['goals', 'Learning goal completions'],
+                        ] as const
+                      ).map(([key, label]) => (
+                        <label key={key} className="flex items-center justify-between gap-2 cursor-pointer text-[11px] text-slate-600 dark:text-slate-300">
+                          <span>{label}</span>
+                          <input
+                            type="checkbox"
+                            checked={retentionSnapshot.notificationPrefs?.categories?.[key] ?? true}
+                            onChange={(e) =>
+                              updateNotificationPrefs((prev) => ({
+                                ...prev,
+                                categories: { ...prev.categories, [key]: e.target.checked },
+                              }))
+                            }
+                            className="w-3.5 h-3.5 accent-indigo-600"
+                          />
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <div>
+                    <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/80">
+                      {(retentionSnapshot.notifications || []).length === 0 ? (
+                        <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                          No notifications right now. Complete a session or set a study goal to see updates here.
+                        </div>
+                      ) : (
+                        retentionSnapshot.notifications.slice(0, 12).map((notif) => (
+                          <button
+                            key={notif.id}
+                            type="button"
+                            onClick={() => {
+                              markNotificationRead(notif.id);
+                              setIsNotifOpen(false);
+                              if (notif.actionTab) {
+                                onSelectTab(notif.actionTab as DashboardTab);
+                              } else {
+                                onSelectTab('home');
+                              }
+                            }}
+                            className={`w-full text-left px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-900/70 transition-colors cursor-pointer ${
+                              !notif.read ? 'bg-indigo-50/60 dark:bg-indigo-950/30' : ''
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <span className="text-xs font-bold text-slate-900 dark:text-white">
+                                {notif.title}
+                              </span>
+                              {!notif.read && (
+                                <span className="w-2 h-2 rounded-full bg-indigo-600 shrink-0 mt-1" />
+                              )}
+                            </div>
+                            <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
+                              {notif.message}
+                            </p>
+                            {notif.actionLabel && (
+                              <span className="inline-block mt-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">
+                                {notif.actionLabel} →
+                              </span>
+                            )}
+                          </button>
+                        ))
+                      )}
+                    </div>
+                    {(retentionSnapshot.notifications || []).length > 0 && (
+                      <div className="px-4 py-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-[11px]">
+                        <button
+                          type="button"
+                          onClick={markAllNotificationsRead}
+                          className="flex items-center gap-1 text-slate-600 dark:text-slate-300 hover:text-indigo-600 cursor-pointer"
+                        >
+                          <Check className="w-3 h-3" />
+                          Mark all read
+                        </button>
+                        <button
+                          type="button"
+                          onClick={clearNotifications}
+                          className="flex items-center gap-1 text-slate-500 hover:text-rose-600 cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          Clear
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
           {/* Sound Toggle */}
           <button
             type="button"
             id="sound-fx-toggle"
             onClick={handleSoundClick}
-            className="hidden sm:inline-flex p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-violet-400 transition-colors cursor-pointer"
-            title={soundEnabled ? 'Arcade Sound FX On' : 'Arcade Sound FX Muted'}
+            className="hidden lg:inline-flex items-center justify-center min-w-[36px] min-h-[36px] p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-indigo-400 transition-colors cursor-pointer shrink-0"
+            title={soundEnabled ? 'Sound FX On' : 'Sound FX Muted'}
             aria-label="Toggle Sound Effects"
           >
             {soundEnabled ? (
@@ -656,8 +1139,8 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
               soundFx.playClick();
               onOpenSettings();
             }}
-            className="p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-violet-400 transition-colors cursor-pointer"
-            title="UI Styles (3D, Playful, Modern) & Keybinds"
+            className="hidden lg:inline-flex items-center justify-center min-w-[36px] min-h-[36px] p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-indigo-400 transition-colors cursor-pointer shrink-0"
+            title="UI Preferences & Keybinds"
             aria-label="Open Settings"
           >
             <Sliders className="w-4 h-4" />
@@ -671,21 +1154,21 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                 soundFx.playClick();
                 onSelectTab('runner');
               }}
-              className="arcade-btn hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 border-b-4 border-emerald-700 text-white text-xs font-black shadow-md shadow-emerald-500/20 cursor-pointer whitespace-nowrap"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 border border-emerald-700 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <span>▶ Resume Game</span>
+              <span>Resume Quiz</span>
             </button>
           )}
 
           {user && (
-            <div ref={profileMenuRef} className="relative">
+            <div ref={profileMenuRef} className="relative shrink-0">
               <button
                 type="button"
                 onClick={() => {
                   soundFx.playClick();
                   setIsProfileMenuOpen((prev) => !prev);
                 }}
-                className="flex items-center gap-2 p-1 sm:pr-3 rounded-2xl bg-white dark:bg-slate-900 border-2 border-b-4 border-slate-200 dark:border-slate-800 hover:border-violet-400 transition-all cursor-pointer"
+                className="flex items-center gap-2 p-1 sm:pr-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-400 transition-colors cursor-pointer"
                 title="Player Profile & Quick Menu"
               >
                 <UserAvatar
@@ -704,12 +1187,11 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                   size="xs"
                 />
                 <div className="hidden xl:flex flex-col items-start leading-tight">
-                  <span className="text-xs font-semibold text-stone-800 dark:text-stone-200 max-w-[110px] truncate flex items-center gap-1">
-                    {masteryProfile.equippedAvatarId && <span>{masteryProfile.equippedAvatarId}</span>}
-                    <span>{userProfile?.displayName || user.displayName || 'Scholar'}</span>
+                  <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 max-w-[105px] truncate">
+                    {userProfile?.displayName || user.displayName || 'Scholar'}
                   </span>
                   {masteryProfile.equippedTitle && (
-                    <span className="text-[9px] font-black uppercase tracking-wider text-violet-600 dark:text-violet-400 truncate max-w-[110px]">
+                    <span className="text-[10px] font-medium text-indigo-600 dark:text-indigo-400 truncate max-w-[105px]">
                       {masteryProfile.equippedTitle}
                     </span>
                   )}
@@ -717,24 +1199,24 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
               </button>
 
               {isProfileMenuOpen && (
-                <div className="absolute right-0 mt-2 w-64 rounded-2xl bg-[#FFFDF9] dark:bg-[#121816] border border-stone-300 dark:border-stone-800 shadow-xl p-2.5 z-50 space-y-1">
-                  <div className="px-3 py-2 border-b border-stone-200 dark:border-stone-800">
-                    <div className="font-editorial text-sm font-bold text-stone-900 dark:text-white truncate">
+                <div className="fixed sm:absolute right-2 sm:right-0 top-16 sm:top-full sm:mt-2 w-[min(17rem,calc(100vw-1rem))] sm:w-64 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 shadow-xl p-2 z-50 space-y-1">
+                  <div className="px-3 py-2 border-b border-slate-200 dark:border-slate-800">
+                    <div className="text-sm font-bold text-slate-900 dark:text-white truncate">
                       {userProfile?.displayName || user.displayName || 'Scholar'}
                     </div>
-                    <div className="flex items-center gap-1.5 mt-0.5 text-[11px] font-mono tabular-nums text-stone-500 dark:text-stone-400">
-                      <span>{persona} Mode</span>
-                      <span>·</span>
+                    <div className="flex items-center gap-1.5 mt-0.5 text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                      <span>{persona}</span>
+                      <span aria-hidden="true">·</span>
                       <span>{stats.xp.toLocaleString()} XP</span>
-                      <span>·</span>
+                      <span aria-hidden="true">·</span>
                       <span>{mascotCoins} Coins</span>
                     </div>
                   </div>
 
                   {onPersonaChange && (
                     <div className="px-3 py-1.5 flex items-center justify-between text-xs">
-                      <span className="text-stone-500 dark:text-stone-400">Perspective</span>
-                      <div className="flex items-center gap-1 bg-stone-100 dark:bg-stone-800 p-0.5 rounded-lg">
+                      <span className="text-slate-500 dark:text-slate-400">Perspective</span>
+                      <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-900 p-0.5 rounded-lg border border-slate-200 dark:border-slate-800">
                         {(['Student', 'Teacher'] as PersonaType[]).map((p) => (
                           <button
                             key={p}
@@ -745,8 +1227,8 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                             }}
                             className={`px-2 py-0.5 rounded-md text-[11px] font-semibold cursor-pointer ${
                               persona === p
-                                ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-2xs'
-                                : 'text-stone-500'
+                                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs'
+                                : 'text-slate-500 dark:text-slate-400'
                             }`}
                           >
                             {p}
@@ -763,10 +1245,38 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                       setIsProfileMenuOpen(false);
                       onOpenProfileModal?.();
                     }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900 transition-colors cursor-pointer"
                   >
-                    <UserIcon className="w-3.5 h-3.5 text-stone-500" />
-                    <span>Scholar Profile & Mascot</span>
+                    <UserIcon className="w-3.5 h-3.5 text-slate-500" />
+                    <span>Scholar Profile &amp; Mascot</span>
+                  </button>
+
+                  {onOpenAcademicProfileModal && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundFx.playClick();
+                        setIsProfileMenuOpen(false);
+                        onOpenAcademicProfileModal();
+                      }}
+                      className="xl:hidden w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900 transition-colors cursor-pointer"
+                    >
+                      <GraduationCap className="w-3.5 h-3.5 text-slate-500" />
+                      <span>Academic Level &amp; Board</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFx.playClick();
+                      setIsProfileMenuOpen(false);
+                      onOpenSettings();
+                    }}
+                    className="xl:hidden w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900 transition-colors cursor-pointer"
+                  >
+                    <Sliders className="w-3.5 h-3.5 text-slate-500" />
+                    <span>Preferences &amp; Sound</span>
                   </button>
 
                   <button
@@ -776,14 +1286,14 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                       setIsProfileMenuOpen(false);
                       togglePomodoro();
                     }}
-                    className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                    className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900 transition-colors cursor-pointer"
                   >
                     <span className="flex items-center gap-2.5">
-                      <Timer className="w-3.5 h-3.5 text-stone-500" />
+                      <Timer className="w-3.5 h-3.5 text-slate-500" />
                       <span>Pomodoro Focus Timer</span>
                     </span>
                     {isPomodoroRunning && (
-                      <span className="font-mono text-[11px] tabular-nums text-amber-700 dark:text-amber-400">
+                      <span className="font-mono text-[11px] tabular-nums text-amber-600 dark:text-amber-400">
                         {formatPomodoroTime(pomodoroTimeLeft)}
                       </span>
                     )}
@@ -797,9 +1307,9 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                         setIsProfileMenuOpen(false);
                         onOpenUploadQuiz();
                       }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900 transition-colors cursor-pointer"
                     >
-                      <Upload className="w-3.5 h-3.5 text-stone-500" />
+                      <Upload className="w-3.5 h-3.5 text-slate-500" />
                       <span>Import Quiz Dossier</span>
                     </button>
                   )}
@@ -812,14 +1322,14 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                         setIsProfileMenuOpen(false);
                         onOpenShortcuts();
                       }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900 transition-colors cursor-pointer"
                     >
-                      <HelpCircle className="w-3.5 h-3.5 text-stone-400" />
+                      <HelpCircle className="w-3.5 h-3.5 text-slate-400" />
                       <span>Keyboard Shortcuts (?)</span>
                     </button>
                   )}
 
-                  <div className="pt-1 border-t border-stone-200 dark:border-stone-800 space-y-1">
+                  <div className="pt-1 border-t border-slate-200 dark:border-slate-800 space-y-1">
                     <button
                       type="button"
                       onClick={() => {
@@ -827,9 +1337,9 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                         setIsProfileMenuOpen(false);
                         switchAccount();
                       }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-stone-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-900 transition-colors cursor-pointer"
                     >
-                      <Users className="w-3.5 h-3.5 text-stone-400" />
+                      <Users className="w-3.5 h-3.5 text-slate-400" />
                       <span>Switch Account</span>
                     </button>
 
@@ -840,7 +1350,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                         setIsProfileMenuOpen(false);
                         logout();
                       }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                     >
                       <LogOut className="w-3.5 h-3.5" />
                       <span>Sign Out</span>

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import {
   Trophy,
   Sparkles,
@@ -32,7 +33,7 @@ import {
   Coins,
 } from 'lucide-react';
 import { QuizResponse, PersonaType, UserStats, CognitiveDomain } from '../types/quiz';
-import { soundFx } from '../utils/audio';
+import { audioEngine } from '../utils/audioEngine';
 import { speechEngine } from '../utils/speech';
 import { triggerPerfectScoreConfetti, triggerStandardConfetti } from '../utils/confetti';
 import { PerfectScoreCelebration } from './PerfectScoreCelebration';
@@ -54,8 +55,10 @@ import { MasteryProgressPath } from './MasteryProgressPath';
 import {
   getDetailedAnswerExplanation,
   inferQuestionDifficulty,
-  buildInterleavedMixQuiz,
+  generateLiveInterleavedMixQuiz,
 } from '../utils/adaptiveLearningEngine';
+import { apiFetch } from '../lib/apiClient';
+import { useTheme } from '../context/ThemeContext';
 
 interface QuizCompleteProps {
   quiz: QuizResponse;
@@ -114,10 +117,70 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
   const [isTutorDrawerOpen, setIsTutorDrawerOpen] = useState<boolean>(false);
   const [tutorInitialQuery, setTutorInitialQuery] = useState<string>('');
   const [tutorActiveQuestion, setTutorActiveQuestion] = useState<(typeof quiz.questions)[0] | null>(null);
+  const [isLaunchingInterleaved, setIsLaunchingInterleaved] = useState<boolean>(false);
+  const [interleavedError, setInterleavedError] = useState<string | null>(null);
+
+  const handleLaunchLiveInterleaved = async () => {
+    if (!onStartQuiz) {
+      onRestartQuiz();
+      return;
+    }
+    setInterleavedError(null);
+    setIsLaunchingInterleaved(true);
+    try {
+      const generated = await generateLiveInterleavedMixQuiz(persona);
+      onStartQuiz(generated);
+    } catch (err: any) {
+      setInterleavedError(err?.message || 'Unable to generate live interleaved mix right now. Please try again.');
+    } finally {
+      setIsLaunchingInterleaved(false);
+    }
+  };
 
   const accuracy = Math.round((results.score / results.total) * 100);
   const isPerfectScore = accuracy === 100 && results.total > 0;
   const flaggedSet = new Set(results.flaggedIds || []);
+  const systemReducedMotion = useReducedMotion();
+  const { reducedMotion, graphicsMode } = useTheme();
+  const disableEntranceMotion = Boolean(
+    systemReducedMotion || reducedMotion || graphicsMode === 'simple'
+  );
+  const metricsAnimationKey = `${quiz.quiz_title}-${results.score}-${results.total}-${results.xpEarned ?? 0}-${results.timeSpentSeconds ?? 0}`;
+
+  const getStatEntranceProps = (index: number) =>
+    disableEntranceMotion
+      ? {
+          initial: false as const,
+          animate: { opacity: 1, y: 0, scale: 1 },
+          transition: { duration: 0 },
+        }
+      : {
+          initial: { opacity: 0, y: 18, scale: 0.96 },
+          animate: { opacity: 1, y: 0, scale: 1 },
+          transition: {
+            duration: 0.42,
+            delay: 0.08 + index * 0.075,
+            ease: [0.16, 1, 0.3, 1] as const,
+          },
+          whileHover: { y: -2 },
+        };
+
+  const getStatValueMotionProps = (index: number) =>
+    disableEntranceMotion
+      ? {
+          initial: false as const,
+          animate: { opacity: 1, y: 0 },
+          transition: { duration: 0 },
+        }
+      : {
+          initial: { opacity: 0, y: 8 },
+          animate: { opacity: 1, y: 0 },
+          transition: {
+            duration: 0.36,
+            delay: 0.14 + index * 0.075,
+            ease: [0.16, 1, 0.3, 1] as const,
+          },
+        };
 
   useEffect(() => {
     const unsub = speechEngine.subscribeState((speaking, currentId) => {
@@ -132,7 +195,7 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
   }, []);
 
   const handleSpeakReviewItem = (q: (typeof quiz.questions)[0]) => {
-    soundFx.playClick();
+    audioEngine.playEvent('ui.click');
     if (speakingReviewId === q.id) {
       speechEngine.stop();
       setSpeakingReviewId(null);
@@ -150,10 +213,10 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
 
   useEffect(() => {
     if (isPerfectScore) {
-      soundFx.playBadgeUnlock();
+      audioEngine.playEvent('quiz.personal_best', { priority: 'critical' });
       triggerPerfectScoreConfetti();
     } else {
-      soundFx.playComplete();
+      audioEngine.playEvent('quiz.complete', { priority: 'high' });
       triggerStandardConfetti();
     }
   }, [isPerfectScore]);
@@ -178,9 +241,8 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
 
     if (results.score < results.total) {
       setIsLoadingMistakes(true);
-      fetch('/api/analyze-mistakes', {
+      apiFetch('/api/analyze-mistakes', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           quizTitle: quiz.quiz_title,
           totalQuestions: results.total,
@@ -204,14 +266,14 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
   }, [quiz, results]);
 
   const handleCopyJson = () => {
-    soundFx.playClick();
+    audioEngine.playEvent('ui.click');
     navigator.clipboard.writeText(JSON.stringify(quiz, null, 2));
     setCopiedJson(true);
     setTimeout(() => setCopiedJson(false), 2000);
   };
 
   const handleDownloadJson = () => {
-    soundFx.playClick();
+    audioEngine.playEvent('ui.click');
     const blob = new Blob([JSON.stringify(quiz, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -249,7 +311,7 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
   });
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-6 sm:py-8 space-y-6 animate-in fade-in duration-300">
+    <div className="max-w-5xl mx-auto px-3 sm:px-4 py-5 sm:py-8 space-y-6 animate-in fade-in duration-300">
       {/* 100% Perfect Score Celebration Banner */}
       {isPerfectScore && (
         <PerfectScoreCelebration
@@ -259,8 +321,8 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
         />
       )}
 
-      {/* Quiz Summary Header Card with Mascot Companion */}
-      <div className="comic-tab-hero rounded-3xl p-6 sm:p-8 relative overflow-hidden transition-colors">
+      {/* Quiz Summary Header Card */}
+      <div className="rounded-3xl p-6 sm:p-8 relative overflow-hidden bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 border border-indigo-900/60 shadow-lg transition-colors">
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative z-10">
           <div className="flex items-center gap-4 max-w-2xl min-w-0">
             <MascotAvatar
@@ -268,30 +330,23 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
               size="md"
             />
             <div className="space-y-1.5 min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="comic-badge px-2.5 py-0.5 rounded-lg bg-amber-300 text-slate-950 border-2 border-slate-950 text-[10px] font-black uppercase tracking-wider">
-                  FINAL PANEL · SCORECARD
-                </span>
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-slate-950/60 text-emerald-300 border border-emerald-400/40">
+              <div className="flex items-center gap-2 flex-wrap text-xs font-semibold">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 font-bold">
                   <Award className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>{isPerfectScore ? '🌟 100% Perfection!' : accuracy >= 80 ? '🎉 High Score!' : 'Quiz Complete!'}</span>
-                </div>
-
+                  <span>{isPerfectScore ? '100% Perfection' : accuracy >= 80 ? 'High Score' : 'Session Complete'}</span>
+                </span>
                 {(() => {
                   const tier = classifyAudience(quiz);
                   const tierCfg = AUDIENCE_TIER_CONFIG[tier];
                   return (
-                    <span
-                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black border border-white/25 bg-slate-950/50 text-cyan-200"
-                    >
-                      <span>{tierCfg.emoji}</span>
-                      <span>{tierCfg.shortLabel}</span>
+                    <span className="text-indigo-200/90 font-medium">
+                      · {tierCfg.shortLabel}
                     </span>
                   );
                 })()}
               </div>
 
-              <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight drop-shadow-xs">
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight text-balance">
                 {isPerfectScore
                   ? 'Phenomenal! Flawless Mastery!'
                   : accuracy >= 80
@@ -300,40 +355,48 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
                   ? 'Good effort! Keep expanding your knowledge!'
                   : 'Great practice session! Review and grow!'}
               </h1>
-              <p className="text-xs sm:text-sm text-indigo-100 leading-relaxed truncate font-medium">
-                Quiz: <span className="font-black text-amber-300">{quiz.quiz_title}</span>
+              <p className="text-xs sm:text-sm text-indigo-100/90 leading-relaxed truncate font-medium">
+                Quiz: <span className="font-bold text-white">{quiz.quiz_title}</span>
               </p>
             </div>
           </div>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
-            <div className="flex items-center gap-4 bg-slate-950/65 p-4 rounded-2xl border-2 border-slate-950">
-              <div className="text-center">
-                <div className="text-3xl font-black text-white">
+            <div className="flex items-center gap-5 bg-slate-950/60 px-5 py-3.5 rounded-2xl border border-white/15">
+              <motion.div
+                key={`header-score-${metricsAnimationKey}`}
+                {...getStatEntranceProps(0)}
+                className="text-center"
+              >
+                <div className="text-3xl font-black text-white tabular-nums">
                   {results.score}/{results.total}
                 </div>
                 <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-200">
                   Score
                 </div>
-              </div>
-              <div className="h-8 w-px bg-white/20" />
-              <div className="text-center">
-                <div className="text-3xl font-black text-emerald-400">
+              </motion.div>
+              <div className="h-8 w-px bg-white/15" />
+              <motion.div
+                key={`header-accuracy-${metricsAnimationKey}`}
+                {...getStatEntranceProps(1)}
+                className="text-center"
+              >
+                <div className="text-3xl font-black text-emerald-400 tabular-nums">
                   {accuracy}%
                 </div>
                 <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-200">
                   Accuracy
                 </div>
-              </div>
+              </motion.div>
             </div>
 
             <button
               type="button"
               onClick={() => {
-                soundFx.playComplete();
+                audioEngine.playEvent('quiz.complete', { priority: 'high' });
                 setShowCertificateModal(true);
               }}
-              className="flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs shadow-md shadow-indigo-600/20 transition-all cursor-pointer"
+              className="flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-sm transition-colors cursor-pointer min-h-[44px]"
             >
               <ShieldCheck className="w-4 h-4" />
               <span>Certificate</span>
@@ -343,67 +406,100 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
       </div>
 
       {/* Metrics Row */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3.5">
-        <div className="p-4 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/70 shadow-xs text-center space-y-1">
-          <span className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-500 dark:text-indigo-400">
+      <div
+        key={`metrics-row-${metricsAnimationKey}`}
+        className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-3.5"
+      >
+        <motion.div
+          {...getStatEntranceProps(0)}
+          className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs text-center space-y-1"
+        >
+          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Podium Rank
           </span>
-          <div className="text-2xl font-black text-slate-900 dark:text-white flex items-center justify-center gap-1.5">
-            <span>{accuracy >= 90 ? '🥇 1st' : accuracy >= 75 ? '🥈 2nd' : accuracy >= 55 ? '🥉 3rd' : '🏅 Finisher'}</span>
-          </div>
-          <p className="text-xs font-bold text-indigo-600 dark:text-indigo-400 font-mono">
+          <motion.div
+            {...getStatValueMotionProps(0)}
+            className="text-2xl font-black text-indigo-600 dark:text-indigo-400 flex items-center justify-center gap-1.5"
+          >
+            <span>{accuracy >= 90 ? '1st' : accuracy >= 75 ? '2nd' : accuracy >= 55 ? '3rd' : 'Finisher'}</span>
+          </motion.div>
+          <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 font-mono tabular-nums">
             {(results.score * 850 + (isPerfectScore ? 1500 : 0)).toLocaleString()} pts
           </p>
-        </div>
+        </motion.div>
 
-        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs text-center space-y-1">
-          <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
+        <motion.div
+          {...getStatEntranceProps(1)}
+          className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs text-center space-y-1"
+        >
+          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Questions Correct
           </span>
-          <div className="text-2xl font-black text-slate-900 dark:text-white">
+          <motion.div
+            {...getStatValueMotionProps(1)}
+            className="text-2xl font-black text-slate-900 dark:text-white tabular-nums"
+          >
             {results.score} / {results.total}
-          </div>
-          <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
+          </motion.div>
+          <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
             {accuracy >= 75 ? 'Passed' : 'Needs practice'}
           </p>
-        </div>
+        </motion.div>
 
-        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs text-center space-y-1">
-          <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
+        <motion.div
+          {...getStatEntranceProps(2)}
+          className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs text-center space-y-1"
+        >
+          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Verified XP Earned
           </span>
-          <div className="text-2xl font-black text-indigo-600 dark:text-indigo-400 tabular-nums">
+          <motion.div
+            {...getStatValueMotionProps(2)}
+            className="text-2xl font-black text-indigo-600 dark:text-indigo-400 tabular-nums"
+          >
             +{results.xpEarned ?? 0} XP
-          </div>
-          <p className="text-xs font-bold text-slate-500">
+          </motion.div>
+          <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
             {(results.xpEarned ?? 0) > 0 ? 'Effort Verified' : 'Replay / 0 Score'}
           </p>
-        </div>
+        </motion.div>
 
-        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs text-center space-y-1">
-          <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
+        <motion.div
+          {...getStatEntranceProps(3)}
+          className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs text-center space-y-1"
+        >
+          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Time Taken
           </span>
-          <div className="text-2xl font-black text-slate-900 dark:text-white font-mono">
+          <motion.div
+            {...getStatValueMotionProps(3)}
+            className="text-2xl font-black text-slate-900 dark:text-white font-mono tabular-nums"
+          >
             {results.timeSpentSeconds ? `${Math.floor(results.timeSpentSeconds / 60)}m ${results.timeSpentSeconds % 60}s` : 'Self-Paced'}
-          </div>
-          <p className="text-xs font-bold text-slate-500">Duration</p>
-        </div>
+          </motion.div>
+          <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Duration</p>
+        </motion.div>
 
-        <div className="p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 shadow-xs text-center space-y-1">
-          <span className="text-[11px] font-extrabold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+        <motion.div
+          {...getStatEntranceProps(4)}
+          className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs text-center space-y-1"
+        >
+          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Mascot Coins
           </span>
-          <div className="text-2xl font-black text-amber-600 dark:text-amber-400 flex items-center justify-center gap-1 tabular-nums">
+          <motion.div
+            {...getStatValueMotionProps(4)}
+            className="text-2xl font-black text-amber-600 dark:text-amber-400 flex items-center justify-center gap-1 tabular-nums"
+          >
             <Coins className="w-5 h-5 text-amber-500" />
             <span>
               +{(results.xpEarned ?? 0) > 0 ? calculateQuizMascotCoinsEarned(results.score, results.total, quiz.difficulty, stats.streak).coins : 0}
             </span>
-          </div>
-          <p className="text-[11px] font-bold text-slate-500">
-            {(results.xpEarned ?? 0) > 0 && accuracy >= 80 ? 'Added to Mascot Shop!' : 'Need 80%+ Verified'}
+          </motion.div>
+          <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+            {(results.xpEarned ?? 0) > 0 && accuracy >= 80 ? 'Added to Mascot Shop' : 'Need 80%+ Verified'}
           </p>
-        </div>
+        </motion.div>
       </div>
 
       {/* Effort-Verified XP Ledger Breakdown Banner */}
@@ -445,27 +541,32 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
         </div>
       )}
 
+      {isLaunchingInterleaved && (
+        <div className="p-3 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-300 dark:border-indigo-700 text-indigo-800 dark:text-indigo-200 text-xs font-bold text-center">
+          Generating personalized interleaved practice session...
+        </div>
+      )}
+      {interleavedError && (
+        <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-200 text-xs font-bold text-center">
+          {interleavedError}
+        </div>
+      )}
+
       {/* End-of-Session Reflection Hooks: Strongest/Shakiest Topics, Missed Questions, Next Suggestion, Explain in Own Words, & One-Line Takeaway */}
       <SessionReflectionHooks
         quiz={quiz}
         answers={results.answers}
         fixedQuestionIds={results.fixedQuestionIds}
-        onPracticeSuggestedTopic={() => {
-          if (onStartQuiz) {
-            onStartQuiz(buildInterleavedMixQuiz(persona));
-          } else {
-            onRestartQuiz();
-          }
-        }}
+        onPracticeSuggestedTopic={handleLaunchLiveInterleaved}
         onOpenMyNotesScreen={onOpenMyNotesTab}
       />
 
       {/* Fun Layer Tied to Learning: Mastery Progress Map & Unlockable Cosmetics */}
       <MasteryProgressPath
         streakDays={stats.streak}
-        onLaunchInterleavedQuiz={
-          onStartQuiz ? () => onStartQuiz(buildInterleavedMixQuiz(persona)) : undefined
-        }
+        persona={persona}
+        onLaunchCustomQuiz={onStartQuiz}
+        onLaunchInterleavedQuiz={onStartQuiz ? handleLaunchLiveInterleaved : undefined}
         onOpenMyNotes={onOpenMyNotesTab}
       />
 
@@ -511,7 +612,7 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
         <button
           type="button"
           onClick={() => {
-            soundFx.playSelect();
+            audioEngine.playEvent('ui.select');
             setActiveTab('recommendations');
           }}
           className="w-full md:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-sm transition-all cursor-pointer whitespace-nowrap"
@@ -528,7 +629,7 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
             <button
               type="button"
               onClick={() => {
-                soundFx.playSelect();
+                audioEngine.playEvent('ui.select');
                 setActiveTab('review');
               }}
               className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
@@ -543,7 +644,7 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
             <button
               type="button"
               onClick={() => {
-                soundFx.playClick();
+                audioEngine.playEvent('ui.click');
                 setActiveTab('recommendations');
               }}
               className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
@@ -562,7 +663,7 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
             <button
               type="button"
               onClick={() => {
-                soundFx.playClick();
+                audioEngine.playEvent('ui.click');
                 setActiveTab('matrix');
               }}
               className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
@@ -580,7 +681,7 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  soundFx.playClick();
+                  audioEngine.playEvent('ui.click');
                   setActiveTab('study_guide');
                 }}
                 className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
@@ -597,7 +698,7 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
             <button
               type="button"
               onClick={() => {
-                soundFx.playClick();
+                audioEngine.playEvent('ui.click');
                 setActiveTab('flashcards');
               }}
               className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
@@ -614,7 +715,7 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  soundFx.playClick();
+                  audioEngine.playEvent('ui.click');
                   setActiveTab('diagnostics');
                 }}
                 className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
@@ -634,7 +735,7 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  soundFx.playClick();
+                  audioEngine.playEvent('ui.click');
                   setActiveTab('notes');
                 }}
                 className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
@@ -654,7 +755,7 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
             <button
               type="button"
               onClick={() => {
-                soundFx.playClick();
+                audioEngine.playEvent('ui.click');
                 setIsNotesModalOpen(true);
               }}
               className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-xs font-bold transition-colors cursor-pointer shadow-xs"
@@ -666,7 +767,7 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
             <button
               type="button"
               onClick={() => {
-                soundFx.playClick();
+                audioEngine.playEvent('ui.click');
                 setExportInitialTab('pdf');
                 setShowExportModal(true);
               }}
@@ -679,7 +780,7 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
             <button
               type="button"
               onClick={() => {
-                soundFx.playClick();
+                audioEngine.playEvent('ui.click');
                 setExportInitialTab('docs');
                 setShowExportModal(true);
               }}
@@ -773,7 +874,7 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
                   >
                     <div
                       onClick={() => {
-                        soundFx.playClick();
+                        audioEngine.playEvent('ui.click');
                         setExpandedQuestion(isExpanded ? null : q.id);
                       }}
                       className="flex items-start justify-between gap-3 cursor-pointer"
@@ -787,28 +888,29 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
                           )}
                         </div>
                         <div className="space-y-1">
-                          <div className="flex items-center flex-wrap gap-2">
-                            <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200">
-                              Item {q.id}
+                          <div className="flex items-center flex-wrap gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                            <span className="font-mono font-bold text-slate-700 dark:text-slate-200 tabular-nums">
+                              #{q.id}
                             </span>
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                              {q.domain || 'Foundations'}
-                            </span>
-                            <span className="text-[10px] font-black px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300">
-                              Difficulty: {inferQuestionDifficulty(q, idx, quiz.difficulty)}
+                            <span>·</span>
+                            <span>{q.domain || 'Foundations'}</span>
+                            <span>·</span>
+                            <span className="text-indigo-600 dark:text-indigo-400 font-bold">
+                              {inferQuestionDifficulty(q, idx, quiz.difficulty)}
                             </span>
                             {q.bloom_level && (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                                Bloom: {q.bloom_level}
-                              </span>
+                              <>
+                                <span>·</span>
+                                <span>{q.bloom_level}</span>
+                              </>
                             )}
                             {isFlagged && (
-                              <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/50 px-2 py-0.5 rounded flex items-center gap-1">
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/50 px-2 py-0.5 rounded-md ml-1">
                                 <Flag className="w-3 h-3 fill-amber-500 text-amber-500" /> Flagged
                               </span>
                             )}
                           </div>
-                          <h4 className="font-extrabold text-sm text-slate-900 dark:text-white leading-snug">
+                          <h4 className="font-bold text-sm text-slate-900 dark:text-white leading-snug">
                             {q.question}
                           </h4>
                         </div>
@@ -823,7 +925,7 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
                           }}
                           className={`p-1.5 rounded-lg border text-xs transition-colors cursor-pointer ${
                             speakingReviewId === q.id
-                              ? 'bg-indigo-600 text-white border-indigo-500 animate-pulse'
+                              ? 'bg-indigo-600 text-white border-indigo-500 ring-2 ring-indigo-500/30'
                               : 'border-slate-200 dark:border-slate-700 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-slate-800'
                           }`}
                           title={speakingReviewId === q.id ? 'Stop audio' : 'Listen to question & explanation'}
@@ -899,7 +1001,7 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
                           <button
                             type="button"
                             onClick={() => {
-                              soundFx.playSelect();
+                              audioEngine.playEvent('ui.select');
                               setActiveTab('recommendations');
                             }}
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 hover:bg-purple-100 text-xs font-bold transition-colors cursor-pointer border border-purple-200 dark:border-purple-800"
@@ -910,7 +1012,7 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
                           <button
                             type="button"
                             onClick={() => {
-                              soundFx.playSelect();
+                              audioEngine.playEvent('ui.select');
                               setActiveTab('recommendations');
                             }}
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 text-xs font-bold transition-colors cursor-pointer border border-indigo-200 dark:border-indigo-800"
@@ -1072,7 +1174,7 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
 
             <div
               onClick={() => {
-                soundFx.playClick();
+                audioEngine.playEvent('ui.click');
                 setFlashcardFlipped(!flashcardFlipped);
               }}
               className="min-h-[220px] p-8 rounded-3xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 shadow-sm cursor-pointer transition-all flex flex-col items-center justify-center gap-3 select-none"
@@ -1094,12 +1196,12 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
               )}
             </div>
 
-            <div className="flex items-center justify-center gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
               <button
                 type="button"
                 disabled={flashcardIndex === 0}
                 onClick={() => {
-                  soundFx.playClick();
+                  audioEngine.playEvent('ui.click');
                   setFlashcardIndex((prev) => Math.max(0, prev - 1));
                   setFlashcardFlipped(false);
                 }}
@@ -1111,7 +1213,7 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  soundFx.playClick();
+                  audioEngine.playEvent('ui.click');
                   setShowFullDeckModal(true);
                 }}
                 className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-xs font-extrabold hover:bg-indigo-100 dark:hover:bg-indigo-900/50"
@@ -1124,7 +1226,7 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
                 type="button"
                 disabled={flashcardIndex === quiz.questions.length - 1}
                 onClick={() => {
-                  soundFx.playClick();
+                  audioEngine.playEvent('ui.click');
                   setFlashcardIndex((prev) => Math.min(quiz.questions.length - 1, prev + 1));
                   setFlashcardFlipped(false);
                 }}
@@ -1185,7 +1287,7 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
           <button
             type="button"
             onClick={() => {
-              soundFx.playClick();
+              audioEngine.playEvent('ui.click');
               setShowExportModal(true);
             }}
             className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 text-xs font-extrabold transition-colors w-full sm:w-auto justify-center cursor-pointer shadow-xs"

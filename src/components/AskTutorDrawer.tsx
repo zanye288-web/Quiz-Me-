@@ -1,20 +1,28 @@
 import React, { useState } from 'react';
-import { X, Send, Bot, User, RefreshCw, Lightbulb, Sparkles, BookOpen } from 'lucide-react';
+import { X, Send, Bot, User, RefreshCw, Sparkles, BookOpen, GraduationCap, AlertTriangle } from 'lucide-react';
 import { Question, PersonaType } from '../types/quiz';
-import { soundFx } from '../utils/audio';
+import type { AcademicProfile, TutorExplanationMode } from '../types/academicProfile';
+import { TUTOR_EXPLANATION_MODES } from '../data/academicCatalog';
+import { buildCompactLearningContextForAI } from '../utils/personalLearningIntelligence';
+import { soundFx } from '../utils/audioEngine';
 import { MascotAvatar } from './MascotAvatar';
+import { consumeAiSseStream } from '../utils/aiStream';
+import { apiFetch } from '../lib/apiClient';
 
 interface AskTutorDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   question: Question | null;
   persona: PersonaType;
+  academicProfile?: AcademicProfile | null;
+  subject?: string;
   onGenerateNotes?: (topic: string) => void;
 }
 
 interface ChatMessage {
   sender: 'user' | 'tutor';
   text: string;
+  isError?: boolean;
 }
 
 export const AskTutorDrawer: React.FC<AskTutorDrawerProps> = ({
@@ -22,53 +30,109 @@ export const AskTutorDrawer: React.FC<AskTutorDrawerProps> = ({
   onClose,
   question,
   persona,
+  academicProfile,
+  subject,
   onGenerateNotes,
 }) => {
   const [query, setQuery] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [explanationMode, setExplanationMode] = useState<TutorExplanationMode>('step_by_step');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
 
   if (!isOpen) return null;
 
   const activePrompt = question?.prompt || question?.question || 'General Study & Assessment Help';
-  const activeExplanation = question?.explanation || 'Review the key concepts in your study material.';
+  const activeExplanation = question?.explanation || '';
   const activeCorrectAnswer = question?.correct_answer || '';
+  const activeSubject = subject || question?.subject || question?.topic || 'General';
 
-  const handleSendPrompt = async (promptText: string) => {
+  const handleSendPrompt = async (
+    promptText: string,
+    overrideMode?: TutorExplanationMode
+  ) => {
     if (!promptText.trim() || isLoading) return;
+    const activeMode = overrideMode || explanationMode;
     setQuery('');
     soundFx.playClick();
 
-    setMessages((prev) => [...prev, { sender: 'user', text: promptText }]);
+    setMessages((prev) => [
+      ...prev,
+      { sender: 'user', text: promptText },
+      { sender: 'tutor', text: '' },
+    ]);
     setIsLoading(true);
 
+    const payload = {
+      question: activePrompt,
+      userQuery: promptText,
+      persona,
+      correctAnswer: activeCorrectAnswer,
+      explanation: activeExplanation,
+      explanationMode: activeMode,
+      academicProfile: academicProfile || undefined,
+      subject: activeSubject,
+      history: messages.slice(-6).map((m) => ({
+        sender: m.sender,
+        text: m.text,
+      })),
+      personalLearningContext: buildCompactLearningContextForAI(),
+    };
+
     try {
-      const response = await fetch('/api/ask-tutor', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          question: activePrompt,
-          userQuery: promptText,
-          persona,
-          correctAnswer: activeCorrectAnswer,
-          explanation: activeExplanation,
-        }),
+      const streamed = await consumeAiSseStream('/api/ask-tutor/stream', payload, {
+        onDelta: (accumulatedText) => {
+          setMessages((prev) => {
+            const next = [...prev];
+            const last = next[next.length - 1];
+            if (last && last.sender === 'tutor') {
+              next[next.length - 1] = { ...last, text: accumulatedText };
+            }
+            return next;
+          });
+        },
       });
 
-      const data = await response.json();
-      if (!response.ok || !data.success) {
-        throw new Error(data.error || 'Failed to query AI tutor');
+      if (!streamed.text) {
+        throw new Error('AI Tutor returned an empty response.');
       }
-
-      setMessages((prev) => [...prev, { sender: 'tutor', text: data.reply }]);
+      soundFx.playEvent('tutor.response_ready');
     } catch {
-      setMessages((prev) => [
-        ...prev,
-        {
-          sender: 'tutor',
-          text: `Here is the explanation: ${activeExplanation}`,
-        },
-      ]);
+      try {
+        const response = await apiFetch('/api/ask-tutor', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+
+        const data = await response.json();
+        if (!response.ok || !data.success || !data.reply) {
+          throw new Error(data.error || 'Failed to query AI tutor');
+        }
+
+        setMessages((prev) => {
+          const next = [...prev];
+          const last = next[next.length - 1];
+          if (last && last.sender === 'tutor') {
+            next[next.length - 1] = { ...last, text: data.reply };
+          }
+          return next;
+        });
+        soundFx.playEvent('tutor.response_ready');
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : 'Unable to reach AI Tutor right now.';
+        soundFx.playIncorrect();
+        setMessages((prev) => {
+          const next = [...prev];
+          const last = next[next.length - 1];
+          if (last && last.sender === 'tutor') {
+            next[next.length - 1] = {
+              ...last,
+              isError: true,
+              text: `AI Tutor request failed: ${msg}. Please verify your connection and retry.`,
+            };
+          }
+          return next;
+        });
+      }
     } finally {
       setIsLoading(false);
     }
@@ -76,23 +140,29 @@ export const AskTutorDrawer: React.FC<AskTutorDrawerProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 overflow-hidden bg-slate-950/60 backdrop-blur-xs flex justify-end animate-in fade-in duration-200">
-      <div className="w-full max-w-md sm:max-w-lg bg-white dark:bg-slate-900 h-full shadow-2xl flex flex-col justify-between border-l-4 border-slate-950 dark:border-cyan-400 animate-in slide-in-from-right duration-300 transition-colors">
+      <div className="w-full max-w-md sm:max-w-lg bg-white dark:bg-slate-900 h-full shadow-2xl flex flex-col justify-between border-l border-slate-200 dark:border-slate-800 animate-in slide-in-from-right duration-300 transition-colors">
         {/* Header */}
-        <div className="p-4 border-b-2 border-slate-900 dark:border-slate-800 pattern-halftone flex items-center justify-between bg-slate-50/90 dark:bg-slate-900">
-          <div className="flex items-center gap-3">
+        <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/90 dark:bg-slate-900">
+          <div className="flex items-center gap-3 min-w-0">
             <MascotAvatar
               mood={persona === 'Teacher' ? 'teacher' : 'thinking'}
               size="sm"
             />
-            <div>
-              <h3 className="font-black text-sm text-slate-900 dark:text-white flex items-center gap-2">
+            <div className="min-w-0">
+              <h3 className="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
                 <span>AI Academic Tutor</span>
-                <span className="comic-badge text-[10px] font-black px-2 py-0.5 rounded-md bg-amber-300 text-slate-950 border border-slate-950">
-                  {persona} Mode
+                <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">
+                  · {persona}
                 </span>
+                {academicProfile?.isConfigured && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    <GraduationCap className="w-3 h-3 text-indigo-500" />
+                    <span>{academicProfile.subLevelLabel}</span>
+                  </span>
+                )}
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Ask anything to understand the concept better
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                Calibrated to {academicProfile?.subLevelLabel || 'your level'} · {activeSubject}
               </p>
             </div>
           </div>
@@ -109,8 +179,39 @@ export const AskTutorDrawer: React.FC<AskTutorDrawerProps> = ({
           </button>
         </div>
 
+        {/* 6 Explanation Modes Bar (keeps Academic Level Fixed!) */}
+        <div className="px-3.5 py-2.5 bg-indigo-50/70 dark:bg-slate-950/70 border-b border-slate-200 dark:border-slate-800 space-y-1.5">
+          <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <span>Explanation Mode (Level Fixed: {academicProfile?.subLevelLabel || 'Standard'})</span>
+          </div>
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            {TUTOR_EXPLANATION_MODES.map((mode) => {
+              const isSelected = explanationMode === mode.id;
+              return (
+                <button
+                  key={mode.id}
+                  type="button"
+                  onClick={() => {
+                    soundFx.playSelect();
+                    setExplanationMode(mode.id);
+                  }}
+                  className={`px-2.5 py-1 rounded-xl text-[11px] font-bold whitespace-nowrap border transition-all cursor-pointer flex items-center gap-1 ${
+                    isSelected
+                      ? 'bg-indigo-600 text-white border-indigo-700 shadow-2xs'
+                      : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
+                  }`}
+                  title={mode.description}
+                >
+                  <span>{mode.icon}</span>
+                  <span>{mode.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {/* Question Context */}
-        <div className="p-3.5 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 text-xs space-y-1">
+        <div className="p-3 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 text-xs space-y-1">
           <span className="font-extrabold uppercase tracking-wider text-[10px] text-slate-400">
             {question ? 'Current Question:' : 'Study Session:'}
           </span>
@@ -123,32 +224,32 @@ export const AskTutorDrawer: React.FC<AskTutorDrawerProps> = ({
         <div className="p-3 bg-slate-100/60 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2 overflow-x-auto text-xs">
           <button
             type="button"
-            onClick={() => handleSendPrompt('Generate a simplified "Explain this Concept" summary specific to this question\'s context.')}
-            className="px-3 py-1.5 rounded-xl bg-amber-300 text-slate-950 border border-slate-950 hover:bg-amber-200 whitespace-nowrap font-black transition-colors cursor-pointer flex items-center gap-1"
+            onClick={() => handleSendPrompt('Break down the learning goal, check prerequisite ideas, and explain this concept clearly.')}
+            className="min-h-9 px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 hover:bg-amber-300 whitespace-nowrap font-semibold transition-colors cursor-pointer flex items-center gap-1"
           >
             <Sparkles className="w-3 h-3" />
-            <span>Explain this Concept</span>
+            <span>Explain Concept</span>
           </button>
           <button
             type="button"
-            onClick={() => handleSendPrompt('Why is this answer the correct one?')}
+            onClick={() => handleSendPrompt('Why is this answer correct, and why are the alternatives wrong?')}
             className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-indigo-400 whitespace-nowrap font-bold transition-colors cursor-pointer"
           >
-            💡 Why is this answer correct?
+            Why is it right?
           </button>
           <button
             type="button"
-            onClick={() => handleSendPrompt('Can you give a simple real-world analogy?')}
+            onClick={() => handleSendPrompt('Give me a vivid real-world example appropriate for my level.', 'real_world')}
             className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-indigo-400 whitespace-nowrap font-bold transition-colors cursor-pointer"
           >
-            🧩 Give a real-world example
+            Real-world example
           </button>
           <button
             type="button"
-            onClick={() => handleSendPrompt('What are the common mistakes students make on this topic?')}
+            onClick={() => handleSendPrompt('Check if I have any prerequisite gap here and quiz me with one follow-up check.')}
             className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-indigo-400 whitespace-nowrap font-bold transition-colors cursor-pointer"
           >
-            ⚠️ Common mistakes
+            Check prerequisites
           </button>
           {onGenerateNotes && (
             <button
@@ -160,7 +261,7 @@ export const AskTutorDrawer: React.FC<AskTutorDrawerProps> = ({
               className="px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 whitespace-nowrap font-bold transition-colors cursor-pointer flex items-center gap-1"
             >
               <BookOpen className="w-3 h-3" />
-              <span>Create Study Notes</span>
+              <span>Study Notes</span>
             </button>
           )}
         </div>
@@ -174,10 +275,10 @@ export const AskTutorDrawer: React.FC<AskTutorDrawerProps> = ({
             </div>
             <div className="p-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs leading-relaxed max-w-[85%] space-y-1">
               <p className="font-bold text-slate-900 dark:text-white">
-                Hi there! Need help with this question?
+                Hi! I&apos;m tuned for {academicProfile?.subLevelLabel || 'your level'}.
               </p>
               <p>
-                Click one of the suggestions above or type your question below. I can break down tricky terms or explain step-by-step!
+                Switch any Explanation Mode above (Simple, Detailed, Step-by-Step, Real-World, Exam-Focused, or Advanced Academic) and ask away.
               </p>
             </div>
           </div>
@@ -198,13 +299,16 @@ export const AskTutorDrawer: React.FC<AskTutorDrawerProps> = ({
                 </div>
               )}
               <div
-                className={`p-3.5 rounded-2xl text-xs leading-relaxed max-w-[85%] ${
+                className={`p-3.5 rounded-2xl text-xs leading-relaxed max-w-[85%] whitespace-pre-line ${
                   msg.sender === 'user'
                     ? 'bg-indigo-600 text-white rounded-br-xs font-medium'
+                    : msg.isError
+                    ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-200 rounded-bl-xs border border-rose-200 dark:border-rose-800 flex items-start gap-2'
                     : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 rounded-bl-xs border border-slate-200/60 dark:border-slate-700'
                 }`}
               >
-                {msg.text}
+                {msg.isError && <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400 mt-0.5" />}
+                <span>{msg.text || (msg.sender === 'tutor' && isLoading ? 'Thinking...' : '')}</span>
               </div>
               {msg.sender === 'user' && (
                 <div className="w-7 h-7 rounded-xl bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center font-bold text-xs shrink-0">
@@ -217,7 +321,7 @@ export const AskTutorDrawer: React.FC<AskTutorDrawerProps> = ({
           {isLoading && (
             <div className="flex items-center gap-2 text-xs text-slate-400 italic">
               <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-              <span>AI Tutor is thinking...</span>
+              <span>AI Tutor is calibrating response...</span>
             </div>
           )}
         </div>
