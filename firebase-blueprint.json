@@ -2,42 +2,48 @@
   "entities": {
     "UserProfile": {
       "title": "UserProfile",
-      "description": "User profile with gamified learning stats and progression metrics.",
+      "description": "User profile with gamified learning stats, preferences, and progression metrics.",
       "type": "object",
       "properties": {
-        "userId": { "type": "string", "description": "Unique user ID" },
-        "displayName": { "type": "string", "description": "User display name" },
-        "email": { "type": ["string", "null"], "description": "User email address" },
-        "photoURL": { "type": ["string", "null"], "description": "User avatar photo URL" },
-        "role": { "type": "string", "enum": ["Student", "Teacher"], "description": "Active user persona" },
-        "headline": { "type": "string", "description": "User academic headline or specialization" },
-        "school": { "type": "string", "description": "User school, college, or educational institution" },
-        "region": { "type": "string", "description": "User geographical or exam board region" },
-        "quizMasteryScore": { "type": "number", "minimum": 0, "maximum": 100, "description": "Overall quiz mastery score percentage" },
-        "bio": { "type": "string", "description": "User personal bio or study motto" },
-        "avatarType": { "type": "string", "enum": ["google", "icon", "custom", "mascot"], "description": "Avatar display mode" },
-        "avatarIcon": { "type": "string", "description": "Selected avatar emoji or icon" },
-        "avatarBg": { "type": "string", "description": "Selected avatar background color class or hex" },
-        "mascotCharacter": { "type": "string", "description": "Selected mascot character ID" },
-        "mascotTheme": { "type": "string", "description": "Selected mascot color theme ID" },
-        "equippedAccessory": { "type": "string", "description": "Selected mascot accessory ID" },
-        "unlockedMascots": { "type": "array", "items": { "type": "string" }, "description": "Unlocked mascot character IDs" },
-        "unlockedAccessories": { "type": "array", "items": { "type": "string" }, "description": "Unlocked mascot accessory IDs" },
-        "learningGoal": { "type": "string", "description": "Primary study or learning objective" },
-        "hasCustomizedProfile": { "type": "boolean", "description": "Whether user customized or completed initial profile step" },
-        "streak": { "type": "number", "minimum": 0, "description": "Consecutive days study streak" },
-        "hearts": { "type": "number", "minimum": 0, "description": "Current lives/hearts" },
-        "maxHearts": { "type": "number", "minimum": 1, "description": "Maximum lives/hearts" },
-        "xp": { "type": "number", "minimum": 0, "description": "Experience points earned" },
-        "gems": { "type": "number", "minimum": 0, "description": "Gems currency earned" },
-        "coins": { "type": "number", "minimum": 0, "description": "Mascot coins earned for mascot & accessory shop" },
-        "level": { "type": "number", "minimum": 1, "description": "Current scholar level" },
-        "levelSystemVersion": { "type": "string", "description": "Progression system epoch version for global level resets" },
-        "quizzesCompleted": { "type": "number", "minimum": 0, "description": "Total completed quiz sessions" },
-        "totalCorrect": { "type": "number", "minimum": 0, "description": "Total correct answers submitted" },
-        "totalQuestions": { "type": "number", "minimum": 0, "description": "Total questions answered" },
-        "badges": { "type": "array", "items": { "type": "string" }, "description": "Unlocked badge identifiers" },
-        "lastActiveDate": { "type": "string", "description": "Last active ISO date string" },
+        "userId": { "type": "string", "maxLength": 128, "description": "Unique user ID" },
+        "displayName": { "type": "string", "maxLength": 120, "description": "User display name" },
+        "email": { "type": ["string", "null"], "maxLength": 254, "description": "Private user email address" },
+        "photoURL": { "type": ["string", "null"], "maxLength": 1000, "description": "User avatar photo URL" },
+        "role": { "type": "string", "enum": ["Student", "Teacher", "Professional"], "description": "Active user persona" },
+        "headline": { "type": "string", "maxLength": 200, "description": "Academic headline or specialization" },
+        "school": { "type": "string", "maxLength": 200, "description": "School, college, or institution" },
+        "region": { "type": "string", "maxLength": 120, "description": "Geographical or exam board region" },
+        "quizMasteryScore": { "type": "number", "minimum": 0, "maximum": 100 },
+        "bio": { "type": "string", "maxLength": 1000 },
+        "avatarType": { "type": "string", "enum": ["google", "icon", "custom", "mascot"] },
+        "avatarIcon": { "type": "string", "maxLength": 40 },
+        "avatarBg": { "type": "string", "maxLength": 60 },
+        "mascotCharacter": { "type": "string", "maxLength": 60 },
+        "mascotTheme": { "type": "string", "maxLength": 60 },
+        "equippedAccessory": { "type": "string", "maxLength": 60 },
+        "unlockedMascots": { "type": "array", "items": { "type": "string" } },
+        "unlockedAccessories": { "type": "array", "items": { "type": "string" } },
+        "learningGoal": { "type": "string", "maxLength": 300 },
+        "hasCustomizedProfile": { "type": "boolean" },
+        "hasCompletedStarterTutorial": { "type": "boolean" },
+        "assessmentConfig": { "type": "object" },
+        "academicProfile": { "type": "object" },
+        "personalLearningProfile": { "type": "object" },
+        "savedSettings": { "type": "object" },
+        "streak": { "type": "number", "minimum": 0 },
+        "hearts": { "type": "number", "minimum": 0 },
+        "maxHearts": { "type": "number", "minimum": 1 },
+        "xp": { "type": "number", "minimum": 0 },
+        "gems": { "type": "number", "minimum": 0 },
+        "coins": { "type": "number", "minimum": 0 },
+        "level": { "type": "number", "minimum": 1 },
+        "levelSystemVersion": { "type": "string", "maxLength": 20 },
+        "quizzesCompleted": { "type": "number", "minimum": 0 },
+        "totalCorrect": { "type": "number", "minimum": 0 },
+        "totalQuestions": { "type": "number", "minimum": 0 },
+        "badges": { "type": "array", "items": { "type": "string" } },
+        "lastActiveDate": { "type": "string", "maxLength": 64 },
+        "lastSyncEventId": { "type": "string", "maxLength": 128 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -45,46 +51,46 @@
     },
     "QuizHistoryRecord": {
       "title": "QuizHistoryRecord",
-      "description": "Historical record of a completed quiz session.",
+      "description": "Historical record of a completed quiz assessment attempt.",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
-        "quizTitle": { "type": "string" },
-        "date": { "type": "string" },
-        "score": { "type": "number" },
-        "total": { "type": "number" },
-        "percentage": { "type": "number" },
-        "timeSpentSeconds": { "type": "number" },
-        "xpEarned": { "type": "number" },
-        "difficulty": { "type": "string" },
-        "persona": { "type": "string" },
+        "id": { "type": "string", "maxLength": 128 },
+        "quizTitle": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "date": { "type": "string", "maxLength": 64 },
+        "score": { "type": "number", "minimum": 0 },
+        "total": { "type": "number", "minimum": 1 },
+        "percentage": { "type": "number", "minimum": 0, "maximum": 100 },
+        "timeSpentSeconds": { "type": "number", "minimum": 0 },
+        "xpEarned": { "type": "number", "minimum": 0 },
+        "difficulty": { "type": "string", "maxLength": 40 },
+        "persona": { "type": "string", "maxLength": 40 },
         "quizData": { "type": "object" },
         "answers": { "type": "array" },
-        "flaggedCount": { "type": "number" },
+        "flaggedCount": { "type": "number", "minimum": 0 },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "quizTitle", "score", "total", "percentage"]
     },
     "SavedQuiz": {
       "title": "SavedQuiz",
-      "description": "User-authored or AI-generated saved quiz.",
+      "description": "User-authored or AI-generated quiz assessment.",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
-        "creatorId": { "type": "string" },
-        "creatorName": { "type": "string" },
-        "quiz_title": { "type": "string" },
-        "summary": { "type": "string" },
-        "difficulty": { "type": "string" },
-        "persona": { "type": "string" },
+        "id": { "type": "string", "maxLength": 128 },
+        "creatorId": { "type": "string", "maxLength": 128 },
+        "creatorName": { "type": "string", "maxLength": 120 },
+        "quiz_title": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "summary": { "type": "string", "maxLength": 1000 },
+        "difficulty": { "type": "string", "maxLength": 40 },
+        "persona": { "type": "string", "maxLength": 40 },
         "questions": { "type": "array" },
         "study_guide": { "type": ["object", "null"] },
         "isPublic": { "type": "boolean" },
         "calculatorEnabled": { "type": "boolean" },
         "dictionaryEnabled": { "type": "boolean" },
         "aiVerified": { "type": "boolean" },
-        "aiVerificationScore": { "type": "number" },
-        "aiVerificationSummary": { "type": "string" },
+        "aiVerificationScore": { "type": "number", "minimum": 0, "maximum": 100 },
+        "aiVerificationSummary": { "type": "string", "maxLength": 600 },
         "likesCount": { "type": "number", "minimum": 0 },
         "commentsCount": { "type": "number", "minimum": 0 },
         "savesCount": { "type": "number", "minimum": 0 },
@@ -92,16 +98,16 @@
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "creatorId", "quiz_title", "questions"]
+      "required": ["id", "creatorId", "quiz_title", "questions", "isPublic"]
     },
     "CreatorFollow": {
       "title": "CreatorFollow",
       "description": "User subscription to a quiz creator.",
       "type": "object",
       "properties": {
-        "creatorId": { "type": "string" },
-        "creatorName": { "type": "string" },
-        "followerId": { "type": "string" },
+        "creatorId": { "type": "string", "maxLength": 128 },
+        "creatorName": { "type": "string", "maxLength": 120 },
+        "followerId": { "type": "string", "maxLength": 128 },
         "followedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["creatorId", "followerId"]
@@ -111,13 +117,13 @@
       "description": "User discussion comment on a posted quiz.",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
-        "quizId": { "type": "string" },
-        "authorId": { "type": "string" },
-        "authorName": { "type": "string" },
-        "authorPhotoURL": { "type": ["string", "null"] },
-        "authorRole": { "type": "string" },
-        "content": { "type": "string" },
+        "id": { "type": "string", "maxLength": 128 },
+        "quizId": { "type": "string", "maxLength": 128 },
+        "authorId": { "type": "string", "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 120 },
+        "authorPhotoURL": { "type": ["string", "null"], "maxLength": 1000 },
+        "authorRole": { "type": "string", "maxLength": 40 },
+        "content": { "type": "string", "minLength": 1, "maxLength": 1000 },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "quizId", "authorId", "authorName", "content"]
@@ -127,8 +133,8 @@
       "description": "User like record for a posted quiz.",
       "type": "object",
       "properties": {
-        "userId": { "type": "string" },
-        "quizId": { "type": "string" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "quizId": { "type": "string", "maxLength": 128 },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "quizId"]
@@ -138,32 +144,44 @@
       "description": "User bookmark / saved quiz record.",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
-        "quizId": { "type": "string" },
-        "quizTitle": { "type": "string" },
+        "id": { "type": "string", "maxLength": 128 },
+        "quizId": { "type": "string", "maxLength": 128 },
+        "quizTitle": { "type": "string", "maxLength": 300 },
         "savedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "quizId", "quizTitle"]
     },
-    "PublicProfile": {
-      "title": "PublicProfile",
-      "description": "Minimal public profile data for leaderboards and community features without exposing private PII or email.",
+    "UserFavorite": {
+      "title": "UserFavorite",
+      "description": "User starred topic or catalog preset.",
       "type": "object",
       "properties": {
-        "uid": { "type": "string" },
-        "displayName": { "type": "string" },
-        "photoURL": { "type": ["string", "null"] },
+        "presetId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["presetId"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Minimal public profile data for leaderboards and community features strictly excluding private PII/email.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "photoURL": { "type": ["string", "null"], "maxLength": 1000 },
         "role": { "type": "string", "enum": ["Student", "Teacher", "Professional"] },
-        "level": { "type": "number" },
-        "xp": { "type": "number" },
-        "streak": { "type": "number" },
-        "quizzesCompleted": { "type": "number" },
-        "totalCorrect": { "type": "number" },
-        "totalQuestions": { "type": "number" },
-        "school": { "type": "string" },
-        "region": { "type": "string" },
-        "countryCode": { "type": "string" },
-        "examBoardFocus": { "type": "string" },
+        "level": { "type": "number", "minimum": 1 },
+        "xp": { "type": "number", "minimum": 0 },
+        "streak": { "type": "number", "minimum": 0 },
+        "quizzesCompleted": { "type": "number", "minimum": 0 },
+        "totalCorrect": { "type": "number", "minimum": 0 },
+        "totalQuestions": { "type": "number", "minimum": 0 },
+        "quizMasteryScore": { "type": "number", "minimum": 0, "maximum": 100 },
+        "school": { "type": "string", "maxLength": 200 },
+        "region": { "type": "string", "maxLength": 120 },
+        "badges": { "type": "array", "items": { "type": "string" } },
+        "levelSystemVersion": { "type": "string", "maxLength": 20 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "displayName"]
@@ -192,79 +210,105 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["version", "updatedAt"]
+    },
+    "StudyNote": {
+      "title": "StudyNote",
+      "description": "Student study guide or revision note persisted per user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 250 },
+        "subject": { "type": "string", "maxLength": 100 },
+        "topic": { "type": "string", "maxLength": 150 },
+        "contentMarkdown": { "type": "string", "maxLength": 40000 },
+        "keyTakeaways": { "type": "array", "items": { "type": "string" } },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "title", "subject", "contentMarkdown"]
+    },
+    "XPTransaction": {
+      "title": "XPTransaction",
+      "description": "Traceable ledger record of verified XP and Gem awards.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "sourceType": { "type": "string", "maxLength": 60 },
+        "sourceId": { "type": "string", "maxLength": 128 },
+        "xpDelta": { "type": "number", "minimum": 0, "maximum": 10000 },
+        "gemsDelta": { "type": "number", "minimum": 0, "maximum": 1000 },
+        "verifiedEffort": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "sourceType", "xpDelta"]
+    },
+    "LiveSession": {
+      "title": "LiveSession",
+      "description": "Live multiplayer assessment room state and participant scoreboards.",
+      "type": "object",
+      "properties": {
+        "roomCode": { "type": "string", "maxLength": 24 },
+        "hostId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["lobby", "countdown", "in_progress", "question_review", "finished"] },
+        "participants": { "type": "object" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["roomCode", "hostId", "status"]
     }
   },
-  "collections": {
-    "users": {
-      "path": "users/{userId}",
-      "entity": "UserProfile",
-      "description": "Private user profile with gamified stats and achievements",
-      "subcollections": {
-        "history": {
-          "path": "users/{userId}/history/{recordId}",
-          "entity": "QuizHistoryRecord",
-          "description": "Past assessment run history records for user"
-        },
-        "favorites": {
-          "path": "users/{userId}/favorites/{favoriteId}",
-          "description": "User's starred topics and catalog presets"
-        },
-        "savedQuizzes": {
-          "path": "users/{userId}/savedQuizzes/{quizId}",
-          "entity": "UserSavedQuiz",
-          "description": "Quizzes saved or bookmarked by the user"
-        },
-        "adaptive_state": {
-          "path": "users/{userId}/adaptive_state/{docId}",
-          "entity": "RetentionState",
-          "description": "Student mastery, adaptive daily missions, flexible streaks, weekly challenges, and retention analytics"
-        },
-        "following": {
-          "path": "users/{userId}/following/{creatorId}",
-          "entity": "CreatorFollow",
-          "description": "Creators followed by the user"
-        }
-      }
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile with gamified stats and achievements"
     },
-    "public_profiles": {
-      "path": "public_profiles/{userId}",
-      "entity": "PublicProfile",
+    "/users/{userId}/history/{recordId}": {
+      "schema": { "$ref": "#/entities/QuizHistoryRecord" },
+      "description": "Past assessment run history records for user"
+    },
+    "/users/{userId}/favorites/{favoriteId}": {
+      "schema": { "$ref": "#/entities/UserFavorite" },
+      "description": "User's starred topics and catalog presets"
+    },
+    "/users/{userId}/savedQuizzes/{quizId}": {
+      "schema": { "$ref": "#/entities/UserSavedQuiz" },
+      "description": "Quizzes saved or bookmarked by the user"
+    },
+    "/users/{userId}/adaptive_state/{docId}": {
+      "schema": { "$ref": "#/entities/RetentionState" },
+      "description": "Student mastery, adaptive daily missions, flexible streaks, weekly challenges, retention analytics, and versioned domain state snapshots (including deep_learning_v1, accessibility_v1, integrations_v1, publishing_v1, knowledge_graph_v1, digital_twin_v1)"
+    },
+    "/users/{userId}/following/{creatorId}": {
+      "schema": { "$ref": "#/entities/CreatorFollow" },
+      "description": "Creators followed by the user"
+    },
+    "/users/{userId}/study_notes/{noteId}": {
+      "schema": { "$ref": "#/entities/StudyNote" },
+      "description": "Student saved revision notes and study guides"
+    },
+    "/users/{userId}/xp_transactions/{txId}": {
+      "schema": { "$ref": "#/entities/XPTransaction" },
+      "description": "Traceable XP award audit records"
+    },
+    "/public_profiles/{userId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
       "description": "Minimal public profile data for community leaderboards"
     },
-    "quizzes": {
-      "path": "quizzes/{quizId}",
-      "entity": "SavedQuiz",
-      "description": "Shared and user-authored quizzes stored in Firestore",
-      "subcollections": {
-        "comments": {
-          "path": "quizzes/{quizId}/comments/{commentId}",
-          "entity": "QuizComment",
-          "description": "User comments and discussions on posted quizzes"
-        },
-        "likes": {
-          "path": "quizzes/{quizId}/likes/{userId}",
-          "entity": "QuizLike",
-          "description": "User likes on posted quizzes"
-        }
-      }
+    "/quizzes/{quizId}": {
+      "schema": { "$ref": "#/entities/SavedQuiz" },
+      "description": "Shared and user-authored quizzes stored in Firestore"
     },
-    "quiz_likes": {
-      "path": "quiz_likes/{likeId}",
-      "entity": "QuizLike",
-      "description": "Legacy top-level quiz likes index"
+    "/quizzes/{quizId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/QuizComment" },
+      "description": "User comments and discussions on posted quizzes"
     },
-    "creator_follows": {
-      "path": "creator_follows/{followId}",
-      "entity": "CreatorFollow",
-      "description": "Legacy top-level creator follow index"
+    "/quizzes/{quizId}/likes/{likeUserId}": {
+      "schema": { "$ref": "#/entities/QuizLike" },
+      "description": "User likes on posted quizzes"
     },
-    "live_sessions": {
-      "path": "live_sessions/{roomCode}",
+    "/live_sessions/{roomCode}": {
+      "schema": { "$ref": "#/entities/LiveSession" },
       "description": "Live multiplayer assessment room state and participant scoreboards"
-    },
-    "test": {
-      "path": "test/connection",
-      "description": "Read-only client SDK connectivity verification document"
     }
   }
 }

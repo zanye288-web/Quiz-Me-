@@ -22,6 +22,7 @@ import {
 import { soundFx } from '../utils/audio';
 import { Question, QuizResponse, PersonaType } from '../types/quiz';
 import { MascotAvatar } from './MascotAvatar';
+import { MathText } from './ui/MathText';
 
 export interface SavedMistakeItem {
   id: string;
@@ -356,12 +357,12 @@ export const MistakeNotebookView: React.FC<MistakeNotebookViewProps> = ({
                 </div>
 
                 <h4 className="font-bold text-xs text-slate-900 dark:text-white line-clamp-2 mt-2 leading-relaxed">
-                  {m.question}
+                  <MathText text={m.question} />
                 </h4>
 
                 <div className="flex items-center justify-between text-[11px] text-slate-400 dark:text-slate-500 pt-2 border-t border-slate-100 dark:border-slate-800/80 mt-2">
                   <span className="text-rose-500 font-semibold truncate max-w-[160px]">
-                    Your Answer: {m.userAnswer}
+                    Your Answer: <MathText text={m.userAnswer} />
                   </span>
                   <span>{m.dateSaved}</span>
                 </div>
@@ -386,7 +387,7 @@ export const MistakeNotebookView: React.FC<MistakeNotebookViewProps> = ({
                     </span>
                   </div>
                   <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white leading-snug">
-                    {selectedMistake.question}
+                    <MathText text={selectedMistake.question} />
                   </h3>
                 </div>
 
@@ -407,16 +408,16 @@ export const MistakeNotebookView: React.FC<MistakeNotebookViewProps> = ({
                   <span>Why Your Previous Answer Was Incorrect:</span>
                 </div>
                 <p className="text-xs text-slate-800 dark:text-slate-200 leading-relaxed font-medium">
-                  {selectedMistake.misconceptionReason}
+                  <MathText text={selectedMistake.misconceptionReason} />
                 </p>
-                <div className="flex items-center gap-4 text-xs font-mono pt-1 text-slate-700 dark:text-slate-300">
+                <div className="flex items-center gap-4 text-xs pt-1 text-slate-700 dark:text-slate-300 flex-wrap">
                   <div>
                     <span className="text-rose-600 dark:text-rose-400 font-bold">Your Miss: </span>
-                    <span className="line-through">{selectedMistake.userAnswer}</span>
+                    <span className="line-through"><MathText text={selectedMistake.userAnswer} /></span>
                   </div>
                   <div>
                     <span className="text-emerald-600 dark:text-emerald-400 font-bold">Correct: </span>
-                    <span className="font-bold">{selectedMistake.correctAnswer}</span>
+                    <span className="font-bold"><MathText text={selectedMistake.correctAnswer} /></span>
                   </div>
                 </div>
               </div>
@@ -428,7 +429,7 @@ export const MistakeNotebookView: React.FC<MistakeNotebookViewProps> = ({
                   <span>Verified Educational Explanation:</span>
                 </div>
                 <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
-                  {selectedMistake.explanation}
+                  <MathText text={selectedMistake.explanation} />
                 </p>
               </div>
 
@@ -470,7 +471,7 @@ export const MistakeNotebookView: React.FC<MistakeNotebookViewProps> = ({
                         <span className="font-mono text-slate-400 mr-2">
                           {String.fromCharCode(65 + i)}.
                         </span>
-                        {opt}
+                        <MathText text={opt} />
                       </button>
                     ))}
                   </div>
@@ -504,7 +505,7 @@ export const MistakeNotebookView: React.FC<MistakeNotebookViewProps> = ({
                         : 'bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-200 border border-rose-300 dark:border-rose-800'
                     }`}
                   >
-                    {retryResult.feedback}
+                    <MathText text={retryResult.feedback} />
                   </div>
                 )}
               </div>

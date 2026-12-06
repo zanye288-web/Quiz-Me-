@@ -39,7 +39,7 @@ import {
   Eye,
   BookOpen,
 } from 'lucide-react';
-import { Question, QuizResponse, PersonaType, DifficultyType, DeckTheme } from '../types/quiz';
+import { Question, QuizResponse, PersonaType, DifficultyType, DeckTheme, CognitiveDomain } from '../types/quiz';
 import { soundFx } from '../utils/audio';
 import { THEMATIC_VISUAL_ASSETS, resolveThematicVisual } from '../utils/thematicImages';
 import { MediaAttributionBadge } from './MediaAttributionBadge';
@@ -504,7 +504,13 @@ export const GammaWorkspace: React.FC<GammaWorkspaceProps> = ({
         },
         points: qWidget?.points || 20,
         bloom_level: 'Understand',
-        domain: s.kicker || 'Presentation Mastery',
+        domain: (
+          ['Foundations', 'Applied Logic', 'Syntax & Execution', 'Analytical Reasoning', 'Edge Cases'].includes(
+            s.kicker || ''
+          )
+            ? s.kicker
+            : 'Foundations'
+        ) as CognitiveDomain,
       };
     });
 

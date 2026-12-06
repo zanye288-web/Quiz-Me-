@@ -21,6 +21,17 @@ interface CandidateWellnessModalProps {
   initialTab?: WellnessTab;
 }
 
+interface SavedDebriefEntry {
+  id: string;
+  subject: string;
+  pacing: 'rushed' | 'perfect' | 'idle';
+  notes: string;
+  createdAt: string;
+}
+
+const DEBRIEF_STORAGE_KEY = 'quizme_exam_debriefs_v1';
+const BREATH_PHASES = ['Inhale', 'Hold', 'Exhale', 'Rest'] as const;
+
 export const CandidateWellnessModal: React.FC<CandidateWellnessModalProps> = ({
   isOpen,
   onClose,
@@ -28,50 +39,57 @@ export const CandidateWellnessModal: React.FC<CandidateWellnessModalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<WellnessTab>(initialTab);
 
-  // Box Breathing State
+  useEffect(() => {
+    if (isOpen && initialTab) {
+      setActiveTab(initialTab);
+    }
+  }, [isOpen, initialTab]);
+
+  // Box Breathing State (single elapsed counter for StrictMode safety)
   const [isBreathingRunning, setIsBreathingRunning] = useState<boolean>(false);
-  const [breathPhase, setBreathPhase] = useState<'Inhale' | 'Hold' | 'Exhale' | 'Rest'>('Inhale');
-  const [breathSeconds, setBreathSeconds] = useState<number>(4);
-  const [cycleCount, setCycleCount] = useState<number>(0);
+  const [elapsedBreathTicks, setElapsedBreathTicks] = useState<number>(0);
+
+  const phaseIndex = Math.floor(elapsedBreathTicks / 4) % 4;
+  const breathPhase = BREATH_PHASES[phaseIndex];
+  const breathSeconds = 4 - (elapsedBreathTicks % 4);
+  const cycleCount = Math.floor(elapsedBreathTicks / 16);
 
   // Sleep Cycle State
   const [wakeHour, setWakeHour] = useState<number>(6);
   const [wakeMinute, setWakeMinute] = useState<number>(0);
 
-  // Post-Exam Journal State (persisted locally if user enters notes)
+  // Post-Exam Journal State (persisted locally)
   const [debriefSubject, setDebriefSubject] = useState<string>('');
   const [debriefPacing, setDebriefPacing] = useState<'rushed' | 'perfect' | 'idle'>('perfect');
   const [debriefNotes, setDebriefNotes] = useState<string>('');
+  const [savedDebriefs, setSavedDebriefs] = useState<SavedDebriefEntry[]>(() => {
+    try {
+      const raw = localStorage.getItem(DEBRIEF_STORAGE_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [debriefSavedFeedback, setDebriefSavedFeedback] = useState<boolean>(false);
 
   // Box breathing 4-4-4-4 interval loop
   useEffect(() => {
     if (!isOpen || activeTab !== 'box_breathing' || !isBreathingRunning) return;
-
     const timer = setInterval(() => {
-      setBreathSeconds((prev) => {
-        if (prev > 1) return prev - 1;
-
-        // Transition phase
-        if (breathPhase === 'Inhale') {
-          soundFx.playClick();
-          setBreathPhase('Hold');
-        } else if (breathPhase === 'Hold') {
-          soundFx.playClick();
-          setBreathPhase('Exhale');
-        } else if (breathPhase === 'Exhale') {
-          soundFx.playClick();
-          setBreathPhase('Rest');
-        } else {
-          soundFx.playStreak();
-          setBreathPhase('Inhale');
-          setCycleCount((c) => c + 1);
-        }
-        return 4;
-      });
+      setElapsedBreathTicks((t) => t + 1);
     }, 1000);
-
     return () => clearInterval(timer);
-  }, [isOpen, activeTab, isBreathingRunning, breathPhase]);
+  }, [isOpen, activeTab, isBreathingRunning]);
+
+  // Play cues cleanly on phase boundary changes
+  useEffect(() => {
+    if (!isBreathingRunning || elapsedBreathTicks === 0) return;
+    if (elapsedBreathTicks % 16 === 0) {
+      soundFx.playStreak();
+    } else if (elapsedBreathTicks % 4 === 0) {
+      soundFx.playClick();
+    }
+  }, [elapsedBreathTicks, isBreathingRunning]);
 
   if (!isOpen) return null;
 
@@ -210,9 +228,7 @@ export const CandidateWellnessModal: React.FC<CandidateWellnessModalProps> = ({
                     onClick={() => {
                       soundFx.playClick();
                       setIsBreathingRunning(false);
-                      setBreathPhase('Inhale');
-                      setBreathSeconds(4);
-                      setCycleCount(0);
+                      setElapsedBreathTicks(0);
                     }}
                     className="p-2.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 transition-colors cursor-pointer"
                   >
@@ -227,7 +243,7 @@ export const CandidateWellnessModal: React.FC<CandidateWellnessModalProps> = ({
           {activeTab === 'sleep_cycle' && (
             <div className="space-y-6">
               <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-5">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                       90-Minute Ultradian REM Sleep Cycle Calculator
@@ -243,7 +259,10 @@ export const CandidateWellnessModal: React.FC<CandidateWellnessModalProps> = ({
                       min={0}
                       max={23}
                       value={wakeHour}
-                      onChange={(e) => setWakeHour(parseInt(e.target.value, 10) || 6)}
+                      onChange={(e) => {
+                        const parsed = parseInt(e.target.value, 10);
+                        setWakeHour(Number.isNaN(parsed) ? 0 : Math.min(23, Math.max(0, parsed)));
+                      }}
                       className="w-14 p-1.5 rounded-xl border bg-white dark:bg-slate-900 text-center font-mono font-bold"
                     />
                     <span>:</span>
@@ -252,7 +271,10 @@ export const CandidateWellnessModal: React.FC<CandidateWellnessModalProps> = ({
                       min={0}
                       max={59}
                       value={wakeMinute}
-                      onChange={(e) => setWakeMinute(parseInt(e.target.value, 10) || 0)}
+                      onChange={(e) => {
+                        const parsed = parseInt(e.target.value, 10);
+                        setWakeMinute(Number.isNaN(parsed) ? 0 : Math.min(59, Math.max(0, parsed)));
+                      }}
                       className="w-14 p-1.5 rounded-xl border bg-white dark:bg-slate-900 text-center font-mono font-bold"
                     />
                   </div>
@@ -448,9 +470,80 @@ export const CandidateWellnessModal: React.FC<CandidateWellnessModalProps> = ({
                   />
                 </div>
 
-                {(debriefSubject.trim() || debriefNotes.trim()) && (
-                  <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300 font-medium">
-                    Reflection captured for your session debrief.
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    disabled={!debriefSubject.trim() && !debriefNotes.trim()}
+                    onClick={() => {
+                      const entry: SavedDebriefEntry = {
+                        id: `debrief_${Date.now()}`,
+                        subject: debriefSubject.trim() || 'Untitled Paper',
+                        pacing: debriefPacing,
+                        notes: debriefNotes.trim(),
+                        createdAt: new Date().toLocaleDateString(),
+                      };
+                      const next = [entry, ...savedDebriefs].slice(0, 20);
+                      setSavedDebriefs(next);
+                      try {
+                        localStorage.setItem(DEBRIEF_STORAGE_KEY, JSON.stringify(next));
+                      } catch {}
+                      soundFx.playComplete();
+                      setDebriefSubject('');
+                      setDebriefNotes('');
+                      setDebriefSavedFeedback(true);
+                      setTimeout(() => setDebriefSavedFeedback(false), 2500);
+                    }}
+                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold cursor-pointer"
+                  >
+                    Save Reflection Entry
+                  </button>
+                  {debriefSavedFeedback && (
+                    <span className="text-emerald-600 dark:text-emerald-400 font-bold">Saved to journal!</span>
+                  )}
+                </div>
+
+                {savedDebriefs.length > 0 && (
+                  <div className="pt-3 border-t border-slate-200 dark:border-slate-700 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-slate-900 dark:text-white">Saved Reflection History ({savedDebriefs.length})</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSavedDebriefs([]);
+                          try {
+                            localStorage.removeItem(DEBRIEF_STORAGE_KEY);
+                          } catch {}
+                        }}
+                        className="text-rose-600 dark:text-rose-400 font-bold hover:underline cursor-pointer"
+                      >
+                        Clear All
+                      </button>
+                    </div>
+                    <div className="space-y-2 max-h-48 overflow-y-auto">
+                      {savedDebriefs.map((entry) => (
+                        <div key={entry.id} className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-start justify-between gap-2">
+                          <div className="space-y-0.5">
+                            <div className="font-bold text-slate-900 dark:text-white">
+                              {entry.subject} <span className="font-mono text-[10px] text-slate-400">· {entry.pacing} · {entry.createdAt}</span>
+                            </div>
+                            {entry.notes && <p className="text-slate-600 dark:text-slate-400">{entry.notes}</p>}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next = savedDebriefs.filter((d) => d.id !== entry.id);
+                              setSavedDebriefs(next);
+                              try {
+                                localStorage.setItem(DEBRIEF_STORAGE_KEY, JSON.stringify(next));
+                              } catch {}
+                            }}
+                            className="text-rose-500 font-bold hover:underline cursor-pointer shrink-0"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>

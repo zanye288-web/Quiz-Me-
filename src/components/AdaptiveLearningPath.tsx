@@ -26,6 +26,8 @@ import {
 import { QuizResponse, PersonaType, UserStats } from '../types/quiz';
 import { QuizHistoryRecord } from './HistoryView';
 import { soundFx } from '../utils/audio';
+import { WorkspaceStateCard } from './WorkspaceStateCard';
+import { MathText } from './ui/MathText';
 
 export type SkillDomain = 'STEM' | 'History' | 'Social Sciences' | 'Humanities' | 'General';
 
@@ -453,7 +455,7 @@ export const AdaptiveLearningPath: React.FC<AdaptiveLearningPathProps> = ({
                 Next Recommendation
               </span>
               <span className="font-bold text-slate-700 dark:text-slate-200">
-                {nextRecommendedNode.title}
+                <MathText text={nextRecommendedNode.title} />
               </span>
               <span className="text-slate-400 hidden sm:inline">&bull;</span>
               <span className="text-slate-500 dark:text-slate-400 hidden sm:inline">
@@ -502,8 +504,31 @@ export const AdaptiveLearningPath: React.FC<AdaptiveLearningPathProps> = ({
           ))}
         </div>
 
-        <div className="text-xs font-bold text-slate-400">
+        <div className="text-xs font-bold text-slate-600 dark:text-slate-400">
           Showing <strong>{filteredNodes.length}</strong> Branch Nodes
+        </div>
+      </div>
+
+      {/* Connected Tier Flow Bridge */}
+      <div className="hidden md:grid grid-cols-3 items-center gap-4 px-4 py-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/70">
+        <div className="flex items-center justify-between gap-2">
+          <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
+            01. Foundations ({tier1Nodes.filter((n) => n.status === 'completed').length}/{tier1Nodes.length})
+          </div>
+          <svg className="w-12 h-4 shrink-0" viewBox="0 0 48 16" fill="none" aria-hidden="true">
+            <path d="M2 8 H40 M36 4 L44 8 L36 12" stroke="var(--qm-primary, #4338ca)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
+            02. Core Branching ({tier2Nodes.filter((n) => n.status === 'completed').length}/{tier2Nodes.length})
+          </div>
+          <svg className="w-12 h-4 shrink-0" viewBox="0 0 48 16" fill="none" aria-hidden="true">
+            <path d="M2 8 H40 M36 4 L44 8 L36 12" stroke="var(--qm-secondary, #0f766e)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </div>
+        <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
+          03. Mastery Peaks ({tier3Nodes.filter((n) => n.status === 'completed').length}/{tier3Nodes.length})
         </div>
       </div>
 
@@ -518,7 +543,7 @@ export const AdaptiveLearningPath: React.FC<AdaptiveLearningPathProps> = ({
                 Tier 1: Foundations
               </h3>
             </div>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500">
+            <span className="text-[10px] font-bold text-slate-600 dark:text-slate-400">
               Root Level
             </span>
           </div>
@@ -534,9 +559,14 @@ export const AdaptiveLearningPath: React.FC<AdaptiveLearningPathProps> = ({
               />
             ))}
             {tier1Nodes.length === 0 && (
-              <div className="p-6 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-center text-xs text-slate-400">
-                No foundational nodes in this filter.
-              </div>
+              <WorkspaceStateCard
+                variant="empty"
+                compact
+                title="No Foundational Nodes"
+                description="Adjust the domain or status filter to view Tier 1 topics."
+                actionLabel={selectedDomain !== 'All' ? 'Show All Nodes' : undefined}
+                onAction={selectedDomain !== 'All' ? () => setSelectedDomain('All') : undefined}
+              />
             )}
           </div>
         </div>
@@ -550,7 +580,7 @@ export const AdaptiveLearningPath: React.FC<AdaptiveLearningPathProps> = ({
                 Tier 2: Core Branching
               </h3>
             </div>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500">
+            <span className="text-[10px] font-bold text-slate-600 dark:text-slate-400">
               Intermediate
             </span>
           </div>
@@ -566,9 +596,14 @@ export const AdaptiveLearningPath: React.FC<AdaptiveLearningPathProps> = ({
               />
             ))}
             {tier2Nodes.length === 0 && (
-              <div className="p-6 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-center text-xs text-slate-400">
-                No intermediate branch nodes in this filter.
-              </div>
+              <WorkspaceStateCard
+                variant="empty"
+                compact
+                title="No Branching Nodes"
+                description="Adjust the domain or status filter to view Tier 2 topics."
+                actionLabel={selectedDomain !== 'All' ? 'Show All Nodes' : undefined}
+                onAction={selectedDomain !== 'All' ? () => setSelectedDomain('All') : undefined}
+              />
             )}
           </div>
         </div>
@@ -582,7 +617,7 @@ export const AdaptiveLearningPath: React.FC<AdaptiveLearningPathProps> = ({
                 Tier 3: Mastery Peaks
               </h3>
             </div>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500">
+            <span className="text-[10px] font-bold text-slate-600 dark:text-slate-400">
               Specialized
             </span>
           </div>
@@ -598,9 +633,14 @@ export const AdaptiveLearningPath: React.FC<AdaptiveLearningPathProps> = ({
               />
             ))}
             {tier3Nodes.length === 0 && (
-              <div className="p-6 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-center text-xs text-slate-400">
-                No mastery peak nodes in this filter.
-              </div>
+              <WorkspaceStateCard
+                variant="empty"
+                compact
+                title="No Mastery Peak Nodes"
+                description="Adjust the domain or status filter to view Tier 3 specializations."
+                actionLabel={selectedDomain !== 'All' ? 'Show All Nodes' : undefined}
+                onAction={selectedDomain !== 'All' ? () => setSelectedDomain('All') : undefined}
+              />
             )}
           </div>
         </div>
@@ -628,7 +668,7 @@ export const AdaptiveLearningPath: React.FC<AdaptiveLearningPathProps> = ({
                     Tier {selectedNode.tier} Skill &bull; {selectedNode.domain}
                   </div>
                   <h4 className="text-lg font-black text-slate-900 dark:text-white leading-tight">
-                    {selectedNode.title}
+                    <MathText text={selectedNode.title} />
                   </h4>
                 </div>
               </div>
@@ -642,7 +682,7 @@ export const AdaptiveLearningPath: React.FC<AdaptiveLearningPathProps> = ({
             </div>
 
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-              {selectedNode.description}
+              <MathText text={selectedNode.description} />
             </p>
 
             {/* Status & Proficiency Stats */}
@@ -837,7 +877,7 @@ const SkillNodeCard: React.FC<SkillNodeCardProps> = ({
 
           <div className="min-w-0">
             <h4 className="text-xs font-bold text-slate-900 dark:text-white truncate group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
-              {node.title}
+              <MathText text={node.title} />
             </h4>
             <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mt-0.5 tabular-nums">
               <span>{node.domain}</span>
@@ -870,7 +910,7 @@ const SkillNodeCard: React.FC<SkillNodeCardProps> = ({
       </div>
 
       <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-2 line-clamp-2 leading-relaxed">
-        {node.description}
+        <MathText text={node.description} />
       </p>
 
       {/* Card Action footer */}

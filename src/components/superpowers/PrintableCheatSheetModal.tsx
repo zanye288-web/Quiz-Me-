@@ -91,9 +91,9 @@ export const PrintableCheatSheetModal: React.FC<PrintableCheatSheetModalProps> =
         </div>
 
         {/* Printable Paper Area (Formatted like official booklet) */}
-        <div className="flex-1 overflow-y-auto p-6 sm:p-8 bg-white text-slate-900 space-y-6 font-serif">
+        <div className="flex-1 overflow-y-auto p-6 sm:p-8 bg-white text-slate-900 space-y-6 qol-export-surface">
           {/* Cover Header */}
-          <div className="border-b-2 border-slate-900 pb-4 text-center space-y-1 font-sans">
+          <div className="border-b-2 border-slate-900 pb-4 text-center space-y-1">
             <div className="text-[11px] font-bold uppercase tracking-widest text-slate-600">
               QUIZ ME! CANDIDATE ACADEMIC REFERENCE SERIES
             </div>

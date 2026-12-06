@@ -21,6 +21,7 @@ import {
 import { evaluateWrittenAnswer } from '../services/examinerService';
 import { WrittenAnswerEvaluation, ExamBoard } from '../types/examinerIntelligence';
 import { soundFx } from '../utils/audio';
+import { MathText, MathEditorModal, MathInsertButton, insertMathSnippetIntoText } from './ui';
 
 interface WrittenAnswerExaminerProps {
   onSaveMistake?: (mistake: {
@@ -92,8 +93,11 @@ export const WrittenAnswerExaminer: React.FC<WrittenAnswerExaminerProps> = ({
   const [evaluation, setEvaluation] = useState<WrittenAnswerEvaluation | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [savedSuccess, setSavedSuccess] = useState<boolean>(false);
+  const [mathTarget, setMathTarget] = useState<'question' | 'answer' | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const questionInputRef = useRef<HTMLTextAreaElement>(null);
+  const answerInputRef = useRef<HTMLTextAreaElement>(null);
 
   const handleSelectPreset = (preset: typeof PRESET_PRACTICE_QUESTIONS[0]) => {
     setSelectedBoard(preset.board);
@@ -177,7 +181,7 @@ export const WrittenAnswerExaminer: React.FC<WrittenAnswerExaminerProps> = ({
   };
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6 pb-16">
+    <div className="max-w-7xl mx-auto py-1 sm:py-2 space-y-6 pb-12">
       {/* Header Banner */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
@@ -253,12 +257,22 @@ export const WrittenAnswerExaminer: React.FC<WrittenAnswerExaminerProps> = ({
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider">
                   Question Prompt
                 </label>
-                <span className="text-xs font-semibold text-slate-500">{maxMarks} Marks</span>
+                <div className="flex items-center gap-2">
+                  <MathInsertButton onClick={() => setMathTarget('question')} label="Math" />
+                  <span className="text-xs font-semibold text-slate-500">{maxMarks} Marks</span>
+                </div>
               </div>
               <textarea
+                ref={questionInputRef}
                 rows={4}
                 value={questionText}
                 onChange={(e) => setQuestionText(e.target.value)}
+                onKeyDown={(e) => {
+                  if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'm') {
+                    e.preventDefault();
+                    setMathTarget('question');
+                  }
+                }}
                 placeholder="Type or paste the exam question here..."
                 className="w-full p-3 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
@@ -271,6 +285,7 @@ export const WrittenAnswerExaminer: React.FC<WrittenAnswerExaminerProps> = ({
                   Your Answer Submission
                 </label>
                 <div className="flex items-center gap-2">
+                  <MathInsertButton onClick={() => setMathTarget('answer')} label="Math" />
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
@@ -307,9 +322,16 @@ export const WrittenAnswerExaminer: React.FC<WrittenAnswerExaminerProps> = ({
               )}
 
               <textarea
+                ref={answerInputRef}
                 rows={7}
                 value={studentAnswerText}
                 onChange={(e) => setStudentAnswerText(e.target.value)}
+                onKeyDown={(e) => {
+                  if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'm') {
+                    e.preventDefault();
+                    setMathTarget('answer');
+                  }
+                }}
                 placeholder="Type your structured explanation, step-by-step mathematical working, or definition here (or refer to uploaded photo above)..."
                 className="w-full p-3 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono"
               />
@@ -394,9 +416,9 @@ export const WrittenAnswerExaminer: React.FC<WrittenAnswerExaminerProps> = ({
                           ) : (
                             <X className="w-4 h-4 text-red-500 shrink-0" />
                           )}
-                          <span>{crit.criterion}</span>
+                          <span><MathText text={crit.criterion} /></span>
                         </div>
-                        <div className="text-slate-600 dark:text-slate-400 pl-6">{crit.examinerComment}</div>
+                        <div className="text-slate-600 dark:text-slate-400 pl-6"><MathText text={crit.examinerComment} /></div>
                       </div>
                       <div className="font-mono font-bold text-slate-700 dark:text-slate-300 shrink-0">
                         {crit.awardedMarks} / {crit.maxMarks}
@@ -416,7 +438,7 @@ export const WrittenAnswerExaminer: React.FC<WrittenAnswerExaminerProps> = ({
                     </div>
                     <ul className="list-disc list-outside ml-4 space-y-1 text-xs text-amber-900 dark:text-amber-200">
                       {evaluation.missingKeyPoints.map((pt, i) => (
-                        <li key={i}>{pt}</li>
+                        <li key={i}><MathText text={pt} /></li>
                       ))}
                     </ul>
                   </div>
@@ -430,7 +452,7 @@ export const WrittenAnswerExaminer: React.FC<WrittenAnswerExaminerProps> = ({
                     </div>
                     <ul className="list-disc list-outside ml-4 space-y-1 text-xs text-red-900 dark:text-red-200">
                       {evaluation.misconceptionsDetected.map((m, i) => (
-                        <li key={i}>{m}</li>
+                        <li key={i}><MathText text={m} /></li>
                       ))}
                     </ul>
                   </div>
@@ -443,8 +465,8 @@ export const WrittenAnswerExaminer: React.FC<WrittenAnswerExaminerProps> = ({
                   <ShieldCheck className="w-4 h-4 text-indigo-500" />
                   <span>Authoritative Model Answer (Full Marks):</span>
                 </div>
-                <div className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed font-mono whitespace-pre-wrap">
-                  {evaluation.modelExaminerAnswer}
+                <div className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-wrap">
+                  <MathText text={evaluation.modelExaminerAnswer} />
                 </div>
               </div>
 
@@ -452,7 +474,7 @@ export const WrittenAnswerExaminer: React.FC<WrittenAnswerExaminerProps> = ({
               <div className="space-y-3 pt-2">
                 <div className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed bg-indigo-50/40 dark:bg-indigo-950/20 p-3.5 rounded-xl border border-indigo-100 dark:border-indigo-900/40">
                   <span className="font-bold text-indigo-700 dark:text-indigo-300">Examiner Advice: </span>
-                  {evaluation.examinerFeedback}
+                  <MathText text={evaluation.examinerFeedback} />
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -499,6 +521,33 @@ export const WrittenAnswerExaminer: React.FC<WrittenAnswerExaminerProps> = ({
           )}
         </div>
       </div>
+
+      <MathEditorModal
+        isOpen={mathTarget !== null}
+        onClose={() => setMathTarget(null)}
+        fieldLabel={mathTarget === 'question' ? 'Question Prompt' : 'Written Answer Submission'}
+        onInsert={(snippet) => {
+          if (mathTarget === 'question') {
+            const el = questionInputRef.current;
+            const { nextValue } = insertMathSnippetIntoText(
+              questionText,
+              snippet,
+              el?.selectionStart,
+              el?.selectionEnd
+            );
+            setQuestionText(nextValue);
+          } else if (mathTarget === 'answer') {
+            const el = answerInputRef.current;
+            const { nextValue } = insertMathSnippetIntoText(
+              studentAnswerText,
+              snippet,
+              el?.selectionStart,
+              el?.selectionEnd
+            );
+            setStudentAnswerText(nextValue);
+          }
+        }}
+      />
     </div>
   );
 };

@@ -20,6 +20,7 @@ import {
 import { processOralExamTurn } from '../services/examinerService';
 import { OralExamSession, OralExamTurn, ExamBoard } from '../types/examinerIntelligence';
 import { soundFx } from '../utils/audio';
+import { speechEngine } from '../utils/speech';
 
 interface OralExaminationStudioProps {
   onOpenNotes?: (subject: string, topic: string) => void;
@@ -114,19 +115,24 @@ export const OralExaminationStudio: React.FC<OralExaminationStudioProps> = ({
     }
   }, []);
 
-  // Text-to-Speech function for examiner question
+  useEffect(() => {
+    const unsub = speechEngine.subscribeState((speaking, currentId) => {
+      setIsSpeakingQuestion(speaking && currentId === 'oral_exam_question');
+    });
+    return () => {
+      unsub();
+      speechEngine.stop();
+    };
+  }, []);
+
+  // Text-to-Speech function for examiner question via unified voice engine
   const speakQuestion = (text: string) => {
-    if (!('speechSynthesis' in window)) return;
-    window.speechSynthesis.cancel();
-
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.rate = 0.95;
-    utterance.pitch = 1.0;
-    utterance.onstart = () => setIsSpeakingQuestion(true);
-    utterance.onend = () => setIsSpeakingQuestion(false);
-    utterance.onerror = () => setIsSpeakingQuestion(false);
-
-    window.speechSynthesis.speak(utterance);
+    speechEngine.speak(text, {
+      id: 'oral_exam_question',
+      onStart: () => setIsSpeakingQuestion(true),
+      onEnd: () => setIsSpeakingQuestion(false),
+      onError: () => setIsSpeakingQuestion(false),
+    });
   };
 
   const handleStartExam = () => {
@@ -264,7 +270,7 @@ export const OralExaminationStudio: React.FC<OralExaminationStudioProps> = ({
   };
 
   const handleReset = () => {
-    window.speechSynthesis?.cancel();
+    speechEngine.stop();
     setIsExamActive(false);
     setSessionRecord(null);
     setStudentTranscript('');
@@ -272,7 +278,7 @@ export const OralExaminationStudio: React.FC<OralExaminationStudioProps> = ({
   };
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6 pb-16">
+    <div className="max-w-7xl mx-auto py-1 sm:py-2 space-y-6 pb-12">
       {/* Header Banner */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">

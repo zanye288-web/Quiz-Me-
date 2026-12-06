@@ -29,6 +29,7 @@ import { classifyAudience, AUDIENCE_TIER_CONFIG } from '../utils/audienceClassif
 import { MascotAvatar } from './MascotAvatar';
 import { TopCreatorBadge } from './TopCreatorBadge';
 import { apiFetch } from '../lib/apiClient';
+import { MathText } from './ui/MathText';
 
 export interface SelectedTrackInfo {
   id: string;
@@ -300,10 +301,10 @@ ${takeaways.coreConcepts.map((c) => `• ${c.term}: ${c.explanation}`).join('\n'
             </div>
 
             <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white leading-tight">
-              {track.title}
+              <MathText text={track.title} />
             </h2>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 line-clamp-2">
-              {track.description}
+              <MathText text={track.description} />
             </p>
 
             {track.creatorName && (
@@ -439,7 +440,7 @@ ${takeaways.coreConcepts.map((c) => `• ${c.term}: ${c.explanation}`).join('\n'
                     Source Material Executive Overview
                   </span>
                   <p className="text-slate-700 dark:text-slate-300 leading-relaxed font-medium">
-                    {takeaways.executiveSummary}
+                    <MathText text={takeaways.executiveSummary} />
                   </p>
                 </div>
 
@@ -458,7 +459,7 @@ ${takeaways.coreConcepts.map((c) => `• ${c.term}: ${c.explanation}`).join('\n'
                           {idx + 1}
                         </span>
                         <p className="text-slate-700 dark:text-slate-300 leading-relaxed font-medium">
-                          {bullet}
+                          <MathText text={bullet} />
                         </p>
                       </div>
                     ))}
@@ -478,10 +479,10 @@ ${takeaways.coreConcepts.map((c) => `• ${c.term}: ${c.explanation}`).join('\n'
                           className="p-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-1"
                         >
                           <span className="text-xs font-black text-indigo-600 dark:text-indigo-400 block">
-                            {concept.term}
+                            <MathText text={concept.term} />
                           </span>
                           <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
-                            {concept.explanation}
+                            <MathText text={concept.explanation} />
                           </p>
                         </div>
                       ))}
@@ -497,7 +498,7 @@ ${takeaways.coreConcepts.map((c) => `• ${c.term}: ${c.explanation}`).join('\n'
                       <span className="font-extrabold block text-[10px] uppercase tracking-wider text-amber-700 dark:text-amber-300">
                         Pro Pre-Quiz Tip:
                       </span>
-                      <p className="leading-relaxed font-medium">{takeaways.prepTip}</p>
+                      <p className="leading-relaxed font-medium"><MathText text={takeaways.prepTip} /></p>
                     </div>
                   </div>
                 )}
@@ -567,7 +568,7 @@ ${takeaways.coreConcepts.map((c) => `• ${c.term}: ${c.explanation}`).join('\n'
                     </span>
                   </div>
                   <p className="text-xs font-bold text-slate-800 dark:text-slate-200 leading-snug">
-                    {q.question}
+                    <MathText text={q.question} />
                   </p>
                 </div>
               ))}

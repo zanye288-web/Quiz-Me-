@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { apiFetch } from '../lib/apiClient';
+import { triggerStandardConfetti } from '../utils/confetti';
+import { addMascotCoinsGlobal } from './MascotAvatar';
 import {
   Clock,
   Code2,
@@ -42,6 +44,11 @@ import {
   Scissors,
   ZoomIn,
   Compass,
+  ArrowUp,
+  ArrowDown,
+  ListOrdered,
+  GitCompareArrows,
+  ListChecks,
 } from 'lucide-react';
 import { useFoundation } from '../context/FoundationContext';
 import {
@@ -69,6 +76,12 @@ import { MediaAttributionBadge } from './MediaAttributionBadge';
 import type { AcademicProfile } from '../types/academicProfile';
 import { EDUCATIONAL_IMAGE_CATEGORY_LABELS, QUESTION_STYLE_CATALOG } from '../data/academicCatalog';
 import { areMathAnswersEquivalent, normalizeDifficultyTier } from '../utils/academicCalibration';
+import {
+  resolveQuestionFormat,
+  deterministicShuffle,
+  buildRatingScaleOptions,
+  gradeExtendedQuestion,
+} from '../utils/questionFormatHelpers';
 import { MascotAvatar } from './MascotAvatar';
 import { classifyAudience, AUDIENCE_TIER_CONFIG } from '../utils/audienceClassifier';
 import { StudyToolsWidget } from './StudyToolsWidget';
@@ -103,6 +116,7 @@ import {
   savePersistedTextSize,
 } from '../utils/adaptiveLearningEngine';
 import { DifficultyType } from '../types/quiz';
+import { MathText } from './ui/MathText';
 
 interface QuizRunnerProps {
   quiz: QuizResponse;
@@ -152,6 +166,11 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [fillBlankAnswer, setFillBlankAnswer] = useState<string>('');
   const [openTextAnswer, setOpenTextAnswer] = useState<string>('');
+  const [multiSelectAnswers, setMultiSelectAnswers] = useState<string[]>([]);
+  const [matchingAnswers, setMatchingAnswers] = useState<Record<string, string>>({});
+  const [sequenceOrder, setSequenceOrder] = useState<string[]>([]);
+  const [structuredPartAnswers, setStructuredPartAnswers] = useState<Record<string, string>>({});
+  const [selectedRating, setSelectedRating] = useState<number | null>(null);
   const [isEvaluatingOpen, setIsEvaluatingOpen] = useState<boolean>(false);
   const [openEvaluation, setOpenEvaluation] = useState<{
     isCorrect: boolean;
@@ -175,7 +194,15 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
   );
   const [isZenMode, setIsZenMode] = useState<boolean>(false);
   const [showFontPopover, setShowFontPopover] = useState<boolean>(false);
-  const { fontFamily, setFontFamily, reducedMotion, animationStyle, graphicsMode } = useTheme();
+  const {
+    fontFamily,
+    setFontFamily,
+    reducedMotion,
+    animationStyle,
+    graphicsMode,
+    autoReadQuestions,
+    setAutoReadQuestions,
+  } = useTheme();
   const osReducedMotion = useReducedMotion();
   const motionOpts = { reducedMotion, animationStyle, graphicsMode, osReducedMotion };
   const animateUI = shouldAnimateUI(motionOpts);
@@ -207,6 +234,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
   // Voice & Narration Settings Modal
   const [showVoiceSettings, setShowVoiceSettings] = useState<boolean>(false);
   const [isSpeakingCurrent, setIsSpeakingCurrent] = useState<boolean>(false);
+  const [isSpeakingExplanation, setIsSpeakingExplanation] = useState<boolean>(false);
 
   // Ambient Focus Tone
   const [isFocusHumActive, setIsFocusHumActive] = useState<boolean>(false);
@@ -329,6 +357,8 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
   const [streakShieldArmed, setStreakShieldArmed] = useState<boolean>(false);
   const [streakShieldUsed, setStreakShieldUsed] = useState<boolean>(false);
   const [streakSavedBanner, setStreakSavedBanner] = useState<boolean>(false);
+  const [showCoinPopup, setShowCoinPopup] = useState<boolean>(false);
+  const [coinPopupAmount, setCoinPopupAmount] = useState<number>(10);
 
   // Global Timer & Time Range System
   const [secondsElapsed, setSecondsElapsed] = useState<number>(0);
@@ -376,6 +406,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
   }
 
   const currentQuestion = sessionQuestions[currentIndex] || sessionQuestions[0] || quiz.questions[0];
+  const currentQuestionFormat = resolveQuestionFormat(currentQuestion);
   const currentQuestionDifficulty = inferQuestionDifficulty(currentQuestion, currentIndex, quiz.difficulty);
   const currentQuestionTopic = inferQuestionTopic(currentQuestion, quiz.quiz_title);
   const isAnswerChecked = userAnswers[currentQuestion.id]?.checked || false;
@@ -385,14 +416,25 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
   useEffect(() => {
     const unsub = speechEngine.subscribeState((speaking, currentId) => {
       setIsSpeakingCurrent(speaking && currentId === `q_${currentQuestion.id}`);
+      setIsSpeakingExplanation(speaking && currentId === `exp_${currentQuestion.id}`);
     });
     return () => unsub();
   }, [currentQuestion.id]);
 
-  // Stop speaking when switching questions
+  // Stop speaking on question change, and automatically read aloud when Auto-Read is ON
   useEffect(() => {
     speechEngine.stop();
-  }, [currentIndex]);
+    if (!autoReadQuestions) return;
+
+    const timer = window.setTimeout(() => {
+      speechEngine.speak(buildQuestionSpeechText(currentQuestion, currentIndex), {
+        id: `q_${currentQuestion.id}`,
+        lang: quiz.language,
+      });
+    }, 180);
+
+    return () => window.clearTimeout(timer);
+  }, [currentIndex, autoReadQuestions]);
 
   // Toggle ambient focus audio
   const handleToggleFocusHum = () => {
@@ -416,14 +458,16 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
     };
   }, []);
 
+  const latestSubmitRef = useRef<() => void>(() => {});
+
   // Global Timer interval
   useEffect(() => {
     const timer = setInterval(() => {
       setSecondsElapsed((prev) => {
         if (isTimedExam && prev + 1 >= totalTimeLimitSecs) {
-          // Time expired -> auto submit
+          // Time expired -> auto submit using latest answers ref
           clearInterval(timer);
-          handleSubmitAssessment();
+          latestSubmitRef.current();
           return totalTimeLimitSecs;
         }
         return prev + 1;
@@ -496,24 +540,50 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
   useEffect(() => {
     questionShownAtRef.current = Date.now();
     const existing = userAnswers[currentQuestion.id];
+    const fmt = resolveQuestionFormat(currentQuestion);
     if (existing) {
-      if (currentQuestion.type === 'multiple_choice') {
+      if (
+        fmt === 'multiple_choice' ||
+        fmt === 'true_false' ||
+        fmt === 'dropdown' ||
+        ((fmt === 'code_challenge' || fmt === 'diagram_interpretation') &&
+          currentQuestion.options &&
+          currentQuestion.options.length > 0)
+      ) {
         setSelectedOption(existing.userAnswer);
-      } else if (currentQuestion.type === 'fill_in_blank') {
+      } else if (fmt === 'multi_select') {
+        setMultiSelectAnswers(
+          existing.userAnswer ? existing.userAnswer.split(',').map((s) => s.trim()).filter(Boolean) : []
+        );
+      } else if (fmt === 'rating_scale') {
+        const parsedNum = Number(existing.userAnswer);
+        setSelectedRating(!isNaN(parsedNum) ? parsedNum : null);
+      } else if (fmt === 'ordering') {
+        setSequenceOrder(deterministicShuffle(currentQuestion.sequence_items || [], currentQuestion.id));
+      } else if (
+        fmt === 'fill_in_blank' ||
+        fmt === 'short_answer' ||
+        fmt === 'mathematical' ||
+        fmt === 'code_challenge' ||
+        fmt === 'diagram_interpretation'
+      ) {
         setFillBlankAnswer(existing.userAnswer);
-      } else if (currentQuestion.type === 'open_explanation') {
+      } else {
         setOpenTextAnswer(existing.userAnswer);
-      } else if (currentQuestion.type === 'code_media_challenge') {
-        if (currentQuestion.options && currentQuestion.options.length > 0) {
-          setSelectedOption(existing.userAnswer);
-        } else {
-          setFillBlankAnswer(existing.userAnswer);
-        }
       }
     } else {
       setSelectedOption(null);
       setFillBlankAnswer('');
       setOpenTextAnswer('');
+      setMultiSelectAnswers([]);
+      setMatchingAnswers({});
+      setSequenceOrder(
+        fmt === 'ordering' && currentQuestion.sequence_items
+          ? deterministicShuffle(currentQuestion.sequence_items, currentQuestion.id)
+          : []
+      );
+      setStructuredPartAnswers({});
+      setSelectedRating(null);
     }
     const existingHint = getHintUsageForQuestion(currentQuestion);
     setCurrentHintUsage(existingHint);
@@ -858,9 +928,15 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
 
       if (isCorrect) {
         audioEngine.playEvent('quiz.correct', { priority: 'normal' });
+        triggerStandardConfetti();
+        const earnedCoins = 10;
+        addMascotCoinsGlobal(earnedCoins);
+        setCoinPopupAmount(earnedCoins);
+        setShowCoinPopup(true);
+        setTimeout(() => setShowCoinPopup(false), 2000);
         if (autoNextOnCorrect) {
           setTimeout(() => {
-            if (currentIndex + 1 < quiz.questions.length) {
+            if (currentIndex + 1 < sessionQuestions.length) {
               setCurrentIndex((prev) => prev + 1);
             }
           }, 1450);
@@ -1043,7 +1119,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const activeTag = document.activeElement?.tagName;
-      const isTyping = activeTag === 'INPUT' || activeTag === 'TEXTAREA';
+      const isTyping = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT';
 
       if (e.key === '?' && !isTyping) {
         e.preventDefault();
@@ -1069,12 +1145,15 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
 
       if (showScratchpad && isTyping) return;
 
+      const isSingleChoiceOptionFormat =
+        currentQuestionFormat === 'multiple_choice' ||
+        currentQuestionFormat === 'true_false' ||
+        ((currentQuestionFormat === 'code_challenge' ||
+          currentQuestionFormat === 'diagram_interpretation') &&
+          Boolean(currentQuestion.options && currentQuestion.options.length > 0));
+
       // Handle option selection hotkeys (1-4 or A-D)
-      if (
-        !isTyping &&
-        (currentQuestion.type === 'multiple_choice' ||
-          (currentQuestion.type === 'code_media_challenge' && currentQuestion.options))
-      ) {
+      if (!isTyping && isSingleChoiceOptionFormat) {
         const num = parseInt(e.key);
         const optionsCount = currentQuestion.options?.length || 0;
         if (!isNaN(num) && num >= 1 && num <= optionsCount && !isAnswerChecked) {
@@ -1116,7 +1195,9 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
           return;
         }
         if (
+          !isTyping &&
           !isAnswerChecked &&
+          isSingleChoiceOptionFormat &&
           currentQuestion.options &&
           currentQuestion.options.length > 0
         ) {
@@ -1193,6 +1274,12 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
     selectedOption,
     fillBlankAnswer,
     openTextAnswer,
+    multiSelectAnswers,
+    matchingAnswers,
+    sequenceOrder,
+    structuredPartAnswers,
+    selectedRating,
+    currentQuestionFormat,
     showScratchpad,
     currentQuestion,
     quiz.questions.length,
@@ -1209,16 +1296,41 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
   };
 
   const canCheckAnswer = (): boolean => {
-    if (currentQuestion.type === 'multiple_choice') {
-      return selectedOption !== null;
+    const fmt = currentQuestionFormat;
+    if (fmt === 'multi_select') {
+      return multiSelectAnswers.length > 0;
     }
-    if (currentQuestion.type === 'fill_in_blank') {
-      return fillBlankAnswer.trim().length > 0;
+    if (fmt === 'matching') {
+      const pairs = currentQuestion.matching_pairs || [];
+      return pairs.length > 0 && pairs.every((p) => Boolean(matchingAnswers[p.id]?.trim()));
     }
-    if (currentQuestion.type === 'open_explanation') {
+    if (fmt === 'ordering') {
+      return sequenceOrder.length > 0;
+    }
+    if (fmt === 'rating_scale') {
+      return selectedRating !== null;
+    }
+    if (fmt === 'structured') {
+      const parts = currentQuestion.sub_parts || [];
+      if (parts.length > 0) {
+        return parts.some((p) => Boolean(structuredPartAnswers[p.label]?.trim()));
+      }
       return openTextAnswer.trim().length > 0;
     }
-    if (currentQuestion.type === 'code_media_challenge') {
+    if (
+      fmt === 'multiple_choice' ||
+      fmt === 'true_false' ||
+      fmt === 'dropdown'
+    ) {
+      return selectedOption !== null && selectedOption !== '';
+    }
+    if (fmt === 'fill_in_blank' || fmt === 'short_answer' || fmt === 'mathematical') {
+      return fillBlankAnswer.trim().length > 0;
+    }
+    if (fmt === 'long_answer') {
+      return openTextAnswer.trim().length > 0;
+    }
+    if (fmt === 'code_challenge' || fmt === 'diagram_interpretation') {
       return (
         selectedOption !== null ||
         fillBlankAnswer.trim().length > 0 ||
@@ -1247,22 +1359,25 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
   const handleCheckOrSaveAnswer = async () => {
     if (!canCheckAnswer()) return;
 
-    let submitted = '';
-    let isCorrect = false;
+    const fmt = currentQuestionFormat;
+    const gradeResult = gradeExtendedQuestion(currentQuestion, {
+      selectedOption,
+      multiSelectAnswers,
+      textAnswer:
+        fmt === 'long_answer' ? openTextAnswer : fillBlankAnswer || openTextAnswer,
+      matchingAnswers,
+      sequenceOrder,
+      structuredPartAnswers,
+      ratingValue: selectedRating,
+    });
 
-    if (currentQuestion.type === 'multiple_choice') {
-      submitted = selectedOption || '';
-      isCorrect =
-        submitted.trim().toLowerCase() === currentQuestion.correct_answer.trim().toLowerCase() ||
-        (currentQuestion.question_style === 'mathematical' &&
-          areMathAnswersEquivalent(submitted, currentQuestion.correct_answer));
-    } else if (currentQuestion.type === 'fill_in_blank') {
-      submitted = fillBlankAnswer.trim();
-      isCorrect =
-        submitted.toLowerCase() === currentQuestion.correct_answer.trim().toLowerCase() ||
-        areMathAnswersEquivalent(submitted, currentQuestion.correct_answer);
-    } else if (currentQuestion.type === 'open_explanation') {
-      submitted = openTextAnswer.trim();
+    let submitted = gradeResult.submittedText;
+    let isCorrect = gradeResult.isCorrect;
+
+    if (
+      gradeResult.needsAiEval &&
+      (fmt === 'long_answer' || fmt === 'structured' || currentQuestion.type === 'open_explanation')
+    ) {
       // Fast deterministic numeric/math check if purely mathematical short numeric answer matches
       if (
         currentQuestion.question_style === 'mathematical' &&
@@ -1299,25 +1414,15 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
           setOpenEvaluation(evalData);
         } catch (err: unknown) {
           const msg = err instanceof Error ? err.message : 'Unable to reach AI evaluator.';
-          isCorrect = false;
+          isCorrect = gradeResult.isCorrect;
           setOpenEvaluation({
-            isCorrect: false,
-            score: 0,
+            isCorrect,
+            score: isCorrect ? 100 : 0,
             feedback: `Evaluation unavailable (${msg}). Compare your reasoning carefully against the model explanation below.`,
           });
         } finally {
           setIsEvaluatingOpen(false);
         }
-      }
-    } else if (currentQuestion.type === 'code_media_challenge') {
-      if (currentQuestion.options && currentQuestion.options.length > 0) {
-        submitted = selectedOption || '';
-        isCorrect = submitted.trim().toLowerCase() === currentQuestion.correct_answer.trim().toLowerCase();
-      } else {
-        submitted = fillBlankAnswer || openTextAnswer;
-        isCorrect =
-          submitted.trim().toLowerCase() === currentQuestion.correct_answer.trim().toLowerCase() ||
-          areMathAnswersEquivalent(submitted, currentQuestion.correct_answer);
       }
     }
 
@@ -1326,6 +1431,14 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
       const nextStreak = kahootStreak + 1;
       setKahootStreak(nextStreak);
       setStreakSavedBanner(false);
+
+      // Gamified elements: standard confetti burst & coin collection reward
+      triggerStandardConfetti();
+      const earnedCoins = nextStreak >= 3 ? 15 : 10;
+      addMascotCoinsGlobal(earnedCoins);
+      setCoinPopupAmount(earnedCoins);
+      setShowCoinPopup(true);
+      setTimeout(() => setShowCoinPopup(false), 2000);
 
       // Calculate Kahoot! style arcade points (base 750-1000 + streak bonus + 2x power-up)
       // Apply Hint Cost Multiplier (1.0x for 0 hints, 0.85x for 1 hint, 0.70x for 2 hints) — NEVER blocks mastery!
@@ -1631,6 +1744,29 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
       fixedQuestionIds,
     });
   };
+  latestSubmitRef.current = handleSubmitAssessment;
+
+  const buildQuestionSpeechText = (q: Question, idx: number): string => {
+    const settings = speechEngine.getSettings();
+    let textToSpeak = `Question ${idx + 1}. ${q.question}`;
+
+    if (settings.readCodeSnippet && q.code_snippet) {
+      textToSpeak += `. Code snippet in ${q.language || 'code'} provided.`;
+    }
+
+    if (settings.readOptions && q.type === 'multiple_choice' && q.options) {
+      const optionsText = q.options
+        .map((opt, oIdx) => `Option ${String.fromCharCode(65 + oIdx)}: ${opt}`)
+        .join('. ');
+      textToSpeak += `. ${optionsText}`;
+    } else if (q.type === 'fill_in_blank') {
+      textToSpeak += '. Fill in the blank.';
+    } else if (q.type === 'open_explanation') {
+      textToSpeak += '. Write your conceptual explanation.';
+    }
+
+    return textToSpeak;
+  };
 
   const handleSpeakQuestion = () => {
     audioEngine.playEvent('ui.click');
@@ -1640,26 +1776,30 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
       return;
     }
 
-    const settings = speechEngine.getSettings();
-    let textToSpeak = `Question ${currentIndex + 1}. ${currentQuestion.question}`;
-
-    if (settings.readCodeSnippet && currentQuestion.code_snippet) {
-      textToSpeak += `. Code snippet in ${currentQuestion.language || 'code'} provided.`;
-    }
-
-    if (settings.readOptions && currentQuestion.type === 'multiple_choice' && currentQuestion.options) {
-      const optionsText = currentQuestion.options
-        .map((opt, idx) => `Option ${String.fromCharCode(65 + idx)}: ${opt}`)
-        .join('. ');
-      textToSpeak += `. ${optionsText}`;
-    } else if (currentQuestion.type === 'fill_in_blank') {
-      textToSpeak += '. Fill in the blank.';
-    } else if (currentQuestion.type === 'open_explanation') {
-      textToSpeak += '. Write your conceptual explanation.';
-    }
-
-    speechEngine.speak(textToSpeak, {
+    speechEngine.speak(buildQuestionSpeechText(currentQuestion, currentIndex), {
       id: `q_${currentQuestion.id}`,
+      lang: quiz.language,
+    });
+  };
+
+  const handleSpeakExplanation = (whyIncorrect: string | undefined, whyRight: string) => {
+    audioEngine.playEvent('ui.click');
+    if (isSpeakingExplanation) {
+      speechEngine.stop();
+      return;
+    }
+
+    const parts = [
+      isCurrentCorrect ? 'Correct.' : 'Here is the explanation.',
+      !isCurrentCorrect && whyIncorrect ? whyIncorrect : '',
+      `The right answer is ${currentQuestion.correct_answer}. ${whyRight}`,
+      currentQuestion.pedagogy_note ? `Study tip: ${currentQuestion.pedagogy_note}` : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+
+    speechEngine.speak(parts, {
+      id: `exp_${currentQuestion.id}`,
       lang: quiz.language,
     });
   };
@@ -1694,28 +1834,57 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
   const isDistractionFree = isZenMode || isFocusMode;
 
   return (
-    <div className={`${isFocusMode ? 'max-w-3xl' : 'max-w-6xl'} mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-5 sm:space-y-6 transition-all duration-300`}>
+    <div className={`${isFocusMode ? 'max-w-3xl' : 'max-w-7xl'} mx-auto px-3 sm:px-6 py-3 sm:py-4 space-y-5 sm:space-y-6 transition-all duration-300`}>
+      {/* Gamified Coin Collection Floating Popup */}
+      {showCoinPopup && (
+        <div className="fixed top-20 right-8 z-50 animate-spring-pop flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-300 via-amber-400 to-orange-400 text-slate-950 font-black text-sm shadow-2xl border-2 border-amber-600">
+          <span className="text-xl">🪙</span>
+          <span>+{coinPopupAmount} Mascot Coins!</span>
+        </div>
+      )}
+
       {/* Top Assessment Bar: Minimalist Focus HUD when in Focus Mode, or Full Control Bar */}
       {isFocusMode ? (
-        <div className="sticky top-4 z-40 w-full flex items-center justify-between px-5 py-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm bg-white/95 dark:bg-slate-900/95 backdrop-blur-md animate-in fade-in slide-in-from-top-2 duration-200">
+        <div
+          className="sticky top-4 z-40 w-full flex items-center justify-between px-4 sm:px-5 py-3 rounded-2xl border shadow-sm backdrop-blur-md animate-in fade-in slide-in-from-top-2 duration-200"
+          style={{
+            backgroundColor: 'color-mix(in srgb, var(--qm-card) 94%, transparent)',
+            borderColor: 'var(--qm-border)',
+            color: 'var(--qm-text)',
+          }}
+        >
           <div className="flex items-center gap-3">
-            <span className="px-3 py-1 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-black text-xs border border-indigo-200/60 dark:border-indigo-800/60">
+            <span
+              className="px-3 py-1 rounded-xl font-black text-xs border"
+              style={{
+                backgroundColor: 'color-mix(in srgb, var(--qm-primary) 12%, var(--qm-surface))',
+                borderColor: 'color-mix(in srgb, var(--qm-primary) 30%, var(--qm-border))',
+                color: 'var(--qm-primary-text)',
+              }}
+            >
               Question {currentIndex + 1} of {quiz.questions.length}
             </span>
-            <div className="w-24 sm:w-40 h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+            <div className="w-24 sm:w-40 h-2 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--qm-surface)' }}>
               <div
-                className="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-emerald-500 rounded-full transition-all duration-300"
-                style={{ width: `${progressPercent}%` }}
+                className="h-full rounded-full transition-all duration-300"
+                style={{ width: `${progressPercent}%`, backgroundColor: 'var(--qm-primary)' }}
               />
             </div>
-            <span className="text-xs font-mono font-bold text-slate-500 dark:text-slate-400 hidden sm:inline">
+            <span className="text-xs font-mono font-bold hidden sm:inline tabular-nums" style={{ color: 'var(--qm-text-muted)' }}>
               {Math.round(progressPercent)}%
             </span>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             {isTimedExam && (
-              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-50 dark:bg-slate-800 text-xs font-mono font-bold text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+              <div
+                className="flex items-center gap-1.5 h-9 px-2.5 rounded-xl text-xs font-mono font-bold border tabular-nums"
+                style={{
+                  backgroundColor: 'var(--qm-surface)',
+                  borderColor: 'var(--qm-border)',
+                  color: 'var(--qm-text)',
+                }}
+              >
                 <Clock className="w-3.5 h-3.5 text-amber-500" />
                 <span>{formatSeconds(secondsElapsed)}</span>
               </div>
@@ -1727,25 +1896,45 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                 audioEngine.playEvent('ui.click');
                 onToggleFocusMode?.(false);
               }}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors cursor-pointer border border-slate-200/80 dark:border-slate-700/80 shadow-2xs"
+              className="flex items-center gap-1.5 h-9 px-3 rounded-xl text-xs font-bold transition-colors cursor-pointer border shadow-2xs hover:brightness-95"
+              style={{
+                backgroundColor: 'var(--qm-surface)',
+                borderColor: 'var(--qm-border)',
+                color: 'var(--qm-text)',
+              }}
               title="Exit Focus Mode (Esc or F)"
             >
-              <Minimize2 className="w-3.5 h-3.5 text-indigo-500" />
+              <Minimize2 className="w-3.5 h-3.5" style={{ color: 'var(--qm-primary-text)' }} />
               <span>Exit Focus</span>
-              <kbd className="hidden md:inline px-1.5 py-0.5 text-[10px] bg-white dark:bg-slate-900 text-slate-500 rounded border border-slate-200 dark:border-slate-700 font-mono">
+              <kbd
+                className="hidden md:inline px-1.5 py-0.5 text-[10px] rounded border font-mono"
+                style={{ backgroundColor: 'var(--qm-card)', borderColor: 'var(--qm-border)', color: 'var(--qm-text-muted)' }}
+              >
                 Esc
               </kbd>
             </button>
           </div>
         </div>
       ) : (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs rounded-3xl p-3.5 sm:p-5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 sm:gap-4 transition-colors">
+        <div
+          className="border shadow-xs rounded-3xl p-3.5 sm:p-5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 sm:gap-4 transition-colors"
+          style={{
+            backgroundColor: 'var(--qm-card)',
+            borderColor: 'var(--qm-border)',
+            color: 'var(--qm-text)',
+          }}
+        >
         {/* Title & Quit button */}
         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
           <button
             type="button"
             onClick={onQuitQuiz}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 text-xs font-bold transition-colors cursor-pointer shrink-0"
+            className="flex items-center gap-1.5 h-9 px-3 rounded-xl border text-xs font-bold transition-colors cursor-pointer shrink-0 hover:text-rose-600 dark:hover:text-rose-400"
+            style={{
+              backgroundColor: 'var(--qm-surface)',
+              borderColor: 'var(--qm-border)',
+              color: 'var(--qm-text-secondary)',
+            }}
             title="Exit assessment"
           >
             <X className="w-3.5 h-3.5" />
@@ -1753,7 +1942,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
           </button>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 min-w-0">
-              <h2 className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white tracking-tight truncate">
+              <h2 className="font-extrabold text-sm sm:text-base tracking-tight truncate" style={{ color: 'var(--qm-text)' }}>
                 {quiz.quiz_title}
               </h2>
               {/* Audience Tier Badge */}
@@ -1771,19 +1960,19 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                 );
               })()}
               {isChallengeMode && (
-                <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-500 text-white shadow-xs shrink-0">
-                  <Flame className="w-3 h-3 fill-white" />
+                <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-500 text-slate-950 shadow-xs shrink-0">
+                  <Flame className="w-3 h-3 fill-current" />
                   <span>Speed Challenge</span>
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+            <p className="text-[11px] truncate" style={{ color: 'var(--qm-text-muted)' }}>
               {isChallengeMode ? 'Speed Challenge' : assessmentConfig.mode === 'exam' ? 'Test Mode' : 'Practice Mode'} • {persona} Style
             </p>
           </div>
         </div>
 
-        {/* Timer & Assessment Utilities */}
+        {/* Timer & Assessment Utilities — uniform h-9 heights */}
         <div className="flex items-center justify-end gap-1.5 sm:gap-2 shrink-0 flex-wrap">
           {/* Focus Mode Button */}
           <button
@@ -1792,17 +1981,21 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
               audioEngine.playEvent('ui.click');
               onToggleFocusMode?.(!isFocusMode);
             }}
-            className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer shadow-2xs whitespace-nowrap ${
+            className="flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-xl border text-xs font-bold transition-all cursor-pointer shadow-2xs whitespace-nowrap hover:brightness-95"
+            style={
               isFocusMode
-                ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white border-transparent shadow-indigo-500/25'
-                : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
-            }`}
+                ? { backgroundColor: 'var(--qm-button)', borderColor: 'var(--qm-button)', color: 'var(--qm-button-ink)' }
+                : { backgroundColor: 'var(--qm-surface)', borderColor: 'var(--qm-border)', color: 'var(--qm-text)' }
+            }
             title="Toggle Focus Mode [F] - Hides all navigation menus & distractions"
           >
-            <Target className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+            <Target className="w-3.5 h-3.5 shrink-0" style={{ color: isFocusMode ? 'currentColor' : 'var(--qm-primary-text)' }} />
             <span>Focus</span>
             <span className="hidden sm:inline"> Mode</span>
-            <kbd className="hidden lg:inline px-1 py-0.5 text-[10px] bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded font-mono">
+            <kbd
+              className="hidden lg:inline px-1 py-0.5 text-[10px] rounded font-mono border"
+              style={{ backgroundColor: 'var(--qm-card)', borderColor: 'var(--qm-border)', color: 'var(--qm-text-muted)' }}
+            >
               F
             </kbd>
           </button>
@@ -1811,21 +2004,41 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
           <button
             type="button"
             onClick={togglePomodoro}
-            className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer shadow-2xs whitespace-nowrap ${
+            className={`flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-xl border text-xs font-bold transition-all cursor-pointer shadow-2xs whitespace-nowrap ${
               isPomodoroRunning
                 ? 'border-amber-400 bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 ring-2 ring-amber-400/20'
-                : isPomodoroOpen
-                ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300'
-                : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+                : 'hover:brightness-95'
             }`}
+            style={
+              !isPomodoroRunning
+                ? isPomodoroOpen
+                  ? {
+                      backgroundColor: 'color-mix(in srgb, var(--qm-primary) 12%, var(--qm-surface))',
+                      borderColor: 'var(--qm-primary)',
+                      color: 'var(--qm-primary-text)',
+                    }
+                  : {
+                      backgroundColor: 'var(--qm-surface)',
+                      borderColor: 'var(--qm-border)',
+                      color: 'var(--qm-text)',
+                    }
+                : undefined
+            }
             title="Toggle Pomodoro Study Timer"
           >
-            <Timer className={`w-3.5 h-3.5 ${isPomodoroRunning ? 'text-amber-500 animate-spin' : 'text-slate-400'}`} />
-            <span className="font-mono">{isPomodoroRunning ? formatPomodoroTime(pomodoroTimeLeft) : 'Pomodoro'}</span>
+            <Timer className={`w-3.5 h-3.5 ${isPomodoroRunning ? 'text-amber-500 animate-spin' : 'opacity-65'}`} />
+            <span className="font-mono tabular-nums">{isPomodoroRunning ? formatPomodoroTime(pomodoroTimeLeft) : 'Pomodoro'}</span>
           </button>
 
           {/* Font Size Adjuster + Quick Font Switcher */}
-          <div className="relative flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-0.5">
+          <div
+            className="relative flex items-center h-9 rounded-xl border px-0.5"
+            style={{
+              backgroundColor: 'var(--qm-surface)',
+              borderColor: 'var(--qm-border)',
+              color: 'var(--qm-text)',
+            }}
+          >
             <button
               type="button"
               onClick={() => {
@@ -1834,12 +2047,13 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                   fontSizeScale === 'xlarge' ? 'large' : fontSizeScale === 'large' ? 'normal' : 'normal'
                 );
               }}
-              className="px-2 py-1 text-[11px] font-extrabold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white rounded-lg cursor-pointer"
+              className="h-7 px-2 text-[11px] font-extrabold rounded-lg cursor-pointer hover:bg-black/[0.05] dark:hover:bg-white/[0.08]"
+              style={{ color: 'var(--qm-text-secondary)' }}
               title="Decrease Font Size (Persisted)"
             >
               A-
             </button>
-            <span className="text-[10px] font-mono px-1 text-slate-400">
+            <span className="text-[10px] font-mono px-1 tabular-nums" style={{ color: 'var(--qm-text-muted)' }}>
               {fontSizeScale === 'xlarge' ? 'XL' : fontSizeScale === 'large' ? 'LG' : 'MD'}
             </span>
             <button
@@ -1850,67 +2064,96 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                   fontSizeScale === 'normal' ? 'large' : fontSizeScale === 'large' ? 'xlarge' : 'xlarge'
                 );
               }}
-              className="px-2 py-1 text-[11px] font-extrabold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white rounded-lg cursor-pointer"
+              className="h-7 px-2 text-[11px] font-extrabold rounded-lg cursor-pointer hover:bg-black/[0.05] dark:hover:bg-white/[0.08]"
+              style={{ color: 'var(--qm-text-secondary)' }}
               title="Increase Font Size (Persisted)"
             >
               A+
             </button>
-            <div className="h-3.5 w-[1px] bg-slate-200 dark:bg-slate-700 mx-0.5" />
+            <div className="h-4 w-[1px] mx-0.5" style={{ backgroundColor: 'var(--qm-border)' }} />
             <button
               type="button"
               onClick={() => {
                 audioEngine.playEvent('ui.click');
                 setShowFontPopover((prev) => !prev);
               }}
-              className="flex items-center gap-1 px-2 py-1 text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:bg-white dark:hover:bg-slate-700 rounded-lg cursor-pointer"
+              className="flex items-center gap-1 h-7 px-2 text-[11px] font-bold rounded-lg cursor-pointer hover:bg-black/[0.05] dark:hover:bg-white/[0.08]"
+              style={{ color: 'var(--qm-primary-text)' }}
               title="Switch Font Family (12 Curated Study Fonts)"
             >
               <Type className="w-3 h-3" />
-              <span className="hidden xl:inline capitalize">{fontFamily}</span>
+              <span className="hidden xl:inline">{fontFamily === 'sans' ? 'Default' : FONT_CATALOG.find((f) => f.id === fontFamily)?.name.split(' ')[0] || fontFamily}</span>
             </button>
 
             {showFontPopover && (
-              <div className="fixed sm:absolute right-3 sm:right-0 left-3 sm:left-auto top-20 sm:top-10 z-50 w-auto sm:w-64 max-h-[calc(100dvh-6rem)] overflow-y-auto p-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl space-y-1.5 animate-in fade-in duration-150">
-                <div className="flex items-center justify-between px-2 py-1 border-b border-slate-100 dark:border-slate-800">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+              <div
+                className="fixed sm:absolute right-3 sm:right-0 left-3 sm:left-auto top-20 sm:top-10 z-50 w-auto sm:w-64 max-h-[calc(100dvh-6rem)] overflow-y-auto p-2.5 rounded-2xl border shadow-2xl space-y-1.5 animate-in fade-in duration-150"
+                style={{
+                  backgroundColor: 'var(--qm-card)',
+                  borderColor: 'var(--qm-border)',
+                  color: 'var(--qm-text)',
+                }}
+              >
+                <div
+                  className="flex items-center justify-between px-2 py-1 border-b"
+                  style={{ borderColor: 'var(--qm-border)' }}
+                >
+                  <span className="text-[10px] font-black uppercase tracking-wider" style={{ color: 'var(--qm-text-muted)' }}>
                     Study Font ({FONT_CATALOG.length} Styles)
                   </span>
                   <button
                     type="button"
                     onClick={() => setShowFontPopover(false)}
-                    className="text-slate-400 hover:text-slate-600 cursor-pointer"
+                    className="opacity-65 hover:opacity-100 cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
                 </div>
                 <div className="max-h-60 overflow-y-auto space-y-1 pr-1">
-                  {FONT_CATALOG.map((f) => (
-                    <button
-                      key={f.id}
-                      type="button"
-                      onClick={() => {
-                        audioEngine.playEvent('ui.select');
-                        setFontFamily(f.id);
-                        setShowFontPopover(false);
-                      }}
-                      style={{ fontFamily: f.cssFamily }}
-                      className={`w-full px-2.5 py-1.5 rounded-xl text-left text-xs flex items-center justify-between transition-colors cursor-pointer ${
-                        fontFamily === f.id
-                          ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold border border-indigo-200 dark:border-indigo-800'
-                          : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
-                      }`}
-                    >
-                      <div className="truncate">
-                        <span className="block font-bold">{f.name}</span>
-                        <span className="block text-[10px] text-slate-400">{f.style}</span>
-                      </div>
-                      {f.badge && (
-                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 font-bold shrink-0">
-                          {f.badge}
-                        </span>
-                      )}
-                    </button>
-                  ))}
+                  {FONT_CATALOG.map((f) => {
+                    const isSelectedFont = fontFamily === f.id;
+                    return (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => {
+                          audioEngine.playEvent('ui.select');
+                          setFontFamily(f.id);
+                          setShowFontPopover(false);
+                        }}
+                        style={{
+                          fontFamily: f.cssFamily,
+                          ...(isSelectedFont
+                            ? {
+                                backgroundColor: 'color-mix(in srgb, var(--qm-primary) 12%, var(--qm-surface))',
+                                borderColor: 'var(--qm-primary)',
+                                color: 'var(--qm-primary-text)',
+                              }
+                            : {
+                                borderColor: 'transparent',
+                                color: 'var(--qm-text)',
+                              }),
+                        }}
+                        className="w-full px-2.5 py-1.5 rounded-xl text-left text-xs flex items-center justify-between transition-colors cursor-pointer border hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
+                      >
+                        <div className="truncate">
+                          <span className="block font-bold">{f.name}</span>
+                          <span className="block text-[10px]" style={{ color: 'var(--qm-text-muted)' }}>{f.style}</span>
+                        </div>
+                        {f.badge && (
+                          <span
+                            className="text-[9px] px-1.5 py-0.5 rounded font-bold shrink-0"
+                            style={{
+                              backgroundColor: 'var(--qm-button)',
+                              color: 'var(--qm-button-ink)',
+                            }}
+                          >
+                            {f.badge}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -1923,14 +2166,19 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
               audioEngine.playEvent('ui.click');
               setAutoNextOnCorrect((prev) => !prev);
             }}
-            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+            className={`flex items-center gap-1 h-9 px-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
               autoNextOnCorrect
-                ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-700 shadow-2xs'
-                : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'
+                ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700 shadow-2xs'
+                : 'hover:brightness-95'
             }`}
+            style={
+              !autoNextOnCorrect
+                ? { backgroundColor: 'var(--qm-surface)', borderColor: 'var(--qm-border)', color: 'var(--qm-text)' }
+                : undefined
+            }
             title="Auto-Next on Correct Answer (Flow State Mode)"
           >
-            <Zap className={`w-3.5 h-3.5 shrink-0 ${autoNextOnCorrect ? 'text-amber-500 fill-amber-500' : 'text-slate-400'}`} />
+            <Zap className={`w-3.5 h-3.5 shrink-0 ${autoNextOnCorrect ? 'text-amber-500 fill-amber-500' : 'opacity-60'}`} />
             <span className="hidden md:inline">Auto-Next</span>
           </button>
 
@@ -1941,11 +2189,20 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
               audioEngine.playEvent('ui.click');
               setIsZenMode(!isZenMode);
             }}
-            className={`flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+            className="flex items-center gap-1.5 h-9 px-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer whitespace-nowrap hover:brightness-95"
+            style={
               isZenMode
-                ? 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border-indigo-300 dark:border-indigo-700 shadow-xs'
-                : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
-            }`}
+                ? {
+                    backgroundColor: 'color-mix(in srgb, var(--qm-primary) 12%, var(--qm-surface))',
+                    borderColor: 'var(--qm-primary)',
+                    color: 'var(--qm-primary-text)',
+                  }
+                : {
+                    backgroundColor: 'var(--qm-surface)',
+                    borderColor: 'var(--qm-border)',
+                    color: 'var(--qm-text)',
+                  }
+            }
             title="Toggle Zen Distraction-Free Mode [Z]"
           >
             {isZenMode ? <Minimize2 className="w-3.5 h-3.5 shrink-0" /> : <Maximize2 className="w-3.5 h-3.5 shrink-0" />}
@@ -1963,10 +2220,15 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                 setIsWorksheetModalOpen(true);
               }
             }}
-            className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+            className="flex items-center gap-1.5 h-9 px-2.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer whitespace-nowrap hover:brightness-95"
+            style={{
+              backgroundColor: 'var(--qm-surface)',
+              borderColor: 'var(--qm-border)',
+              color: 'var(--qm-text)',
+            }}
             title="Generate Printable Worksheet / Solution Key"
           >
-            <Printer className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
+            <Printer className="w-3.5 h-3.5 opacity-70 shrink-0" />
             <span className="hidden md:inline">Print</span>
           </button>
 
@@ -1974,14 +2236,19 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
           <button
             type="button"
             onClick={handleToggleFocusHum}
-            className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+            className={`flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-xl border text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
               isFocusHumActive
                 ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700 shadow-xs'
-                : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+                : 'hover:brightness-95'
             }`}
+            style={
+              !isFocusHumActive
+                ? { backgroundColor: 'var(--qm-surface)', borderColor: 'var(--qm-border)', color: 'var(--qm-text)' }
+                : undefined
+            }
             title={isFocusHumActive ? 'Ambient Alpha Hum Active (Click to mute)' : 'Toggle Ambient Focus Hum'}
           >
-            <span className={`w-2 h-2 rounded-full shrink-0 ${isFocusHumActive ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+            <span className={`w-2 h-2 rounded-full shrink-0 ${isFocusHumActive ? 'bg-emerald-500' : 'opacity-45 bg-current'}`} />
             <span className="hidden md:inline">Focus</span>
           </button>
 
@@ -2218,7 +2485,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
         <div
           className={`rounded-2xl px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3 transition-all shadow-xs ${
             isExamModeActive
-              ? 'bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white border border-indigo-900/60'
+              ? 'bg-indigo-50 dark:bg-slate-900 text-slate-900 dark:text-white border border-indigo-200 dark:border-indigo-900/60'
               : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800'
           }`}
         >
@@ -2235,7 +2502,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
               }}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
                 isExamModeActive
-                  ? 'bg-indigo-600 text-white border-indigo-400/50 shadow-xs'
+                  ? 'bg-indigo-600 text-white border-indigo-500 shadow-xs'
                   : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-200/70 dark:hover:bg-slate-700'
               }`}
               title="Toggle Official Exam Board Mode (Checkpoint, WAEC, JAMB, IGCSE, SAT)"
@@ -2256,10 +2523,10 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                     }}
                     className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition-all cursor-pointer ${
                       isSelected
-                        ? 'bg-indigo-500 text-white border border-indigo-300 shadow-2xs font-black'
+                        ? 'bg-indigo-600 dark:bg-indigo-500 text-white border border-indigo-400 shadow-2xs font-black'
                         : isExamModeActive
-                        ? 'bg-white/10 hover:bg-white/20 text-indigo-100'
-                        : 'bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 text-slate-600 dark:text-slate-300'
+                        ? 'bg-white dark:bg-white/10 hover:bg-indigo-100 dark:hover:bg-white/20 text-indigo-900 dark:text-indigo-100 border border-indigo-200 dark:border-transparent'
+                        : 'bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 text-slate-700 dark:text-slate-300'
                     }`}
                     title={`${fmt.fullName} (${fmt.gradingScaleLabel})`}
                   >
@@ -2272,7 +2539,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
 
           {isExamModeActive && (
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="px-2.5 py-1 rounded-lg bg-white/10 text-indigo-200 font-bold">
+              <span className="px-2.5 py-1 rounded-lg bg-white dark:bg-white/10 border border-indigo-200 dark:border-transparent text-indigo-900 dark:text-indigo-200 font-bold">
                 {activeExamSpec.paperStructure}
               </span>
               {(() => {
@@ -3007,6 +3274,22 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                     type="button"
                     onClick={() => {
                       audioEngine.playEvent('ui.click');
+                      setAutoReadQuestions(!autoReadQuestions);
+                    }}
+                    className={`px-2 py-1 rounded-xl text-[10px] font-bold border transition-colors cursor-pointer ${
+                      autoReadQuestions
+                        ? 'bg-emerald-600 text-white border-emerald-700'
+                        : 'bg-white/70 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
+                    }`}
+                    title={autoReadQuestions ? 'Auto-Read Questions is ON (Click to turn off)' : 'Turn ON Auto-Read Questions'}
+                  >
+                    Auto
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      audioEngine.playEvent('ui.click');
                       setShowVoiceSettings(true);
                     }}
                     className="p-1.5 rounded-xl text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-200/60 dark:hover:bg-slate-700 transition-colors cursor-pointer"
@@ -3022,7 +3305,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
             <div className="space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                 <h3
-                  className={`font-black text-slate-900 dark:text-white leading-snug tracking-tight flex-1 ${
+                  className={`qol-font-question font-black text-slate-900 dark:text-white leading-snug tracking-tight flex-1 ${
                     fontSizeScale === 'xlarge'
                       ? 'text-2xl sm:text-3xl'
                       : fontSizeScale === 'large'
@@ -3030,7 +3313,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                       : 'text-lg sm:text-xl'
                   }`}
                 >
-                  {currentQuestion.question}
+                  <MathText text={currentQuestion.question} />
                 </h3>
 
                 <div className="flex items-center gap-2 shrink-0 self-start flex-wrap">
@@ -3083,7 +3366,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                   <div className="flex items-start justify-between gap-3 border-b border-slate-200/80 dark:border-slate-700 pb-3">
                     <div className="flex items-center gap-3 min-w-0">
                       <MascotAvatar
-                        mood={persona === 'Teacher' ? 'teacher' : 'happy'}
+                        mood={isGeneratingConcept ? 'confused' : persona === 'Teacher' ? 'teacher' : 'happy'}
                         size="sm"
                       />
                       <div className="min-w-0">
@@ -3308,8 +3591,8 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                 );
               })()}
 
-              {/* Structured / Past-Paper Multipart Sub-Questions */}
-              {currentQuestion.sub_parts && currentQuestion.sub_parts.length > 0 && (
+              {/* Structured / Past-Paper Multipart Sub-Questions (read-only breakdown when not in interactive structured format) */}
+              {currentQuestionFormat !== 'structured' && currentQuestion.sub_parts && currentQuestion.sub_parts.length > 0 && (
                 <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
                   <div className="text-[11px] font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
                     Structured Multi-Part Breakdown
@@ -3574,7 +3857,10 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                     <span>{streakShieldArmed ? 'Shield ON' : streakShieldUsed ? 'Shield Used' : 'Streak Shield'}</span>
                   </button>
 
-                  {currentQuestion.type === 'multiple_choice' &&
+                  {(currentQuestionFormat === 'multiple_choice' ||
+                    ((currentQuestionFormat === 'code_challenge' ||
+                      currentQuestionFormat === 'diagram_interpretation') &&
+                      Boolean(currentQuestion.options && currentQuestion.options.length >= 3))) &&
                     currentQuestion.options &&
                     currentQuestion.options.length >= 3 &&
                     assessmentConfig.mode !== 'exam' && (
@@ -3593,19 +3879,337 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
               </div>
             )}
 
-            {/* QUESTION INPUT FORMAT: MULTIPLE CHOICE — VIBRANT OFFICIAL & FUN TACTILE TILES */}
-            {currentQuestion.type === 'multiple_choice' && currentQuestion.options && (
+            {/* QUESTION INPUT FORMAT: MULTI-SELECT CHECKBOXES */}
+            {currentQuestionFormat === 'multi_select' && currentQuestion.options && (
+              <div className="space-y-3 pt-2">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 text-xs font-extrabold text-indigo-700 dark:text-indigo-300">
+                  <ListChecks className="w-3.5 h-3.5" />
+                  <span>Select all answers that apply</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {currentQuestion.options.map((option, idx) => {
+                    const isChecked = multiSelectAnswers.includes(option);
+                    const targetSet = new Set(
+                      (currentQuestion.correct_answers && currentQuestion.correct_answers.length > 0
+                        ? currentQuestion.correct_answers
+                        : currentQuestion.correct_answer.split(',').map((s) => s.trim())
+                      ).map((s) => s.toLowerCase())
+                    );
+                    const isTarget = targetSet.has(option.trim().toLowerCase());
+
+                    let tileStyle =
+                      'border-2 border-b-4 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/95 text-slate-900 dark:text-white hover:border-indigo-400';
+                    if (isChecked && !isAnswerChecked) {
+                      tileStyle =
+                        'border-2 border-b-4 border-indigo-600 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-950 dark:text-white font-bold ring-2 ring-indigo-500/25';
+                    } else if (isAnswerChecked) {
+                      if (isTarget) {
+                        tileStyle =
+                          'border-2 border-b-4 border-emerald-600 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-950 dark:text-emerald-100 font-bold';
+                      } else if (isChecked) {
+                        tileStyle =
+                          'border-2 border-b-4 border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-950 dark:text-rose-100';
+                      } else {
+                        tileStyle = 'opacity-50 border border-slate-200 dark:border-slate-800';
+                      }
+                    }
+
+                    return (
+                      <button
+                        key={`${currentQuestion.id}-ms-${idx}`}
+                        type="button"
+                        disabled={isAnswerChecked}
+                        onClick={() => {
+                          audioEngine.playEvent('ui.click');
+                          setMultiSelectAnswers((prev) =>
+                            prev.includes(option) ? prev.filter((item) => item !== option) : [...prev, option]
+                          );
+                        }}
+                        className={`p-4 rounded-2xl text-left transition-all flex items-center gap-3 cursor-pointer ${tileStyle}`}
+                      >
+                        <span
+                          className={`w-6 h-6 rounded-lg border-2 flex items-center justify-center text-xs font-black shrink-0 ${
+                            isChecked
+                              ? 'bg-indigo-600 border-indigo-600 text-white'
+                              : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900'
+                          }`}
+                        >
+                          {isChecked ? '✓' : ''}
+                        </span>
+                        <span className="qol-font-answer text-xs sm:text-sm font-bold flex-1 leading-snug">
+                          <MathText text={option} />
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* QUESTION INPUT FORMAT: DROPDOWN */}
+            {currentQuestionFormat === 'dropdown' && currentQuestion.options && (
+              <div className="space-y-2 pt-2">
+                <select
+                  disabled={isAnswerChecked}
+                  value={selectedOption || ''}
+                  onChange={(e) => {
+                    audioEngine.playEvent('ui.select');
+                    setSelectedOption(e.target.value || null);
+                  }}
+                  className="w-full sm:w-96 p-3.5 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-bold text-slate-900 dark:text-white focus:border-indigo-500 focus:outline-none"
+                >
+                  <option value="">Choose an option from the list...</option>
+                  {currentQuestion.options.map((opt, idx) => (
+                    <option key={idx} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {/* QUESTION INPUT FORMAT: MATCHING PAIRS */}
+            {currentQuestionFormat === 'matching' && currentQuestion.matching_pairs && (
+              <div className="space-y-3 pt-2">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-cyan-50 dark:bg-cyan-950/50 border border-cyan-200 dark:border-cyan-800 text-xs font-extrabold text-cyan-800 dark:text-cyan-300">
+                  <GitCompareArrows className="w-3.5 h-3.5" />
+                  <span>Match each prompt with its corresponding term</span>
+                </div>
+                {(() => {
+                  const pairs = currentQuestion.matching_pairs || [];
+                  const shuffledRights = deterministicShuffle(
+                    pairs.map((p) => p.right),
+                    `runner-match-${currentQuestion.id}`
+                  );
+                  return (
+                    <div className="space-y-2.5">
+                      {pairs.map((pair, idx) => {
+                        const chosen = matchingAnswers[pair.id] || '';
+                        const pairRight =
+                          isAnswerChecked &&
+                          chosen.trim().toLowerCase() === pair.right.trim().toLowerCase();
+                        return (
+                          <div
+                            key={pair.id}
+                            className={`p-3.5 rounded-2xl border-2 flex flex-col sm:flex-row sm:items-center gap-3 ${
+                              isAnswerChecked
+                                ? pairRight
+                                  ? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40'
+                                  : 'border-rose-400 bg-rose-50/70 dark:bg-rose-950/40'
+                                : 'border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5 flex-1">
+                              <span className="w-6 h-6 rounded-lg bg-slate-900 dark:bg-slate-700 text-white text-xs font-black flex items-center justify-center shrink-0">
+                                {idx + 1}
+                              </span>
+                              <span className="text-sm font-bold text-slate-900 dark:text-white">
+                                <MathText text={pair.left} />
+                              </span>
+                            </div>
+                            <select
+                              disabled={isAnswerChecked}
+                              value={chosen}
+                              onChange={(e) => {
+                                audioEngine.playEvent('ui.select');
+                                setMatchingAnswers((prev) => ({
+                                  ...prev,
+                                  [pair.id]: e.target.value,
+                                }));
+                              }}
+                              className="sm:w-72 p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm font-bold text-slate-900 dark:text-white"
+                            >
+                              <option value="">Select matching answer...</option>
+                              {shuffledRights.map((r, rIdx) => (
+                                <option key={rIdx} value={r}>
+                                  {r}
+                                </option>
+                              ))}
+                            </select>
+                            {isAnswerChecked && !pairRight && (
+                              <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                                Key: {pair.right}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
+              </div>
+            )}
+
+            {/* QUESTION INPUT FORMAT: ORDERING / SEQUENCE */}
+            {currentQuestionFormat === 'ordering' && (
+              <div className="space-y-3 pt-2">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-xs font-extrabold text-amber-800 dark:text-amber-300">
+                  <ListOrdered className="w-3.5 h-3.5" />
+                  <span>Arrange the steps in exact order (1 = first)</span>
+                </div>
+                <div className="space-y-2">
+                  {sequenceOrder.map((step, idx) => {
+                    const expectedStep = currentQuestion.sequence_items?.[idx];
+                    const posCorrect =
+                      isAnswerChecked &&
+                      expectedStep &&
+                      step.trim().toLowerCase() === expectedStep.trim().toLowerCase();
+                    return (
+                      <div
+                        key={`${step}-${idx}`}
+                        className={`p-3.5 rounded-2xl border-2 flex items-center gap-3 ${
+                          isAnswerChecked
+                            ? posCorrect
+                              ? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40'
+                              : 'border-rose-400 bg-rose-50/70 dark:bg-rose-950/40'
+                            : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/90'
+                        }`}
+                      >
+                        <span className="w-7 h-7 rounded-xl bg-indigo-600 text-white text-xs font-black flex items-center justify-center shrink-0">
+                          {idx + 1}
+                        </span>
+                        <span className="flex-1 text-sm font-bold text-slate-900 dark:text-white">
+                          <MathText text={step} />
+                        </span>
+                        {!isAnswerChecked && (
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              onClick={() => {
+                                audioEngine.playEvent('ui.click');
+                                setSequenceOrder((prev) => {
+                                  const next = [...prev];
+                                  [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+                                  return next;
+                                });
+                              }}
+                              className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 disabled:opacity-30 hover:border-indigo-400 cursor-pointer"
+                              title="Move step up"
+                            >
+                              <ArrowUp className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === sequenceOrder.length - 1}
+                              onClick={() => {
+                                audioEngine.playEvent('ui.click');
+                                setSequenceOrder((prev) => {
+                                  const next = [...prev];
+                                  [next[idx + 1], next[idx]] = [next[idx], next[idx + 1]];
+                                  return next;
+                                });
+                              }}
+                              className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 disabled:opacity-30 hover:border-indigo-400 cursor-pointer"
+                              title="Move step down"
+                            >
+                              <ArrowDown className="w-4 h-4" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* QUESTION INPUT FORMAT: RATING / LIKERT SCALE */}
+            {currentQuestionFormat === 'rating_scale' && (
+              <div className="space-y-3 pt-2">
+                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row items-center justify-between gap-3">
+                  <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                    {currentQuestion.rating_scale?.lowLabel || 'Low'}
+                  </span>
+                  <div className="flex items-center gap-2 flex-wrap justify-center">
+                    {buildRatingScaleOptions(currentQuestion.rating_scale).map((val) => {
+                      const isPicked = selectedRating === val;
+                      return (
+                        <button
+                          key={val}
+                          type="button"
+                          disabled={isAnswerChecked}
+                          onClick={() => {
+                            audioEngine.playEvent('ui.select');
+                            setSelectedRating(val);
+                          }}
+                          className={`w-11 h-11 rounded-2xl border-2 text-sm font-black transition-all cursor-pointer ${
+                            isPicked
+                              ? 'bg-indigo-600 text-white border-indigo-700 shadow-md scale-105'
+                              : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:border-indigo-400'
+                          }`}
+                        >
+                          {val}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                    {currentQuestion.rating_scale?.highLabel || 'High'}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {/* QUESTION INPUT FORMAT: STRUCTURED MULTI-PART (a, b, c) */}
+            {currentQuestionFormat === 'structured' && currentQuestion.sub_parts && currentQuestion.sub_parts.length > 0 && (
+              <div className="space-y-3 pt-2">
+                {currentQuestion.sub_parts.map((part, pIdx) => (
+                  <div
+                    key={pIdx}
+                    className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2"
+                  >
+                    <div className="flex items-start justify-between gap-2 text-sm font-bold text-slate-900 dark:text-white">
+                      <div>
+                        <span className="text-indigo-600 dark:text-indigo-400 font-black mr-2">
+                          {part.label}
+                        </span>
+                        <MathText text={part.prompt} />
+                      </div>
+                      {typeof part.marks === 'number' && (
+                        <span className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-[11px] font-black text-slate-600 dark:text-slate-300 shrink-0">
+                          [{part.marks}m]
+                        </span>
+                      )}
+                    </div>
+                    <input
+                      type="text"
+                      disabled={isAnswerChecked}
+                      value={structuredPartAnswers[part.label] || ''}
+                      onChange={(e) =>
+                        setStructuredPartAnswers((prev) => ({
+                          ...prev,
+                          [part.label]: e.target.value,
+                        }))
+                      }
+                      placeholder={`Enter your response for part ${part.label}...`}
+                      className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-medium text-slate-900 dark:text-white focus:border-indigo-500 focus:outline-none"
+                    />
+                    {isAnswerChecked && part.expectedAnswer && (
+                      <div className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                        Expected Key: <MathText text={part.expectedAnswer} />
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* QUESTION INPUT FORMAT: MULTIPLE CHOICE / TRUE-FALSE — KAHOOT GEOMETRY + DUOLINGO TACTILE TILES */}
+            {(currentQuestionFormat === 'multiple_choice' || currentQuestionFormat === 'true_false') &&
+              currentQuestion.options && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2">
                 {currentQuestion.options.map((option, idx) => {
                   const letter = ['A', 'B', 'C', 'D'][idx] || `${idx + 1}`;
+                  const geoShape = ['▲', '◆', '●', '■'][idx % 4];
                   const isSelected = selectedOption === option;
                   const isEliminated = (eliminatedOptions[currentQuestion.id] || []).includes(option);
 
                   const badgeColors = [
-                    'bg-blue-600 text-white border-blue-700',
-                    'bg-emerald-600 text-white border-emerald-700',
-                    'bg-amber-500 text-white border-amber-600',
-                    'bg-rose-600 text-white border-rose-700',
+                    'bg-blue-600 text-white border-blue-800',
+                    'bg-emerald-600 text-white border-emerald-800',
+                    'bg-amber-500 text-slate-950 border-amber-700',
+                    'bg-rose-600 text-white border-rose-800',
                   ];
                   const hoverBorders = [
                     'hover:border-blue-400 dark:hover:border-blue-500',
@@ -3614,16 +4218,16 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                     'hover:border-rose-400 dark:hover:border-rose-500',
                   ];
 
-                  let optionStyle = `border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/90 ${
+                  let optionStyle = `qm-track-node border-2 border-b-4 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/95 ${
                     hoverBorders[idx % 4]
-                  } text-slate-900 dark:text-white shadow-xs`;
+                  } text-slate-900 dark:text-white shadow-xs active:translate-y-[1px] active:border-b-2`;
 
                   if (isEliminated && !isAnswerChecked) {
                     optionStyle =
                       'opacity-45 border border-slate-200 dark:border-slate-800 bg-slate-100/50 dark:bg-slate-900/40 text-slate-400 line-through';
                   } else if (isSelected) {
                     optionStyle =
-                      'border-2 border-indigo-600 dark:border-indigo-400 bg-indigo-50/90 dark:bg-indigo-950/60 text-slate-950 dark:text-white ring-2 ring-indigo-500/20 font-bold shadow-sm';
+                      'qm-track-node border-2 border-b-4 bg-[var(--qm-accent-soft)] text-slate-950 dark:text-white font-bold shadow-md ring-2 ring-[var(--qm-accent-ring)]';
                   }
 
                   if (isAnswerChecked) {
@@ -3632,10 +4236,10 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                       currentQuestion.correct_answer.trim().toLowerCase()
                     ) {
                       optionStyle =
-                        'border-2 border-emerald-600 dark:border-emerald-500 bg-emerald-50 dark:bg-emerald-950/70 text-emerald-950 dark:text-emerald-100 font-bold ring-2 ring-emerald-500/30';
+                        'border-2 border-b-4 border-emerald-600 dark:border-emerald-500 bg-emerald-50 dark:bg-emerald-950/70 text-emerald-950 dark:text-emerald-100 font-bold ring-2 ring-emerald-500/30';
                     } else if (isSelected && !isCurrentCorrect) {
                       optionStyle =
-                        'border-2 border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-950 dark:text-rose-100 font-semibold';
+                        'border-2 border-b-4 border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-950 dark:text-rose-100 font-semibold';
                     } else {
                       optionStyle =
                         'opacity-45 border border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400';
@@ -3665,20 +4269,35 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                         setSelectedOption(option);
                         handleVoiceDirectCheck(option);
                       }}
+                      style={
+                        isSelected && !isAnswerChecked
+                          ? { borderColor: 'var(--qm-button)' }
+                          : undefined
+                      }
                       title="Click to select, or Double-Tap / Double-Click to lock in as your answer"
                       className={`p-4 rounded-2xl text-left transition-all flex items-center gap-3.5 cursor-pointer ${optionStyle}`}
                     >
                       <span
-                        className={`w-9 h-9 rounded-xl font-mono font-bold text-sm flex items-center justify-center shrink-0 border transition-transform duration-200 ${
+                        className={`w-10 h-10 rounded-xl font-mono font-black text-xs flex flex-col items-center justify-center shrink-0 border-b-2 transition-transform duration-200 ${
                           isSelected
-                            ? `bg-indigo-600 text-white border-indigo-700 ${animateUI ? 'scale-110 -rotate-3 shadow-sm' : ''}`
+                            ? `${animateUI ? 'scale-110 -rotate-2 shadow-sm' : ''}`
                             : badgeColors[idx % 4]
                         }`}
+                        style={
+                          isSelected
+                            ? {
+                                backgroundColor: 'var(--qm-button)',
+                                color: 'var(--qm-button-ink)',
+                                borderColor: 'rgba(0,0,0,0.28)',
+                              }
+                            : undefined
+                        }
                       >
-                        {letter}
+                        <span className="text-[10px] leading-none opacity-85" aria-hidden="true">{geoShape}</span>
+                        <span className="leading-none mt-0.5">{letter}</span>
                       </span>
-                      <span className={`${optSizeClass} font-bold flex-1 leading-snug`}>
-                        {option}
+                      <span className={`qol-font-answer ${optSizeClass} font-bold flex-1 leading-snug`}>
+                        <MathText text={option} />
                       </span>
                       {!isAnswerChecked && (
                         <button
@@ -3687,14 +4306,14 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                           className={`p-1.5 rounded-xl border text-[10px] font-bold transition-colors cursor-pointer shrink-0 ${
                             isEliminated
                               ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border-rose-300 dark:border-rose-800'
-                              : 'bg-slate-50 dark:bg-slate-800 text-slate-400 hover:text-rose-500 border-slate-200/80 dark:border-slate-700/80'
+                              : 'bg-slate-50 dark:bg-slate-800 text-slate-500 hover:text-rose-600 border-slate-200/80 dark:border-slate-700/80'
                           }`}
                           title={isEliminated ? 'Restore option' : 'Cross out / Eliminate distractor'}
                         >
                           <Scissors className="w-3 h-3" />
                         </button>
                       )}
-                      <span className="hidden sm:inline-block text-[10px] font-mono font-black text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-700 px-2 py-1 rounded-lg border border-slate-200/80 dark:border-slate-600">
+                      <span className="hidden sm:inline-block text-[10px] font-mono font-black text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-700 px-2 py-1 rounded-lg border border-slate-200/80 dark:border-slate-600 tabular-nums">
                         {idx + 1}
                       </span>
                     </motion.div>
@@ -3703,22 +4322,26 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
               </div>
             )}
 
-            {/* QUESTION INPUT FORMAT: FILL IN THE BLANK */}
-            {currentQuestion.type === 'fill_in_blank' && (
+            {/* QUESTION INPUT FORMAT: FILL IN THE BLANK / SHORT ANSWER / MATHEMATICAL */}
+            {(currentQuestionFormat === 'fill_in_blank' ||
+              currentQuestionFormat === 'short_answer' ||
+              currentQuestionFormat === 'mathematical') && (
               <div className="space-y-4 pt-2">
-                <div className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 text-sm sm:text-base font-semibold text-slate-900 dark:text-slate-100 leading-loose flex flex-wrap items-center gap-2">
-                  {currentQuestion.blank_context?.prefix && (
-                    <span>{currentQuestion.blank_context.prefix}</span>
-                  )}
+                {(currentQuestion.blank_context?.prefix || currentQuestion.blank_context?.suffix) && (
+                  <div className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 text-sm sm:text-base font-semibold text-slate-900 dark:text-slate-100 leading-loose flex flex-wrap items-center gap-2">
+                    {currentQuestion.blank_context?.prefix && (
+                      <span>{currentQuestion.blank_context.prefix}</span>
+                    )}
 
-                  <span className="inline-flex items-center min-w-[100px] sm:min-w-[140px] max-w-full px-3 py-1 rounded-xl border-2 border-dashed border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 font-extrabold text-center justify-center break-words">
-                    {fillBlankAnswer || '___________'}
-                  </span>
+                    <span className="inline-flex items-center min-w-[100px] sm:min-w-[140px] max-w-full px-3 py-1 rounded-xl border-2 border-dashed border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 font-extrabold text-center justify-center break-words">
+                      {fillBlankAnswer || '___________'}
+                    </span>
 
-                  {currentQuestion.blank_context?.suffix && (
-                    <span>{currentQuestion.blank_context.suffix}</span>
-                  )}
-                </div>
+                    {currentQuestion.blank_context?.suffix && (
+                      <span>{currentQuestion.blank_context.suffix}</span>
+                    )}
+                  </div>
+                )}
 
                 {/* Term Bank */}
                 {currentQuestion.blank_context?.word_bank &&
@@ -3743,29 +4366,37 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                                 : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-400'
                             }`}
                           >
-                            {word}
+                            <MathText text={word} />
                           </button>
                         ))}
                       </div>
                     </div>
                   )}
 
-                {!currentQuestion.blank_context?.word_bank && !isAnswerChecked && (
+                {(!currentQuestion.blank_context?.word_bank ||
+                  currentQuestion.blank_context.word_bank.length === 0) &&
+                  !isAnswerChecked && (
                   <input
                     type="text"
                     maxLength={5000}
                     value={fillBlankAnswer}
                     disabled={isAnswerChecked}
                     onChange={(e) => setFillBlankAnswer(e.target.value)}
-                    placeholder="Type the exact missing term or phrase (Ctrl+Enter to submit)..."
+                    placeholder={
+                      currentQuestionFormat === 'mathematical'
+                        ? 'Enter numeric or algebraic answer (e.g., 42, 1/2, x = 4)...'
+                        : 'Type the exact missing term or phrase (Ctrl+Enter to submit)...'
+                    }
                     className="w-full p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-sm font-semibold text-slate-900 dark:text-slate-100 focus:border-emerald-500 focus:outline-none"
                   />
                 )}
               </div>
             )}
 
-            {/* QUESTION INPUT FORMAT: OPEN EXPLANATION */}
-            {currentQuestion.type === 'open_explanation' && (
+            {/* QUESTION INPUT FORMAT: OPEN EXPLANATION / LONG ANSWER (or fallback structured without sub_parts) */}
+            {(currentQuestionFormat === 'long_answer' ||
+              (currentQuestionFormat === 'structured' &&
+                (!currentQuestion.sub_parts || currentQuestion.sub_parts.length === 0))) && (
               <div className="space-y-4 pt-2">
                 <div className="space-y-1.5">
                   <textarea
@@ -3797,8 +4428,9 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
               </div>
             )}
 
-            {/* QUESTION INPUT FORMAT: CODE MEDIA CHALLENGE */}
-            {currentQuestion.type === 'code_media_challenge' && (
+            {/* QUESTION INPUT FORMAT: CODE / DIAGRAM CHALLENGE */}
+            {(currentQuestionFormat === 'code_challenge' ||
+              currentQuestionFormat === 'diagram_interpretation') && (
               <div className="space-y-4 pt-2">
                 {currentQuestion.options && currentQuestion.options.length > 0 ? (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -3851,8 +4483,8 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                           }`}>
                             {letter}
                           </span>
-                          <span className="text-xs sm:text-sm font-semibold flex-1 leading-snug">
-                            {option}
+                          <span className="qol-font-answer text-xs sm:text-sm font-semibold flex-1 leading-snug">
+                            <MathText text={option} />
                           </span>
                         </motion.button>
                       );
@@ -3902,7 +4534,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                       </div>
                       {usage.hint1Used ? (
                         <p className="font-semibold text-slate-800 dark:text-slate-100 leading-relaxed">
-                          {twoStep.hint1Text}
+                          <MathText text={twoStep.hint1Text} />
                         </p>
                       ) : (
                         <button
@@ -3928,7 +4560,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                       </div>
                       {usage.hint2Used ? (
                         <p className="font-semibold text-slate-800 dark:text-slate-100 leading-relaxed">
-                          {twoStep.hint2Text}
+                          <MathText text={twoStep.hint2Text} />
                         </p>
                       ) : (
                         <button
@@ -4009,21 +4641,50 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                       {!isCurrentCorrect && detailedExp.whyChosenWasIncorrect && (
                         <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800/80 text-xs space-y-1">
                           <span className="font-bold uppercase tracking-wider text-[10px] text-amber-700 dark:text-amber-300 block">
-                            Why Your Choice (“{submittedAns}”) Didn’t Fit:
+                            Why Your Choice (“<MathText text={submittedAns} />”) Didn’t Fit:
                           </span>
                           <p className="text-slate-700 dark:text-slate-200 font-medium leading-relaxed">
-                            {detailedExp.whyChosenWasIncorrect}
+                            <MathText text={detailedExp.whyChosenWasIncorrect} />
                           </p>
                         </div>
                       )}
 
                       {/* 2. Why the Correct Answer Is Right (Shown After Every Answer) */}
                       <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800/80 text-xs space-y-1">
-                        <span className="font-bold uppercase tracking-wider text-[10px] text-emerald-700 dark:text-emerald-300 block">
-                          Why “{currentQuestion.correct_answer}” Is Right:
-                        </span>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold uppercase tracking-wider text-[10px] text-emerald-700 dark:text-emerald-300">
+                            Why “<MathText text={currentQuestion.correct_answer} />” Is Right:
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleSpeakExplanation(
+                                detailedExp.whyChosenWasIncorrect,
+                                detailedExp.whyCorrectIsRight
+                              )
+                            }
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold border transition-colors cursor-pointer ${
+                              isSpeakingExplanation
+                                ? 'bg-indigo-600 text-white border-indigo-700'
+                                : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
+                            }`}
+                            title={isSpeakingExplanation ? 'Stop reading explanation' : 'Read explanation aloud'}
+                          >
+                            {isSpeakingExplanation ? (
+                              <>
+                                <VolumeX className="w-3 h-3" />
+                                <span>Stop</span>
+                              </>
+                            ) : (
+                              <>
+                                <Volume2 className="w-3 h-3 text-indigo-500" />
+                                <span>Read</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
                         <p className="text-slate-700 dark:text-slate-200 font-medium leading-relaxed">
-                          {detailedExp.whyCorrectIsRight}
+                          <MathText text={detailedExp.whyCorrectIsRight} />
                         </p>
                       </div>
                     </div>
@@ -4031,7 +4692,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
 
                   {currentQuestion.pedagogy_note && (
                     <p className="text-[11px] font-medium text-indigo-900 dark:text-indigo-300 bg-indigo-50/70 dark:bg-indigo-950/40 p-2.5 rounded-xl border border-indigo-200 dark:border-indigo-800">
-                      <span className="font-bold">Study Tip:</span> {currentQuestion.pedagogy_note}
+                      <span className="font-bold">Study Tip:</span> <MathText text={currentQuestion.pedagogy_note} />
                     </p>
                   )}
 
@@ -4054,8 +4715,8 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                         )}
                       </div>
 
-                      <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white leading-snug">
-                        {activeFollowUpQuestion.question}
+                      <p className="qol-font-question text-xs sm:text-sm font-bold text-slate-900 dark:text-white leading-snug">
+                        <MathText text={activeFollowUpQuestion.question} />
                       </p>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -4088,12 +4749,12 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                                 audioEngine.playEvent('ui.click');
                                 setFollowUpSelectedOption(opt);
                               }}
-                              className={`p-3 rounded-xl text-left text-xs font-semibold transition-all cursor-pointer flex items-center gap-2 ${btnCls}`}
+                              className={`qol-font-answer p-3 rounded-xl text-left text-xs font-semibold transition-all cursor-pointer flex items-center gap-2 ${btnCls}`}
                             >
                               <span className="w-5 h-5 rounded bg-slate-900 dark:bg-slate-700 text-white text-[10px] font-mono font-bold flex items-center justify-center shrink-0">
                                 {['A', 'B', 'C', 'D'][idx] || idx + 1}
                               </span>
-                              <span className="flex-1">{opt}</span>
+                              <span className="flex-1"><MathText text={opt} /></span>
                             </button>
                           );
                         })}
@@ -4113,8 +4774,8 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                       ) : (
                         <p className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
                           {followUpCorrect
-                            ? activeFollowUpQuestion.explanation
-                            : `Good effort! The target concept is "${activeFollowUpQuestion.correct_answer}". You'll get another friendly look in your Review Pile!`}
+                            ? <MathText text={activeFollowUpQuestion.explanation} />
+                            : <>Good effort! The target concept is “<MathText text={activeFollowUpQuestion.correct_answer} />”. You&apos;ll get another friendly look in your Review Pile!</>}
                         </p>
                       )}
                     </div>
@@ -4210,6 +4871,22 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                   assessmentConfig.dictionaryEnabled ??
                   true
                 }
+                defaultSubject={quiz.subject || quiz.tags?.[0] || quiz.quiz_title}
+                onInsertValue={(val) => {
+                  if (isAnswerChecked) return;
+                  if (
+                    currentQuestionFormat === 'fill_in_blank' ||
+                    currentQuestionFormat === 'short_answer' ||
+                    currentQuestionFormat === 'mathematical' ||
+                    ((currentQuestionFormat === 'code_challenge' ||
+                      currentQuestionFormat === 'diagram_interpretation') &&
+                      (!currentQuestion.options || currentQuestion.options.length === 0))
+                  ) {
+                    setFillBlankAnswer(val);
+                  } else if (currentQuestionFormat === 'long_answer') {
+                    setOpenTextAnswer((prev) => (prev ? `${prev} ${val}` : val));
+                  }
+                }}
               />
             </div>
 
@@ -4231,7 +4908,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                   type="button"
                   disabled={!canCheckAnswer() || isEvaluatingOpen}
                   onClick={handleCheckOrSaveAnswer}
-                  className="arcade-btn glint-hover flex-1 sm:flex-initial min-h-[44px] py-2.5 px-5 sm:px-6 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs sm:text-sm shadow-md shadow-indigo-600/20 transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+                  className="arcade-btn glint-hover flex-1 sm:flex-initial min-h-[44px] py-2.5 px-5 sm:px-6 rounded-xl bg-[#58CC02] hover:bg-[#4cb400] border-b-[3px] border-[#46A302] active:border-b active:translate-y-[1px] text-white font-extrabold text-xs sm:text-sm shadow-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
                 >
                   {isEvaluatingOpen ? (
                     <>
@@ -4246,10 +4923,10 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                 <button
                   type="button"
                   onClick={handleNext}
-                  className="arcade-btn glint-hover flex-1 sm:flex-initial min-h-[44px] py-2.5 px-5 sm:px-6 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-950 font-extrabold text-xs sm:text-sm shadow-md hover:bg-slate-800 dark:hover:bg-slate-100 transition-all flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap group"
+                  className="arcade-btn glint-hover flex-1 sm:flex-initial min-h-[44px] py-2.5 px-5 sm:px-6 rounded-xl bg-slate-900 dark:bg-white border-b-[3px] border-slate-700 dark:border-slate-300 active:border-b active:translate-y-[1px] text-white dark:text-slate-950 font-extrabold text-xs sm:text-sm shadow-md hover:bg-slate-800 dark:hover:bg-slate-100 transition-all flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap group"
                 >
                   <span>
-                    {currentIndex + 1 < quiz.questions.length ? 'Next Question' : 'Finish Quiz'}
+                    {currentIndex + 1 < sessionQuestions.length ? 'Next Question' : 'Finish Quiz'}
                   </span>
                   <ChevronRight className="w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
                 </button>
@@ -4277,6 +4954,8 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
       {/* 3D Interactive Flashcard Study Deck Modal */}
       {isFlashcardModalOpen && (
         <FlashcardStudyDeck
+          isOpen={true}
+          persona={persona}
           quiz={quiz}
           onClose={() => setIsFlashcardModalOpen(false)}
         />

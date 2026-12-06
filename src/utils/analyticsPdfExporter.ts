@@ -2,6 +2,11 @@ import { jsPDF } from 'jspdf';
 import { UserStats, PersonaType } from '../types/quiz';
 import { QuizHistoryRecord } from '../components/HistoryView';
 import { TopicMasterySnapshot } from '../utils/adaptiveLearningEngine';
+import {
+  formatMathToPdfSafeText,
+  formatMathToPlainUnicode,
+  formatMathToRichHtml,
+} from './mathNotation';
 
 export interface AnalyticsPdfExportData {
   stats: UserStats;
@@ -86,11 +91,14 @@ export function generatePrintableAnalyticsHtml(data: AnalyticsPdfExportData): st
     stats.level >= 5 ? 'Disciplined Scholar' : 'Junior Scholar'
   );
 
+  const fmtRich = (t?: string) =>
+    t ? formatMathToRichHtml(t, { useKatex: false, stackedFractions: true }) : '';
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Quiz-Me! Analytics Report - ${escapeHtml(rankTitle)}</title>
+  <title>Quiz-Me! Analytics Report - ${escapeHtml(formatMathToPlainUnicode(rankTitle))}</title>
   <style>
     @page {
       size: A4;
@@ -271,6 +279,16 @@ export function generatePrintableAnalyticsHtml(data: AnalyticsPdfExportData): st
       color: #64748b;
     }
 
+    .qm-frac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      font-size: 0.86em;
+      line-height: 1.05;
+      margin: 0 2px;
+    }
+
     @media print {
       body {
         margin: 0;
@@ -355,7 +373,7 @@ export function generatePrintableAnalyticsHtml(data: AnalyticsPdfExportData): st
                   : 'Needs Review';
               return `
               <tr>
-                <td><strong>${escapeHtml(t.name)}</strong></td>
+                <td><strong>${fmtRich(t.name)}</strong></td>
                 <td style="text-align: center;">${t.questions}</td>
                 <td style="text-align: center;">
                   <span class="score-badge ${badgeClass}">${t.score}%</span>
@@ -397,7 +415,7 @@ export function generatePrintableAnalyticsHtml(data: AnalyticsPdfExportData): st
       <div class="metric-card">
         <div class="metric-label">Milestone Target</div>
         <div class="metric-value" style="color: #ea580c; font-size: 15pt;">${motivationMetrics?.daysRemaining || 3} Days Left</div>
-        <div class="metric-sub">${escapeHtml(motivationMetrics?.nextMilestoneTitle || '7-Day Scholar Streak')}</div>
+        <div class="metric-sub">${fmtRich(motivationMetrics?.nextMilestoneTitle || '7-Day Scholar Streak')}</div>
       </div>
     </div>
 
@@ -573,7 +591,7 @@ export function exportAnalyticsPdf(data: AnalyticsPdfExportData): jsPDF {
     doc.setFontSize(8);
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(30, 41, 59);
-    doc.text(t.name.slice(0, 38), margin + 3, y + 5);
+    doc.text(formatMathToPdfSafeText(t.name).slice(0, 38), margin + 3, y + 5);
 
     doc.text(String(t.questions), margin + 85, y + 5, { align: 'center' });
 
@@ -607,7 +625,7 @@ export function exportAnalyticsPdf(data: AnalyticsPdfExportData): jsPDF {
     { label: '30-DAY CONSISTENCY', value: `${motivationMetrics?.consistencyPercent || 85}%`, sub: `${motivationMetrics?.activeDays || 12}/30 active days` },
     { label: 'PERIOD XP GAIN', value: `+${(motivationMetrics?.totalXp || stats.xp).toLocaleString()}`, sub: `${motivationMetrics?.totalQuizzes || stats.quizzesCompleted} quizzes taken` },
     { label: 'ANNUAL ACTIVE DAYS', value: `${annualStats?.annualActiveDays || Math.max(stats.streak, 14)} Days`, sub: `${annualStats?.annualConsistencyPercent || 25}% of year active` },
-    { label: 'NEXT MILESTONE', value: `${motivationMetrics?.daysRemaining || 3} Days`, sub: motivationMetrics?.nextMilestoneTitle || '7-Day Scholar' },
+    { label: 'NEXT MILESTONE', value: `${motivationMetrics?.daysRemaining || 3} Days`, sub: formatMathToPdfSafeText(motivationMetrics?.nextMilestoneTitle || '7-Day Scholar') },
   ];
 
   consistencyCards.forEach((c, idx) => {

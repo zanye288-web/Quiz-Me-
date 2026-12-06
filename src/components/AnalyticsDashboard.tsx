@@ -53,6 +53,7 @@ import {
   subscribeRetentionState,
   computeRetentionAnalyticsSummary,
 } from '../services/retentionEngine';
+import { useTheme } from '../context/ThemeContext';
 
 interface AnalyticsDashboardProps {
   stats: UserStats;
@@ -69,47 +70,47 @@ const CustomStreakTooltip: React.FC<any> = ({ active, payload }) => {
     const data = payload[0].payload;
     if (!data) return null;
     return (
-      <div className="p-3.5 bg-slate-900 text-white border border-slate-700 rounded-xl shadow-xl min-w-[210px] space-y-2 pointer-events-none z-50">
-        <div className="flex items-center justify-between border-b border-slate-700/80 pb-2">
-          <div className="text-xs font-semibold tracking-wide text-slate-200">
+      <div className="p-3.5 bg-white dark:bg-slate-900 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl min-w-[210px] space-y-2 pointer-events-none z-50">
+        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700/80 pb-2">
+          <div className="text-xs font-semibold tracking-wide text-slate-800 dark:text-slate-200">
             {data.fullDate}
           </div>
           {data.isToday && (
-            <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 font-bold uppercase">
+            <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-400 text-amber-900 dark:text-slate-950 font-bold uppercase">
               Today
             </span>
           )}
         </div>
         <div className="space-y-1.5 text-xs tabular-nums">
           <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1.5 text-amber-400 font-semibold">
-              <Flame className="w-3.5 h-3.5 fill-amber-400" />
+            <span className="flex items-center gap-1.5 text-amber-700 dark:text-amber-400 font-semibold">
+              <Flame className="w-3.5 h-3.5 fill-amber-500 dark:fill-amber-400" />
               Streak Momentum:
             </span>
-            <span className="font-bold text-amber-300">
+            <span className="font-bold text-amber-800 dark:text-amber-300">
               {data.streak} {data.streak === 1 ? 'Day' : 'Days'}
             </span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1.5 text-purple-400 font-semibold">
-              <Zap className="w-3.5 h-3.5 fill-purple-400" />
+            <span className="flex items-center gap-1.5 text-purple-700 dark:text-purple-400 font-semibold">
+              <Zap className="w-3.5 h-3.5 fill-purple-500 dark:fill-purple-400" />
               XP Earned:
             </span>
-            <span className="font-bold text-purple-300">+{data.xp} XP</span>
+            <span className="font-bold text-purple-800 dark:text-purple-300">+{data.xp} XP</span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1.5 text-cyan-400 font-semibold">
+            <span className="flex items-center gap-1.5 text-cyan-700 dark:text-cyan-400 font-semibold">
               <Target className="w-3.5 h-3.5" />
               Quizzes &amp; Qs:
             </span>
-            <span className="font-bold text-slate-100">
+            <span className="font-bold text-slate-900 dark:text-slate-100">
               {data.quizzes} ({data.questions} Qs)
             </span>
           </div>
           {data.accuracy > 0 && (
-            <div className="flex items-center justify-between pt-1 border-t border-slate-800">
-              <span className="text-slate-400 font-medium text-[11px]">Day Accuracy:</span>
-              <span className="font-bold text-emerald-400 text-[11px]">{data.accuracy}%</span>
+            <div className="flex items-center justify-between pt-1 border-t border-slate-200 dark:border-slate-800">
+              <span className="text-slate-600 dark:text-slate-400 font-medium text-[11px]">Day Accuracy:</span>
+              <span className="font-bold text-emerald-700 dark:text-emerald-400 text-[11px]">{data.accuracy}%</span>
             </div>
           )}
         </div>
@@ -127,6 +128,8 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
   onCustomizeTopic,
   onCelebrateBadge,
 }) => {
+  const { resolvedTheme } = useTheme();
+  const isDarkTheme = resolvedTheme === 'dark';
   const accuracy =
     stats.totalQuestions > 0
       ? Math.round((stats.totalCorrect / stats.totalQuestions) * 100)
@@ -442,7 +445,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-6 sm:py-8 space-y-8">
+    <div className="qol-font-dashboard max-w-7xl mx-auto py-1 sm:py-2 space-y-6 pb-10">
       {/* Export Toast Banner */}
       {exportSuccessMessage && (
         <div className="fixed top-6 right-6 z-50 flex items-center gap-2 px-4 py-3 bg-emerald-600 text-white font-semibold text-sm rounded-xl shadow-lg border border-emerald-500">
@@ -452,32 +455,32 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
       )}
 
       {/* Header Banner */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 p-6 sm:p-8 shadow-sm transition-colors">
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 shadow-sm transition-colors">
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 relative z-10">
           <div className="space-y-2 max-w-2xl">
             <div className="flex items-center gap-2 flex-wrap text-xs">
-              <span className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider text-indigo-300 text-[11px]">
+              <span className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 text-[11px]">
                 <BarChart3 className="w-3.5 h-3.5" />
                 <span>Learner Performance &amp; Diagnostics</span>
               </span>
             </div>
-            <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
+            <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
               My Stats &amp; Achievements
             </h2>
-            <p className="text-sm text-slate-300 leading-relaxed">
+            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
               Track your diagnostic accuracy, daily study streak, XP level progression, and earned mastery milestones.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
             {/* Current Streak */}
-            <div className="flex items-center gap-3 bg-white/10 px-4 py-2.5 rounded-xl border border-white/15 tabular-nums">
-              <Flame className="w-5 h-5 text-amber-400 fill-amber-400" />
+            <div className="flex items-center gap-3 bg-amber-50 dark:bg-slate-800/80 px-4 py-2.5 rounded-xl border border-amber-200 dark:border-slate-700 tabular-nums">
+              <Flame className="w-5 h-5 text-amber-600 dark:text-amber-400 fill-amber-500 dark:fill-amber-400" />
               <div>
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-amber-200">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-amber-800 dark:text-amber-200">
                   Current Streak
                 </div>
-                <div className="text-sm font-bold text-white">
+                <div className="text-sm font-bold text-slate-900 dark:text-white">
                   {stats.streak} Days Active
                 </div>
               </div>
@@ -489,7 +492,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
                 type="button"
                 onClick={() => setShowExportMenu(!showExportMenu)}
                 disabled={isExportingPdf}
-                className="min-h-[42px] px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 bg-indigo-500 hover:bg-indigo-400 text-white transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                className="min-h-[42px] px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
                 title="Download or Print full performance trends and mastery report"
               >
                 <FileDown className="w-4 h-4" />
@@ -497,30 +500,30 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
               </button>
 
               {showExportMenu && (
-                <div className="absolute right-0 top-full mt-2 w-64 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl p-2 z-50 text-white animate-fadeIn">
-                  <div className="px-3 py-1.5 border-b border-slate-800 text-[10px] font-black uppercase tracking-wider text-slate-400">
+                <div className="absolute right-0 top-full mt-2 w-64 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl p-2 z-50 text-slate-900 dark:text-white animate-fadeIn">
+                  <div className="px-3 py-1.5 border-b border-slate-200 dark:border-slate-800 text-[10px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-400">
                     Export Analytics Report
                   </div>
                   <button
                     type="button"
                     onClick={handleDownloadPdf}
-                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-slate-800 text-left text-xs font-bold text-slate-200 transition-colors cursor-pointer"
+                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-left text-xs font-bold text-slate-800 dark:text-slate-200 transition-colors cursor-pointer"
                   >
-                    <Download className="w-4 h-4 text-amber-400 shrink-0" />
+                    <Download className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                     <div>
-                      <div className="text-white font-black">Download PDF</div>
-                      <div className="text-[10px] text-slate-400">Print-ready A4 document (.pdf)</div>
+                      <div className="text-slate-900 dark:text-white font-black">Download PDF</div>
+                      <div className="text-[10px] text-slate-600 dark:text-slate-400">Print-ready A4 document (.pdf)</div>
                     </div>
                   </button>
                   <button
                     type="button"
                     onClick={handlePrintReport}
-                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-slate-800 text-left text-xs font-bold text-slate-200 transition-colors cursor-pointer"
+                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-left text-xs font-bold text-slate-800 dark:text-slate-200 transition-colors cursor-pointer"
                   >
-                    <Printer className="w-4 h-4 text-cyan-400 shrink-0" />
+                    <Printer className="w-4 h-4 text-cyan-700 dark:text-cyan-400 shrink-0" />
                     <div>
-                      <div className="text-white font-black">Print / Save as PDF</div>
-                      <div className="text-[10px] text-slate-400">Open clean browser print dialog</div>
+                      <div className="text-slate-900 dark:text-white font-black">Print / Save as PDF</div>
+                      <div className="text-[10px] text-slate-600 dark:text-slate-400">Open clean browser print dialog</div>
                     </div>
                   </button>
                 </div>
@@ -766,18 +769,18 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
             >
               <CartesianGrid
                 strokeDasharray="3 3"
-                className="stroke-slate-200 dark:stroke-slate-800"
-                opacity={0.6}
+                stroke={isDarkTheme ? '#334155' : '#e2e8f0'}
+                opacity={0.75}
               />
               <XAxis
                 dataKey="displayDate"
-                tick={{ fontSize: 11, fill: '#64748b' }}
+                tick={{ fontSize: 11, fill: isDarkTheme ? '#cbd5e1' : '#334155' }}
                 tickLine={false}
-                axisLine={{ stroke: '#cbd5e1' }}
+                axisLine={{ stroke: isDarkTheme ? '#475569' : '#cbd5e1' }}
               />
               <YAxis
                 yAxisId="left"
-                tick={{ fontSize: 11, fill: '#64748b' }}
+                tick={{ fontSize: 11, fill: isDarkTheme ? '#cbd5e1' : '#334155' }}
                 tickLine={false}
                 axisLine={false}
                 allowDecimals={false}
@@ -786,7 +789,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
                 <YAxis
                   yAxisId="right"
                   orientation="right"
-                  tick={{ fontSize: 11, fill: '#8b5cf6' }}
+                  tick={{ fontSize: 11, fill: isDarkTheme ? '#a78bfa' : '#6d28d9' }}
                   tickLine={false}
                   axisLine={false}
                   allowDecimals={false}
@@ -794,7 +797,12 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
               )}
               <Tooltip content={<CustomStreakTooltip />} />
               <Legend
-                wrapperStyle={{ paddingTop: '12px', fontSize: '12px', fontWeight: 700 }}
+                wrapperStyle={{
+                  paddingTop: '12px',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  color: isDarkTheme ? '#e2e8f0' : '#1e293b',
+                }}
               />
 
               {/* Daily Streak Line */}
@@ -992,7 +1000,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
                       <text
                         x="8"
                         y={y + 4}
-                        className="fill-slate-400 text-[10px] font-mono font-bold"
+                        className="fill-slate-600 dark:fill-slate-300 text-[10px] font-mono font-bold"
                       >
                         {val}%
                       </text>
@@ -1035,14 +1043,14 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
                         cx={x}
                         cy={y}
                         r="6"
-                        className="fill-amber-300 stroke-slate-950"
+                        className="fill-amber-400 stroke-slate-900 dark:stroke-slate-950"
                         strokeWidth="2.5"
                       />
                       <text
                         x={x}
                         y={y - 10}
                         textAnchor="middle"
-                        className="fill-slate-800 dark:fill-slate-100 text-[11px] font-mono font-black"
+                        className="fill-slate-900 dark:fill-slate-100 text-[11px] font-mono font-black"
                       >
                         {s.masteryPercent}%
                       </text>
@@ -1050,7 +1058,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
                         x={x}
                         y="172"
                         textAnchor="middle"
-                        className="fill-slate-500 dark:fill-slate-400 text-[10px] font-mono font-bold"
+                        className="fill-slate-700 dark:fill-slate-300 text-[10px] font-mono font-bold"
                       >
                         {s.date}
                       </text>
@@ -1066,7 +1074,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
                   key={`${s.date}-${idx}`}
                   className="flex flex-col items-center gap-1.5"
                 >
-                  <span className="text-xs font-mono font-black text-indigo-600 dark:text-indigo-400">
+                  <span className="text-xs font-mono font-black text-indigo-700 dark:text-indigo-400">
                     {s.masteryPercent}%
                   </span>
                   <div className="w-full max-w-[56px] h-28 bg-slate-200 dark:bg-slate-700 rounded-xl overflow-hidden flex items-end p-1 border border-slate-300 dark:border-slate-600">
@@ -1075,10 +1083,10 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
                       style={{ height: `${Math.max(12, s.masteryPercent)}%` }}
                     />
                   </div>
-                  <span className="text-[11px] font-mono font-bold text-slate-600 dark:text-slate-300">
+                  <span className="text-[11px] font-mono font-bold text-slate-700 dark:text-slate-300">
                     {s.date}
                   </span>
-                  <span className="text-[10px] text-slate-400">
+                  <span className="text-[10px] text-slate-600 dark:text-slate-400">
                     {s.questionsAnswered} Qs
                   </span>
                 </div>

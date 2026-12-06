@@ -5,6 +5,7 @@ export type MascotMood =
   | 'happy'
   | 'celebrate'
   | 'thinking'
+  | 'confused'
   | 'encourage'
   | 'comforting'
   | 'streak'
@@ -43,35 +44,42 @@ export type MascotAccessory =
   | 'wizard_hat'
   | 'angel_halo'
   | 'cyber_visor'
-  | 'royal_crown';
+  | 'royal_crown'
+  | 'explorer_goggles'
+  | 'flower_crown'
+  | 'laurel_wreath';
+
+export type MascotAccessorySlot = 'none' | 'eyewear' | 'headwear' | 'neckwear' | 'aura';
+
+export interface MascotAnchorPoint {
+  x: number;
+  y: number;
+  scale: number;
+  rotate?: number;
+}
+
+export interface MascotCharacterAnchors {
+  headwear: MascotAnchorPoint;
+  eyewear: MascotAnchorPoint;
+  neckwear: MascotAnchorPoint;
+  aura: MascotAnchorPoint;
+}
 
 export interface MascotCharacterMeta {
   id: MascotCharacter;
   name: string;
   title: string;
+  category: string;
   species: string;
   tagline: string;
   greeting?: string;
   uniquePose: string;
+  pairedWorldId: string;
   defaultTheme: MascotColorTheme;
   defaultAccessory?: MascotAccessory;
-  appIconUrl?: string;
   costCoins: number;
   rarity: 'Starter' | 'Rare' | 'Epic' | 'Legendary';
 }
-
-export const MASCOT_APP_ICON_MAP: Record<MascotCharacter, string> = {
-  quizzie: '',
-  foxy: '',
-  astro: '',
-  boba: '',
-  sparky: '',
-  pixel: '',
-  zeno: '',
-  nova: '',
-  atlas: '',
-  solaris: '',
-};
 
 export interface MascotAccessoryMeta {
   id: MascotAccessory;
@@ -88,13 +96,14 @@ export const MASCOT_CATALOG: MascotCharacterMeta[] = [
     id: 'quizzie',
     name: 'Quizzie',
     title: 'Quizzie the Owl',
+    category: 'Owl Scholar',
     species: 'Mystical Arcane Owl',
     tagline: 'Wisdom & deep mastery',
     greeting: 'Hoo! Ready to sharpen your mind and master something new today?',
-    uniquePose: 'Mystic Lightbulb Tome',
+    uniquePose: 'Golden Feather Quill',
+    pairedWorldId: 'royal_academia',
     defaultTheme: 'violet',
     defaultAccessory: 'scholar_glasses',
-    appIconUrl: '/src/assets/images/mascot_icon_quizzie_1791114060337.jpg',
     costCoins: 0,
     rarity: 'Starter',
   },
@@ -102,13 +111,14 @@ export const MASCOT_CATALOG: MascotCharacterMeta[] = [
     id: 'foxy',
     name: 'Foxy',
     title: 'Foxy the Fox',
-    species: 'Electric Kitsune Fox',
+    category: 'Forest Fox',
+    species: 'Woodland Kitsune Fox',
     tagline: 'Quick thinking & sharp logic',
     greeting: 'Hey there, quick thinker! Let’s outsmart the trickiest questions together.',
-    uniquePose: 'Clever Kitsune Chin Pose',
+    uniquePose: 'Crossed Paws & Curled Tail',
+    pairedWorldId: 'woodland_sanctuary',
     defaultTheme: 'sky',
     defaultAccessory: 'bow_tie',
-    appIconUrl: '/src/assets/images/mascot_icon_foxy_1791114068832.jpg',
     costCoins: 0,
     rarity: 'Starter',
   },
@@ -116,13 +126,14 @@ export const MASCOT_CATALOG: MascotCharacterMeta[] = [
     id: 'astro',
     name: 'Astro',
     title: 'Astro the Cat',
+    category: 'Cosmic Cat',
     species: 'Cosmic Nebula Kitten',
     tagline: 'Curiosity & STEM discovery',
     greeting: 'Purr-fect launch conditions! Ready to explore STEM and stellar trivia?',
-    uniquePose: 'Starlight Helmet & Tablet',
+    uniquePose: 'Zero-G Star Reach',
+    pairedWorldId: 'celestial_observatory',
     defaultTheme: 'indigo',
     defaultAccessory: 'headphones',
-    appIconUrl: '/src/assets/images/mascot_icon_astro_1791114028726.jpg',
     costCoins: 0,
     rarity: 'Starter',
   },
@@ -130,13 +141,14 @@ export const MASCOT_CATALOG: MascotCharacterMeta[] = [
     id: 'boba',
     name: 'Boba',
     title: 'Boba the Bear',
-    species: 'Botanical Leaf Koala-Bear',
+    category: 'Gentle Bear',
+    species: 'Zen Botanical Panda',
     tagline: 'Calm focus & steady memory',
     greeting: 'Take a deep breath—we will build rock-solid recall one calm step at a time.',
-    uniquePose: 'Greenhouse Scholar Tome',
+    uniquePose: 'Pearl Boba Tea Sip',
+    pairedWorldId: 'sakura_serenity',
     defaultTheme: 'emerald',
-    defaultAccessory: 'party_hat',
-    appIconUrl: '/src/assets/images/mascot_icon_boba_1791114040082.jpg',
+    defaultAccessory: 'flower_crown',
     costCoins: 0,
     rarity: 'Starter',
   },
@@ -144,13 +156,14 @@ export const MASCOT_CATALOG: MascotCharacterMeta[] = [
     id: 'sparky',
     name: 'Sparky',
     title: 'Sparky the Dragon',
+    category: 'Ember Dragon',
     species: 'Fiery Ember Drake',
     tagline: 'Fierce streaks & bold challenges',
     greeting: 'Fired up! Let’s ignite a winning study streak and conquer hard quizzes!',
-    uniquePose: 'Flame-Tail Book Master',
+    uniquePose: 'Spread Wings & Flame Puff',
+    pairedWorldId: 'comic_chaos',
     defaultTheme: 'rose',
     defaultAccessory: 'viking_helm',
-    appIconUrl: '/src/assets/images/mascot_icon_sparky_1791114048182.jpg',
     costCoins: 0,
     rarity: 'Starter',
   },
@@ -158,10 +171,12 @@ export const MASCOT_CATALOG: MascotCharacterMeta[] = [
     id: 'pixel',
     name: 'Pixel',
     title: 'Pixel the Axolotl',
+    category: 'Cyber Axolotl',
     species: 'Neon Cyber Axolotl',
     tagline: 'Regenerative memory & coding wizardry',
     greeting: 'Systems online! Let’s debug tricky concepts and level up fast.',
-    uniquePose: 'Peace-Sign Wave',
+    uniquePose: 'Neon Gills & Peace Wave',
+    pairedWorldId: 'neon_arcade',
     defaultTheme: 'sky',
     defaultAccessory: 'cyber_visor',
     costCoins: 25,
@@ -171,10 +186,12 @@ export const MASCOT_CATALOG: MascotCharacterMeta[] = [
     id: 'zeno',
     name: 'Zeno',
     title: 'Zeno the Shiba',
+    category: 'Loyal Shiba',
     species: 'Loyal Scholar Shiba Inu',
     tagline: 'Unbreakable daily streak guardian',
     greeting: 'Good to see you back! Consistency beats cramming every single day.',
     uniquePose: 'Heroic Scarf Salute',
+    pairedWorldId: 'storybook_kingdom',
     defaultTheme: 'amber',
     defaultAccessory: 'detective_monocle',
     costCoins: 35,
@@ -184,10 +201,12 @@ export const MASCOT_CATALOG: MascotCharacterMeta[] = [
     id: 'nova',
     name: 'Nova',
     title: 'Nova the Unicorn',
+    category: 'Astral Unicorn',
     species: 'Starlight Astral Alicorn',
     tagline: 'Creative brilliance & imagination',
     greeting: 'Let’s connect big ideas across subjects with creative clarity!',
-    uniquePose: 'Magical Prancing Rear-Up',
+    uniquePose: 'Prancing Hooves & Alicorn Horn',
+    pairedWorldId: 'aurora_dreams',
     defaultTheme: 'violet',
     defaultAccessory: 'wizard_hat',
     costCoins: 50,
@@ -197,12 +216,14 @@ export const MASCOT_CATALOG: MascotCharacterMeta[] = [
     id: 'atlas',
     name: 'Atlas',
     title: 'Atlas the Penguin',
+    category: 'Polar Navigator',
     species: 'Emperor Navigator Penguin',
     tagline: 'Cool-headed exam tactician',
     greeting: 'Stay cool under exam pressure—we will pace every mark cleanly.',
     uniquePose: "Explorer's Golden Compass",
+    pairedWorldId: 'abyss_explorer',
     defaultTheme: 'sky',
-    defaultAccessory: 'pirate_tricorn',
+    defaultAccessory: 'explorer_goggles',
     costCoins: 65,
     rarity: 'Epic',
   },
@@ -210,16 +231,145 @@ export const MASCOT_CATALOG: MascotCharacterMeta[] = [
     id: 'solaris',
     name: 'Solaris',
     title: 'Solaris the Phoenix',
+    category: 'Mythic Phoenix',
     species: 'Mythic Golden Sunbird',
     tagline: 'Grandmaster perfection & eternal fire',
     greeting: 'Rise above yesterday’s best score—true mastery burns bright!',
     uniquePose: 'Radiant Sunburst Crest',
+    pairedWorldId: 'tropical_paradise',
     defaultTheme: 'rose',
     defaultAccessory: 'royal_crown',
     costCoins: 100,
     rarity: 'Legendary',
   },
 ];
+
+export const MASCOT_ANCHOR_MAPS: Record<MascotCharacter, MascotCharacterAnchors> = {
+  quizzie: {
+    headwear: { x: 0, y: 0, scale: 1, rotate: 0 },
+    eyewear: { x: 0, y: 0, scale: 1, rotate: 0 },
+    neckwear: { x: 0, y: -1, scale: 0.96, rotate: 0 },
+    aura: { x: 0, y: -1, scale: 1, rotate: 0 },
+  },
+  foxy: {
+    headwear: { x: 0, y: 2, scale: 0.9, rotate: 0 },
+    eyewear: { x: 0, y: 0, scale: 1, rotate: 0 },
+    neckwear: { x: 0, y: -2, scale: 0.92, rotate: 0 },
+    aura: { x: 0, y: -2, scale: 1, rotate: 0 },
+  },
+  astro: {
+    headwear: { x: -1, y: 1, scale: 0.92, rotate: -3 },
+    eyewear: { x: 0, y: 0, scale: 0.99, rotate: -1 },
+    neckwear: { x: 0, y: -2, scale: 0.94, rotate: -2 },
+    aura: { x: -1, y: -2, scale: 1, rotate: -2 },
+  },
+  boba: {
+    headwear: { x: 0, y: 1, scale: 0.94, rotate: 0 },
+    eyewear: { x: 0, y: 0, scale: 1.01, rotate: 0 },
+    neckwear: { x: 0, y: -7, scale: 0.85, rotate: 0 },
+    aura: { x: 0, y: -2, scale: 1, rotate: 0 },
+  },
+  sparky: {
+    headwear: { x: 0, y: 1, scale: 0.88, rotate: 0 },
+    eyewear: { x: 0, y: 1, scale: 0.98, rotate: 0 },
+    neckwear: { x: 0, y: -2, scale: 0.94, rotate: 0 },
+    aura: { x: 0, y: -4, scale: 0.98, rotate: 0 },
+  },
+  pixel: {
+    headwear: { x: 0, y: 3, scale: 0.94, rotate: 0 },
+    eyewear: { x: 0, y: 1, scale: 0.98, rotate: 0 },
+    neckwear: { x: 0, y: -2, scale: 0.94, rotate: 0 },
+    aura: { x: 0, y: -1, scale: 1, rotate: 0 },
+  },
+  zeno: {
+    headwear: { x: 0, y: 1, scale: 0.92, rotate: 0 },
+    eyewear: { x: 0, y: 0, scale: 1, rotate: 0 },
+    neckwear: { x: 0, y: -4, scale: 0.88, rotate: 0 },
+    aura: { x: 0, y: -2, scale: 1, rotate: 0 },
+  },
+  nova: {
+    headwear: { x: 0, y: -3, scale: 0.88, rotate: 0 },
+    eyewear: { x: 0, y: 1, scale: 0.98, rotate: 0 },
+    neckwear: { x: 0, y: -2, scale: 0.94, rotate: 0 },
+    aura: { x: 0, y: -7, scale: 0.95, rotate: 0 },
+  },
+  atlas: {
+    headwear: { x: 0, y: 1, scale: 0.96, rotate: 0 },
+    eyewear: { x: 0, y: 0, scale: 1, rotate: 0 },
+    neckwear: { x: 0, y: -3, scale: 0.95, rotate: 0 },
+    aura: { x: 0, y: -1, scale: 1, rotate: 0 },
+  },
+  solaris: {
+    headwear: { x: 0, y: -1, scale: 0.88, rotate: 0 },
+    eyewear: { x: 0, y: 1, scale: 0.98, rotate: 0 },
+    neckwear: { x: 0, y: -3, scale: 0.92, rotate: 0 },
+    aura: { x: 0, y: -6, scale: 0.96, rotate: 0 },
+  },
+};
+
+export function getAccessorySlot(accessory: MascotAccessory): MascotAccessorySlot {
+  switch (accessory) {
+    case 'none':
+      return 'none';
+    case 'scholar_glasses':
+    case 'detective_monocle':
+    case 'cyber_visor':
+    case 'explorer_goggles':
+      return 'eyewear';
+    case 'bow_tie':
+      return 'neckwear';
+    case 'angel_halo':
+    case 'laurel_wreath':
+      return 'aura';
+    case 'party_hat':
+    case 'headphones':
+    case 'viking_helm':
+    case 'pirate_tricorn':
+    case 'wizard_hat':
+    case 'royal_crown':
+    case 'flower_crown':
+    default:
+      return 'headwear';
+  }
+}
+
+export function getAccessoryAnchorForCharacter(
+  character: MascotCharacter,
+  accessory: MascotAccessory
+): MascotAnchorPoint {
+  const slot = getAccessorySlot(accessory);
+  if (slot === 'none') return { x: 0, y: 0, scale: 1, rotate: 0 };
+  const charMap = MASCOT_ANCHOR_MAPS[character] || MASCOT_ANCHOR_MAPS.quizzie;
+  return charMap[slot];
+}
+
+export function getSvgAnchorTransform(
+  character: MascotCharacter,
+  accessory: MascotAccessory
+): string {
+  const a = getAccessoryAnchorForCharacter(character, accessory);
+  const slot = getAccessorySlot(accessory);
+  const pivotX = 60;
+  const pivotY = slot === 'eyewear' ? 64 : slot === 'neckwear' ? 86 : 34;
+  const parts: string[] = [];
+  if (a.x !== 0 || a.y !== 0) {
+    parts.push(`translate(${a.x}, ${a.y})`);
+  }
+  if (a.rotate) {
+    parts.push(`rotate(${a.rotate} ${pivotX} ${pivotY})`);
+  }
+  if (a.scale !== 1) {
+    parts.push(`translate(${pivotX}, ${pivotY}) scale(${a.scale}) translate(${-pivotX}, ${-pivotY})`);
+  }
+  return parts.join(' ');
+}
+
+export function getRecommendedMascotForWorld(worldId: string): MascotCharacterMeta {
+  const direct = MASCOT_CATALOG.find((m) => m.pairedWorldId === worldId);
+  if (direct) return direct;
+  if (worldId === 'modern_atelier') return MASCOT_CATALOG[0]; // Quizzie
+  return MASCOT_CATALOG[0];
+}
 
 export const MASCOT_ACCESSORY_CATALOG: MascotAccessoryMeta[] = [
   {
@@ -235,7 +385,7 @@ export const MASCOT_ACCESSORY_CATALOG: MascotAccessoryMeta[] = [
     id: 'scholar_glasses',
     name: 'Gold Scholar Frames',
     category: 'Eyewear',
-    description: 'Classic round golden frames for sharp focus.',
+    description: 'Classic round golden frames fitted to every species eye socket.',
     costCoins: 12,
     rarity: 'Starter',
     previewEmoji: '👓',
@@ -244,7 +394,7 @@ export const MASCOT_ACCESSORY_CATALOG: MascotAccessoryMeta[] = [
     id: 'bow_tie',
     name: 'Crimson Silk Bowtie',
     category: 'Flair',
-    description: 'Dapper professor bowtie worn proudly under the chin.',
+    description: 'Dapper professor bowtie worn neatly under the chin.',
     costCoins: 15,
     rarity: 'Starter',
     previewEmoji: '🎀',
@@ -268,6 +418,24 @@ export const MASCOT_ACCESSORY_CATALOG: MascotAccessoryMeta[] = [
     previewEmoji: '🎧',
   },
   {
+    id: 'explorer_goggles',
+    name: 'Aviator Study Goggles',
+    category: 'Eyewear',
+    description: 'Brass-rimmed expedition goggles perched cleanly on the brow.',
+    costCoins: 24,
+    rarity: 'Rare',
+    previewEmoji: '🥽',
+  },
+  {
+    id: 'flower_crown',
+    name: 'Botanical Blossom Crown',
+    category: 'Headwear',
+    description: 'Woven spring petals & leaves seated naturally atop the head.',
+    costCoins: 26,
+    rarity: 'Rare',
+    previewEmoji: '🌸',
+  },
+  {
     id: 'detective_monocle',
     name: 'Sherlock Monocle',
     category: 'Eyewear',
@@ -289,7 +457,7 @@ export const MASCOT_ACCESSORY_CATALOG: MascotAccessoryMeta[] = [
     id: 'pirate_tricorn',
     name: "Captain's Tricorn Hat",
     category: 'Headwear',
-    description: 'Swashbuckling captain hat with a golden skull crest.',
+    description: 'Swashbuckling captain hat with a golden emblem.',
     costCoins: 40,
     rarity: 'Epic',
     previewEmoji: '🏴‍☠️',
@@ -302,6 +470,15 @@ export const MASCOT_ACCESSORY_CATALOG: MascotAccessoryMeta[] = [
     costCoins: 45,
     rarity: 'Epic',
     previewEmoji: '🧙',
+  },
+  {
+    id: 'laurel_wreath',
+    name: 'Olympian Golden Laurel',
+    category: 'Aura',
+    description: 'Classical scholar victory wreath encircling the brow.',
+    costCoins: 50,
+    rarity: 'Epic',
+    previewEmoji: '🌿',
   },
   {
     id: 'angel_halo',
@@ -319,7 +496,7 @@ export const MASCOT_ACCESSORY_CATALOG: MascotAccessoryMeta[] = [
     description: 'Holographic cyan-magenta HUD visor from 2099.',
     costCoins: 65,
     rarity: 'Legendary',
-    previewEmoji: '🥽',
+    previewEmoji: '🤖',
   },
   {
     id: 'royal_crown',
@@ -653,71 +830,114 @@ export function generateMascotIconSvgString(
   };
 
   const renderAccessoryIconLayer = () => {
+    const anchorTransform = getSvgAnchorTransform(character, accessory);
+    let inner = '';
     switch (accessory) {
       case 'scholar_glasses':
-        return `
+        inner = `
           <circle cx="44" cy="64" r="14" stroke="#fbbf24" stroke-width="3" fill="none" />
           <circle cx="76" cy="64" r="14" stroke="#fbbf24" stroke-width="3" fill="none" />
           <line x1="58" y1="64" x2="62" y2="64" stroke="#fbbf24" stroke-width="3" />
         `;
+        break;
       case 'bow_tie':
-        return `
+        inner = `
           <polygon points="60,88 45,81 45,95" fill="#e11d48" />
           <polygon points="60,88 75,81 75,95" fill="#e11d48" />
           <circle cx="60" cy="88" r="4" fill="#fbbf24" />
         `;
+        break;
       case 'party_hat':
-        return `
+        inner = `
           <polygon points="60,8 44,42 76,42" fill="#ec4899" stroke="#ffffff" stroke-width="1.5" />
           <circle cx="60" cy="8" r="5" fill="#fde047" />
         `;
+        break;
       case 'headphones':
-        return `
+        inner = `
           <path d="M 24 64 A 36 36 0 0 1 96 64" stroke="#0f172a" stroke-width="6" fill="none" />
           <rect x="16" y="54" width="10" height="22" rx="5" fill="#38bdf8" stroke="#0f172a" stroke-width="2" />
           <rect x="94" y="54" width="10" height="22" rx="5" fill="#38bdf8" stroke="#0f172a" stroke-width="2" />
         `;
+        break;
+      case 'explorer_goggles':
+        inner = `
+          <rect x="28" y="34" width="64" height="7" rx="3.5" fill="#78350f" />
+          <rect x="31" y="32" width="24" height="16" rx="7" fill="#38bdf8" fill-opacity="0.72" stroke="#d97706" stroke-width="2.5" />
+          <rect x="65" y="32" width="24" height="16" rx="7" fill="#38bdf8" fill-opacity="0.72" stroke="#d97706" stroke-width="2.5" />
+          <line x1="55" y1="39" x2="65" y2="39" stroke="#d97706" stroke-width="2.5" />
+        `;
+        break;
+      case 'flower_crown':
+        inner = `
+          <path d="M 32 42 Q 60 32 88 42" stroke="#10b981" stroke-width="3.5" fill="none" stroke-linecap="round" />
+          <circle cx="40" cy="39" r="5" fill="#f472b6" />
+          <circle cx="40" cy="39" r="2" fill="#fde047" />
+          <circle cx="60" cy="35" r="5.5" fill="#fb7185" />
+          <circle cx="60" cy="35" r="2.2" fill="#fde047" />
+          <circle cx="80" cy="39" r="5" fill="#c084fc" />
+          <circle cx="80" cy="39" r="2" fill="#fde047" />
+        `;
+        break;
       case 'detective_monocle':
-        return `
+        inner = `
           <circle cx="76" cy="64" r="14" stroke="#fbbf24" stroke-width="3.5" fill="rgba(56,189,248,0.18)" />
           <path d="M 88 70 Q 94 86 84 98" stroke="#fbbf24" stroke-width="2" fill="none" stroke-dasharray="2 2" />
         `;
+        break;
       case 'viking_helm':
-        return `
+        inner = `
           <path d="M 38 42 C 20 34, 16 16, 28 14 C 30 24, 34 32, 42 36 Z" fill="#fef3c7" stroke="#92400e" stroke-width="1.5" />
           <path d="M 82 42 C 100 34, 104 16, 92 14 C 90 24, 86 32, 78 36 Z" fill="#fef3c7" stroke="#92400e" stroke-width="1.5" />
           <path d="M 36 42 Q 60 22 84 42 Z" fill="#64748b" stroke="#334155" stroke-width="2" />
         `;
+        break;
       case 'pirate_tricorn':
-        return `
+        inner = `
           <path d="M 22 42 Q 60 12 98 42 L 84 46 L 36 46 Z" fill="#1e293b" stroke="#fbbf24" stroke-width="2.5" />
           <circle cx="60" cy="34" r="4.5" fill="#fbbf24" />
         `;
+        break;
       case 'wizard_hat':
-        return `
+        inner = `
           <ellipse cx="60" cy="40" rx="34" ry="7" fill="#312e81" stroke="#fbbf24" stroke-width="2" />
           <polygon points="64,4 40,40 80,40" fill="#4338ca" stroke="#fbbf24" stroke-width="1.5" />
           <polygon points="60,24 62,28 66,28 63,31 64,35 60,32 56,35 57,31 54,28 58,28" fill="#fde047" />
         `;
+        break;
+      case 'laurel_wreath':
+        inner = `
+          <path d="M 28 45 Q 24 26 42 20" stroke="#fbbf24" stroke-width="2.8" fill="none" stroke-linecap="round" />
+          <path d="M 92 45 Q 96 26 78 20" stroke="#fbbf24" stroke-width="2.8" fill="none" stroke-linecap="round" />
+          <ellipse cx="29" cy="34" rx="4" ry="2.2" transform="rotate(-35 29 34)" fill="#fde047" />
+          <ellipse cx="36" cy="24" rx="4" ry="2.2" transform="rotate(-15 36 24)" fill="#fde047" />
+          <ellipse cx="91" cy="34" rx="4" ry="2.2" transform="rotate(35 91 34)" fill="#fde047" />
+          <ellipse cx="84" cy="24" rx="4" ry="2.2" transform="rotate(15 84 24)" fill="#fde047" />
+        `;
+        break;
       case 'angel_halo':
-        return `
+        inner = `
           <ellipse cx="60" cy="18" rx="24" ry="6" stroke="#fde047" stroke-width="4.5" fill="none" />
         `;
+        break;
       case 'cyber_visor':
-        return `
+        inner = `
           <rect x="26" y="54" width="68" height="19" rx="9" fill="#06b6d4" fill-opacity="0.82" stroke="#f472b6" stroke-width="2.5" />
-          <line x1="34" y1="60" x2="86" y2="60" stroke="#ffffff" stroke-width="2" stroke- opacity="0.8" />
+          <line x1="34" y1="60" x2="86" y2="60" stroke="#ffffff" stroke-width="2" stroke-opacity="0.8" />
         `;
+        break;
       case 'royal_crown':
-        return `
+        inner = `
           <polygon points="34,42 30,18 48,30 60,12 72,30 90,18 86,42" fill="#fbbf24" stroke="#b45309" stroke-width="2" />
           <circle cx="60" cy="28" r="3.5" fill="#e11d48" />
           <circle cx="44" cy="33" r="2.5" fill="#3b82f6" />
           <circle cx="76" cy="33" r="2.5" fill="#3b82f6" />
         `;
+        break;
       default:
         return '';
     }
+    return anchorTransform ? `<g transform="${anchorTransform}">${inner}</g>` : inner;
   };
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="512" height="512">
@@ -749,6 +969,19 @@ export function getMascotIconDataUrl(
   const svg = generateMascotIconSvgString(character, theme || 'indigo', accessory || 'none');
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
+
+export const MASCOT_APP_ICON_MAP: Record<MascotCharacter, string> = {
+  quizzie: getMascotIconDataUrl('quizzie', 'violet', 'scholar_glasses'),
+  foxy: getMascotIconDataUrl('foxy', 'sky', 'bow_tie'),
+  astro: getMascotIconDataUrl('astro', 'indigo', 'headphones'),
+  boba: getMascotIconDataUrl('boba', 'emerald', 'flower_crown'),
+  sparky: getMascotIconDataUrl('sparky', 'rose', 'viking_helm'),
+  pixel: getMascotIconDataUrl('pixel', 'sky', 'cyber_visor'),
+  zeno: getMascotIconDataUrl('zeno', 'amber', 'detective_monocle'),
+  nova: getMascotIconDataUrl('nova', 'violet', 'wizard_hat'),
+  atlas: getMascotIconDataUrl('atlas', 'sky', 'explorer_goggles'),
+  solaris: getMascotIconDataUrl('solaris', 'rose', 'royal_crown'),
+};
 
 let customManifestBlobUrl: string | null = null;
 
@@ -1296,6 +1529,7 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
       case 'streak':
         return 'animate-mascot-idle hover:scale-105';
       case 'thinking':
+      case 'confused':
         return 'animate-mascot-thinking';
       case 'encourage':
       case 'comforting':
@@ -1720,11 +1954,15 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
     }
   };
 
-  // Render Equipped Accessory SVG Layer
+  // Render Equipped Accessory SVG Layer with Per-Silhouette Anatomical Anchor Fit
   const renderAccessoryLayer = () => {
+    const anchorTransform = getSvgAnchorTransform(activeCharacter, activeAccessory);
+    const wrapAnchor = (node: React.ReactNode) =>
+      anchorTransform ? <g transform={anchorTransform}>{node}</g> : node;
+
     switch (activeAccessory) {
       case 'scholar_glasses':
-        return (
+        return wrapAnchor(
           <g>
             <circle cx="44" cy="64" r="14.5" stroke={`url(#${goldGradId})`} strokeWidth="2.8" fill="rgba(255,255,255,0.08)" />
             <circle cx="76" cy="64" r="14.5" stroke={`url(#${goldGradId})`} strokeWidth="2.8" fill="rgba(255,255,255,0.08)" />
@@ -1735,7 +1973,7 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
         );
 
       case 'bow_tie':
-        return (
+        return wrapAnchor(
           <g>
             <polygon points="60,86 45,79 45,93" fill="#e11d48" stroke="#ffffff" strokeWidth="1" />
             <polygon points="60,86 75,79 75,93" fill="#e11d48" stroke="#ffffff" strokeWidth="1" />
@@ -1744,7 +1982,7 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
         );
 
       case 'party_hat':
-        return (
+        return wrapAnchor(
           <g>
             <polygon points="60,8 44,41 76,41" fill="#ec4899" stroke="#ffffff" strokeWidth="1.5" />
             <line x1="49" y1="31" x2="71" y2="31" stroke="#fde047" strokeWidth="3" />
@@ -1754,7 +1992,7 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
         );
 
       case 'headphones':
-        return (
+        return wrapAnchor(
           <g>
             <path
               d="M 22 64 A 38 38 0 0 1 98 64"
@@ -1768,8 +2006,35 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
           </g>
         );
 
+      case 'explorer_goggles':
+        return wrapAnchor(
+          <g>
+            <rect x="27" y="34" width="66" height="7" rx="3.5" fill="#78350f" />
+            <rect x="30" y="31" width="25" height="17" rx="7" fill="rgba(56,189,248,0.68)" stroke="#d97706" strokeWidth="2.5" />
+            <rect x="65" y="31" width="25" height="17" rx="7" fill="rgba(56,189,248,0.68)" stroke="#d97706" strokeWidth="2.5" />
+            <line x1="55" y1="39" x2="65" y2="39" stroke="#d97706" strokeWidth="2.5" />
+            <line x1="35" y1="36" x2="46" y2="36" stroke="#ffffff" strokeWidth="1.8" opacity="0.85" strokeLinecap="round" />
+            <line x1="70" y1="36" x2="81" y2="36" stroke="#ffffff" strokeWidth="1.8" opacity="0.85" strokeLinecap="round" />
+          </g>
+        );
+
+      case 'flower_crown':
+        return wrapAnchor(
+          <g>
+            <path d="M 30 42 Q 60 31 90 42" stroke="#10b981" strokeWidth="3.5" fill="none" strokeLinecap="round" />
+            <ellipse cx="48" cy="37" rx="4" ry="2.2" transform="rotate(-20 48 37)" fill="#34d399" />
+            <ellipse cx="72" cy="37" rx="4" ry="2.2" transform="rotate(20 72 37)" fill="#34d399" />
+            <circle cx="38" cy="39" r="5" fill="#f472b6" />
+            <circle cx="38" cy="39" r="2" fill="#fde047" />
+            <circle cx="60" cy="34" r="5.6" fill="#fb7185" />
+            <circle cx="60" cy="34" r="2.2" fill="#fde047" />
+            <circle cx="82" cy="39" r="5" fill="#c084fc" />
+            <circle cx="82" cy="39" r="2" fill="#fde047" />
+          </g>
+        );
+
       case 'detective_monocle':
-        return (
+        return wrapAnchor(
           <g>
             <circle
               cx="76"
@@ -1790,7 +2055,7 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
         );
 
       case 'viking_helm':
-        return (
+        return wrapAnchor(
           <g>
             <path
               d="M 38 40 C 18 32, 14 14, 27 12 C 29 22, 33 30, 42 34 Z"
@@ -1815,7 +2080,7 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
         );
 
       case 'pirate_tricorn':
-        return (
+        return wrapAnchor(
           <g>
             <path
               d="M 20 42 Q 60 10 100 42 L 85 46 L 35 46 Z"
@@ -1828,7 +2093,7 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
         );
 
       case 'wizard_hat':
-        return (
+        return wrapAnchor(
           <g>
             <ellipse cx="60" cy="40" rx="35" ry="7" fill="#312e81" stroke="#fbbf24" strokeWidth="2" />
             <polygon points="65,4 39,40 81,40" fill="#4338ca" stroke="#fbbf24" strokeWidth="1.5" />
@@ -1839,8 +2104,20 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
           </g>
         );
 
+      case 'laurel_wreath':
+        return wrapAnchor(
+          <g>
+            <path d="M 27 45 Q 23 25 43 19" stroke={`url(#${goldGradId})`} strokeWidth="2.8" fill="none" strokeLinecap="round" />
+            <path d="M 93 45 Q 97 25 77 19" stroke={`url(#${goldGradId})`} strokeWidth="2.8" fill="none" strokeLinecap="round" />
+            <ellipse cx="28" cy="34" rx="4.2" ry="2.2" transform="rotate(-35 28 34)" fill="#fde047" stroke="#b45309" strokeWidth="0.7" />
+            <ellipse cx="36" cy="24" rx="4.2" ry="2.2" transform="rotate(-15 36 24)" fill="#fde047" stroke="#b45309" strokeWidth="0.7" />
+            <ellipse cx="92" cy="34" rx="4.2" ry="2.2" transform="rotate(35 92 34)" fill="#fde047" stroke="#b45309" strokeWidth="0.7" />
+            <ellipse cx="84" cy="24" rx="4.2" ry="2.2" transform="rotate(15 84 24)" fill="#fde047" stroke="#b45309" strokeWidth="0.7" />
+          </g>
+        );
+
       case 'angel_halo':
-        return (
+        return wrapAnchor(
           <g>
             <ellipse
               cx="60"
@@ -1865,7 +2142,7 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
         );
 
       case 'cyber_visor':
-        return (
+        return wrapAnchor(
           <g>
             <rect
               x="25"
@@ -1883,7 +2160,7 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
         );
 
       case 'royal_crown':
-        return (
+        return wrapAnchor(
           <g>
             <polygon
               points="34,41 29,17 48,29 60,11 72,29 91,17 86,41"
@@ -1953,6 +2230,18 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
         }`}
       />
 
+      {/* Interactive High-Five Heart & Sparkle Burst */}
+      {burstCounter > 0 && (
+        <div
+          key={`burst-${burstCounter}`}
+          className="pointer-events-none absolute -top-2 inset-x-0 flex items-center justify-center gap-1 animate-mascot-heart z-20"
+          aria-hidden="true"
+        >
+          <span className="text-xs font-black text-rose-500 drop-shadow-xs">♥</span>
+          <span className="text-[11px] font-black text-amber-400 drop-shadow-xs">✦</span>
+        </div>
+      )}
+
       <svg
         viewBox="0 0 120 120"
         fill="none"
@@ -1985,35 +2274,43 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
         {/* Shadow under feet */}
         <ellipse cx="60" cy="112" rx="28" ry="5" fill="rgba(15, 23, 42, 0.18)" />
 
-        {/* Cute Feet */}
+        {/* Cute Feet with tactile outline */}
         <path
           d="M 42 104 C 38 109, 44 111, 47 107 C 49 111, 54 109, 51 104 Z"
           fill={`url(#${goldGradId})`}
+          stroke="#1e1b4b"
+          strokeWidth="1.2"
+          strokeLinejoin="round"
         />
         <path
           d="M 69 104 C 66 109, 71 111, 73 107 C 76 111, 82 109, 78 104 Z"
           fill={`url(#${goldGradId})`}
+          stroke="#1e1b4b"
+          strokeWidth="1.2"
+          strokeLinejoin="round"
         />
 
         {/* Character Body + Unique Pose */}
         {renderUniqueCharacterPose()}
 
-        {/* Eyes Socket Background */}
+        {/* Eyes Socket Background with crisp ink rim */}
         <circle
           cx="44"
           cy="64"
           r="14"
           fill={activeCharacter === 'boba' ? palette.capTop : '#ffffff'}
-          stroke="#e0e7ff"
-          strokeWidth="1.5"
+          stroke="#1e1b4b"
+          strokeOpacity="0.22"
+          strokeWidth="1.8"
         />
         <circle
           cx="76"
           cy="64"
           r="14"
           fill={activeCharacter === 'boba' ? palette.capTop : '#ffffff'}
-          stroke="#e0e7ff"
-          strokeWidth="1.5"
+          stroke="#1e1b4b"
+          strokeOpacity="0.22"
+          strokeWidth="1.8"
         />
         {activeCharacter === 'boba' && (
           <>
@@ -2022,63 +2319,126 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
           </>
         )}
 
-        {/* Expressive Eyes based on Mood */}
+        {/* Mood-Driven Expressive Eyebrows */}
+        {mood === 'thinking' ? (
+          <>
+            <path d="M 34 48 Q 43 44 51 47" stroke="#1e1b4b" strokeWidth="2.4" strokeLinecap="round" fill="none" />
+            <path d="M 69 50 Q 77 48 86 44" stroke="#1e1b4b" strokeWidth="2.4" strokeLinecap="round" fill="none" />
+          </>
+        ) : mood === 'confused' ? (
+          <>
+            <path d="M 34 45 Q 43 40 52 48" stroke="#1e1b4b" strokeWidth="2.5" strokeLinecap="round" fill="none" />
+            <path d="M 69 51 Q 78 49 86 45" stroke="#1e1b4b" strokeWidth="2.5" strokeLinecap="round" fill="none" />
+          </>
+        ) : mood === 'encourage' || mood === 'comforting' ? (
+          <>
+            <path d="M 35 50 Q 43 46 51 45" stroke="#1e1b4b" strokeWidth="2.4" strokeLinecap="round" fill="none" />
+            <path d="M 69 45 Q 77 46 85 50" stroke="#1e1b4b" strokeWidth="2.4" strokeLinecap="round" fill="none" />
+          </>
+        ) : (
+          <>
+            <path d="M 35 48 Q 43 43 51 47" stroke="#1e1b4b" strokeWidth="2.2" strokeLinecap="round" fill="none" opacity="0.82" />
+            <path d="M 69 47 Q 77 43 85 48" stroke="#1e1b4b" strokeWidth="2.2" strokeLinecap="round" fill="none" opacity="0.82" />
+          </>
+        )}
+
+        {/* Expressive Eyes based on Mood (with natural GPU eyelid blink) */}
         {mood === 'happy' || mood === 'celebrate' ? (
           <>
             <path
-              d="M 36 65 Q 44 56 52 65"
+              d="M 36 65 Q 44 55 52 65"
               stroke="#1e1b4b"
-              strokeWidth="3.5"
+              strokeWidth="3.8"
               strokeLinecap="round"
               fill="none"
             />
             <path
-              d="M 68 65 Q 76 56 84 65"
+              d="M 68 65 Q 76 55 84 65"
               stroke="#1e1b4b"
-              strokeWidth="3.5"
+              strokeWidth="3.8"
               strokeLinecap="round"
               fill="none"
             />
           </>
+        ) : mood === 'confused' ? (
+          <g className="animate-mascot-blink" style={{ transformOrigin: '60px 64px' }}>
+            {/* Left wide curious pupil */}
+            <circle cx="42.5" cy="62" r="8.2" fill="#1e1b4b" />
+            <circle cx="40" cy="59" r="3" fill="#ffffff" />
+            <circle cx="45" cy="65" r="1.4" fill="#ffffff" opacity="0.9" />
+            {/* Right slightly smaller questioning pupil looking aside */}
+            <circle cx="78" cy="65" r="6.2" fill="#1e1b4b" />
+            <circle cx="76" cy="62.8" r="2.2" fill="#ffffff" />
+          </g>
         ) : (
-          <>
+          <g className="animate-mascot-blink" style={{ transformOrigin: '60px 64px' }}>
             <circle
               cx={mood === 'thinking' ? 46 : 44}
               cy={mood === 'thinking' ? 61 : 64}
-              r="7.5"
+              r="7.8"
               fill="#1e1b4b"
             />
-            <circle cx={mood === 'thinking' ? 43 : 41.5} cy={mood === 'thinking' ? 58 : 61} r="2.8" fill="#ffffff" />
-            <circle cx="46.5" cy="66.5" r="1.3" fill="#ffffff" />
+            <circle cx={mood === 'thinking' ? 43 : 41.2} cy={mood === 'thinking' ? 57.5 : 60.5} r="3" fill="#ffffff" />
+            <circle cx="46.8" cy="66.8" r="1.4" fill="#ffffff" opacity="0.92" />
 
             <circle
               cx={mood === 'thinking' ? 78 : 76}
               cy={mood === 'thinking' ? 61 : 64}
-              r="7.5"
+              r="7.8"
               fill="#1e1b4b"
             />
-            <circle cx={mood === 'thinking' ? 75 : 73.5} cy={mood === 'thinking' ? 58 : 61} r="2.8" fill="#ffffff" />
-            <circle cx="78.5" cy="66.5" r="1.3" fill="#ffffff" />
-          </>
+            <circle cx={mood === 'thinking' ? 75 : 73.2} cy={mood === 'thinking' ? 57.5 : 60.5} r="3" fill="#ffffff" />
+            <circle cx="78.8" cy="66.8" r="1.4" fill="#ffffff" opacity="0.92" />
+          </g>
         )}
 
-        {/* Rosy Blushing Cheeks */}
-        <ellipse cx="30" cy="73" rx="4.5" ry="2.5" fill="#fb7185" opacity="0.65" />
-        <ellipse cx="90" cy="73" rx="4.5" ry="2.5" fill="#fb7185" opacity="0.65" />
+        {/* Rosy Blushing Cheeks with subtle highlight */}
+        <ellipse cx="30" cy="73" rx="4.8" ry="2.7" fill="#fb7185" opacity="0.72" />
+        <ellipse cx="90" cy="73" rx="4.8" ry="2.7" fill="#fb7185" opacity="0.72" />
 
         {/* Nose / Beak / Snout */}
         {activeCharacter === 'quizzie' || activeCharacter === 'atlas' || activeCharacter === 'solaris' ? (
-          <polygon points="55,69 65,69 60,77" fill={`url(#${goldGradId})`} />
+          <>
+            <polygon
+              points="54.5,69 65.5,69 60,77.5"
+              fill={`url(#${goldGradId})`}
+              stroke="#1e1b4b"
+              strokeOpacity="0.3"
+              strokeWidth="1.2"
+              strokeLinejoin="round"
+            />
+            {mood === 'confused' && (
+              <path
+                d="M 55 81 Q 58 79 60 81 Q 63 83 66 80"
+                stroke="#1e1b4b"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                fill="none"
+                opacity="0.75"
+              />
+            )}
+          </>
         ) : (
           <>
-            <ellipse cx="60" cy="70" rx="4" ry="3" fill="#1e1b4b" />
-            <path
-              d="M 55 75 Q 60 79 65 75"
-              stroke="#1e1b4b"
-              strokeWidth="2"
-              strokeLinecap="round"
-              fill="none"
-            />
+            <ellipse cx="60" cy="70" rx="4.2" ry="3.1" fill="#1e1b4b" />
+            <ellipse cx="58.7" cy="69" rx="1.2" ry="0.7" fill="#ffffff" opacity="0.6" />
+            {mood === 'confused' ? (
+              <path
+                d="M 54 76 Q 57 73 60 76 Q 63 79 66 75"
+                stroke="#1e1b4b"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                fill="none"
+              />
+            ) : (
+              <path
+                d="M 55 75 Q 60 79.5 65 75"
+                stroke="#1e1b4b"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                fill="none"
+              />
+            )}
           </>
         )}
 
@@ -2105,6 +2465,23 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
             <circle cx="98" cy="36" r="3" fill="#a5b4fc" />
             <circle cx="105" cy="26" r="4.5" fill="#818cf8" />
             <circle cx="112" cy="14" r="6.5" fill={palette.bodyMid} />
+          </g>
+        )}
+
+        {/* Confused Question Cue */}
+        {mood === 'confused' && (
+          <g transform="translate(94, 10)">
+            <circle cx="11" cy="11" r="10.5" fill="#fef3c7" stroke="#d97706" strokeWidth="1.8" />
+            <text
+              x="11"
+              y="15.5"
+              textAnchor="middle"
+              fontSize="14"
+              fontWeight="900"
+              fill="#92400e"
+            >
+              ?
+            </text>
           </g>
         )}
 

@@ -10,6 +10,58 @@ import crypto from 'crypto';
 
 export type AILatencyProfile = 'instant' | 'fast' | 'balanced' | 'deep';
 
+export type AICapability =
+  | 'tutoring'
+  | 'question_generation'
+  | 'question_verification'
+  | 'answer_marking'
+  | 'explanations'
+  | 'note_generation'
+  | 'learning_recommendations'
+  | 'image_assisted_learning';
+
+export type AIErrorCode =
+  | 'MISSING_KEY'
+  | 'RATE_LIMITED'
+  | 'TIMEOUT'
+  | 'MALFORMED_OUTPUT'
+  | 'MODEL_UNAVAILABLE'
+  | 'UNKNOWN';
+
+export class AIServiceError extends Error {
+  public readonly code: AIErrorCode;
+  public readonly capability?: AICapability;
+  public readonly modelUsed?: string;
+
+  constructor(
+    message: string,
+    code: AIErrorCode = 'UNKNOWN',
+    options?: { capability?: AICapability; modelUsed?: string }
+  ) {
+    super(message);
+    this.name = 'AIServiceError';
+    this.code = code;
+    this.capability = options?.capability;
+    this.modelUsed = options?.modelUsed;
+  }
+}
+
+export function classifyAIError(err: unknown): AIErrorCode {
+  const msg = (err instanceof Error ? err.message : String(err || '')).toLowerCase();
+  if (msg.includes('gemini_api_key')) return 'MISSING_KEY';
+  if (msg.includes('timed out') || msg.includes('timeout')) return 'TIMEOUT';
+  if (msg.includes('429') || msg.includes('quota') || msg.includes('resource_exhausted') || msg.includes('rate')) {
+    return 'RATE_LIMITED';
+  }
+  if (msg.includes('json') || msg.includes('schema') || msg.includes('malformed')) {
+    return 'MALFORMED_OUTPUT';
+  }
+  if (msg.includes('404') || msg.includes('503') || msg.includes('unavailable') || msg.includes('not_found')) {
+    return 'MODEL_UNAVAILABLE';
+  }
+  return 'UNKNOWN';
+}
+
 export interface GroundingSourceItem {
   title: string;
   url: string;
@@ -104,17 +156,20 @@ export function setCachedAIResponse<T>(
 }
 
 // ============================================================================
-// 1B. INTERNAL AI LATENCY & RELIABILITY TELEMETRY (MONITORING ONLY)
+// 1B. INTERNAL AI LATENCY, QUALITY & RELIABILITY TELEMETRY (MONITORING ONLY)
 // ============================================================================
 export interface AIMetricEntry {
   operation: string;
+  capability?: AICapability;
   model: string;
   latencyMs: number;
   cacheHit: boolean;
   success: boolean;
+  malformedOutput?: boolean;
   promptTokens?: number;
   candidatesTokens?: number;
   totalTokens?: number;
+  errorCode?: AIErrorCode;
   errorMessage?: string;
   timestamp: string;
 }
@@ -137,7 +192,10 @@ export function getAIMetricsSnapshot(): {
   successRate: number;
   averageLatencyMs: number;
   cacheHitRate: number;
+  malformedOutputsCount: number;
   totalTokensConsumed: number;
+  cacheEntriesCount: number;
+  byOperation: Record<string, { calls: number; failures: number; avgLatencyMs: number }>;
   recentEntries: AIMetricEntry[];
 } {
   const total = aiMetricsBuffer.length;
@@ -147,12 +205,16 @@ export function getAIMetricsSnapshot(): {
       successRate: 100,
       averageLatencyMs: 0,
       cacheHitRate: 0,
+      malformedOutputsCount: 0,
       totalTokensConsumed: 0,
+      cacheEntriesCount: aiResponseCache.size,
+      byOperation: {},
       recentEntries: [],
     };
   }
   const successes = aiMetricsBuffer.filter((e) => e.success).length;
   const cacheHits = aiMetricsBuffer.filter((e) => e.cacheHit).length;
+  const malformedOutputsCount = aiMetricsBuffer.filter((e) => e.malformedOutput).length;
   const avgLatency = Math.round(
     aiMetricsBuffer.reduce((sum, e) => sum + e.latencyMs, 0) / total
   );
@@ -160,12 +222,27 @@ export function getAIMetricsSnapshot(): {
     (sum, e) => sum + (e.totalTokens || 0),
     0
   );
+  const byOperation: Record<string, { calls: number; failures: number; avgLatencyMs: number }> = {};
+  for (const entry of aiMetricsBuffer) {
+    const bucket = byOperation[entry.operation] || { calls: 0, failures: 0, avgLatencyMs: 0 };
+    const nextCalls = bucket.calls + 1;
+    bucket.avgLatencyMs = Math.round(
+      (bucket.avgLatencyMs * bucket.calls + entry.latencyMs) / nextCalls
+    );
+    bucket.calls = nextCalls;
+    if (!entry.success) bucket.failures += 1;
+    byOperation[entry.operation] = bucket;
+  }
+
   return {
     totalCalls: total,
     successRate: Math.round((successes / total) * 100),
     averageLatencyMs: avgLatency,
     cacheHitRate: Math.round((cacheHits / total) * 100),
+    malformedOutputsCount,
     totalTokensConsumed,
+    cacheEntriesCount: aiResponseCache.size,
+    byOperation,
     recentEntries: aiMetricsBuffer.slice(-15),
   };
 }
@@ -187,6 +264,43 @@ export function isModelInCooldown(model: string): boolean {
 
 export function setModelCooldown(model: string, ms = 45_000) {
   modelCooldowns.set(model, Date.now() + ms);
+}
+
+export function clearAICacheAndCooldownsForTests(): void {
+  aiResponseCache.clear();
+  modelCooldowns.clear();
+  aiMetricsBuffer.length = 0;
+}
+
+export function getAIHealthStatus(): {
+  configured: boolean;
+  primaryModel: string;
+  fallbackModel: string;
+  transcribeModel: string;
+  cooldowns: Record<string, boolean>;
+  status: 'healthy' | 'degraded' | 'unconfigured';
+} {
+  const configured = Boolean(process.env.GEMINI_API_KEY);
+  const primaryCool = isModelInCooldown(AI_MODELS.PRIMARY_FAST);
+  const liteCool = isModelInCooldown(AI_MODELS.ULTRA_LITE);
+  const transcribeCool = isModelInCooldown(AI_MODELS.TRANSCRIBE);
+
+  let status: 'healthy' | 'degraded' | 'unconfigured' = 'healthy';
+  if (!configured) status = 'unconfigured';
+  else if (primaryCool && liteCool) status = 'degraded';
+
+  return {
+    configured,
+    primaryModel: AI_MODELS.PRIMARY_FAST,
+    fallbackModel: AI_MODELS.ULTRA_LITE,
+    transcribeModel: AI_MODELS.TRANSCRIBE,
+    cooldowns: {
+      [AI_MODELS.PRIMARY_FAST]: primaryCool,
+      [AI_MODELS.ULTRA_LITE]: liteCool,
+      [AI_MODELS.TRANSCRIBE]: transcribeCool,
+    },
+    status,
+  };
 }
 
 /**
@@ -548,12 +662,12 @@ export async function executeCentralGeminiCall(params: {
     // Fast primary failover budget so hung models trigger rapid fallback without 28s freezes
     const timeoutMs =
       profile === 'deep'
-        ? 35_000
+        ? 40_000
         : profile === 'balanced'
-          ? 18_000
+          ? 26_000
           : profile === 'instant'
-            ? 7_000
-            : 8_500;
+            ? 12_000
+            : 20_000;
     for (let attempt = 0; attempt <= 1; attempt++) {
       try {
         const response = await withTimeout(

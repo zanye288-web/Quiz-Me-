@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { useReducedMotion } from 'motion/react';
 import {
   Users,
   GraduationCap,
@@ -26,9 +27,30 @@ import {
   ExamBoard,
 } from '../types/examinerIntelligence';
 import { soundFx } from '../utils/audio';
+import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
+import { SUPABASE_CONFIG_CHANGED_EVENT } from '../lib/supabase';
+import {
+  ClassroomPresenceBar,
+  CollaborativeCursorsOverlay,
+} from './CollaborativeCursorsOverlay';
+import {
+  subscribeClassroomPresence,
+  normalizePointerToPercent,
+  applyCursorBroadcast,
+  removeCursorByParticipant,
+  pruneStaleCursors,
+  pickParticipantColor,
+  DEFAULT_CURSOR_STALE_MS,
+  type ClassroomPresenceUser,
+  type ClassroomPresenceHandle,
+  type RealtimeConnectionStatus,
+  type RemoteCursorPosition,
+} from '../services/classroomPresenceService';
 
 interface ClassroomWorkspaceViewProps {
   onLaunchAssignmentQuiz?: (quizTitle: string, subject: string) => void;
+  onOpenSupabaseSetup?: () => void;
 }
 
 const STORAGE_KEY_CLASSROOMS = 'quizme_classrooms_v1';
@@ -37,9 +59,29 @@ const STORAGE_KEY_SUBMISSIONS = 'quizme_submissions_v1';
 
 export const ClassroomWorkspaceView: React.FC<ClassroomWorkspaceViewProps> = ({
   onLaunchAssignmentQuiz,
+  onOpenSupabaseSetup,
 }) => {
+  const { user, userProfile } = useAuth();
+  const { reducedMotion } = useTheme();
+  const osReducedMotion = useReducedMotion();
+  const disableMotion = Boolean(osReducedMotion || reducedMotion);
+
   const [role, setRole] = useState<UserClassroomRole>('teacher');
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+
+  // Collaborative Realtime Presence & Cursor State
+  const workspaceRef = useRef<HTMLDivElement | null>(null);
+  const presenceHandleRef = useRef<ClassroomPresenceHandle | null>(null);
+  const tabInstanceIdRef = useRef<string>(
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().slice(0, 8)
+      : Math.random().toString(36).slice(2, 10)
+  );
+  const [connectionStatus, setConnectionStatus] = useState<RealtimeConnectionStatus>('offline');
+  const [peers, setPeers] = useState<ClassroomPresenceUser[]>([]);
+  const [remoteCursors, setRemoteCursors] = useState<Record<string, RemoteCursorPosition>>({});
+  const [showCursors, setShowCursors] = useState<boolean>(true);
+  const [supabaseConfigTick, setSupabaseConfigTick] = useState<number>(0);
 
   // Classrooms State
   const [classrooms, setClassrooms] = useState<Classroom[]>(() => {
@@ -103,6 +145,125 @@ export const ClassroomWorkspaceView: React.FC<ClassroomWorkspaceViewProps> = ({
 
   const activeClassroom = classrooms.find((c) => c.id === selectedClassroomId) || classrooms[0];
   const activeAssignments = assignments.filter((a) => a.classroomId === activeClassroom?.id);
+  const activeRoomKey = activeClassroom?.code || 'LOBBY';
+
+  const selfUser = useMemo<ClassroomPresenceUser>(() => {
+    const uid = user?.uid || 'guest';
+    const participantId = `${uid}_${tabInstanceIdRef.current}`;
+    const displayName =
+      userProfile?.displayName ||
+      user?.displayName ||
+      (role === 'teacher' ? 'Classroom Lead' : 'Scholar');
+    return {
+      participantId,
+      uid,
+      displayName,
+      role,
+      color: pickParticipantColor(participantId),
+      joinedAt: new Date().toISOString(),
+      activeTarget: activeRoomKey,
+    };
+  }, [user?.uid, user?.displayName, userProfile?.displayName, role, activeRoomKey]);
+
+  const selfUserRef = useRef<ClassroomPresenceUser>(selfUser);
+  selfUserRef.current = selfUser;
+
+  // Listen for dynamic Supabase credential updates from SupabaseSyncModal
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleConfigChange = () => setSupabaseConfigTick((t) => t + 1);
+    window.addEventListener(SUPABASE_CONFIG_CHANGED_EVENT, handleConfigChange);
+    return () => {
+      window.removeEventListener(SUPABASE_CONFIG_CHANGED_EVENT, handleConfigChange);
+    };
+  }, []);
+
+  // Subscribe to Supabase Realtime Presence & Cursor Broadcast for the active room
+  useEffect(() => {
+    setRemoteCursors({});
+    setPeers([]);
+
+    const currentSelf = selfUserRef.current;
+    const handle = subscribeClassroomPresence({
+      roomCodeOrId: activeRoomKey,
+      selfUser: currentSelf,
+      onStatusChange: (status) => setConnectionStatus(status),
+      onPeersChange: (nextPeers) => setPeers(nextPeers),
+      onCursorMove: (payload) => {
+        setRemoteCursors((prev) =>
+          applyCursorBroadcast(prev, payload, currentSelf.participantId, Date.now())
+        );
+      },
+      onCursorLeave: (participantId) => {
+        setRemoteCursors((prev) => removeCursorByParticipant(prev, participantId));
+      },
+    });
+
+    presenceHandleRef.current = handle;
+
+    return () => {
+      handle.disconnect();
+      if (presenceHandleRef.current === handle) {
+        presenceHandleRef.current = null;
+      }
+    };
+  }, [activeRoomKey, supabaseConfigTick, user?.uid]);
+
+  // Keep presence metadata updated when role or displayName changes without tearing down channel
+  useEffect(() => {
+    presenceHandleRef.current?.updatePresenceMeta({
+      role: selfUser.role,
+      displayName: selfUser.displayName,
+      activeTarget: activeRoomKey,
+    });
+  }, [selfUser.role, selfUser.displayName, activeRoomKey]);
+
+  // Prune stale cursors if a classmate goes idle without an explicit leave event
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setRemoteCursors((prev) => {
+        if (Object.keys(prev).length === 0) return prev;
+        return pruneStaleCursors(prev, Date.now(), DEFAULT_CURSOR_STALE_MS);
+      });
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const broadcastPointerEvent = useCallback(
+    (clientX: number, clientY: number, isPressed = false) => {
+      const container = workspaceRef.current;
+      const handle = presenceHandleRef.current;
+      if (!container || !handle) return;
+
+      const coords = normalizePointerToPercent(
+        clientX,
+        clientY,
+        container.getBoundingClientRect()
+      );
+      if (coords) {
+        handle.sendCursorMove(coords.xPct, coords.yPct, isPressed);
+      }
+    },
+    []
+  );
+
+  const handleWorkspacePointerMove = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      broadcastPointerEvent(e.clientX, e.clientY, (e.buttons & 1) === 1);
+    },
+    [broadcastPointerEvent]
+  );
+
+  const handleWorkspacePointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      broadcastPointerEvent(e.clientX, e.clientY, true);
+    },
+    [broadcastPointerEvent]
+  );
+
+  const handleWorkspacePointerLeave = useCallback(() => {
+    presenceHandleRef.current?.sendCursorLeave();
+  }, []);
 
   const handleCopyCode = (code: string) => {
     navigator.clipboard.writeText(code);
@@ -180,8 +341,22 @@ export const ClassroomWorkspaceView: React.FC<ClassroomWorkspaceViewProps> = ({
     setTimeout(() => setJoinSuccessMessage(null), 4000);
   };
 
+  const remoteCursorList = Object.values(remoteCursors);
+
   return (
-    <div className="max-w-6xl mx-auto space-y-6 pb-16">
+    <div
+      ref={workspaceRef}
+      onPointerMove={handleWorkspacePointerMove}
+      onPointerDown={handleWorkspacePointerDown}
+      onPointerLeave={handleWorkspacePointerLeave}
+      className="relative max-w-7xl mx-auto py-1 sm:py-2 space-y-6 pb-12"
+    >
+      <CollaborativeCursorsOverlay
+        cursors={remoteCursorList}
+        visible={showCursors && connectionStatus === 'connected'}
+        disableMotion={disableMotion}
+      />
+
       {/* Header Banner & Role Switcher */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
@@ -235,6 +410,19 @@ export const ClassroomWorkspaceView: React.FC<ClassroomWorkspaceViewProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Real-Time Supabase Classmates Presence Bar */}
+      <ClassroomPresenceBar
+        connectionStatus={connectionStatus}
+        roomLabel={activeRoomKey}
+        selfUser={selfUser}
+        peers={peers}
+        activeCursorsCount={remoteCursorList.length}
+        showCursors={showCursors}
+        onToggleCursors={() => setShowCursors((prev) => !prev)}
+        onRetryConnection={() => setSupabaseConfigTick((t) => t + 1)}
+        onOpenSupabaseSetup={onOpenSupabaseSetup}
+      />
 
       {/* Classroom Selection Bar */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">

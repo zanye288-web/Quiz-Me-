@@ -254,7 +254,7 @@ export const OpenAccessHubView: React.FC<OpenAccessHubViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="max-w-7xl mx-auto py-1 sm:py-2 space-y-6 pb-12">
       {/* ==================== 9 REPOSITORIES BANNER ==================== */}
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-2xs">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-5">
@@ -740,7 +740,7 @@ export const OpenAccessHubView: React.FC<OpenAccessHubViewProps> = ({
                       <span className="font-semibold text-slate-700 dark:text-slate-300 block">
                         Academic Citation &amp; Provenance:
                       </span>
-                      <p className="text-slate-500 dark:text-slate-400 select-text font-serif">
+                      <p className="text-slate-600 dark:text-slate-300 select-text qol-prose">
                         {activeReadingResource.citationText}
                       </p>
                     </div>

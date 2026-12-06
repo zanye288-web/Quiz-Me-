@@ -291,6 +291,53 @@ export const MasteryProgressPath: React.FC<MasteryProgressPathProps> = ({
         </div>
       </div>
 
+      {/* Connected Visual Step Track Trail */}
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-950/50 p-4">
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+            Progression Trail
+          </span>
+          <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 tabular-nums">
+            {unlockedCount} of {MASTERY_PROGRESS_PATH_NODES.length} Milestones Unlocked
+          </span>
+        </div>
+        <div className="relative flex items-center justify-between gap-1 overflow-x-auto pb-1">
+          {MASTERY_PROGRESS_PATH_NODES.map((node, index) => {
+            const prog = node.getProgress(effectiveProfile);
+            const isLast = index === MASTERY_PROGRESS_PATH_NODES.length - 1;
+            return (
+              <React.Fragment key={node.id}>
+                <div className="flex flex-col items-center gap-1 min-w-[74px] shrink-0">
+                  <div
+                    className={`w-9 h-9 rounded-full border-2 flex items-center justify-center text-sm transition-colors ${
+                      prog.unlocked
+                        ? 'bg-emerald-600 border-emerald-200 dark:border-emerald-900 text-white shadow-xs'
+                        : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                    }`}
+                    title={`${node.title}: ${prog.current}/${prog.target}`}
+                  >
+                    {prog.unlocked ? <CheckCircle2 className="w-4 h-4" /> : <span>{node.iconEmoji}</span>}
+                  </div>
+                  <span className="text-[10px] font-bold text-slate-700 dark:text-slate-300 text-center truncate max-w-[72px] tabular-nums">
+                    Step {node.stepNumber}
+                  </span>
+                </div>
+                {!isLast && (
+                  <div
+                    className={`h-1 flex-1 min-w-[16px] rounded-full ${
+                      prog.unlocked
+                        ? 'bg-emerald-500 dark:bg-emerald-600'
+                        : 'bg-slate-200 dark:bg-slate-800'
+                    }`}
+                    aria-hidden="true"
+                  />
+                )}
+              </React.Fragment>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Connected Progress Path Nodes */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {MASTERY_PROGRESS_PATH_NODES.map((node) => {

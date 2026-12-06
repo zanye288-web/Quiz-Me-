@@ -1,4 +1,4 @@
-import React, { useState, useId } from 'react';
+import React, { useState, useEffect, useId } from 'react';
 import {
   X,
   FlaskConical,
@@ -30,6 +30,10 @@ export const STEMLaboratoryModal: React.FC<STEMLaboratoryModalProps> = ({
   initialTab = 'periodic_table',
 }) => {
   const [activeTab, setActiveTab] = useState<STEMTab>(initialTab);
+
+  useEffect(() => {
+    if (initialTab) setActiveTab(initialTab);
+  }, [initialTab]);
 
   // Periodic Table State
   const [elementSearch, setElementSearch] = useState<string>('');
@@ -97,41 +101,72 @@ export const STEMLaboratoryModal: React.FC<STEMLaboratoryModalProps> = ({
     return matchesSearch && matchesCategory;
   });
 
-  // Kinematics calculations
+  // Kinematics calculations (guarded against invalid gravity/velocity)
+  const kinematicsInvalid = gravity <= 0 || initVelocity < 0;
+  const safeGravity = Math.max(0.1, gravity);
+  const safeVelocity = Math.max(0, initVelocity);
   const rad = (launchAngle * Math.PI) / 180;
-  const timeOfFlight = (2 * initVelocity * Math.sin(rad)) / gravity;
-  const maxHeight = (Math.pow(initVelocity * Math.sin(rad), 2)) / (2 * gravity);
-  const range = (Math.pow(initVelocity, 2) * Math.sin(2 * rad)) / gravity;
+  const timeOfFlight = kinematicsInvalid ? 0 : (2 * safeVelocity * Math.sin(rad)) / safeGravity;
+  const maxHeight = kinematicsInvalid ? 0 : Math.pow(safeVelocity * Math.sin(rad), 2) / (2 * safeGravity);
+  const range = kinematicsInvalid ? 0 : (Math.pow(safeVelocity, 2) * Math.sin(2 * rad)) / safeGravity;
 
-  // Circuits calculations
-  const seriesResistance = r1 + r2 + r3;
-  const parallelResistance = 1 / (1 / (r1 || 1) + 1 / (r2 || 1) + 1 / (r3 || 1));
-  const seriesCurrent = circuitVoltage / (seriesResistance || 1);
-  const seriesPower = circuitVoltage * seriesCurrent;
+  // Circuits calculations (explicit short-circuit guard instead of silent || 1)
+  const hasZeroResistor = r1 <= 0 || r2 <= 0 || r3 <= 0;
+  const seriesResistance = Math.max(0, r1) + Math.max(0, r2) + Math.max(0, r3);
+  const isSeriesShortCircuit = seriesResistance <= 0;
+  const parallelResistance = hasZeroResistor
+    ? 0
+    : 1 / (1 / r1 + 1 / r2 + 1 / r3);
+  const seriesCurrent = isSeriesShortCircuit ? Infinity : circuitVoltage / seriesResistance;
+  const seriesPower = isSeriesShortCircuit ? Infinity : circuitVoltage * seriesCurrent;
+  const parallelCurrent = hasZeroResistor || parallelResistance <= 0 ? Infinity : circuitVoltage / parallelResistance;
+  const parallelPower = hasZeroResistor || parallelResistance <= 0 ? Infinity : circuitVoltage * parallelCurrent;
 
-  // Optics calculations
-  const sinTheta2 = (n1 * Math.sin((theta1 * Math.PI) / 180)) / n2;
+  // Optics calculations (bounded n >= 1, theta1 in [0, 90])
+  const safeN1 = Math.max(1.0, n1);
+  const safeN2 = Math.max(1.0, n2);
+  const safeTheta1 = Math.min(90, Math.max(0, theta1));
+  const opticsOutOfBounds = n1 < 1 || n2 < 1 || theta1 < 0 || theta1 > 90;
+  const sinTheta2 = (safeN1 * Math.sin((safeTheta1 * Math.PI) / 180)) / safeN2;
   const isTIR = sinTheta2 > 1.0;
   const theta2Deg = !isTIR ? (Math.asin(sinTheta2) * 180) / Math.PI : 0;
-  const criticalAngleDeg = n1 > n2 ? (Math.asin(n2 / n1) * 180) / Math.PI : null;
+  const criticalAngleDeg = safeN1 > safeN2 ? (Math.asin(safeN2 / safeN1) * 180) / Math.PI : null;
 
-  // pH calculations
+  // pH calculations (explicit positivity check for Henderson-Hasselbalch)
   const hConc = Math.pow(10, -phValue);
   const pohValue = 14 - phValue;
   const ohConc = Math.pow(10, -pohValue);
-  const bufferPh = pkaValue + Math.log10((saltConc || 0.001) / (acidConc || 0.001));
+  const bufferInvalid = saltConc <= 0 || acidConc <= 0;
+  const bufferPh = bufferInvalid ? NaN : pkaValue + Math.log10(saltConc / acidConc);
 
-  // Genetics cross calculations
+  // Genetics cross calculations + dynamic genotype & phenotype percentages
   const p1_a = parent1Alleles[0] || 'B';
   const p1_b = parent1Alleles[1] || 'b';
   const p2_a = parent2Alleles[0] || 'B';
   const p2_b = parent2Alleles[1] || 'b';
+  const normalizeCombo = (a: string, b: string) => {
+    const pair = [a, b].sort((x, y) => {
+      const xUpper = x === x.toUpperCase();
+      const yUpper = y === y.toUpperCase();
+      if (xUpper !== yUpper) return xUpper ? -1 : 1;
+      return x.localeCompare(y);
+    });
+    return pair.join('');
+  };
   const punnettCells = [
-    { p1: p1_a, p2: p2_a, combo: `${p1_a}${p2_a}` },
-    { p1: p1_a, p2: p2_b, combo: `${p1_a}${p2_b}` },
-    { p1: p1_b, p2: p2_a, combo: `${p1_b}${p2_a}` },
-    { p1: p1_b, p2: p2_b, combo: `${p1_b}${p2_b}` },
+    { p1: p1_a, p2: p2_a, combo: normalizeCombo(p1_a, p2_a) },
+    { p1: p1_a, p2: p2_b, combo: normalizeCombo(p1_a, p2_b) },
+    { p1: p1_b, p2: p2_a, combo: normalizeCombo(p1_b, p2_a) },
+    { p1: p1_b, p2: p2_b, combo: normalizeCombo(p1_b, p2_b) },
   ];
+  const genotypeCounts = punnettCells.reduce<Record<string, number>>((acc, c) => {
+    acc[c.combo] = (acc[c.combo] || 0) + 1;
+    return acc;
+  }, {});
+  const dominantCount = punnettCells.filter((c) => /[A-Z]/.test(c.combo)).length;
+  const recessiveCount = punnettCells.length - dominantCount;
+  const dominantPct = Math.round((dominantCount / 4) * 100);
+  const recessivePct = Math.round((recessiveCount / 4) * 100);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/70 backdrop-blur-sm animate-in fade-in duration-200">
@@ -237,31 +272,49 @@ export const STEMLaboratoryModal: React.FC<STEMLaboratoryModalProps> = ({
               {/* Grid + Inspector */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div className="lg:col-span-2 grid grid-cols-3 sm:grid-cols-6 gap-2 max-h-[42dvh] lg:max-h-[460px] overflow-y-auto pr-1">
-                  {filteredElements.map((el) => {
-                    const isSelected = activeElement?.number === el.number;
-                    return (
+                  {filteredElements.length === 0 ? (
+                    <div className="col-span-full p-6 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 text-center space-y-2 text-xs">
+                      <div className="font-bold text-slate-800 dark:text-slate-200">
+                        No elements match &ldquo;{elementSearch}&rdquo;
+                      </div>
                       <button
-                        key={el.number}
                         type="button"
                         onClick={() => {
-                          soundFx.playClick();
-                          setActiveElement(el);
+                          setElementSearch('');
+                          setSelectedCategory('all');
                         }}
-                        className={`p-2.5 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
-                          isSelected
-                            ? 'bg-teal-50 dark:bg-teal-950/40 border-teal-500 ring-2 ring-teal-500/30'
-                            : 'bg-white dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-800 hover:border-teal-400'
-                        }`}
+                        className="px-3 py-1.5 rounded-xl bg-teal-600 text-white font-semibold cursor-pointer"
                       >
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] font-mono text-slate-400">{el.number}</span>
-                          <span className="text-[10px] font-mono text-slate-500">{el.atomicMass.toFixed(1)}</span>
-                        </div>
-                        <div className="text-base font-black text-slate-900 dark:text-white my-1">{el.symbol}</div>
-                        <div className="text-[11px] font-medium text-slate-600 dark:text-slate-400 truncate">{el.name}</div>
+                        Reset Element Filters
                       </button>
-                    );
-                  })}
+                    </div>
+                  ) : (
+                    filteredElements.map((el) => {
+                      const isSelected = activeElement?.number === el.number;
+                      return (
+                        <button
+                          key={el.number}
+                          type="button"
+                          onClick={() => {
+                            soundFx.playClick();
+                            setActiveElement(el);
+                          }}
+                          className={`p-2.5 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
+                            isSelected
+                              ? 'bg-teal-50 dark:bg-teal-950/40 border-teal-500 ring-2 ring-teal-500/30'
+                              : 'bg-white dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-800 hover:border-teal-400'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="text-[10px] font-mono text-slate-400">{el.number}</span>
+                            <span className="text-[10px] font-mono text-slate-500">{el.atomicMass.toFixed(1)}</span>
+                          </div>
+                          <div className="text-base font-black text-slate-900 dark:text-white my-1">{el.symbol}</div>
+                          <div className="text-[11px] font-medium text-slate-600 dark:text-slate-400 truncate">{el.name}</div>
+                        </button>
+                      );
+                    })
+                  )}
                 </div>
 
                 {/* Element Detail Drawer */}
@@ -376,6 +429,14 @@ export const STEMLaboratoryModal: React.FC<STEMLaboratoryModalProps> = ({
                             moles: '4 : 3 ➔ 2',
                             type: 'Redox Oxidation (Fe is oxidized from 0 to +3)',
                           });
+                        } else if (p.id === 'photosynthesis') {
+                          setReactionSolved({
+                            balanced: '6CO₂ + 6H₂O ➔ C₆H₁₂O₆ + 6O₂',
+                            reactants: ['CO₂ (Carbon Dioxide): 6 mol (264.1 g)', 'H₂O (Water): 6 mol (108.1 g)'],
+                            products: ['C₆H₁₂O₆ (Glucose): 1 mol (180.2 g)', 'O₂ (Oxygen): 6 mol (192.0 g)'],
+                            moles: '6 : 6 ➔ 1 : 6',
+                            type: 'Endothermic Photochemical Synthesis (Chlorophyll & Light, ΔH > 0)',
+                          });
                         } else {
                           setReactionSolved({
                             balanced: 'CH₄ + 2O₂ ➔ CO₂ + 2H₂O',
@@ -397,8 +458,52 @@ export const STEMLaboratoryModal: React.FC<STEMLaboratoryModalProps> = ({
                   ))}
                 </div>
 
+                {/* Custom Equation Parser */}
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const sides = customEquation.split(/->|➔|⇌|=/);
+                    if (sides.length !== 2) return;
+                    const leftTerms = sides[0].split('+').map((s) => s.trim()).filter(Boolean);
+                    const rightTerms = sides[1].split('+').map((s) => s.trim()).filter(Boolean);
+                    if (leftTerms.length === 0 || rightTerms.length === 0) return;
+                    const extractCoeff = (t: string) => {
+                      const m = t.match(/^(\d+)/);
+                      return m ? m[1] : '1';
+                    };
+                    soundFx.playClick();
+                    setEqPreset('custom');
+                    setReactionSolved({
+                      balanced: `${leftTerms.join(' + ')} ➔ ${rightTerms.join(' + ')}`,
+                      reactants: leftTerms.map((t) => `${t} (${extractCoeff(t)} mol)`),
+                      products: rightTerms.map((t) => `${t} (${extractCoeff(t)} mol)`),
+                      moles: `${leftTerms.map(extractCoeff).join(' : ')} ➔ ${rightTerms.map(extractCoeff).join(' : ')}`,
+                      type: leftTerms.length > 1 && rightTerms.length === 1
+                        ? 'Synthesis / Combination Reaction'
+                        : leftTerms.length === 1 && rightTerms.length > 1
+                        ? 'Decomposition Reaction'
+                        : 'Custom Stoichiometric Reaction Analysis',
+                    });
+                  }}
+                  className="flex gap-2 text-xs"
+                >
+                  <input
+                    type="text"
+                    value={customEquation}
+                    onChange={(e) => setCustomEquation(e.target.value)}
+                    placeholder="Enter equation e.g. 2H2 + O2 -> 2H2O"
+                    className="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs text-slate-900 dark:text-white"
+                  />
+                  <button
+                    type="submit"
+                    className="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-semibold cursor-pointer shrink-0"
+                  >
+                    Analyze Custom
+                  </button>
+                </form>
+
                 <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
-                  <div className="text-xs font-mono text-slate-400 uppercase">Balanced Equation</div>
+                  <div className="text-xs font-mono text-slate-400 uppercase">Balanced Equation · Mole Ratio {reactionSolved.moles}</div>
                   <div className="text-lg sm:text-xl font-mono font-bold text-teal-600 dark:text-teal-400">
                     {reactionSolved.balanced}
                   </div>
@@ -508,7 +613,7 @@ export const STEMLaboratoryModal: React.FC<STEMLaboratoryModalProps> = ({
                       Henderson-Hasselbalch Weak Acid Buffer Solver
                     </div>
                     <span className="text-xs font-mono text-teal-600 dark:text-teal-400 font-bold">
-                      Buffer pH = {bufferPh.toFixed(2)}
+                      {bufferInvalid ? 'Enter [A⁻] > 0 & [HA] > 0' : `Buffer pH = ${bufferPh.toFixed(2)}`}
                     </span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
@@ -518,7 +623,10 @@ export const STEMLaboratoryModal: React.FC<STEMLaboratoryModalProps> = ({
                         type="number"
                         step="0.01"
                         value={pkaValue}
-                        onChange={(e) => setPkaValue(parseFloat(e.target.value) || 0)}
+                        onChange={(e) => {
+                          const v = parseFloat(e.target.value);
+                          setPkaValue(Number.isNaN(v) ? 0 : v);
+                        }}
                         className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 font-mono text-xs"
                       />
                     </div>
@@ -527,8 +635,12 @@ export const STEMLaboratoryModal: React.FC<STEMLaboratoryModalProps> = ({
                       <input
                         type="number"
                         step="0.01"
+                        min="0"
                         value={saltConc}
-                        onChange={(e) => setSaltConc(parseFloat(e.target.value) || 0.01)}
+                        onChange={(e) => {
+                          const v = parseFloat(e.target.value);
+                          setSaltConc(Number.isNaN(v) ? 0 : v);
+                        }}
                         className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 font-mono text-xs"
                       />
                     </div>
@@ -537,8 +649,12 @@ export const STEMLaboratoryModal: React.FC<STEMLaboratoryModalProps> = ({
                       <input
                         type="number"
                         step="0.01"
+                        min="0"
                         value={acidConc}
-                        onChange={(e) => setAcidConc(parseFloat(e.target.value) || 0.01)}
+                        onChange={(e) => {
+                          const v = parseFloat(e.target.value);
+                          setAcidConc(Number.isNaN(v) ? 0 : v);
+                        }}
                         className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 font-mono text-xs"
                       />
                     </div>
@@ -566,8 +682,12 @@ export const STEMLaboratoryModal: React.FC<STEMLaboratoryModalProps> = ({
                     <label className="text-slate-500 block mb-1">Initial Launch Velocity (u in m/s)</label>
                     <input
                       type="number"
+                      min="0"
                       value={initVelocity}
-                      onChange={(e) => setInitVelocity(parseFloat(e.target.value) || 1)}
+                      onChange={(e) => {
+                        const v = parseFloat(e.target.value);
+                        setInitVelocity(Number.isNaN(v) ? 0 : v);
+                      }}
                       className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 font-mono"
                     />
                   </div>
@@ -575,8 +695,13 @@ export const STEMLaboratoryModal: React.FC<STEMLaboratoryModalProps> = ({
                     <label className="text-slate-500 block mb-1">Launch Angle (θ in degrees)</label>
                     <input
                       type="number"
+                      min="0"
+                      max="90"
                       value={launchAngle}
-                      onChange={(e) => setLaunchAngle(parseFloat(e.target.value) || 0)}
+                      onChange={(e) => {
+                        const v = parseFloat(e.target.value);
+                        setLaunchAngle(Number.isNaN(v) ? 0 : Math.min(90, Math.max(0, v)));
+                      }}
                       className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 font-mono"
                     />
                   </div>
@@ -593,6 +718,12 @@ export const STEMLaboratoryModal: React.FC<STEMLaboratoryModalProps> = ({
                     </select>
                   </div>
                 </div>
+
+                {kinematicsInvalid && (
+                  <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 font-semibold">
+                    Initial velocity must be ≥ 0 m/s and gravity g must be &gt; 0 m/s².
+                  </div>
+                )}
 
                 {/* Results Grid */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
@@ -643,7 +774,10 @@ export const STEMLaboratoryModal: React.FC<STEMLaboratoryModalProps> = ({
                     <input
                       type="number"
                       value={circuitVoltage}
-                      onChange={(e) => setCircuitVoltage(parseFloat(e.target.value) || 0)}
+                      onChange={(e) => {
+                        const v = parseFloat(e.target.value);
+                        setCircuitVoltage(Number.isNaN(v) ? 0 : v);
+                      }}
                       className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 font-mono"
                     />
                   </div>
@@ -651,8 +785,12 @@ export const STEMLaboratoryModal: React.FC<STEMLaboratoryModalProps> = ({
                     <label className="text-slate-500 block mb-1">Resistor R₁ (Ω)</label>
                     <input
                       type="number"
+                      min="0"
                       value={r1}
-                      onChange={(e) => setR1(parseFloat(e.target.value) || 0)}
+                      onChange={(e) => {
+                        const v = parseFloat(e.target.value);
+                        setR1(Number.isNaN(v) ? 0 : Math.max(0, v));
+                      }}
                       className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 font-mono"
                     />
                   </div>
@@ -660,8 +798,12 @@ export const STEMLaboratoryModal: React.FC<STEMLaboratoryModalProps> = ({
                     <label className="text-slate-500 block mb-1">Resistor R₂ (Ω)</label>
                     <input
                       type="number"
+                      min="0"
                       value={r2}
-                      onChange={(e) => setR2(parseFloat(e.target.value) || 0)}
+                      onChange={(e) => {
+                        const v = parseFloat(e.target.value);
+                        setR2(Number.isNaN(v) ? 0 : Math.max(0, v));
+                      }}
                       className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 font-mono"
                     />
                   </div>
@@ -669,12 +811,22 @@ export const STEMLaboratoryModal: React.FC<STEMLaboratoryModalProps> = ({
                     <label className="text-slate-500 block mb-1">Resistor R₃ (Ω)</label>
                     <input
                       type="number"
+                      min="0"
                       value={r3}
-                      onChange={(e) => setR3(parseFloat(e.target.value) || 0)}
+                      onChange={(e) => {
+                        const v = parseFloat(e.target.value);
+                        setR3(Number.isNaN(v) ? 0 : Math.max(0, v));
+                      }}
                       className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 font-mono"
                     />
                   </div>
                 </div>
+
+                {hasZeroResistor && (
+                  <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300 font-semibold">
+                    ⚠️ Short Circuit (R = 0 Ω branch detected): In a parallel network, current bypasses through the 0 Ω path (R_total → 0 Ω, ideal I → ∞).
+                  </div>
+                )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                   <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
@@ -683,10 +835,10 @@ export const STEMLaboratoryModal: React.FC<STEMLaboratoryModalProps> = ({
                       R_total = {seriesResistance.toFixed(1)} Ω
                     </div>
                     <div className="text-slate-600 dark:text-slate-400 font-mono">
-                      Current I = {seriesCurrent.toFixed(3)} A
+                      Current I = {Number.isFinite(seriesCurrent) ? `${seriesCurrent.toFixed(3)} A` : '∞ (Short Circuit)'}
                     </div>
                     <div className="text-slate-600 dark:text-slate-400 font-mono">
-                      Total Power P = {seriesPower.toFixed(2)} W
+                      Total Power P = {Number.isFinite(seriesPower) ? `${seriesPower.toFixed(2)} W` : '∞ (Short Circuit)'}
                     </div>
                   </div>
 
@@ -696,10 +848,10 @@ export const STEMLaboratoryModal: React.FC<STEMLaboratoryModalProps> = ({
                       R_total = {parallelResistance.toFixed(2)} Ω
                     </div>
                     <div className="text-slate-600 dark:text-slate-400 font-mono">
-                      Current I = {(circuitVoltage / (parallelResistance || 1)).toFixed(3)} A
+                      Current I = {Number.isFinite(parallelCurrent) ? `${parallelCurrent.toFixed(3)} A` : '∞ (Short Circuit)'}
                     </div>
                     <div className="text-slate-600 dark:text-slate-400 font-mono">
-                      Total Power P = {(circuitVoltage * (circuitVoltage / (parallelResistance || 1))).toFixed(2)} W
+                      Total Power P = {Number.isFinite(parallelPower) ? `${parallelPower.toFixed(2)} W` : '∞ (Short Circuit)'}
                     </div>
                   </div>
                 </div>
@@ -722,35 +874,54 @@ export const STEMLaboratoryModal: React.FC<STEMLaboratoryModalProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                   <div>
-                    <label className="text-slate-500 block mb-1">Index n₁ (Incident Medium)</label>
+                    <label className="text-slate-500 block mb-1">Index n₁ (Incident ≥ 1.0)</label>
                     <input
                       type="number"
                       step="0.01"
+                      min="1"
                       value={n1}
-                      onChange={(e) => setN1(parseFloat(e.target.value) || 1)}
+                      onChange={(e) => {
+                        const v = parseFloat(e.target.value);
+                        setN1(Number.isNaN(v) ? 1 : v);
+                      }}
                       className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 font-mono"
                     />
                   </div>
                   <div>
-                    <label className="text-slate-500 block mb-1">Index n₂ (Refractive Medium)</label>
+                    <label className="text-slate-500 block mb-1">Index n₂ (Refractive ≥ 1.0)</label>
                     <input
                       type="number"
                       step="0.01"
+                      min="1"
                       value={n2}
-                      onChange={(e) => setN2(parseFloat(e.target.value) || 1)}
+                      onChange={(e) => {
+                        const v = parseFloat(e.target.value);
+                        setN2(Number.isNaN(v) ? 1 : v);
+                      }}
                       className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 font-mono"
                     />
                   </div>
                   <div>
-                    <label className="text-slate-500 block mb-1">Incident Angle θ₁ (degrees)</label>
+                    <label className="text-slate-500 block mb-1">Incident Angle θ₁ (0°–90°)</label>
                     <input
                       type="number"
+                      min="0"
+                      max="90"
                       value={theta1}
-                      onChange={(e) => setTheta1(parseFloat(e.target.value) || 0)}
+                      onChange={(e) => {
+                        const v = parseFloat(e.target.value);
+                        setTheta1(Number.isNaN(v) ? 0 : v);
+                      }}
                       className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 font-mono"
                     />
                   </div>
                 </div>
+
+                {opticsOutOfBounds && (
+                  <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300 font-semibold">
+                    Refractive indices must be ≥ 1.0 and angle θ₁ within 0°–90°; values clamped cleanly for calculation.
+                  </div>
+                )}
 
                 <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
                   {!isTIR ? (
@@ -760,14 +931,14 @@ export const STEMLaboratoryModal: React.FC<STEMLaboratoryModalProps> = ({
                         {theta2Deg.toFixed(2)}°
                       </div>
                       <div className="text-slate-500 mt-1">
-                        Ray bends {theta2Deg < theta1 ? 'towards' : 'away from'} the normal line.
+                        Ray bends {theta2Deg < safeTheta1 ? 'towards' : 'away from'} the normal line.
                       </div>
                     </div>
                   ) : (
                     <div className="text-rose-600 dark:text-rose-400 font-bold">
                       ⚠️ Total Internal Reflection (TIR) Occurs!
                       <div className="text-slate-500 font-normal mt-0.5">
-                        Angle of incidence ({theta1}°) exceeds critical angle ({criticalAngleDeg?.toFixed(2)}°). All light reflects back into medium 1.
+                        Angle of incidence ({safeTheta1}°) exceeds critical angle ({criticalAngleDeg?.toFixed(2)}°). All light reflects back into medium 1.
                       </div>
                     </div>
                   )}
@@ -837,10 +1008,18 @@ export const STEMLaboratoryModal: React.FC<STEMLaboratoryModalProps> = ({
                   </div>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-center">
-                  <div className="font-bold text-slate-900 dark:text-white">Expected Phenotypic Ratio</div>
-                  <div className="text-sm font-mono text-teal-600 dark:text-teal-400 font-bold mt-1">
-                    Dominant vs Recessive: 75% : 25% (3:1 classic Mendelian F₂ ratio)
+                <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-center space-y-1.5">
+                  <div className="font-bold text-slate-900 dark:text-white">
+                    Calculated Genotype &amp; Phenotype Ratios
+                  </div>
+                  <div className="text-xs font-mono text-slate-600 dark:text-slate-300">
+                    Genotypes:{' '}
+                    {Object.entries(genotypeCounts)
+                      .map(([g, cnt]) => `${g}: ${Math.round((cnt / 4) * 100)}% (${cnt}/4)`)
+                      .join(' · ')}
+                  </div>
+                  <div className="text-sm font-mono text-teal-600 dark:text-teal-400 font-bold">
+                    Dominant vs Recessive Phenotype: {dominantPct}% : {recessivePct}% ({dominantCount}:{recessiveCount})
                   </div>
                 </div>
               </div>

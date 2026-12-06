@@ -31,6 +31,11 @@ export async function getAuthHeaders(
       if (token) {
         headers['Authorization'] = `Bearer ${token}`;
       }
+    } else if (
+      typeof window !== 'undefined' &&
+      sessionStorage.getItem('quizme_guest_preview_v1') === 'true'
+    ) {
+      headers['X-QuizMe-Preview'] = 'guest';
     }
   } catch (err) {
     console.warn('Could not acquire Firebase ID token:', err);

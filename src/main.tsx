@@ -2,7 +2,9 @@ import React, { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
+import 'katex/dist/katex.min.css';
 import { ThemeProvider } from './context/ThemeContext.tsx';
+import { AccessibilityProvider } from './context/AccessibilityContext.tsx';
 import { AuthProvider } from './context/AuthContext.tsx';
 import { PomodoroProvider } from './context/PomodoroContext.tsx';
 import { registerServiceWorker, cacheCoreQuizDataOffline } from './utils/offline';
@@ -104,9 +106,11 @@ if (rootEl) {
       <AppErrorBoundary>
         <AuthProvider>
           <ThemeProvider>
-            <PomodoroProvider>
-              <App />
-            </PomodoroProvider>
+            <AccessibilityProvider>
+              <PomodoroProvider>
+                <App />
+              </PomodoroProvider>
+            </AccessibilityProvider>
           </ThemeProvider>
         </AuthProvider>
       </AppErrorBoundary>

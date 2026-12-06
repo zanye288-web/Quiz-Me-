@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   BookOpen,
   Sparkles,
@@ -21,9 +21,12 @@ import {
   MessageSquare,
   Play,
   Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { IntelligentNote, SelfCheckQuestion, CommonMistakeItem } from '../types/learningSystem';
 import { soundFx } from '../utils/audio';
+import { speechEngine } from '../utils/speech';
+import { MathText } from './ui/MathText';
 
 interface IntelligentNotesViewerProps {
   note: IntelligentNote;
@@ -45,6 +48,45 @@ export const IntelligentNotesViewer: React.FC<IntelligentNotesViewerProps> = ({
   const [revealedAnswers, setRevealedAnswers] = useState<Record<number, boolean>>({});
   const [userSelectedAnswers, setUserSelectedAnswers] = useState<Record<number, string>>({});
   const [checkedResults, setCheckedResults] = useState<Record<number, boolean>>({});
+  const [isSpeakingNote, setIsSpeakingNote] = useState(false);
+
+  const noteSpeechId = `note_${note.id || note.title}`;
+
+  useEffect(() => {
+    const unsub = speechEngine.subscribeState((speaking, currentId) => {
+      setIsSpeakingNote(speaking && currentId === noteSpeechId);
+    });
+    return () => {
+      unsub();
+      speechEngine.stop();
+    };
+  }, [noteSpeechId]);
+
+  const handleToggleReadNote = () => {
+    soundFx.playClick();
+    if (isSpeakingNote) {
+      speechEngine.stop();
+      return;
+    }
+    let body = `${note.title}. ${note.topicIntroduction}. `;
+    if (activeTab === 'mistakes') {
+      body += note.commonMistakes
+        .map((m) => `Common mistake: ${m.mistake}. Correction: ${m.correction}.`)
+        .join(' ');
+    } else if (activeTab === 'revision') {
+      body += [...note.rememberThis, ...note.quickRevision].join('. ');
+    } else if (activeTab === 'self_check') {
+      body += note.selfCheckQuestions
+        .map((q, idx) => `Question ${idx + 1}: ${q.question}`)
+        .join(' ');
+    } else {
+      body +=
+        note.keyConcepts.map((k) => `${k.title}: ${k.explanation}`).join('. ') +
+        ' ' +
+        note.detailedExplanation.join(' ');
+    }
+    speechEngine.speak(body, { id: noteSpeechId });
+  };
 
   const handleCopyNoteMarkdown = () => {
     soundFx.playClick();
@@ -127,15 +169,27 @@ ${note.selfCheckQuestions.map((q, i) => `### Question ${i + 1}: ${q.question}\n*
             </div>
 
             <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-              {note.title}
+              <MathText text={note.title} />
             </h2>
 
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 max-w-3xl leading-relaxed">
-              {note.topicIntroduction}
+              <MathText text={note.topicIntroduction} />
             </p>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleToggleReadNote}
+              className={`p-2.5 rounded-2xl border shadow-2xs transition-all cursor-pointer ${
+                isSpeakingNote
+                  ? 'bg-indigo-600 text-white border-indigo-700'
+                  : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 hover:border-indigo-300'
+              }`}
+              title={isSpeakingNote ? 'Stop reading notes' : 'Read notes aloud'}
+            >
+              {isSpeakingNote ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+            </button>
             <button
               type="button"
               onClick={handleCopyNoteMarkdown}
@@ -285,10 +339,10 @@ ${note.selfCheckQuestions.map((q, i) => `### Question ${i + 1}: ${q.question}\n*
                       )}
                     </div>
                     <h4 className="text-sm font-black text-slate-900 dark:text-white">
-                      {kc.title}
+                      <MathText text={kc.title} />
                     </h4>
                     <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                      {kc.explanation}
+                      <MathText text={kc.explanation} />
                     </p>
                   </div>
                 ))}
@@ -311,7 +365,7 @@ ${note.selfCheckQuestions.map((q, i) => `### Question ${i + 1}: ${q.question}\n*
                       {i + 1}
                     </div>
                     <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed pt-0.5">
-                      {step}
+                      <MathText text={step} />
                     </p>
                   </div>
                 ))}
@@ -332,10 +386,10 @@ ${note.selfCheckQuestions.map((q, i) => `### Question ${i + 1}: ${q.question}\n*
                       className="p-4 rounded-2xl bg-purple-50/40 dark:bg-purple-950/20 border border-purple-200/60 dark:border-purple-800/40 space-y-1.5"
                     >
                       <span className="text-[10px] font-black uppercase text-purple-600 dark:text-purple-400">
-                        Scenario {i + 1}: {ex.scenario}
+                        Scenario {i + 1}: <MathText text={ex.scenario} />
                       </span>
                       <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed font-medium">
-                        {ex.explanation}
+                        <MathText text={ex.explanation} />
                       </p>
                     </div>
                   ))}
@@ -371,7 +425,7 @@ ${note.selfCheckQuestions.map((q, i) => `### Question ${i + 1}: ${q.question}\n*
                       Trap {i + 1}
                     </span>
                     <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
-                      {cm.mistake}
+                      <MathText text={cm.mistake} />
                     </h4>
                   </div>
 
@@ -381,7 +435,7 @@ ${note.selfCheckQuestions.map((q, i) => `### Question ${i + 1}: ${q.question}\n*
                         Why this mistake happens:
                       </span>
                       <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
-                        {cm.whyItHappens}
+                        <MathText text={cm.whyItHappens} />
                       </p>
                     </div>
 
@@ -391,7 +445,7 @@ ${note.selfCheckQuestions.map((q, i) => `### Question ${i + 1}: ${q.question}\n*
                         <span>The Correct Mental Model:</span>
                       </span>
                       <p className="text-emerald-900 dark:text-emerald-200 font-medium leading-relaxed">
-                        {cm.correction}
+                        <MathText text={cm.correction} />
                       </p>
                     </div>
                   </div>
@@ -414,7 +468,7 @@ ${note.selfCheckQuestions.map((q, i) => `### Question ${i + 1}: ${q.question}\n*
                 {note.rememberThis.map((item, i) => (
                   <div key={i} className="flex items-start gap-2.5 text-xs text-slate-800 dark:text-slate-200">
                     <span className="text-amber-500 font-black mt-0.5">•</span>
-                    <p className="font-bold leading-relaxed">{item}</p>
+                    <p className="font-bold leading-relaxed"><MathText text={item} /></p>
                   </div>
                 ))}
               </div>
@@ -436,7 +490,7 @@ ${note.selfCheckQuestions.map((q, i) => `### Question ${i + 1}: ${q.question}\n*
                       ✓
                     </div>
                     <p className="text-slate-700 dark:text-slate-300 font-medium leading-relaxed">
-                      {point}
+                      <MathText text={point} />
                     </p>
                   </div>
                 ))}
@@ -501,7 +555,7 @@ ${note.selfCheckQuestions.map((q, i) => `### Question ${i + 1}: ${q.question}\n*
                           {qIdx + 1}
                         </span>
                         <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white leading-relaxed">
-                          {q.question}
+                          <MathText text={q.question} />
                         </h4>
                       </div>
                       <button
@@ -531,7 +585,7 @@ ${note.selfCheckQuestions.map((q, i) => `### Question ${i + 1}: ${q.question}\n*
                                   : 'bg-slate-50 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200 hover:border-indigo-300'
                               }`}
                             >
-                              <span>{opt}</span>
+                              <span><MathText text={opt} /></span>
                               {isSelected && (
                                 <span className="font-extrabold text-[10px]">
                                   {isCorrect ? '✓ Correct' : '✗ Incorrect'}
@@ -548,10 +602,10 @@ ${note.selfCheckQuestions.map((q, i) => `### Question ${i + 1}: ${q.question}\n*
                       <div className="p-4 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1.5 text-xs animate-in fade-in duration-200">
                         <div className="font-black text-slate-900 dark:text-white flex items-center gap-1.5">
                           <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                          <span>Correct Answer: {q.answer}</span>
+                          <span>Correct Answer: <MathText text={q.answer} /></span>
                         </div>
                         <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
-                          {q.explanation}
+                          <MathText text={q.explanation} />
                         </p>
                       </div>
                     )}

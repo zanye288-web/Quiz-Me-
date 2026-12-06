@@ -22,7 +22,6 @@ import {
   Headphones,
   Eye,
   Layers,
-  Sparkle,
   BookOpen,
   GraduationCap,
   Shuffle,
@@ -44,6 +43,8 @@ import {
   Coins,
   Lock,
   UserCheck,
+  LogIn,
+  LogOut,
 } from 'lucide-react';
 import {
   useTheme,
@@ -55,6 +56,7 @@ import {
   GRAPHICS_MODE_CATALOG,
   UI_STYLE_CATALOG,
   UI_THEME_CATALOG,
+  DESIGN_SYSTEM_THEMES,
   UiStyleMode,
   AccentColor,
   FontFamilyChoice,
@@ -63,7 +65,17 @@ import {
   AnimationStyle,
   AnimationIntensity,
   GraphicsQualityMode,
+  resolveFontCssFamily,
 } from '../context/ThemeContext';
+import {
+  TYPOGRAPHY_READABILITY_PRESETS,
+  TextAlignmentChoice,
+} from '../utils/fontEngine';
+import { ThemeSystemPreviewCard } from './ThemeSystemPreviewCard';
+import { VisualWorldsGallery } from './VisualWorldsGallery';
+import { ThemeStudioPanel } from './ThemeStudioPanel';
+import { ThemeFullScreenPreviewModal } from './ThemeFullScreenPreviewModal';
+import { VisualWorldId } from '../utils/visualWorlds';
 import { useAuth } from '../context/AuthContext';
 import { resetAllSignedInUsersLevelsInFirestore } from '../services/firestore';
 import { createFreshResetStats } from '../utils/levelingSystem';
@@ -85,6 +97,7 @@ import {
   SoundEventId,
 } from '../utils/audioEngine';
 import { speechEngine, SpeechSettings, VOICE_PRESETS, VoicePreset } from '../utils/speech';
+import { VoiceCustomizerPanel } from './VoiceCustomizerPanel';
 import { UserAvatar } from './UserAvatar';
 import { SCHOLAR_AVATARS, AVATAR_BG_GRADIENTS } from './ProfileCustomizationModal';
 import {
@@ -96,6 +109,7 @@ import {
   useMascotPreferences,
   getMascotIconDataUrl,
   downloadCustomMascotDesktopIcon,
+  getRecommendedMascotForWorld,
 } from './MascotAvatar';
 import type { AcademicProfile, PersonalLearningProfile } from '../types/academicProfile';
 import {
@@ -103,6 +117,12 @@ import {
   updatePersonalLearningProfile,
   resetPersonalLearningProfile,
 } from '../utils/personalLearningIntelligence';
+import { getTutorialPreferences, setShowTutorialOnStartup } from '../utils/tutorialPrefs';
+import { AccountSecurityCenter } from './infra/AccountSecurityCenter';
+import { AccessibilityAndLocalizationCenter } from './accessibility/AccessibilityAndLocalizationCenter';
+import { useAccessibility } from '../context/AccessibilityContext';
+
+type SettingsSection = 'profile' | 'security' | 'appearance' | 'audio_voice' | 'assessment' | 'accessibility' | 'a11y_studio' | 'data';
 
 interface SettingsViewProps {
   assessmentConfig: AssessmentConfig;
@@ -119,9 +139,8 @@ interface SettingsViewProps {
   onOpenStarterTutorial?: () => void;
   academicProfile?: AcademicProfile | null;
   onOpenAcademicProfileModal?: () => void;
+  onOpenIntegrationsCenter?: () => void;
 }
-
-type SettingsSection = 'profile' | 'appearance' | 'audio_voice' | 'assessment' | 'accessibility' | 'data';
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
   assessmentConfig,
@@ -138,11 +157,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onOpenStarterTutorial,
   academicProfile,
   onOpenAcademicProfileModal,
+  onOpenIntegrationsCenter,
 }) => {
   const {
     theme,
     resolvedTheme,
     setTheme,
+    themeScheduleEnabled,
+    setThemeScheduleEnabled,
+    themeScheduleLightStart,
+    setThemeScheduleLightStart,
+    themeScheduleDarkStart,
+    setThemeScheduleDarkStart,
     accent,
     setAccent,
     fontFamily,
@@ -211,11 +237,53 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     autoReadQuestions,
     setAutoReadQuestions,
     currentAccentConfig,
+    customAccentHex,
+    setCustomAccentHex,
+    designSystem,
+    setDesignSystem,
+    currentDesignSystemMeta,
+    customFonts,
+    importCustomFont,
+    removeCustomFont,
+    typographyConfig,
+    updateTypographyConfig,
+    applyTypographyPreset,
+    resetTypographyDefaults,
     applyPreset,
     resetAllSettings,
+    exportThemeCloudPayload,
+    applyCloudThemeSettings,
+    activeWorld,
   } = useTheme();
 
+  const [fullScreenPreviewWorldId, setFullScreenPreviewWorldId] = useState<VisualWorldId | null>(null);
+  const [fontCategoryFilter, setFontCategoryFilter] = useState<string>('all');
+  const [fontUploadError, setFontUploadError] = useState<string | null>(null);
+  const [showRoleFonts, setShowRoleFonts] = useState<boolean>(false);
+  const customFontInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  const handleCustomFontUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setFontUploadError(null);
+    const res = await importCustomFont(file);
+    if (!res.ok) {
+      soundFx.playIncorrect();
+      setFontUploadError(res.error || 'Could not import font.');
+    } else if (res.font) {
+      soundFx.playCorrect();
+      triggerSaveNotice(`Imported and applied custom font "${res.font.name}"!`);
+    }
+    e.target.value = '';
+  };
+
   const [activeSection, setActiveSection] = useState<SettingsSection>('appearance');
+  const { t: tA11y } = useAccessibility();
+  useEffect(() => {
+    const openA11yTab = () => setActiveSection('a11y_studio');
+    window.addEventListener('quizme-open-a11y-settings', openA11yTab);
+    return () => window.removeEventListener('quizme-open-a11y-settings', openA11yTab);
+  }, []);
   const [learningProfile, setLearningProfile] = useState<PersonalLearningProfile>(() =>
     getPersonalLearningProfile()
   );
@@ -247,7 +315,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     });
     return () => unsub();
   }, []);
+  const [showTutorialOnStartup, setShowTutorialStartupState] = useState<boolean>(
+    () => getTutorialPreferences().showOnStartup
+  );
+  useEffect(() => {
+    const syncTutorialPrefs = () => {
+      setShowTutorialStartupState(getTutorialPreferences().showOnStartup);
+    };
+    window.addEventListener('quizme-tutorial-prefs-updated', syncTutorialPrefs);
+    return () => window.removeEventListener('quizme-tutorial-prefs-updated', syncTutorialPrefs);
+  }, []);
   const [previewMascotMood, setPreviewMascotMood] = useState<MascotMood>('idle');
+  const [accessoryCategoryFilter, setAccessoryCategoryFilter] = useState<
+    'All' | 'Headwear' | 'Eyewear' | 'Flair' | 'Aura'
+  >('All');
   const {
     mascotCharacter,
     mascotTheme,
@@ -315,10 +396,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setCustomKeybinds((prev) => {
       const next = { ...prev, [key]: val };
       localStorage.setItem('quizme_custom_keybinds_v1', JSON.stringify(next));
+      window.dispatchEvent(
+        new CustomEvent('quizme-settings-mutated', { detail: { source: 'keybinds' } })
+      );
       return next;
     });
   };
-  const { user, userProfile, updateUserProfileInCloud } = useAuth();
+
+  useEffect(() => {
+    const handleRemoteKeybinds = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (detail && typeof detail === 'object') {
+        setCustomKeybinds((prev) => ({ ...prev, ...detail }));
+      }
+    };
+    window.addEventListener('quizme-keybinds-updated', handleRemoteKeybinds);
+    return () => window.removeEventListener('quizme-keybinds-updated', handleRemoteKeybinds);
+  }, []);
+  const { user, userProfile, updateUserProfileInCloud, isGuestMode, signInWithGoogle, logout, exitGuestMode } = useAuth();
   const [profileName, setProfileName] = useState(userProfile?.displayName || user?.displayName || 'Scholar');
   const [profileHeadline, setProfileHeadline] = useState(userProfile?.headline || 'Lifelong Learner');
   const [profileBio, setProfileBio] = useState(userProfile?.bio || 'Curious mind exploring knowledge across disciplines.');
@@ -403,9 +498,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       setIsSavingAll(true);
       soundFx.playCorrect();
       const snapshot = {
+        ...exportThemeCloudPayload(),
         theme,
+        themeScheduleEnabled,
+        themeScheduleLightStart,
+        themeScheduleDarkStart,
         accent,
+        customAccentHex,
+        designSystem,
         fontFamily,
+        typographyConfig,
         uiDensity,
         cardRadius,
         highContrast,
@@ -470,9 +572,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
     try {
       const snap = JSON.parse(raw);
+      applyCloudThemeSettings(snap);
       if (snap.theme) setTheme(snap.theme);
+      if (typeof snap.themeScheduleEnabled === 'boolean') setThemeScheduleEnabled(snap.themeScheduleEnabled);
+      if (snap.themeScheduleLightStart) setThemeScheduleLightStart(snap.themeScheduleLightStart);
+      if (snap.themeScheduleDarkStart) setThemeScheduleDarkStart(snap.themeScheduleDarkStart);
+      if (typeof snap.customAccentHex === 'string') setCustomAccentHex(snap.customAccentHex);
+      if (snap.designSystem) setDesignSystem(snap.designSystem);
       if (snap.accent) setAccent(snap.accent);
       if (snap.fontFamily) setFontFamily(snap.fontFamily);
+      if (snap.typographyConfig) updateTypographyConfig(snap.typographyConfig);
       if (snap.uiDensity) setUiDensity(snap.uiDensity);
       if (snap.cardRadius) setCardRadius(snap.cardRadius);
       if (typeof snap.highContrast === 'boolean') setHighContrast(snap.highContrast);
@@ -716,127 +825,60 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const challengeTimer = assessmentConfig.challengeTimerSeconds ?? 15;
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-3 sm:px-5 py-3 min-h-0 md:h-[calc(100dvh-4.5rem)] flex flex-col gap-3 md:overflow-hidden animate-in fade-in duration-200">
+    <div className="w-full max-w-7xl mx-auto space-y-6 pb-12 animate-in fade-in duration-200">
       {/* Toast Notification Banner */}
       {saveBannerText && (
-        <div className="fixed bottom-24 md:bottom-6 right-3 left-3 sm:left-auto sm:right-6 z-50 flex items-center gap-3 px-4 py-3 bg-slate-900 text-white dark:bg-white dark:text-slate-900 rounded-2xl shadow-2xl border border-slate-700 dark:border-slate-300 animate-in slide-in-from-bottom-4 duration-200">
-          <CheckCircle2 className="w-5 h-5 text-emerald-400 dark:text-emerald-600 shrink-0" />
+        <div
+          className="fixed bottom-24 md:bottom-6 right-3 left-3 sm:left-auto sm:right-6 z-50 flex items-center gap-3 px-4 py-3 rounded-2xl shadow-2xl border animate-in slide-in-from-bottom-4 duration-200"
+          style={{
+            backgroundColor: 'var(--qm-card)',
+            borderColor: 'var(--qm-primary)',
+            color: 'var(--qm-text)',
+          }}
+        >
+          <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
           <span className="text-xs font-bold">{saveBannerText}</span>
         </div>
       )}
 
-      {/* Compact Fit-to-Screen Hero Header + Navigation Bar */}
-      <div className="shrink-0 rounded-2xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-950 border border-slate-800 p-4 sm:p-5 space-y-3 text-white shadow-sm">
+      {/* Clean Settings Header + Section Navigation */}
+      <div
+        className="rounded-3xl border p-5 sm:p-6 space-y-4 shadow-xs"
+        style={{
+          backgroundColor: 'var(--qm-card)',
+          borderColor: 'var(--qm-border)',
+          color: 'var(--qm-text)',
+        }}
+      >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-white/10 text-amber-300 border border-white/15">
+            <div
+              className="p-2.5 rounded-xl border shrink-0"
+              style={{
+                backgroundColor: 'color-mix(in srgb, var(--qm-primary) 12%, var(--qm-surface))',
+                borderColor: 'color-mix(in srgb, var(--qm-primary) 30%, var(--qm-border))',
+                color: 'var(--qm-primary-text)',
+              }}
+            >
               <SlidersHorizontal className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-base sm:text-lg font-bold tracking-tight text-white">
+                <h1 className="text-base sm:text-lg font-bold tracking-tight" style={{ color: 'var(--qm-text)' }}>
                   Settings &amp; Studio
                 </h1>
-                <span className="text-xs font-medium text-indigo-200 tabular-nums">
+                <span className="text-xs font-medium tabular-nums" style={{ color: 'var(--qm-primary-text)' }}>
                   · Live Reactive
                   {lastSavedTimestamp ? ` · Saved ${lastSavedTimestamp}` : ''}
                 </span>
               </div>
-              <p className="text-xs text-slate-300">
+              <p className="text-xs" style={{ color: 'var(--qm-text-secondary)' }}>
                 Customize themes, visual effects, mascots, audio synthesis, adaptive difficulty, and progression.
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            {/* Quick Graphics Mode Switcher in Settings Header */}
-            <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-              {GRAPHICS_MODE_CATALOG.map((gm) => (
-                <button
-                  key={gm.id}
-                  type="button"
-                  onClick={() => {
-                    soundFx.playPop();
-                    setGraphicsMode(gm.id);
-                    triggerSaveNotice(`Switched graphics engine to ${gm.name}!`);
-                  }}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition-all cursor-pointer flex items-center gap-1 ${
-                    graphicsMode === gm.id
-                      ? gm.id === 'ultra'
-                        ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-xs'
-                        : 'bg-indigo-600 text-white shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                  title={gm.tagline}
-                >
-                  <span>{gm.icon}</span>
-                  <span>{gm.shortName}</span>
-                </button>
-              ))}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                soundFx.playPop();
-                const next = !rtxEnabled;
-                setRtxEnabled(next);
-                if (next && graphicsMode === 'simple') setGraphicsMode('performance');
-                triggerSaveNotice(next ? 'RTX Lighting Enabled!' : 'RTX Lighting Turned Off.');
-              }}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border transition-colors cursor-pointer ${
-                rtxEnabled && graphicsMode !== 'simple'
-                  ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
-                  : 'border-white/15 bg-white/10 text-slate-200 hover:bg-white/15'
-              }`}
-              title="Toggle RTX ray-traced lighting, specular reflections, and volumetric bloom"
-            >
-              <Sparkle className="w-3.5 h-3.5" />
-              <span>{rtxEnabled && graphicsMode !== 'simple' ? 'RTX: ON' : 'RTX: OFF'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                soundFx.playPop();
-                const next = !glowEnabled;
-                setGlowEnabled(next);
-                if (next && graphicsMode === 'simple') setGraphicsMode('medium');
-                triggerSaveNotice(next ? 'Luminous Glow Effects Enabled!' : 'Glow Effects Turned Off.');
-              }}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border transition-colors cursor-pointer ${
-                glowEnabled && graphicsMode !== 'simple'
-                  ? 'border-violet-400/60 bg-violet-500/25 text-violet-100'
-                  : 'border-white/15 bg-white/10 text-slate-200 hover:bg-white/15'
-              }`}
-              title="Toggle luminous card glow, hero halos, and ambient workspace glow"
-            >
-              <Sun className="w-3.5 h-3.5" />
-              <span>{glowEnabled && graphicsMode !== 'simple' ? 'Glow: ON' : 'Glow: OFF'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                soundFx.playClick();
-                setParticlesEnabled(!particlesEnabled);
-                triggerSaveNotice(
-                  !particlesEnabled
-                    ? 'Particle visual effects enabled!'
-                    : 'Particle visual effects removed.'
-                );
-              }}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border transition-colors cursor-pointer ${
-                particlesEnabled
-                  ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
-                  : 'border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
-              }`}
-              title="Toggle background particle visual effects on or off"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>{particlesEnabled ? 'Particles: ON' : 'Particles: OFF'}</span>
-            </button>
-
+          <div className="flex flex-wrap items-center gap-2">
             {onOpenStarterTutorial && (
               <button
                 type="button"
@@ -844,7 +886,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   soundFx.playClick();
                   onOpenStarterTutorial();
                 }}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 h-9 px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer whitespace-nowrap hover:brightness-95"
+                style={{
+                  backgroundColor: 'color-mix(in srgb, var(--qm-primary) 10%, var(--qm-card))',
+                  borderColor: 'color-mix(in srgb, var(--qm-primary) 30%, var(--qm-border))',
+                  color: 'var(--qm-primary-text)',
+                }}
               >
                 <Compass className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Tutorial</span>
@@ -853,7 +900,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <button
               type="button"
               onClick={handleRestoreSavedSnapshot}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 h-9 px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer whitespace-nowrap hover:brightness-95"
+              style={{
+                backgroundColor: 'var(--qm-surface)',
+                borderColor: 'var(--qm-border)',
+                color: 'var(--qm-text)',
+              }}
               title="Revert to your last saved settings snapshot"
             >
               <RotateCcw className="w-3.5 h-3.5" />
@@ -865,7 +917,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 resetAllSettings();
                 triggerSaveNotice('Default theme & settings restored.');
               }}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 h-9 px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer whitespace-nowrap hover:brightness-95"
+              style={{
+                backgroundColor: 'var(--qm-surface)',
+                borderColor: 'var(--qm-border)',
+                color: 'var(--qm-text)',
+              }}
             >
               <RefreshCw className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Defaults</span>
@@ -874,7 +931,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               type="button"
               onClick={handleSaveAllSettings}
               disabled={isSavingAll}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-extrabold shadow-xs transition-all cursor-pointer ${currentAccentConfig.activeBtn}`}
+              className="flex items-center gap-1.5 h-9 px-3.5 rounded-xl text-xs font-extrabold shadow-xs transition-all hover:brightness-110 cursor-pointer whitespace-nowrap"
+              style={{
+                backgroundColor: 'var(--qm-button)',
+                color: 'var(--qm-button-ink)',
+              }}
             >
               <Save className="w-3.5 h-3.5" />
               <span>{isSavingAll ? 'Saving...' : 'Save Changes'}</span>
@@ -883,14 +944,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
 
         {/* Main Settings Navigation Tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pt-2 border-t border-slate-100 dark:border-slate-800/80">
+        <div className="flex items-center gap-2 overflow-x-auto pt-3 border-t" style={{ borderColor: 'var(--qm-border)' }}>
           {[
-            { id: 'appearance' as SettingsSection, label: 'Appearance & Mascots', icon: Palette },
-            { id: 'accessibility' as SettingsSection, label: 'RTX, Glow & FX', icon: Sparkles },
-            { id: 'profile' as SettingsSection, label: 'Scholar Profile', icon: UserIcon },
-            { id: 'audio_voice' as SettingsSection, label: 'Audio & Voice Synth', icon: Volume2 },
-            { id: 'assessment' as SettingsSection, label: 'Quiz & AI Engine', icon: GraduationCap },
-            { id: 'data' as SettingsSection, label: 'Data & Level Reset', icon: Download },
+            { id: 'appearance' as SettingsSection, label: tA11y('settings.tab.appearance'), icon: Palette },
+            { id: 'a11y_studio' as SettingsSection, label: tA11y('settings.tab.accessibility'), icon: Eye },
+            { id: 'accessibility' as SettingsSection, label: tA11y('settings.tab.fx'), icon: Sparkles },
+            { id: 'profile' as SettingsSection, label: tA11y('settings.tab.profile'), icon: UserIcon },
+            { id: 'security' as SettingsSection, label: tA11y('settings.tab.security'), icon: ShieldCheck },
+            { id: 'audio_voice' as SettingsSection, label: tA11y('settings.tab.audio'), icon: Volume2 },
+            { id: 'assessment' as SettingsSection, label: tA11y('settings.tab.assessment'), icon: GraduationCap },
+            { id: 'data' as SettingsSection, label: tA11y('settings.tab.data'), icon: Download },
           ].map((tab) => {
             const Icon = tab.icon;
             const isActive = activeSection === tab.id;
@@ -902,11 +965,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   soundFx.playClick();
                   setActiveSection(tab.id);
                 }}
-                className={`flex items-center gap-1.5 px-3.5 py-2 font-bold text-xs rounded-xl transition-all whitespace-nowrap cursor-pointer ${
+                className="flex items-center gap-1.5 h-9 px-3.5 font-bold text-xs rounded-xl border transition-all whitespace-nowrap cursor-pointer"
+                style={
                   isActive
-                    ? `${currentAccentConfig.badgeBg} ${currentAccentConfig.badgeText} border ${currentAccentConfig.border} shadow-2xs`
-                    : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60'
-                }`}
+                    ? {
+                        backgroundColor: 'var(--qm-button)',
+                        borderColor: 'var(--qm-button)',
+                        color: 'var(--qm-button-ink)',
+                      }
+                    : {
+                        backgroundColor: 'transparent',
+                        borderColor: 'transparent',
+                        color: 'var(--qm-text-secondary)',
+                      }
+                }
               >
                 <Icon className="w-3.5 h-3.5" />
                 <span>{tab.label}</span>
@@ -916,27 +988,96 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </div>
 
-      {/* Scrollable Fit-to-Screen Active Tab Viewport */}
-      <div className="md:flex-1 md:min-h-0 md:overflow-y-auto md:pr-1 pb-6 space-y-5">
+      {/* Natural-Flow Settings Active Section Viewport */}
+      <div className="space-y-6">
+        {activeSection === 'a11y_studio' && (
+          <AccessibilityAndLocalizationCenter onNotice={triggerSaveNotice} />
+        )}
+
         {activeSection === 'appearance' && (
           <div className="space-y-5">
-            {/* 5 UI STYLES SELECTOR: 3D, Modern, Legacy, Playful, Default */}
-            <div className="p-5 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3 shadow-2xs">
-              <div className="flex items-center justify-between">
+            {/* 11 DUAL-MODE VISUAL WORLDS GALLERY + FULL-SCREEN LIVE PREVIEW */}
+            <VisualWorldsGallery
+              onOpenFullPreview={(worldId) => setFullScreenPreviewWorldId(worldId)}
+              onNotice={triggerSaveNotice}
+            />
+
+            {/* ADVANCED THEME STUDIO (14 Colors, Gradients, 12 Component Dials, Custom Fonts & Saved Library) */}
+            <ThemeStudioPanel onNotice={triggerSaveNotice} />
+
+            {/* 7 DISTINCT DESIGN SYSTEMS GALLERY */}
+            <div
+              className="p-5 rounded-3xl border space-y-4 shadow-2xs"
+              style={{
+                backgroundColor: 'var(--qm-card)',
+                borderColor: 'var(--qm-border)',
+                color: 'var(--qm-text)',
+              }}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <span className="text-xs font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                  <span className="text-xs font-black uppercase tracking-wider" style={{ color: 'var(--qm-primary-text)' }}>
+                    7 Complete Product Design Systems
+                  </span>
+                  <h3 className="text-base font-black" style={{ color: 'var(--qm-text)' }}>
+                    Design System Architecture (Layout · Typography · Surfaces · Navigation)
+                  </h3>
+                  <p className="text-xs" style={{ color: 'var(--qm-text-muted)' }}>
+                    Each system transforms desktop navigation structure, typography pairing, border chemistry, and canvas atmosphere across the entire app and persists automatically.
+                  </p>
+                </div>
+                <span
+                  className="px-3 py-1 rounded-xl border text-xs font-bold"
+                  style={{
+                    backgroundColor: 'color-mix(in srgb, var(--qm-primary) 10%, var(--qm-surface))',
+                    borderColor: 'color-mix(in srgb, var(--qm-primary) 30%, var(--qm-border))',
+                    color: 'var(--qm-primary-text)',
+                  }}
+                >
+                  Active: {currentDesignSystemMeta.name} ({currentDesignSystemMeta.navLabel})
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 items-stretch">
+                {DESIGN_SYSTEM_THEMES.map((sys) => (
+                  <ThemeSystemPreviewCard
+                    key={sys.id}
+                    meta={sys}
+                    isSelected={designSystem === sys.id}
+                    onSelect={() => {
+                      soundFx.playPop();
+                      setDesignSystem(sys.id);
+                      triggerSaveNotice(`Applied ${sys.name} Design System (${sys.navLabel})`);
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {/* 5 UI STYLES SELECTOR: 3D, Modern, Legacy, Playful, Default */}
+            <div
+              className="p-5 rounded-3xl border space-y-3 shadow-2xs"
+              style={{
+                backgroundColor: 'var(--qm-card)',
+                borderColor: 'var(--qm-border)',
+                color: 'var(--qm-text)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div>
+                  <span className="text-xs font-black uppercase tracking-wider" style={{ color: 'var(--qm-primary-text)' }}>
                     Global Interface Architecture
                   </span>
-                  <h3 className="text-base font-black text-slate-900 dark:text-white">
+                  <h3 className="text-base font-black" style={{ color: 'var(--qm-text)' }}>
                     UI Style Engine (3D · Modern · Legacy · Playful · Default)
                   </h3>
                 </div>
-                <span className="text-xs font-bold text-slate-500">
+                <span className="text-xs font-bold" style={{ color: 'var(--qm-text-muted)' }}>
                   Active: {UI_STYLE_CATALOG.find((s) => s.id === uiStyle)?.name || 'Default'}
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-stretch">
                 {UI_STYLE_CATALOG.map((styleItem) => {
                   const isCurrentStyle = uiStyle === styleItem.id;
                   return (
@@ -948,22 +1089,26 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         setUiStyle(styleItem.id);
                         triggerSaveNotice(`Switched UI Style to ${styleItem.name}`);
                       }}
-                      className={`p-4 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-2 ${
-                        isCurrentStyle
-                          ? 'border-indigo-600 bg-indigo-50/70 dark:bg-indigo-950/50 ring-2 ring-indigo-500/20'
-                          : 'border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 hover:border-indigo-400'
-                      }`}
+                      className="h-full p-4 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-2"
+                      style={{
+                        backgroundColor: isCurrentStyle
+                          ? 'color-mix(in srgb, var(--qm-primary) 12%, var(--qm-card))'
+                          : 'var(--qm-surface)',
+                        borderColor: isCurrentStyle ? 'var(--qm-primary)' : 'var(--qm-border)',
+                        borderWidth: isCurrentStyle ? '2px' : '1px',
+                        color: 'var(--qm-text)',
+                      }}
                     >
                       <div className="space-y-1">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-sm font-black text-slate-900 dark:text-white">
+                          <span className="text-sm font-black" style={{ color: 'var(--qm-text)' }}>
                             {styleItem.name}
                           </span>
-                          <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400">
+                          <span className="text-[10px] font-bold" style={{ color: 'var(--qm-primary-text)' }}>
                             {styleItem.badge}
                           </span>
                         </div>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                        <p className="text-[11px] leading-snug" style={{ color: 'var(--qm-text-muted)' }}>
                           {styleItem.tagline}
                         </p>
                       </div>
@@ -974,16 +1119,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
 
             {/* RTX & Glow Lighting Quick Controls (Turned OFF by default) */}
-            <div className="p-5 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4 shadow-2xs">
+            <div
+              className="p-5 rounded-3xl border space-y-4 shadow-2xs"
+              style={{
+                backgroundColor: 'var(--qm-card)',
+                borderColor: 'var(--qm-border)',
+                color: 'var(--qm-text)',
+              }}
+            >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <span className="text-xs font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                  <span className="text-xs font-black uppercase tracking-wider" style={{ color: 'var(--qm-primary-text)' }}>
                     Lighting &amp; Shaders
                   </span>
-                  <h3 className="text-base font-black text-slate-900 dark:text-white">
+                  <h3 className="text-base font-black" style={{ color: 'var(--qm-text)' }}>
                     RTX Lighting &amp; Luminous Glow
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs" style={{ color: 'var(--qm-text-muted)' }}>
                     Both effects are turned off by default for crisp speed. Enable either anytime for ray-traced lighting or ambient glow.
                   </p>
                 </div>
@@ -993,19 +1145,29 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     soundFx.playClick();
                     setActiveSection('accessibility');
                   }}
-                  className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-indigo-400 transition-colors cursor-pointer whitespace-nowrap"
+                  className="h-9 px-3 rounded-xl border text-xs font-bold transition-colors cursor-pointer whitespace-nowrap hover:brightness-95"
+                  style={{
+                    backgroundColor: 'var(--qm-surface)',
+                    borderColor: 'var(--qm-border)',
+                    color: 'var(--qm-text)',
+                  }}
                 >
                   Open Full RTX &amp; Glow Studio
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-stretch">
                 <div
                   className={`flex items-center justify-between gap-3 p-4 rounded-2xl border transition-all ${
                     rtxEnabled && graphicsMode !== 'simple'
                       ? 'border-emerald-400 bg-emerald-50/60 dark:bg-emerald-950/30'
-                      : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40'
+                      : ''
                   }`}
+                  style={
+                    !(rtxEnabled && graphicsMode !== 'simple')
+                      ? { backgroundColor: 'var(--qm-surface)', borderColor: 'var(--qm-border)' }
+                      : undefined
+                  }
                 >
                   <div>
                     <div className="text-sm font-black text-slate-900 dark:text-white">
@@ -1183,8 +1345,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 avatarIcon={profileAvatarIcon}
                 avatarBg={profileAvatarBg}
                 size="xl"
-                showLevelBadge
-                level={stats.level}
               />
               <div className="text-center sm:text-left">
                 <div className="flex items-center justify-center sm:justify-start gap-2">
@@ -1276,7 +1436,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      const cleared = resetPersonalLearningProfile(academicProfile);
+                      const cleared = resetPersonalLearningProfile(true);
                       setLearningProfile(cleared);
                       setConfirmResetLearning(false);
                       soundFx.playClick();
@@ -1316,7 +1476,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <div className="p-3 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800">
                 <div className="text-[10px] font-black uppercase text-emerald-700 dark:text-emerald-400">Mastered Topics</div>
                 <div className="font-bold text-emerald-900 dark:text-emerald-200 mt-1">
-                  {learningProfile.topicStates.filter((t) => t.status === 'mastered').map((t) => t.topic).join(', ') || 'Keep practicing!'}
+                  {Object.values(learningProfile.topicStates || {})
+                    .filter((t) => t.masteryStatus === 'mastered')
+                    .map((t) => t.topic)
+                    .join(', ') || 'Keep practicing!'}
                 </div>
               </div>
               <div className="p-3 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800">
@@ -1647,10 +1810,27 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-indigo-500" />
-                  <span>Mascot & Accessory Boutique (10 Unique Poses)</span>
+                  <span>Mascot &amp; Accessory Studio ({MASCOT_CATALOG.length} Mascots · {MASCOT_ACCESSORY_CATALOG.length - 1} Accessories)</span>
                 </label>
                 <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300/60 dark:border-amber-700/60">
+                  {(() => {
+                    const pairedMascot = getRecommendedMascotForWorld(activeWorld);
+                    if (pairedMascot.id === mascotCharacter) return null;
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const res = purchaseMascot(pairedMascot.id);
+                          soundFx.playSelect();
+                          triggerSaveNotice(res.message);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold hover:bg-indigo-100 transition-colors cursor-pointer"
+                      >
+                        Equip World Companion ({pairedMascot.name})
+                      </button>
+                    );
+                  })()}
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-xs font-black bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300/60 dark:border-amber-700/60 tabular-nums">
                     <Coins className="w-3.5 h-3.5 text-amber-500" />
                     {mascotCoins} Mascot Coins
                   </span>
@@ -1658,7 +1838,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
 
               <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                Each mascot has its own unique pose! Earn <strong>Mascot Coins</strong> by scoring 80%+ on quizzes (<strong>100% Perfect = +8 Coins</strong>) to unlock rare mascots and accessories. Your customized mascot also updates your <strong>website tab & desktop app icon</strong> automatically!
+                Each mascot belongs to a distinct archetype with its own species silhouette and anatomically fitted accessory anchors! Earn <strong>Mascot Coins</strong> by scoring 80%+ on quizzes (<strong>100% Perfect = +8 Coins</strong>).
               </p>
 
               {/* 10 Mascot Cards */}
@@ -1700,10 +1880,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           {m.name}
                         </div>
                         <div className="text-[9px] text-indigo-600 dark:text-indigo-400 font-bold leading-tight mt-0.5">
-                          {m.uniquePose}
+                          {m.category}
                         </div>
                         {!isUnlocked ? (
-                          <span className="mt-1 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-black bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300">
+                          <span className="mt-1 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9px] font-black bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 tabular-nums">
                             <Lock className="w-2.5 h-2.5" />
                             {m.costCoins} Coins
                           </span>
@@ -1718,16 +1898,40 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 })}
               </div>
 
-              {/* Mascot Accessories Grid */}
-              <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
-                <div className="flex items-center justify-between text-xs font-bold text-slate-600 dark:text-slate-300 mb-2">
-                  <span>Mascot Accessories (Unlock with Mascot Coins)</span>
+              {/* Mascot Accessories Grid with Category Filter */}
+              <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-600 dark:text-slate-300">
+                  <span>Fitted Accessories ({MASCOT_ACCESSORY_CATALOG.length - 1} Wearables)</span>
                   <span className="text-indigo-600 dark:text-indigo-400">
                     Wearing: {currentAccessoryMeta.name}
                   </span>
                 </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(['All', 'Headwear', 'Eyewear', 'Flair', 'Aura'] as const).map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => {
+                        soundFx.playClick();
+                        setAccessoryCategoryFilter(cat);
+                      }}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
+                        accessoryCategoryFilter === cat
+                          ? 'bg-indigo-600 text-white'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {MASCOT_ACCESSORY_CATALOG.map((acc) => {
+                  {MASCOT_ACCESSORY_CATALOG.filter(
+                    (acc) =>
+                      accessoryCategoryFilter === 'All' ||
+                      acc.category === accessoryCategoryFilter ||
+                      acc.id === 'none'
+                  ).map((acc) => {
                     const isUnlocked = unlockedAccessories.includes(acc.id);
                     const isSelected = mascotAccessory === acc.id;
                     return (
@@ -1754,7 +1958,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         <div className="w-full flex items-center justify-between">
                           <span className="text-base">{acc.previewEmoji}</span>
                           {!isUnlocked ? (
-                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-black bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300">
+                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9px] font-black bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 tabular-nums">
                               <Coins className="w-2.5 h-2.5 text-amber-500" />
                               {acc.costCoins}
                             </span>
@@ -1859,7 +2063,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 mr-1">
                       Preview Mood:
                     </span>
-                    {(['idle', 'happy', 'streak', 'thinking', 'teacher', 'comforting'] as MascotMood[]).map(
+                    {(['idle', 'happy', 'celebrate', 'thinking', 'confused', 'streak', 'teacher', 'trophy', 'comforting'] as MascotMood[]).map(
                       (mMood) => (
                         <button
                           key={mMood}
@@ -1990,19 +2194,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
 
             {/* Theme Mode Card */}
-            <div className="p-5 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
-              <label className="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-2">
-                <Sun className="w-4 h-4 text-amber-500" />
-                <span>Color Mode</span>
-              </label>
+            <div className="p-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-2">
+                  <Sun className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                  <span>Color Mode</span>
+                </label>
+                <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  Active: {resolvedTheme === 'dark' ? 'Dark Mode' : 'Light Mode'}
+                </span>
+              </div>
 
-              <div className="grid grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 {[
-                  { id: 'light' as const, label: 'Light Mode', icon: Sun, desc: 'Crisp & high-contrast' },
-                  { id: 'dark' as const, label: 'Dark Mode', icon: Moon, desc: 'Onyx & eye-safe' },
-                  { id: 'system' as const, label: 'System Sync', icon: Monitor, desc: 'Follows OS preference' },
+                  { id: 'light' as const, label: 'Light Mode', icon: Sun, desc: 'Bright, crisp & high-contrast' },
+                  { id: 'dark' as const, label: 'Dark Mode', icon: Moon, desc: 'Deep slate & eye-comfortable' },
+                  { id: 'system' as const, label: 'System Default', icon: Monitor, desc: 'Matches OS appearance' },
                 ].map((item) => {
-                  const isSelected = theme === item.id;
+                  const isSelected = theme === item.id && !themeScheduleEnabled;
                   const Icon = item.icon;
                   return (
                     <button
@@ -2010,44 +2219,118 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       type="button"
                       onClick={() => {
                         soundFx.playThemeToggle();
+                        if (themeScheduleEnabled) setThemeScheduleEnabled(false);
                         setTheme(item.id);
                       }}
-                      className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex flex-col gap-2 ${
+                      className={`p-3 rounded-xl border text-left transition-colors cursor-pointer flex flex-col gap-2 ${
                         isSelected
-                          ? 'border-indigo-500 bg-indigo-50/60 dark:bg-indigo-950/40 ring-2 ring-indigo-500/20'
-                          : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-slate-50 dark:bg-slate-800/60'
+                          ? 'border-indigo-600 dark:border-indigo-400 bg-indigo-50/70 dark:bg-indigo-950/40 ring-1 ring-indigo-600/30'
+                          : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-slate-50 dark:bg-slate-800/60'
                       }`}
                     >
                       <div className="flex items-center justify-between">
-                        <Icon className={`w-4 h-4 ${isSelected ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400'}`} />
-                        {isSelected && <Check className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />}
+                        <Icon className={`w-4 h-4 ${isSelected ? 'text-indigo-700 dark:text-indigo-400' : 'text-slate-600 dark:text-slate-400'}`} />
+                        {isSelected && <Check className="w-3.5 h-3.5 text-indigo-700 dark:text-indigo-400" />}
                       </div>
                       <div>
-                        <div className="text-xs font-black text-slate-900 dark:text-white">{item.label}</div>
-                        <div className="text-[10px] text-slate-400">{item.desc}</div>
+                        <div className="text-xs font-bold text-slate-900 dark:text-white">{item.label}</div>
+                        <div className="text-[11px] text-slate-600 dark:text-slate-400">{item.desc}</div>
                       </div>
                     </button>
                   );
                 })}
               </div>
+
+              {/* Optional Scheduled Theme Switching */}
+              <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-white">
+                    <Clock className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                    <span>Scheduled Light / Dark Switching</span>
+                  </div>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                    Automatically switch between Light Mode during the day and Dark Mode in the evening.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={themeScheduleEnabled}
+                    onClick={() => {
+                      soundFx.playClick();
+                      setThemeScheduleEnabled(!themeScheduleEnabled);
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+                      themeScheduleEnabled
+                        ? 'bg-indigo-600 text-white border-indigo-600'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700'
+                    }`}
+                  >
+                    {themeScheduleEnabled ? 'Schedule Active' : 'Enable Schedule'}
+                  </button>
+                  {themeScheduleEnabled && (
+                    <div className="flex items-center gap-2 text-xs">
+                      <label className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300 font-medium">
+                        <span>Light</span>
+                        <input
+                          type="time"
+                          value={themeScheduleLightStart}
+                          onChange={(e) => setThemeScheduleLightStart(e.target.value)}
+                          className="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white text-xs tabular-nums"
+                        />
+                      </label>
+                      <label className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300 font-medium">
+                        <span>Dark</span>
+                        <input
+                          type="time"
+                          value={themeScheduleDarkStart}
+                          onChange={(e) => setThemeScheduleDarkStart(e.target.value)}
+                          className="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white text-xs tabular-nums"
+                        />
+                      </label>
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
 
-            {/* Accent Palette Swatches */}
-            <div className="p-5 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-2">
+            {/* Color Palette & Custom Theme Color */}
+            <div className="p-5 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <label className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
                   <Palette className="w-4 h-4 text-indigo-500" />
-                  <span>Primary Color Accent</span>
+                  <span>Color Palette & Custom Theme Color</span>
                 </label>
-                <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
-                  Current: <strong className="text-slate-900 dark:text-white">{currentAccentConfig.name}</strong>
-                </span>
+                <div className="flex items-center gap-2.5">
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    Custom Hex:
+                  </span>
+                  <input
+                    type="color"
+                    value={customAccentHex || currentAccentConfig.primaryHex}
+                    onChange={(e) => {
+                      setCustomAccentHex(e.target.value);
+                    }}
+                    className="w-9 h-9 rounded-xl cursor-pointer border border-slate-300 dark:border-slate-700 bg-transparent p-0.5"
+                    title="Pick custom primary theme accent color"
+                  />
+                  {customAccentHex && (
+                    <button
+                      type="button"
+                      onClick={() => setCustomAccentHex('')}
+                      className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                    >
+                      Reset Custom
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 {(Object.keys(ACCENT_PALETTES) as AccentColor[]).map((key) => {
                   const pal = ACCENT_PALETTES[key];
-                  const isSelected = accent === key;
+                  const isSelected = accent === key && !customAccentHex;
                   return (
                     <button
                       key={key}
@@ -2055,6 +2338,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       onClick={() => {
                         soundFx.playSelect();
                         setAccent(key);
+                        setCustomAccentHex('');
                       }}
                       className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex items-center gap-2.5 ${
                         isSelected
@@ -2079,56 +2363,398 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             </div>
 
-            {/* Typography Font Pairing */}
-            <div className="p-5 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-2">
-                  <Type className="w-4 h-4 text-emerald-500" />
-                  <span>Typography & Font Pairing ({FONT_CATALOG.length} Styles)</span>
-                </label>
-                <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
-                  Includes Dyslexia & Low-Vision Fonts
-                </span>
+            {/* Typography, Font Switcher & Custom Font Import */}
+            <div className="p-5 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <label className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
+                    <Type className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                    <span>Typography, Font Switcher &amp; Custom Font Import</span>
+                  </label>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                    Switch between {FONT_CATALOG.length} curated fonts (Sans-Serif, Serif, Dyslexia-friendly, Monospace) or import your own .ttf, .otf, .woff, or .woff2 font files.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <input
+                    ref={customFontInputRef}
+                    type="file"
+                    accept=".ttf,.otf,.woff,.woff2"
+                    onChange={handleCustomFontUpload}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => customFontInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-indigo-300 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 text-xs font-bold hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors cursor-pointer"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Import Font (.ttf/.otf/.woff2)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFx.playClick();
+                      resetTypographyDefaults();
+                      triggerSaveNotice('Typography reset to default!');
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Reset</span>
+                  </button>
+                </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {FONT_CATALOG.map((font) => {
-                  const isSelected = fontFamily === font.id;
-                  return (
+              {fontUploadError && (
+                <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-xs font-semibold text-rose-800 dark:text-rose-200">
+                  <span>{fontUploadError}</span>
+                  <button
+                    type="button"
+                    onClick={() => setFontUploadError(null)}
+                    className="text-rose-700 dark:text-rose-300 underline cursor-pointer shrink-0"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              )}
+
+              {/* Readability & Font Presets */}
+              <div className="space-y-2">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                  Readability Presets
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+                  {TYPOGRAPHY_READABILITY_PRESETS.map((preset) => (
                     <button
-                      key={font.id}
+                      key={preset.id}
                       type="button"
                       onClick={() => {
                         soundFx.playSelect();
-                        setFontFamily(font.id);
+                        applyTypographyPreset(preset.id);
+                        triggerSaveNotice(`Applied "${preset.name}" typography preset`);
                       }}
-                      style={{ fontFamily: font.cssFamily }}
-                      className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex flex-col gap-1 ${
-                        isSelected
-                          ? 'border-indigo-500 bg-indigo-50/60 dark:bg-indigo-950/40 ring-2 ring-indigo-500/20'
-                          : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-slate-50 dark:bg-slate-800/60'
+                      className={`p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
+                        fontFamily === preset.appFont
+                          ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/40 text-slate-900 dark:text-white'
+                          : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600'
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="text-xs font-black text-slate-900 dark:text-white truncate">
-                            {font.name}
-                          </span>
-                          {font.badge && (
-                            <span className="px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 shrink-0">
-                              {font.badge}
-                            </span>
-                          )}
-                        </div>
-                        {isSelected && <Check className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />}
-                      </div>
-                      <div className="text-[10px] text-slate-400">{font.style}</div>
-                      <div className="text-xs text-slate-600 dark:text-slate-300 italic opacity-85 mt-1 truncate">
-                        "{font.sample}"
+                      <div className="text-xs font-bold">{preset.name}</div>
+                      <div className="text-[11px] text-slate-600 dark:text-slate-400 leading-snug mt-0.5">
+                        {preset.description}
                       </div>
                     </button>
-                  );
-                })}
+                  ))}
+                </div>
+              </div>
+
+              {/* Font Category Filter Tabs */}
+              <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 dark:border-slate-800 pb-3">
+                {[
+                  { id: 'all', label: `All (${FONT_CATALOG.length + customFonts.length})` },
+                  { id: 'sans', label: 'Sans-Serif' },
+                  { id: 'serif', label: 'Serif' },
+                  { id: 'accessible', label: 'Dyslexic & Accessible' },
+                  { id: 'mono', label: 'Monospace' },
+                  { id: 'display', label: 'Display' },
+                  { id: 'custom', label: `Imported (${customFonts.length})` },
+                ].map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setFontCategoryFilter(cat.id)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                      fontCategoryFilter === cat.id
+                        ? 'bg-indigo-600 text-white'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    {cat.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Uploaded Custom Fonts List */}
+              {(fontCategoryFilter === 'all' || fontCategoryFilter === 'custom') && customFonts.length > 0 && (
+                <div className="space-y-2">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                    Your Imported Custom Fonts ({customFonts.length})
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {customFonts.map((cf) => {
+                      const isSelected = fontFamily === cf.id;
+                      const cssFam = resolveFontCssFamily(cf.id, customFonts);
+                      return (
+                        <div
+                          key={cf.id}
+                          style={{ fontFamily: cssFam }}
+                          className={`p-3 rounded-2xl border flex items-center justify-between gap-2 ${
+                            isSelected
+                              ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/40 ring-2 ring-indigo-500/20'
+                              : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              soundFx.playSelect();
+                              setFontFamily(cf.id);
+                            }}
+                            className="flex-1 text-left cursor-pointer min-w-0"
+                          >
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                                {cf.name}
+                              </span>
+                              <span className="px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold uppercase">
+                                {cf.format}
+                              </span>
+                              {isSelected && <Check className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />}
+                            </div>
+                            <div className="text-xs text-slate-700 dark:text-slate-300 truncate mt-0.5">
+                              The quick brown fox · 0123456789
+                            </div>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              soundFx.playClick();
+                              removeCustomFont(cf.id);
+                              triggerSaveNotice(`Removed custom font "${cf.name}"`);
+                            }}
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer shrink-0"
+                            title="Delete imported font"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Built-in Curated Font Grid */}
+              {fontCategoryFilter !== 'custom' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-[340px] overflow-y-auto pr-1">
+                  {FONT_CATALOG.filter(
+                    (f) => fontCategoryFilter === 'all' || f.category === fontCategoryFilter
+                  ).map((font) => {
+                    const isSelected = fontFamily === font.id;
+                    return (
+                      <button
+                        key={font.id}
+                        type="button"
+                        onClick={() => {
+                          soundFx.playSelect();
+                          setFontFamily(font.id);
+                        }}
+                        style={{ fontFamily: font.cssFamily }}
+                        className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex flex-col gap-1 ${
+                          isSelected
+                            ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/40 ring-2 ring-indigo-500/20'
+                            : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-600 bg-slate-50 dark:bg-slate-800/60'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                              {font.name}
+                            </span>
+                            {font.badge && (
+                              <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-indigo-100 dark:bg-indigo-900/60 text-indigo-800 dark:text-indigo-200 shrink-0">
+                                {font.badge}
+                              </span>
+                            )}
+                          </div>
+                          {isSelected && <Check className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />}
+                        </div>
+                        <div className="text-[11px] text-slate-600 dark:text-slate-400">{font.style}</div>
+                        <div className="text-xs text-slate-800 dark:text-slate-200 mt-1 truncate">
+                          {font.sample}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Sliders: Size, Weight, Line Height, Letter Spacing, Paragraph Spacing & Alignment */}
+              <div className="pt-3 border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <label className="space-y-1.5">
+                  <div className="flex justify-between text-xs font-bold text-slate-800 dark:text-slate-200">
+                    <span>Base Font Size</span>
+                    <span className="tabular-nums text-indigo-600 dark:text-indigo-400">{typographyConfig.fontSizePx}px</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={14}
+                    max={20}
+                    step={1}
+                    value={typographyConfig.fontSizePx}
+                    onChange={(e) => updateTypographyConfig({ fontSizePx: Number(e.target.value) })}
+                    className="w-full accent-indigo-600 cursor-pointer"
+                  />
+                </label>
+
+                <label className="space-y-1.5">
+                  <div className="flex justify-between text-xs font-bold text-slate-800 dark:text-slate-200">
+                    <span>Line Height</span>
+                    <span className="tabular-nums text-indigo-600 dark:text-indigo-400">{typographyConfig.lineHeight.toFixed(2)}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={1.35}
+                    max={1.9}
+                    step={0.05}
+                    value={typographyConfig.lineHeight}
+                    onChange={(e) => updateTypographyConfig({ lineHeight: Number(e.target.value) })}
+                    className="w-full accent-indigo-600 cursor-pointer"
+                  />
+                </label>
+
+                <label className="space-y-1.5">
+                  <div className="flex justify-between text-xs font-bold text-slate-800 dark:text-slate-200">
+                    <span>Letter Spacing</span>
+                    <span className="tabular-nums text-indigo-600 dark:text-indigo-400">{typographyConfig.letterSpacingEm.toFixed(3)}em</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={-0.02}
+                    max={0.08}
+                    step={0.005}
+                    value={typographyConfig.letterSpacingEm}
+                    onChange={(e) => updateTypographyConfig({ letterSpacingEm: Number(e.target.value) })}
+                    className="w-full accent-indigo-600 cursor-pointer"
+                  />
+                </label>
+
+                <label className="space-y-1.5">
+                  <div className="flex justify-between text-xs font-bold text-slate-800 dark:text-slate-200">
+                    <span>Paragraph Spacing</span>
+                    <span className="tabular-nums text-indigo-600 dark:text-indigo-400">{typographyConfig.paragraphSpacingRem.toFixed(2)}rem</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.5}
+                    max={1.25}
+                    step={0.05}
+                    value={typographyConfig.paragraphSpacingRem}
+                    onChange={(e) => updateTypographyConfig({ paragraphSpacingRem: Number(e.target.value) })}
+                    className="w-full accent-indigo-600 cursor-pointer"
+                  />
+                </label>
+
+                <div className="space-y-1.5">
+                  <div className="text-xs font-bold text-slate-800 dark:text-slate-200">Font Weight</div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {[
+                      { val: 400, label: 'Regular' },
+                      { val: 500, label: 'Medium' },
+                      { val: 600, label: 'SemiBold' },
+                    ].map((w) => (
+                      <button
+                        key={w.val}
+                        type="button"
+                        onClick={() => updateTypographyConfig({ fontWeight: w.val })}
+                        className={`py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
+                          Math.round(typographyConfig.fontWeight / 100) * 100 === w.val
+                            ? 'bg-indigo-600 text-white border-indigo-600'
+                            : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                        }`}
+                      >
+                        {w.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="text-xs font-bold text-slate-800 dark:text-slate-200">Question Alignment</div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(['left', 'center', 'justify'] as TextAlignmentChoice[]).map((al) => (
+                      <button
+                        key={al}
+                        type="button"
+                        onClick={() => updateTypographyConfig({ textAlign: al })}
+                        className={`py-1.5 rounded-lg border text-xs font-semibold capitalize cursor-pointer ${
+                          typographyConfig.textAlign === al
+                            ? 'bg-indigo-600 text-white border-indigo-600'
+                            : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                        }`}
+                      >
+                        {al}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Per-Role Font Customization Toggle */}
+              <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-3">
+                <button
+                  type="button"
+                  onClick={() => setShowRoleFonts(!showRoleFonts)}
+                  className="text-xs font-bold text-indigo-700 dark:text-indigo-300 hover:underline cursor-pointer flex items-center gap-1.5"
+                >
+                  <span>{showRoleFonts ? 'Hide Per-Role Font Overrides' : 'Customize Fonts Per Element (Heading, Question, Answer, Math, Code, Dashboard, Export)'}</span>
+                </button>
+
+                {showRoleFonts && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {[
+                      { key: 'headingFont' as const, label: 'Heading Font' },
+                      { key: 'questionFont' as const, label: 'Question Stem Font' },
+                      { key: 'answerFont' as const, label: 'Answer Options Font' },
+                      { key: 'mathFont' as const, label: 'Math Notation Font' },
+                      { key: 'codeFont' as const, label: 'Code Font' },
+                      { key: 'dashboardFont' as const, label: 'Dashboard Font' },
+                      { key: 'exportFont' as const, label: 'Export Typography' },
+                    ].map((role) => (
+                      <label key={role.key} className="space-y-1 block">
+                        <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                          {role.label}
+                        </span>
+                        <select
+                          value={(typographyConfig as any)[role.key]}
+                          onChange={(e) => updateTypographyConfig({ [role.key]: e.target.value })}
+                          className="w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-slate-900 dark:text-white"
+                        >
+                          <option value="inherit">Inherit App Font</option>
+                          {role.key === 'mathFont' && <option value="stix">STIX Two Text (Math Default)</option>}
+                          {customFonts.map((cf) => (
+                            <option key={cf.id} value={cf.id}>
+                              Imported: {cf.name} ({cf.format.toUpperCase()})
+                            </option>
+                          ))}
+                          {FONT_CATALOG.map((f) => (
+                            <option key={f.id} value={f.id}>
+                              {f.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Live Typography Preview Card */}
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-2">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                  Live Typography &amp; Readability Preview
+                </div>
+                <h4 className="qol-heading text-base font-bold text-slate-900 dark:text-white">
+                  Thermodynamics &amp; Entropy Balance
+                </h4>
+                <p className="qol-font-question text-sm text-slate-800 dark:text-slate-200">
+                  For a reversible isothermal expansion of an ideal gas, how does the total change in entropy <span className="qol-font-math font-semibold">ΔS = nR ln(V₂ / V₁)</span> compare to <code className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs">computeEntropy()</code>?
+                </p>
+                <div className="qol-font-answer text-xs font-medium text-slate-700 dark:text-slate-300">
+                  Sample Answer Option: Positive change in system entropy while net universe entropy remains zero.
+                </div>
               </div>
             </div>
 
@@ -2136,7 +2762,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {/* Corner Radius */}
               <div className="p-5 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
-                <label className="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-2">
+                <label className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-400 flex items-center gap-2">
                   <Maximize2 className="w-4 h-4 text-purple-500" />
                   <span>Card Corner Curvature</span>
                 </label>
@@ -2169,7 +2795,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
               {/* UI Density */}
               <div className="p-5 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
-                <label className="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-2">
+                <label className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-400 flex items-center gap-2">
                   <Layers className="w-4 h-4 text-cyan-500" />
                   <span>UI Layout Density</span>
                 </label>
@@ -2193,7 +2819,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       }`}
                     >
                       <div className="text-xs font-bold">{d.label}</div>
-                      <div className="text-[10px] text-slate-400">{d.desc}</div>
+                      <div className="text-[10px] text-slate-600 dark:text-slate-400">{d.desc}</div>
                     </button>
                   ))}
                 </div>
@@ -2203,7 +2829,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             {/* Smooth & Bouncy Animation Physics Engine */}
             <div className="p-6 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-2">
+                <label className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-400 flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-amber-500" />
                   <span>Smooth &amp; Bouncy Animation Physics</span>
                 </label>
@@ -2240,7 +2866,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           {anim.badge}
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                      <p className="text-[11px] text-slate-700 dark:text-slate-400 leading-snug">
                         {anim.tagline}
                       </p>
                     </button>
@@ -2251,7 +2877,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               {animationStyle !== 'minimal' && (
                 <div className="pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="sm:col-span-1 space-y-1.5">
-                    <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                    <span className="text-[11px] font-bold text-slate-700 dark:text-slate-400">
                       Spring Intensity:
                     </span>
                     <div className="grid grid-cols-3 gap-1.5">
@@ -2272,7 +2898,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           className={`py-1.5 rounded-xl border text-[11px] font-black cursor-pointer ${
                             animationIntensity === lvl.id
                               ? 'border-indigo-500 bg-indigo-600 text-white'
-                              : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                              : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
                           }`}
                         >
                           {lvl.label}
@@ -2291,12 +2917,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       className={`p-2.5 rounded-xl border text-left cursor-pointer flex items-center justify-between ${
                         buttonBounceEnabled
                           ? 'border-emerald-500/60 bg-emerald-50/50 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-200'
-                          : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-500'
+                          : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
                       }`}
                     >
                       <div>
                         <div className="text-xs font-black">Button Bounce</div>
-                        <div className="text-[10px] opacity-75">Tactile squish &amp; pop</div>
+                        <div className="text-[10px] opacity-85">Tactile squish &amp; pop</div>
                       </div>
                       <span className="text-xs font-black">{buttonBounceEnabled ? 'ON' : 'OFF'}</span>
                     </button>
@@ -2310,12 +2936,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       className={`p-2.5 rounded-xl border text-left cursor-pointer flex items-center justify-between ${
                         cardHoverLiftEnabled
                           ? 'border-emerald-500/60 bg-emerald-50/50 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-200'
-                          : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-500'
+                          : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
                       }`}
                     >
                       <div>
                         <div className="text-xs font-black">3D Card Lift</div>
-                        <div className="text-[10px] opacity-75">Spring hover float</div>
+                        <div className="text-[10px] opacity-85">Spring hover float</div>
                       </div>
                       <span className="text-xs font-black">{cardHoverLiftEnabled ? 'ON' : 'OFF'}</span>
                     </button>
@@ -2329,7 +2955,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       className={`p-2.5 rounded-xl border text-left cursor-pointer flex items-center justify-between ${
                         cardDecorationsEnabled
                           ? 'border-indigo-500/60 bg-indigo-50/50 dark:bg-indigo-950/30 text-indigo-900 dark:text-indigo-200'
-                          : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-500'
+                          : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
                       }`}
                     >
                       <div>
@@ -3252,19 +3878,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </div>
 
-          {/* Voice Narration & TTS Settings */}
-          <div className="p-6 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
-            <div className="flex items-center justify-between">
+          {/* AI Voice Narration & Customization Studio */}
+          <div className="p-5 sm:p-6 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <div className="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
                   <Headphones className="w-5 h-5" />
                 </div>
                 <div>
                   <h3 className="text-sm font-black text-slate-900 dark:text-white">
-                    AI Question Voice Narration (TTS)
+                    AI Voice Narration &amp; Custom Personas (TTS)
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    High-clarity speech synthesis for questions, answers, and study notes.
+                    Customize Gemini AI voices, Voice Design style prompts, saved profiles, and 50+ languages.
                   </p>
                 </div>
               </div>
@@ -3279,70 +3905,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 }`}
               >
                 {isSpeakingTest ? <RotateCcw className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5 fill-current" />}
-                <span>{isSpeakingTest ? 'Stop Voice' : 'Test Speech'}</span>
+                <span>{isSpeakingTest ? 'Stop Voice' : 'Quick Test'}</span>
               </button>
             </div>
 
-            {/* Auto-read questions toggle */}
-            <div className="flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-              <div>
-                <div className="text-xs font-bold text-slate-900 dark:text-white">
-                  Auto-Read Questions on Load
-                </div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Automatically speaks each question when transitioning to a new item
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  soundFx.playClick();
-                  setAutoReadQuestions(!autoReadQuestions);
-                }}
-                className={`w-12 h-6 flex items-center rounded-full p-1 cursor-pointer transition-colors ${
-                  autoReadQuestions ? 'bg-emerald-600 justify-end' : 'bg-slate-300 dark:bg-slate-600 justify-start'
-                }`}
-              >
-                <div className="bg-white w-4 h-4 rounded-full shadow-md transition-transform" />
-              </button>
-            </div>
-
-            {/* Voice Personas */}
-            <div className="space-y-3">
-              <label className="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Speech Persona Presets
-              </label>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                {VOICE_PRESETS.map((preset) => {
-                  const isSelected = speechSettings.preset === preset.id;
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => {
-                        soundFx.playSelect();
-                        speechEngine.applyPreset(preset.id);
-                        setSpeechSettings(speechEngine.getSettings());
-                      }}
-                      className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex flex-col gap-1.5 ${
-                        isSelected
-                          ? 'border-indigo-500 bg-indigo-50/60 dark:bg-indigo-950/40 ring-2 ring-indigo-500/20'
-                          : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 hover:border-slate-300'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-lg">{preset.icon}</span>
-                        {isSelected && <Check className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />}
-                      </div>
-                      <div className="text-xs font-black text-slate-900 dark:text-white">{preset.name}</div>
-                      <div className="text-[10px] text-slate-400 line-clamp-2">{preset.description}</div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <VoiceCustomizerPanel
+              autoReadQuestions={autoReadQuestions}
+              onToggleAutoReadQuestions={() => {
+                soundFx.playClick();
+                setAutoReadQuestions(!autoReadQuestions);
+              }}
+            />
           </div>
         </div>
       )}
@@ -4216,6 +4789,50 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <div className="bg-white w-4 h-4 rounded-full shadow-md transition-transform" />
               </button>
             </div>
+
+            {/* Starter Tutorial & Live Customizer Startup Preference */}
+            <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-bold text-slate-900 dark:text-white">
+                  Show Starter Tutorial &amp; Customizer on Startup
+                </div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Open the interactive companion, theme, voice, and quiz setup walkthrough automatically when entering QuizMe
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2.5 shrink-0">
+                {onOpenStarterTutorial && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFx.playClick();
+                      onOpenStarterTutorial();
+                    }}
+                    className="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors cursor-pointer"
+                  >
+                    Launch Now
+                  </button>
+                )}
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={showTutorialOnStartup}
+                  aria-label="Show Starter Tutorial and Customizer on Startup"
+                  onClick={() => {
+                    soundFx.playClick();
+                    const next = !showTutorialOnStartup;
+                    setShowTutorialStartupState(next);
+                    setShowTutorialOnStartup(next);
+                  }}
+                  className={`w-12 h-6 flex items-center rounded-full p-1 cursor-pointer transition-colors ${
+                    showTutorialOnStartup ? 'bg-indigo-600 justify-end' : 'bg-slate-300 dark:bg-slate-600 justify-start'
+                  }`}
+                >
+                  <div className="bg-white w-4 h-4 rounded-full shadow-md transition-transform" />
+                </button>
+              </div>
+            </div>
           </div>
           </div>
         </div>
@@ -4224,6 +4841,74 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* Section 5: Data, Profile & Backup */}
       {activeSection === 'data' && (
         <div className="max-w-3xl space-y-6">
+          {/* Account & Session: Sign In / Sign Out */}
+          <div className="p-6 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+            <div>
+              <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
+                <UserCheck className="w-4 h-4 text-indigo-500" />
+                <span>Account & Cloud Session</span>
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                {user
+                  ? `Signed in as ${user.displayName || user.email} (${user.email})`
+                  : isGuestMode
+                  ? 'Currently in Guest Preview Mode (local storage).'
+                  : 'Not signed in.'}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              {user ? (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    soundFx.playClick();
+                    try {
+                      await logout();
+                      triggerSaveNotice('Successfully signed out.');
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                  className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm cursor-pointer transition-all"
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span>Sign Out of Account</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    soundFx.playClick();
+                    try {
+                      await signInWithGoogle();
+                      triggerSaveNotice('Successfully signed in with Google.');
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                  className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-sm cursor-pointer transition-all"
+                >
+                  <LogIn className="w-4 h-4" />
+                  <span>Sign In with Google</span>
+                </button>
+              )}
+
+              {isGuestMode && !user && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.playClick();
+                    exitGuestMode();
+                  }}
+                  className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-bold text-xs cursor-pointer transition-all"
+                >
+                  <span>Exit Guest Mode</span>
+                </button>
+              )}
+            </div>
+          </div>
+
           <div className="p-6 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
             <div>
               <h3 className="text-sm font-black text-slate-900 dark:text-white">
@@ -4262,6 +4947,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 className="hidden"
               />
             </div>
+
+            {onOpenIntegrationsCenter && (
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.playClick();
+                    onOpenIntegrationsCenter();
+                  }}
+                  className="w-full flex items-center justify-center gap-2 p-3.5 rounded-2xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300 font-bold text-xs hover:brightness-95 cursor-pointer transition-all"
+                >
+                  <Compass className="w-4 h-4" />
+                  <span>Open Data Portability, Sync &amp; Integrations Center</span>
+                </button>
+              </div>
+            )}
 
             {/* Danger Zone: Clear History & Reset Stats */}
             <div className="pt-6 border-t border-slate-200 dark:border-slate-800 space-y-4">
@@ -4306,7 +5007,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </div>
       )}
+
+      {activeSection === 'security' && (
+        <AccountSecurityCenter />
+      )}
       </div>
+
+      <ThemeFullScreenPreviewModal
+        worldId={fullScreenPreviewWorldId}
+        onClose={() => setFullScreenPreviewWorldId(null)}
+        onApplied={(name) => triggerSaveNotice(`Applied ${name} Visual World!`)}
+      />
     </div>
   );
 };

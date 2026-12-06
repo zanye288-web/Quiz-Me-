@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
-import { X, Send, Bot, User, RefreshCw, Sparkles, BookOpen, GraduationCap, AlertTriangle } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, Send, Bot, User, RefreshCw, Sparkles, BookOpen, GraduationCap, AlertTriangle, Volume2, VolumeX } from 'lucide-react';
 import { Question, PersonaType } from '../types/quiz';
 import type { AcademicProfile, TutorExplanationMode } from '../types/academicProfile';
 import { TUTOR_EXPLANATION_MODES } from '../data/academicCatalog';
 import { buildCompactLearningContextForAI } from '../utils/personalLearningIntelligence';
 import { soundFx } from '../utils/audioEngine';
+import { speechEngine } from '../utils/speech';
 import { MascotAvatar } from './MascotAvatar';
 import { consumeAiSseStream } from '../utils/aiStream';
 import { apiFetch } from '../lib/apiClient';
@@ -38,10 +39,42 @@ export const AskTutorDrawer: React.FC<AskTutorDrawerProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [explanationMode, setExplanationMode] = useState<TutorExplanationMode>('step_by_step');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const unsub = speechEngine.subscribeState((speaking, currentId) => {
+      if (speaking && currentId?.startsWith('ask_tutor_')) {
+        setSpeakingMsgId(currentId);
+      } else {
+        setSpeakingMsgId(null);
+      }
+    });
+    return () => {
+      unsub();
+      speechEngine.stop();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) {
+      speechEngine.stop();
+    }
+  }, [isOpen]);
+
+  const handleToggleSpeakMsg = (reqId: string, text: string) => {
+    if (!text.trim()) return;
+    soundFx.playClick();
+    speechEngine.speak(text, {
+      id: reqId,
+      onStart: () => setSpeakingMsgId(reqId),
+      onEnd: () => setSpeakingMsgId(null),
+      onError: () => setSpeakingMsgId(null),
+    });
+  };
 
   if (!isOpen) return null;
 
-  const activePrompt = question?.prompt || question?.question || 'General Study & Assessment Help';
+  const activePrompt = question?.question || 'General Study & Assessment Help';
   const activeExplanation = question?.explanation || '';
   const activeCorrectAnswer = question?.correct_answer || '';
   const activeSubject = subject || question?.subject || question?.topic || 'General';
@@ -309,6 +342,32 @@ export const AskTutorDrawer: React.FC<AskTutorDrawerProps> = ({
               >
                 {msg.isError && <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400 mt-0.5" />}
                 <span>{msg.text || (msg.sender === 'tutor' && isLoading ? 'Thinking...' : '')}</span>
+                {msg.sender === 'tutor' && !msg.isError && msg.text.trim().length > 0 && (
+                  <div className="mt-2 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleSpeakMsg(`ask_tutor_${i}`, msg.text)}
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold border transition-colors cursor-pointer ${
+                        speakingMsgId === `ask_tutor_${i}`
+                          ? 'bg-indigo-600 text-white border-indigo-700'
+                          : 'bg-white/80 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
+                      }`}
+                      title={speakingMsgId === `ask_tutor_${i}` ? 'Stop reading' : 'Read aloud'}
+                    >
+                      {speakingMsgId === `ask_tutor_${i}` ? (
+                        <>
+                          <VolumeX className="w-3 h-3" />
+                          <span>Stop</span>
+                        </>
+                      ) : (
+                        <>
+                          <Volume2 className="w-3 h-3 text-indigo-500" />
+                          <span>Read</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
               </div>
               {msg.sender === 'user' && (
                 <div className="w-7 h-7 rounded-xl bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center font-bold text-xs shrink-0">

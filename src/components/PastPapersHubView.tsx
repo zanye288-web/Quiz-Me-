@@ -48,7 +48,9 @@ import {
   TopicalPastPaperPack,
 } from '../data/pastPaperAcademyCatalog';
 import { soundFx } from '../utils/audio';
+import { logUserActivity } from '../utils/activityLog';
 import { OpenAccessHubView } from './open-access/OpenAccessHubView';
+import { MathText } from './ui/MathText';
 
 export type ResourceKind = 'past_paper' | 'textbook' | 'marking_scheme' | 'syllabus';
 
@@ -855,6 +857,16 @@ export const PastPapersHubView: React.FC<PastPapersHubViewProps> = ({
             data.feedback || q.markingSchemeNotes
           }`,
         }));
+        logUserActivity({
+          activityType: 'written_evaluation',
+          title: `Past Paper Q${q.number}: ${paperTitle}`,
+          subject: q.section || 'Past Paper Exam',
+          topic: paperTitle,
+          scorePercentage: q.marks > 0 ? Math.round((awardedMarks / q.marks) * 100) : 0,
+          xpEarned: Math.max(15, awardedMarks * 10),
+          summary: `Examiner awarded ${awardedMarks}/${q.marks} marks on written working.`,
+          deepLinkTab: 'past_papers',
+        });
         setShowMarkingSchemeInPreview(true);
       } else {
         throw new Error('AI examiner request failed.');
@@ -1224,13 +1236,17 @@ export const PastPapersHubView: React.FC<PastPapersHubViewProps> = ({
     }
 
     const isMarkSchemeOnly = format === 'marking_scheme' || item.kind === 'marking_scheme';
+    const activeExportFont =
+      typeof document !== 'undefined'
+        ? getComputedStyle(document.documentElement).getPropertyValue('--qol-font-export').trim() || "'Plus Jakarta Sans', system-ui, sans-serif"
+        : "'Plus Jakarta Sans', system-ui, sans-serif";
     const htmlContent = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <title>${item.title} — ${spec.shortName}</title>
   <style>
-    body { font-family: 'Times New Roman', Georgia, serif; color: #0f172a; max-width: 860px; margin: 28px auto; padding: 0 24px; line-height: 1.55; }
+    body { font-family: ${activeExportFont}; color: #0f172a; max-width: 860px; margin: 28px auto; padding: 0 24px; line-height: 1.55; }
     .cover-box { border: 3px solid #0f172a; padding: 22px; background: #ffffff; margin-bottom: 24px; }
     .board-title { font-family: system-ui, sans-serif; font-weight: 900; font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; border-bottom: 2px solid #0f172a; padding-bottom: 6px; margin-bottom: 10px; }
     h1 { font-size: 22px; margin: 8px 0 4px; color: #0f172a; }
@@ -1523,7 +1539,7 @@ export const PastPapersHubView: React.FC<PastPapersHubViewProps> = ({
   };
 
   return (
-    <div className="w-full max-w-[1380px] mx-auto px-4 sm:px-6 py-5 space-y-6 pb-14 animate-in fade-in duration-300">
+    <div className="w-full max-w-7xl mx-auto py-1 sm:py-2 space-y-6 pb-12 animate-in fade-in duration-300">
       {/* Download Notification Toast */}
       {downloadToast && (
         <div className="fixed bottom-6 right-6 z-50 px-4 py-3 rounded-xl bg-slate-900 text-white border border-slate-700 shadow-lg flex items-center gap-2.5 text-xs font-semibold animate-in slide-in-from-bottom-4">
@@ -3264,13 +3280,13 @@ export const PastPapersHubView: React.FC<PastPapersHubViewProps> = ({
                                     Q{q.number}
                                   </td>
                                   <td className="p-3.5 font-semibold text-slate-900 dark:text-white border-r border-slate-200 dark:border-slate-700">
-                                    {q.answer}
+                                    <MathText text={q.answer} />
                                   </td>
                                   <td className="p-3.5 font-mono font-bold text-center text-emerald-700 dark:text-emerald-400 border-r border-slate-200 dark:border-slate-700 tabular-nums">
                                     [{q.marks}]
                                   </td>
                                   <td className="p-3.5 text-slate-700 dark:text-slate-300 leading-relaxed">
-                                    {q.markingSchemeNotes}
+                                    <MathText text={q.markingSchemeNotes} />
                                   </td>
                                 </tr>
                               ))}
@@ -3334,8 +3350,8 @@ export const PastPapersHubView: React.FC<PastPapersHubViewProps> = ({
                                 </div>
 
                                 {/* Written Exam Question Prompt */}
-                                <p className="text-sm sm:text-base font-serif text-slate-900 dark:text-white leading-relaxed">
-                                  {q.question}
+                                <p className="text-sm sm:text-base qol-font-question text-slate-900 dark:text-white leading-relaxed">
+                                  <MathText text={q.question} />
                                 </p>
 
                                 {/* Multiple Choice Options if applicable */}
@@ -3365,7 +3381,7 @@ export const PastPapersHubView: React.FC<PastPapersHubViewProps> = ({
                                           <span className="w-5 h-5 rounded bg-black/10 dark:bg-white/10 flex items-center justify-center text-[10px] font-bold shrink-0">
                                             {String.fromCharCode(65 + idx)}
                                           </span>
-                                          <span>{opt}</span>
+                                          <span><MathText text={opt} /></span>
                                         </button>
                                       );
                                     })}
@@ -3428,7 +3444,7 @@ export const PastPapersHubView: React.FC<PastPapersHubViewProps> = ({
                                   </div>
 
                                   <div className="flex flex-wrap items-center gap-2">
-                                    <span className="text-xs font-serif italic text-slate-600 dark:text-slate-400">
+                                    <span className="text-xs font-semibold italic qol-export-surface text-slate-600 dark:text-slate-400">
                                       Answer =
                                     </span>
                                     <input

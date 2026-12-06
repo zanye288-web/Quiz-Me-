@@ -160,6 +160,91 @@ const CURATED_CONCEPT_HINTS: Record<string, Record<string, { word: string; def: 
   },
 };
 
+const CURATED_PREFIX_BANK: Record<string, string[]> = {
+  A: ['ALGORITHM', 'ANALYSIS', 'ATOM', 'ANATOMY', 'ALGEBRA', 'ARCHIPELAGO'],
+  B: ['BIOLOGY', 'BINARY', 'BOTANY', 'BAROMETER', 'BIOME', 'BOOLEAN'],
+  C: ['CELL', 'CATALYST', 'CHLOROPLAST', 'COMPOUND', 'CALCULUS', 'CHROMOSOME'],
+  D: ['DIFFUSION', 'DNA', 'DERIVATIVE', 'DENSITY', 'DYNASTY', 'DATABASE'],
+  E: ['ENZYME', 'ELECTRON', 'ENERGY', 'ECOSYSTEM', 'EQUILIBRIUM', 'EVOLUTION'],
+  F: ['FRICTION', 'FUSION', 'FUNCTION', 'FREQUENCY', 'FOSSIL', 'FRACTION'],
+  G: ['GENOME', 'GRAVITY', 'GALAXY', 'GLUCOSE', 'GLACIER', 'GRADIENT'],
+  H: ['HYPOTHESIS', 'HOMEOSTASIS', 'HYDROGEN', 'HYPOTENUSE', 'HEREDITY', 'HEMISPHERE'],
+  I: ['ISOTOPE', 'INERTIA', 'INTEGRAL', 'IONIZATION', 'IMMUNITY', 'INHERITANCE'],
+  J: ['JOULE', 'JURASSIC', 'JETSTREAM', 'JUDICIARY', 'JUNCTION', 'JUSTICE'],
+  K: ['KINETIC', 'KARYOTYPE', 'KELVIN', 'KERATIN', 'KINETICS', 'KINGDOM'],
+  L: ['LYSOSOME', 'LOGARITHM', 'LIPID', 'LATTICE', 'LITHOSPHERE', 'LASER'],
+  M: ['MITOSIS', 'MOLECULE', 'MOMENTUM', 'MATRIX', 'METABOLISM', 'MEMBRANE'],
+  N: ['NEURON', 'NUCLEUS', 'NEUTRON', 'NITROGEN', 'NETWORK', 'NATURAL'],
+  O: ['OSMOSIS', 'OXIDATION', 'ORGANISM', 'ORBITAL', 'OXYGEN', 'OPTICS'],
+  P: ['PROTEIN', 'PHOTOSYNTHESIS', 'PHOTON', 'POLYMER', 'PROTON', 'PARADIGM'],
+  Q: ['QUANTUM', 'QUADRATIC', 'QUARTZ', 'QUOTIENT', 'QUASAR', 'QUORUM'],
+  R: ['RIBOSOME', 'REACTION', 'RESONANCE', 'RECURSION', 'RESPIRATION', 'RENAISSANCE'],
+  S: ['SYNAPSE', 'SOLVENT', 'SYMBIOSIS', 'SPECTRUM', 'STOICHIOMETRY', 'SYNTAX'],
+  T: ['THEOREM', 'THERMODYNAMICS', 'TRANSCRIPTION', 'TANGENT', 'TECTONIC', 'THYLAKOID'],
+  U: ['URACIL', 'ULTRAVIOLET', 'UNIVERSE', 'URANIUM', 'UNIFORM', 'ULTRASONIC'],
+  V: ['VELOCITY', 'VALENCE', 'VACUOLE', 'VECTOR', 'VOLTAGE', 'VARIABLE'],
+  W: ['WAVELENGTH', 'WATERSHED', 'WEATHERING', 'WORKFLOW', 'WATT', 'WAVEFORM'],
+  X: ['XYLEM', 'XENON', 'XANTHOPHYLL', 'XEROGRAPHY', 'XENOLITH', 'XEROPHYTE'],
+  Y: ['YEAST', 'YTTERBIUM', 'YIELD', 'YOHIMBINE', 'YOTTABYTE', 'YTTRIUM'],
+  Z: ['ZYGOTE', 'ZINC', 'ZENITH', 'ZOOLOGY', 'ZEOLITE', 'ZERO'],
+  TH: ['THEOREM', 'THERMODYNAMICS', 'THYLAKOID', 'THYROID', 'THERMOMETER', 'THRESHOLD'],
+  CH: ['CHLOROPLAST', 'CHROMOSOME', 'CHEMISTRY', 'CHITIN', 'CHRONOLOGY', 'CHARGE'],
+  SH: ['SHALE', 'SHIELD', 'SHORTWAVE', 'SHADOW', 'SHEAR', 'SHIFT'],
+  ST: ['STOICHIOMETRY', 'STARCH', 'STATISTICS', 'STIMULUS', 'STRATUM', 'STOMATA'],
+  TR: ['TRANSCRIPTION', 'TRANSLATION', 'TRIANGLE', 'TROPOSPHERE', 'TRANSFORM', 'TRAJECTORY'],
+  PR: ['PROTEIN', 'PROTON', 'PROBABILITY', 'PRISM', 'PROTOCOL', 'PRECIPITATION'],
+  CR: ['CRYSTAL', 'CRUST', 'CRITERION', 'CROSSOVER', 'CRITICAL', 'CRYPTOGRAPHY'],
+  AN: ['ANALYSIS', 'ANATOMY', 'ANION', 'ANTIGEN', 'ANGLE', 'ANALOGY'],
+  IN: ['INERTIA', 'INTEGRAL', 'INSULIN', 'INTERPHASE', 'INFERENCE', 'ION'],
+  ON: ['ONCOLOGY', 'ONTOLOGY', 'ONYX', 'ONSET', 'ONGOING', 'ONWARD'],
+  EN: ['ENZYME', 'ENERGY', 'ENTROPY', 'ENDOTHERMIC', 'ENDOPLASMIC', 'ENCRYPTION'],
+  RE: ['REACTION', 'RESONANCE', 'RECURSION', 'RESPIRATION', 'REFRACTION', 'RENAISSANCE'],
+  DE: ['DERIVATIVE', 'DENSITY', 'DECAY', 'DEDUCTION', 'DELTA', 'DECOMPOSITION'],
+  CO: ['COMPOUND', 'COVALENT', 'COMPILER', 'CONSERVATION', 'CONDENSATION', 'COSINE'],
+  NE: ['NEURON', 'NEUTRON', 'NETWORK', 'NEBULA', 'NEPHRON', 'NEGATIVE'],
+  CE: ['CELL', 'CELLULOSE', 'CENTRIFUGE', 'CELSIUS', 'CENTROID', 'CERAMIC'],
+  TE: ['TECTONIC', 'TEMPERATURE', 'TENSION', 'TELOMERE', 'TERMINAL', 'TELEMETRY'],
+  ME: ['METABOLISM', 'MEMBRANE', 'MEIOSIS', 'METAPHOR', 'MEDIAN', 'MERIDIAN'],
+  SE: ['SEQUENCE', 'SEMICONDUCTOR', 'SEDIMENT', 'SELECTION', 'SENATE', 'SERIES'],
+  LE: ['LEUKOCYTE', 'LENS', 'LEVERAGE', 'LEMMA', 'LEACHING', 'LENGTH'],
+  AL: ['ALGORITHM', 'ALGEBRA', 'ALLELE', 'ALKALI', 'ALTITUDE', 'ALLOY'],
+  OR: ['ORGANISM', 'ORBITAL', 'ORGANIC', 'ORDINATE', 'OSCILLATOR', 'ORE'],
+  AR: ['ARCHIPELAGO', 'ARTERY', 'ARGON', 'ARRAY', 'ARITHMETIC', 'ARC'],
+  ER: ['EROSION', 'ERGONOMICS', 'ERROR', 'ERYTHROCYTE', 'ERUPTION', 'ERA'],
+  IC: ['ICICLE', 'ICONIC', 'ICHTHYOLOGY', 'ICOSAHEDRON', 'ICEBERG', 'ICHOR'],
+  AT: ['ATOM', 'ATMOSPHERE', 'ATP', 'ATTENUATION', 'ATRIUM', 'ATOMIC'],
+  IT: ['ITERATION', 'ITEMIZE', 'ITINERARY', 'ITERATIVE', 'ITALIC', 'ISOTOPE'],
+};
+
+const pickFallbackWordForPrefix = (
+  prefix: string,
+  usedWords: string[],
+  subjectHint?: string
+): string => {
+  const cleanPrefix = prefix.replace(/[^A-Z]/gi, '').toUpperCase() || 'E';
+  const usedSet = new Set(usedWords.map((w) => w.toUpperCase()));
+  const subjectPool = subjectHint ? SUBJECT_STARTING_WORDS[subjectHint] || [] : [];
+  const prefixMatches = CURATED_PREFIX_BANK[cleanPrefix] || [];
+  const singleLetterMatches = CURATED_PREFIX_BANK[cleanPrefix.charAt(0)] || [];
+  const allBankWords = Object.values(CURATED_PREFIX_BANK).flat();
+
+  const candidates = [
+    ...subjectPool.filter((w) => w.toUpperCase().startsWith(cleanPrefix)),
+    ...prefixMatches.filter((w) => w.toUpperCase().startsWith(cleanPrefix)),
+    ...allBankWords.filter((w) => w.toUpperCase().startsWith(cleanPrefix)),
+    ...singleLetterMatches.filter((w) => w.toUpperCase().startsWith(cleanPrefix)),
+  ];
+
+  const unused = candidates.find((w) => !usedSet.has(w.toUpperCase()));
+  if (unused) return unused.toUpperCase();
+
+  // If 2-letter prefix had no curated entry, fall back to a real word matching first letter
+  const anyMatch = allBankWords.find(
+    (w) => w.toUpperCase().startsWith(cleanPrefix) || (!usedSet.has(w.toUpperCase()) && w.toUpperCase().startsWith(cleanPrefix.charAt(0)))
+  );
+  return (anyMatch || candidates[0] || 'ENZYME').toUpperCase();
+};
+
 const SPELLING_BEE_CHAMPIONSHIP_WORDS: Array<{
   word: string;
   difficulty: OneByOneDifficulty;
@@ -436,6 +521,9 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
   const validationCacheRef = useRef<Map<string, any>>(new Map());
   const turnStartTimeRef = useRef<number>(Date.now());
   const wordInputRef = useRef<HTMLInputElement>(null);
+  const wordChainTransitionTimeoutRef = useRef<number | null>(null);
+  const wordChainAuxTimeoutsRef = useRef<number[]>([]);
+  const [isTurnResolving, setIsTurnResolving] = useState<boolean>(false);
 
   const effectiveSubject = useMemo(() => {
     if (variant === 'classic') return 'General Knowledge';
@@ -453,7 +541,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
       if (variant === 'double_letter' || (nextRound >= 6 && cleanAlpha.length >= 4)) {
         const lastTwo = cleanAlpha.slice(-2);
         // Only use 2-letter prefix if it's a common pronounceable pair
-        const validPairs = ['TH', 'CH', 'SH', 'ST', 'TR', 'PR', 'CR', 'AN', 'IN', 'ON', 'EN', 'RE', 'DE', 'CO', 'PRO', 'NE', 'CE', 'TE', 'ME', 'SE', 'LE', 'AL', 'OR', 'AR', 'ER', 'IC', 'AT', 'IT'];
+        const validPairs = ['TH', 'CH', 'SH', 'ST', 'TR', 'PR', 'CR', 'AN', 'IN', 'ON', 'EN', 'RE', 'DE', 'CO', 'NE', 'CE', 'TE', 'ME', 'SE', 'LE', 'AL', 'OR', 'AR', 'ER', 'IC', 'AT', 'IT'];
         if (validPairs.includes(lastTwo)) {
           return lastTwo;
         }
@@ -465,6 +553,13 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
 
   // Start Roblox Last Letter / One by One Table Match
   const handleStartOneByOne = () => {
+    if (wordChainTransitionTimeoutRef.current) {
+      window.clearTimeout(wordChainTransitionTimeoutRef.current);
+      wordChainTransitionTimeoutRef.current = null;
+    }
+    wordChainAuxTimeoutsRef.current.forEach((id) => window.clearTimeout(id));
+    wordChainAuxTimeoutsRef.current = [];
+    setIsTurnResolving(false);
     soundFx.playClick();
     soundFx.announceCallout('Get ready! Bomb fuse lit!', 1.08, 1.05);
 
@@ -604,7 +699,16 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
       }
     }
 
-    const pool = SUBJECT_STARTING_WORDS[subject] || SUBJECT_STARTING_WORDS['General Knowledge'];
+    const customSeedWords = customTopic
+      .trim()
+      .toUpperCase()
+      .split(/[^A-Z]+/)
+      .filter((w) => w.length >= 4);
+    const pool =
+      SUBJECT_STARTING_WORDS[effectiveSubject] ||
+      SUBJECT_STARTING_WORDS[subject] ||
+      (customSeedWords.length > 0 ? customSeedWords : null) ||
+      SUBJECT_STARTING_WORDS['General Knowledge'];
     const starter = pool[Math.floor(Math.random() * pool.length)].toUpperCase();
     const initPrefix = computeRequiredPrefix(starter, 1);
     const bonusPool = 'ABCDEFGHLMNOPRSTV';
@@ -638,7 +742,14 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
 
   // Advance to next active player around the circular bomb table
   const advanceToNextPlayer = useCallback(
-    (updatedPlayers: OneByOnePlayer[], nextReqLetter: string, nextWordVal: string) => {
+    (
+      updatedPlayers: OneByOnePlayer[],
+      nextReqLetter: string,
+      nextWordVal: string,
+      latestEntry?: WordChainEntry
+    ) => {
+      setIsTurnResolving(false);
+      const mergedChain = latestEntry ? [latestEntry, ...chainHistory] : chainHistory;
       const alivePlayers = updatedPlayers.filter((p) => !p.eliminated);
       if (alivePlayers.length === 0 || (updatedPlayers.length > 1 && alivePlayers.length <= 1)) {
         soundFx.playRoundClear();
@@ -647,7 +758,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
         const humanPlayer = updatedPlayers[0];
         if (humanPlayer && humanPlayer.correctWords > 0) {
           const rawXp = Math.round(humanPlayer.score * 0.5);
-          const sessionSignature = `chain_${humanPlayer.correctWords}_${chainHistory
+          const sessionSignature = `chain_${humanPlayer.correctWords}_${mergedChain
             .slice(0, 4)
             .map((c) => c.word)
             .join('_')}`;
@@ -660,7 +771,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
               effectiveSubject
             );
           }
-          recordOneByOneConceptsToGoal(chainHistory.map((c) => c.word));
+          recordOneByOneConceptsToGoal(mergedChain.map((c) => c.word));
         }
         return;
       }
@@ -694,7 +805,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
       setMaxTurnTime(tightenedTime);
       turnStartTimeRef.current = Date.now();
     },
-    [currentTurnIndex, roundNumber, timerSeconds, variant, effectiveSubject, awardArenaXp]
+    [currentTurnIndex, roundNumber, timerSeconds, variant, effectiveSubject, awardArenaXp, chainHistory]
   );
 
   // Penalize current player when bomb explodes or word is rejected
@@ -704,10 +815,12 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
       title: string,
       subtitle: string
     ) => {
+      if (isTurnResolving) return;
       const activePlayer = players[currentTurnIndex];
 
       // Check if player has an active Strike Shield!
       if (activePlayer?.shieldActive) {
+        setIsTurnResolving(true);
         soundFx.playPowerUp('Shield Blocked Strike!');
         setFeedbackBanner({
           type: 'valid',
@@ -718,16 +831,22 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
           idx === currentTurnIndex ? { ...p, shieldActive: false } : p
         );
         setPlayers(shieldedPlayers);
-        setTimeout(() => {
+        if (wordChainTransitionTimeoutRef.current) {
+          window.clearTimeout(wordChainTransitionTimeoutRef.current);
+        }
+        wordChainTransitionTimeoutRef.current = window.setTimeout(() => {
           advanceToNextPlayer(shieldedPlayers, requiredLetter, currentWord);
         }, 1100);
         return;
       }
 
+      setIsTurnResolving(true);
+
       if (reasonType === 'timeout') {
         setBombExploding(true);
         soundFx.playBombExplode();
-        setTimeout(() => setBombExploding(false), 900);
+        const explodeTimer = window.setTimeout(() => setBombExploding(false), 900);
+        wordChainAuxTimeoutsRef.current.push(explodeTimer);
       } else {
         soundFx.playIncorrect(activePlayer?.streak || 0);
       }
@@ -751,30 +870,28 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
       });
 
       if (someoneEliminated) {
-        setTimeout(() => soundFx.playEliminated(), 350);
+        const elimTimer = window.setTimeout(() => soundFx.playEliminated(), 350);
+        wordChainAuxTimeoutsRef.current.push(elimTimer);
       }
 
       setPlayers(updated);
-      setTimeout(() => {
+      if (wordChainTransitionTimeoutRef.current) {
+        window.clearTimeout(wordChainTransitionTimeoutRef.current);
+      }
+      wordChainTransitionTimeoutRef.current = window.setTimeout(() => {
         advanceToNextPlayer(updated, requiredLetter, currentWord);
       }, 1200);
     },
-    [players, currentTurnIndex, requiredLetter, currentWord, advanceToNextPlayer]
+    [isTurnResolving, players, currentTurnIndex, requiredLetter, currentWord, advanceToNextPlayer]
   );
 
   // Countdown bomb fuse effect with rising tick audio!
   useEffect(() => {
-    if (gameState !== 'playing' || isValidating) return;
+    if (gameState !== 'playing' || isValidating || isTurnResolving || timeLeft <= 0) return;
 
-    const interval = setInterval(() => {
+    const interval = window.setInterval(() => {
       setTimeLeft((prev) => {
         if (prev <= 1) {
-          clearInterval(interval);
-          applyPlayerPenalty(
-            'timeout',
-            '💥 BOOM! TIME RAN OUT!',
-            'The Last Letter bomb exploded before a valid concept was locked in!'
-          );
           return 0;
         }
         const nextVal = prev - 1;
@@ -786,20 +903,31 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
       });
     }, 1000);
 
-    return () => clearInterval(interval);
-  }, [gameState, isValidating, currentTurnIndex, maxTurnTime, applyPlayerPenalty]);
+    return () => window.clearInterval(interval);
+  }, [gameState, isValidating, isTurnResolving, timeLeft, currentTurnIndex, maxTurnTime]);
+
+  // Handle One-by-One timeout cleanly outside state updaters (StrictMode-safe)
+  useEffect(() => {
+    if (gameState !== 'playing' || isValidating || isTurnResolving || timeLeft > 0) return;
+    applyPlayerPenalty(
+      'timeout',
+      '💥 BOOM! TIME RAN OUT!',
+      'The Last Letter bomb exploded before a valid concept was locked in!'
+    );
+  }, [gameState, isValidating, isTurnResolving, timeLeft, applyPlayerPenalty]);
 
   // Power-Up Handlers for Human Player
   const handleUseFreezeFuse = () => {
-    if (powerUps.freezeFuse <= 0 || gameState !== 'playing') return;
+    if (powerUps.freezeFuse <= 0 || gameState !== 'playing' || isTurnResolving) return;
     soundFx.playPowerUp('Freeze Fuse! +5 Seconds!');
     setPowerUps((p) => ({ ...p, freezeFuse: p.freezeFuse - 1 }));
-    setTimeLeft((t) => t + 5);
-    setMaxTurnTime((m) => Math.max(m, timeLeft + 5));
+    const nextTime = timeLeft + 5;
+    setTimeLeft(nextTime);
+    setMaxTurnTime((m) => Math.max(m, nextTime));
   };
 
   const handleUseRerollLetter = () => {
-    if (powerUps.rerollLetter <= 0 || gameState !== 'playing') return;
+    if (powerUps.rerollLetter <= 0 || gameState !== 'playing' || isTurnResolving) return;
     const pool = 'ABCDEFGHLMNOPRSTV';
     const candidates = pool.split('').filter((c) => c !== requiredLetter);
     const nextChar = candidates[Math.floor(Math.random() * candidates.length)] || 'S';
@@ -810,26 +938,27 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
   };
 
   const handleUseConceptHint = () => {
-    if (powerUps.conceptHint <= 0 || gameState !== 'playing') return;
+    if (powerUps.conceptHint <= 0 || gameState !== 'playing' || isTurnResolving) return;
     soundFx.playPowerUp('Concept Hint Unlocked!');
     setPowerUps((p) => ({ ...p, conceptHint: p.conceptHint - 1 }));
     const firstLet = requiredLetter.charAt(0).toUpperCase();
     const subjHints = CURATED_CONCEPT_HINTS[effectiveSubject] || CURATED_CONCEPT_HINTS.DEFAULT;
     const found = subjHints[firstLet] || CURATED_CONCEPT_HINTS.DEFAULT[firstLet];
-    if (found && !usedWords.includes(found.word)) {
+    if (found && !usedWords.includes(found.word) && found.word.startsWith(requiredLetter.toUpperCase())) {
       setActiveHintText(
-        `💡 Hint: Try a ${found.word.length}-letter concept starting with "${found.word.slice(0, 3)}..." — ${found.def}`
+        `💡 Hint: Try a ${found.word.length}-letter concept starting with "${found.word.slice(0, Math.max(2, requiredLetter.length + 1))}..." — ${found.def}`
       );
     } else {
+      const sample = pickFallbackWordForPrefix(requiredLetter, usedWords, effectiveSubject);
       setActiveHintText(
-        `💡 Hint: Think of any ${effectiveSubject} term starting with "${requiredLetter}" (e.g., ${requiredLetter}EACTION, ${requiredLetter}YSTEM, ${requiredLetter}LEMENT).`
+        `💡 Hint: Think of a ${effectiveSubject} term starting with "${requiredLetter}" (for example: ${sample.slice(0, Math.min(3, sample.length))}... — ${sample.length} letters).`
       );
     }
   };
 
   const handleUseStrikeShield = () => {
     const activePlayer = players[currentTurnIndex];
-    if (powerUps.strikeShield <= 0 || !activePlayer || activePlayer.shieldActive) return;
+    if (powerUps.strikeShield <= 0 || !activePlayer || activePlayer.shieldActive || isTurnResolving) return;
     soundFx.playPowerUp('Strike Shield Activated!');
     setPowerUps((p) => ({ ...p, strikeShield: p.strikeShield - 1 }));
     setPlayers((prev) =>
@@ -841,7 +970,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
   const submitWordTurn = useCallback(
     async (rawSubmittedWord: string) => {
       const cleaned = rawSubmittedWord.trim().replace(/[^a-zA-Z\s-]/g, '').toUpperCase();
-      if (!cleaned || isValidating || gameState !== 'playing') return;
+      if (!cleaned || isValidating || isTurnResolving || gameState !== 'playing') return;
 
       const activePlayer = players[currentTurnIndex];
       if (!activePlayer) return;
@@ -875,7 +1004,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
 
       setIsValidating(true);
       const elapsedSeconds = (Date.now() - turnStartTimeRef.current) / 1000;
-      const cacheKey = `${cleaned}_${effectiveSubject}_${difficulty}_${variant}`;
+      const cacheKey = `${cleaned}_${effectiveSubject}_${difficulty}_${variant}_${reqUpper}`;
 
       try {
         let validationData = validationCacheRef.current.get(cacheKey);
@@ -884,13 +1013,16 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
             method: 'POST',
             body: JSON.stringify({
               word: cleaned,
-              requiredLetter: reqUpper.charAt(0),
+              requiredLetter: reqUpper,
               subject: effectiveSubject,
               difficulty,
               usedWords,
               modeVariant: variant === 'classic' ? 'classic' : 'subject',
             }),
           });
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+          }
           const json = await response.json();
           validationData = json.validation;
           if (validationData) {
@@ -993,16 +1125,26 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
         });
 
         setIsValidating(false);
-        setTimeout(() => {
-          advanceToNextPlayer(updatedPlayers, nextReq, cleaned);
+        setIsTurnResolving(true);
+        if (wordChainTransitionTimeoutRef.current) {
+          window.clearTimeout(wordChainTransitionTimeoutRef.current);
+        }
+        wordChainTransitionTimeoutRef.current = window.setTimeout(() => {
+          advanceToNextPlayer(updatedPlayers, nextReq, cleaned, entry);
         }, 850);
       } catch (err) {
         setIsValidating(false);
         console.warn('Validation error:', err);
+        setFeedbackBanner({
+          type: 'invalid_word',
+          title: '⚠️ CONNECTION GLITCH',
+          subtitle: 'Could not reach the word validator just now — try submitting again!',
+        });
       }
     },
     [
       isValidating,
+      isTurnResolving,
       gameState,
       players,
       currentTurnIndex,
@@ -1022,19 +1164,20 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
 
   // Trigger AI Opponent Turn with realistic Roblox Last Letter live letter-by-letter typing!
   useEffect(() => {
-    if (gameState !== 'playing' || isValidating) return;
+    if (gameState !== 'playing' || isValidating || isTurnResolving) return;
     const currentPlayer = players[currentTurnIndex];
     if (!currentPlayer || !currentPlayer.isAi || currentPlayer.eliminated) return;
 
     let isCancelled = false;
     let typingInterval: ReturnType<typeof setInterval> | null = null;
+    let submitDelayTimer: number | null = null;
 
     const aiTimer = setTimeout(async () => {
       try {
         const res = await apiFetch('/api/word-chain/ai-turn', {
           method: 'POST',
           body: JSON.stringify({
-            requiredLetter: requiredLetter.charAt(0),
+            requiredLetter: requiredLetter.toUpperCase(),
             subject: effectiveSubject,
             difficulty,
             usedWords,
@@ -1044,9 +1187,13 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
         const data = await res.json();
         if (isCancelled) return;
 
-        let chosenWord = (data.turn?.word || data.aiMove?.word || `${requiredLetter}LEMENT`).toUpperCase();
+        let chosenWord = (
+          data.turn?.word ||
+          data.aiMove?.word ||
+          pickFallbackWordForPrefix(requiredLetter, usedWords, effectiveSubject)
+        ).toUpperCase();
         if (!chosenWord.startsWith(requiredLetter.toUpperCase())) {
-          chosenWord = `${requiredLetter.toUpperCase()}${chosenWord.slice(1)}`;
+          chosenWord = pickFallbackWordForPrefix(requiredLetter, usedWords, effectiveSubject);
         }
 
         // Animate letter-by-letter typing at the bomb table!
@@ -1061,7 +1208,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
           setAiTypingPreview(chosenWord.slice(0, charIdx));
           if (charIdx >= chosenWord.length) {
             if (typingInterval) clearInterval(typingInterval);
-            setTimeout(() => {
+            submitDelayTimer = window.setTimeout(() => {
               if (!isCancelled) {
                 submitWordTurn(chosenWord);
               }
@@ -1070,7 +1217,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
         }, 110);
       } catch {
         if (!isCancelled) {
-          submitWordTurn(`${requiredLetter}YSTEM`);
+          submitWordTurn(pickFallbackWordForPrefix(requiredLetter, usedWords, effectiveSubject));
         }
       }
     }, 950);
@@ -1079,10 +1226,12 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
       isCancelled = true;
       clearTimeout(aiTimer);
       if (typingInterval) clearInterval(typingInterval);
+      if (submitDelayTimer) window.clearTimeout(submitDelayTimer);
     };
   }, [
     gameState,
     isValidating,
+    isTurnResolving,
     players,
     currentTurnIndex,
     requiredLetter,
@@ -1109,6 +1258,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
   const [mathBossIdx, setMathBossIdx] = useState(0);
   const [mathBossHp, setMathBossHp] = useState(MATH_BOSSES[0].maxHp);
   const [mathPlayerHp, setMathPlayerHp] = useState(3);
+  const [mathDefeated, setMathDefeated] = useState(false);
   const [mathDoubleCritArmed, setMathDoubleCritArmed] = useState(false);
   const [showMathStepHint, setShowMathStepHint] = useState(false);
   const [mathAnswerInput, setMathAnswerInput] = useState('');
@@ -1277,7 +1427,8 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
       activeGameTab !== 'math_quiz' ||
       mathTimerPreset <= 0 ||
       mathTimerPaused ||
-      mathProblemResolved
+      mathProblemResolved ||
+      mathDefeated
     ) {
       return;
     }
@@ -1295,7 +1446,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
     }, 100);
 
     return () => window.clearInterval(interval);
-  }, [activeGameTab, mathTimerPreset, mathTimerPaused, mathProblemResolved]);
+  }, [activeGameTab, mathTimerPreset, mathTimerPaused, mathProblemResolved, mathDefeated]);
 
   // Handle Math Timeout when mathTimeLeft hits 0
   useEffect(() => {
@@ -1303,6 +1454,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
       activeGameTab !== 'math_quiz' ||
       mathTimerPreset <= 0 ||
       mathProblemResolved ||
+      mathDefeated ||
       mathTimeLeft > 0
     ) {
       return;
@@ -1312,7 +1464,8 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
     soundFx.playBuzzer();
     setMathStreak(0);
     setMathDoubleCritArmed(false);
-    setMathPlayerHp((hp) => (hp <= 1 ? 3 : hp - 1));
+    const nextHp = mathPlayerHp - 1;
+    setMathPlayerHp(Math.max(0, nextHp));
     setMathSolvedHistory((prev) => [
       {
         question: mathProblem.question,
@@ -1322,6 +1475,17 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
       },
       ...prev,
     ]);
+
+    if (nextHp <= 0) {
+      soundFx.playBombExplode();
+      setMathDefeated(true);
+      setMathFeedback({
+        correct: false,
+        message: `💀 DEFEATED! You ran out of hearts against ${currentMathBoss.name}. Correct answer was ${mathProblem.answer}.`,
+      });
+      return;
+    }
+
     setMathFeedback({
       correct: false,
       message: `⏰ TIME'S UP! ${currentMathBoss.name} counter-attacked (-1 ❤️)! Answer: ${mathProblem.answer} · ${mathProblem.explanation}`,
@@ -1334,20 +1498,47 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
     activeGameTab,
     mathTimerPreset,
     mathProblemResolved,
+    mathDefeated,
     mathTimeLeft,
+    mathPlayerHp,
     mathProblem,
     currentMathBoss.name,
     mathDifficulty,
     generateNewMathProblem,
   ]);
 
+  const handleRestartMathBattle = () => {
+    soundFx.playClick();
+    setMathPlayerHp(3);
+    setMathDefeated(false);
+    setMathStreak(0);
+    setMathDoubleCritArmed(false);
+    setMathBossHp(MATH_BOSSES[mathBossIdx % MATH_BOSSES.length].maxHp);
+    generateNewMathProblem(mathDifficulty);
+  };
+
+  const parseMathAnswerInput = (raw: string): number => {
+    const cleaned = String(raw || '').trim().replace(/,/g, '');
+    if (!cleaned) return Number.NaN;
+    if (/^-?\d+(?:\.\d+)?\s*\/\s*-?\d+(?:\.\d+)?$/.test(cleaned)) {
+      const [numStr, denStr] = cleaned.split('/');
+      const num = Number(numStr);
+      const den = Number(denStr);
+      return den !== 0 ? num / den : Number.NaN;
+    }
+    const stripped = cleaned.replace(/^x\s*=\s*/i, '').replace(/%$/, '');
+    const parsed = Number(stripped);
+    return Number.isFinite(parsed) ? parsed : Number.NaN;
+  };
+
   const handleMathSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (mathDefeated || mathTimerPaused) return;
     if (mathProblemResolved) {
       generateNewMathProblem(mathDifficulty);
       return;
     }
-    const numeric = parseFloat(mathAnswerInput.trim());
+    const numeric = parseMathAnswerInput(mathAnswerInput);
     if (Number.isNaN(numeric)) return;
 
     setMathProblemResolved(true);
@@ -1419,7 +1610,8 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
       soundFx.playIncorrect(mathStreak);
       setMathStreak(0);
       setMathDoubleCritArmed(false);
-      setMathPlayerHp((hp) => (hp <= 1 ? 3 : hp - 1));
+      const nextHp = mathPlayerHp - 1;
+      setMathPlayerHp(Math.max(0, nextHp));
       setMathSolvedHistory((prev) => [
         {
           question: mathProblem.question,
@@ -1429,6 +1621,17 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
         },
         ...prev,
       ]);
+
+      if (nextHp <= 0) {
+        soundFx.playBombExplode();
+        setMathDefeated(true);
+        setMathFeedback({
+          correct: false,
+          message: `💀 OUT OF HEARTS! Correct answer was ${mathProblem.answer} (${mathProblem.explanation}).`,
+        });
+        return;
+      }
+
       setMathFeedback({
         correct: false,
         message: `Aw man! Correct answer: ${mathProblem.answer}. Step-by-Step: ${mathProblem.explanation}`,
@@ -1448,6 +1651,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
   const [beeScore, setBeeScore] = useState(0);
   const [beeStreak, setBeeStreak] = useState(0);
   const [beeLives, setBeeLives] = useState(3);
+  const [beeDefeated, setBeeDefeated] = useState(false);
   const [beeRevealedCount, setBeeRevealedCount] = useState(1);
   const [beeTimerPreset, setBeeTimerPreset] = useState<number>(25); // 15s Speed Bee, 25s Championship, 40s Scholar, 0 Untimed
   const [beeTimeLeft, setBeeTimeLeft] = useState<number>(25);
@@ -1467,17 +1671,21 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
     const customExtracted: typeof SPELLING_BEE_CHAMPIONSHIP_WORDS = [];
     customQuizzes.forEach((cq) => {
       (cq.questions || []).forEach((q: any) => {
-        const ans = String(q.correct_answer || '')
-          .trim()
-          .toUpperCase();
-        if (/^[A-Z]{5,16}$/.test(ans) && !customExtracted.some((w) => w.word === ans)) {
+        const rawAns = String(q.correct_answer || '').trim().toUpperCase();
+        const tokens = rawAns.split(/[^A-Z]+/).filter((t) => /^[A-Z]{5,16}$/.test(t));
+        const candidate = /^[A-Z]{5,16}$/.test(rawAns) ? rawAns : tokens[0];
+        if (candidate && !customExtracted.some((w) => w.word === candidate)) {
+          const escapedCandidate = candidate.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const redactPattern = new RegExp(`\\b${escapedCandidate}\\b`, 'gi');
+          const rawDef = String(q.explanation || q.question || `Key term from ${cq.quiz_title}`);
+          const rawSentence = String(q.question || `Master this term in ${cq.quiz_title}.`);
           customExtracted.push({
-            word: ans,
+            word: candidate,
             difficulty: 'Medium',
-            definition: q.explanation || q.question || `Key term from ${cq.quiz_title}`,
+            definition: rawDef.replace(redactPattern, '_____'),
             origin: `From Custom Quiz: ${cq.quiz_title}`,
-            syllables: ans.split('').join(' · ').toLowerCase(),
-            sentence: q.question || `Master the term ${ans} in ${cq.quiz_title}.`,
+            syllables: candidate.split('').join(' · ').toLowerCase(),
+            sentence: rawSentence.replace(redactPattern, '_____'),
             subject: cq.pedagogical_topic || 'Custom Quiz',
           });
         }
@@ -1526,7 +1734,8 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
       activeGameTab !== 'spelling_bee' ||
       beeTimerPreset <= 0 ||
       beeTimerPaused ||
-      beeWordResolved
+      beeWordResolved ||
+      beeDefeated
     ) {
       return;
     }
@@ -1544,7 +1753,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
     }, 100);
 
     return () => window.clearInterval(interval);
-  }, [activeGameTab, beeTimerPreset, beeTimerPaused, beeWordResolved]);
+  }, [activeGameTab, beeTimerPreset, beeTimerPaused, beeWordResolved, beeDefeated]);
 
   // Handle Spelling Bee Timeout when beeTimeLeft hits 0
   useEffect(() => {
@@ -1552,6 +1761,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
       activeGameTab !== 'spelling_bee' ||
       beeTimerPreset <= 0 ||
       beeWordResolved ||
+      beeDefeated ||
       beeTimeLeft > 0
     ) {
       return;
@@ -1560,8 +1770,20 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
     setBeeWordResolved(true);
     soundFx.playBuzzer();
     setBeeStreak(0);
-    setBeeLives((l) => (l <= 1 ? 3 : l - 1));
+    const nextLives = beeLives - 1;
+    setBeeLives(Math.max(0, nextLives));
     setBeeRevealedCount(currentBeeWord.word.length);
+
+    if (nextLives <= 0) {
+      soundFx.playBombExplode();
+      setBeeDefeated(true);
+      setBeeFeedback({
+        correct: false,
+        message: `💀 ELIMINATED! Out of hearts. Correct spelling: ${currentBeeWord.word} (${currentBeeWord.syllables}).`,
+      });
+      return;
+    }
+
     setBeeFeedback({
       correct: false,
       message: `⏰ STAGE CLOCK EXPIRED (-1 ❤️)! The correct spelling is ${currentBeeWord.word} (${currentBeeWord.syllables}).`,
@@ -1574,20 +1796,50 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
     activeGameTab,
     beeTimerPreset,
     beeWordResolved,
+    beeDefeated,
     beeTimeLeft,
+    beeLives,
     currentBeeWord,
     advanceToNextBeeWord,
   ]);
 
-  const handleSpeakBeeWord = (mode: 'full' | 'word_only' | 'sentence' = 'full') => {
+  useEffect(() => {
+    return () => {
+      speechEngine.stop();
+      if (wordChainTransitionTimeoutRef.current) {
+        window.clearTimeout(wordChainTransitionTimeoutRef.current);
+      }
+      wordChainAuxTimeoutsRef.current.forEach((id) => window.clearTimeout(id));
+      wordChainAuxTimeoutsRef.current = [];
+      if (mathAutoNextTimeoutRef.current) {
+        window.clearTimeout(mathAutoNextTimeoutRef.current);
+      }
+      if (beeAutoNextTimeoutRef.current) {
+        window.clearTimeout(beeAutoNextTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  const handleRestartBeeStage = () => {
     soundFx.playClick();
+    setBeeLives(3);
+    setBeeDefeated(false);
+    setBeeStreak(0);
+    advanceToNextBeeWord();
+  };
+
+  const handleSpeakBeeWord = (mode: 'full' | 'word_only' | 'sentence' = 'full') => {
+    if (beeTimerPaused || beeDefeated) return;
+    soundFx.playClick();
+    const beeId = `bee_${currentBeeWord.word}_${mode}`;
     if (mode === 'word_only') {
-      speechEngine.speak(currentBeeWord.word);
+      speechEngine.speak(currentBeeWord.word, { id: beeId });
     } else if (mode === 'sentence') {
-      speechEngine.speak(`Used in a sentence: ${currentBeeWord.sentence}`);
+      speechEngine.speak(`Used in a sentence: ${currentBeeWord.sentence}`, { id: beeId });
     } else {
       speechEngine.speak(
-        `${currentBeeWord.word}. Definition: ${currentBeeWord.definition}. Used in a sentence: ${currentBeeWord.sentence}`
+        `${currentBeeWord.word}. Definition: ${currentBeeWord.definition}. Used in a sentence: ${currentBeeWord.sentence}`,
+        { id: beeId }
       );
     }
   };
@@ -1595,14 +1847,14 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
   const maxAllowedBeeReveals = Math.max(2, Math.ceil(currentBeeWord.word.length * 0.35));
 
   const handleRevealNextBeeLetter = () => {
-    if (beeRevealedCount >= maxAllowedBeeReveals) {
+    if (beeWordResolved || beeDefeated || beeTimerPaused || beeRevealedCount >= maxAllowedBeeReveals) {
       soundFx.playBuzzer();
       return;
     }
     soundFx.playPowerUp('Letter Revealed! (-2.5s Clock Penalty)');
     const nextReveal = Math.min(maxAllowedBeeReveals, beeRevealedCount + 1);
     setBeeRevealedCount(nextReveal);
-    setBeeInput(currentBeeWord.word.slice(0, nextReveal));
+    setBeeInput((prev) => currentBeeWord.word.slice(0, nextReveal) + prev.slice(nextReveal));
     if (beeTimerPreset > 0 && !beeWordResolved) {
       setBeeTimeLeft((prev) => Math.max(1.5, Number((prev - 2.5).toFixed(1))));
     }
@@ -1610,6 +1862,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
 
   const handleBeeSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (beeDefeated || beeTimerPaused) return;
     if (beeWordResolved) {
       advanceToNextBeeWord();
       return;
@@ -1660,7 +1913,18 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
     } else {
       soundFx.playIncorrect(beeStreak);
       setBeeStreak(0);
-      setBeeLives((l) => (l <= 1 ? 3 : l - 1));
+      const nextLives = beeLives - 1;
+      setBeeLives(Math.max(0, nextLives));
+      if (nextLives <= 0) {
+        soundFx.playBombExplode();
+        setBeeDefeated(true);
+        setBeeFeedback({
+          correct: false,
+          message: `💀 ELIMINATED! You typed "${cleaned}". The correct spelling is ${currentBeeWord.word} (${currentBeeWord.syllables}).`,
+        });
+        return;
+      }
+
       setBeeFeedback({
         correct: false,
         message: `Aw man! You typed "${cleaned}". The correct spelling is ${currentBeeWord.word} (${currentBeeWord.syllables}).`,
@@ -1685,36 +1949,36 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
     : inputWord.toUpperCase();
 
   return (
-    <div className="space-y-6 pb-16">
+    <div className="max-w-7xl mx-auto py-1 sm:py-2 space-y-6 pb-12">
       {/* TOP ARCADE HEADER & SOUND / VOICE ANNOUNCER CONTROLS */}
-      <div className="rounded-2xl border border-slate-800 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-950 p-6 sm:p-7 text-white shadow-sm">
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-7 text-slate-900 dark:text-white shadow-sm">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="space-y-2.5 max-w-2xl">
             <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-              <span className="inline-flex items-center gap-1.5 text-amber-300">
+              <span className="inline-flex items-center gap-1.5 text-amber-700 dark:text-amber-300">
                 <Gamepad2 className="w-4 h-4" />
                 <span>Arcade Study Arena</span>
               </span>
-              <span className="text-slate-600">·</span>
-              <span className="inline-flex items-center gap-1.5 text-emerald-300">
+              <span className="text-slate-300 dark:text-slate-600">·</span>
+              <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300">
                 <ShieldCheck className="w-3.5 h-3.5" />
                 <span>Verified XP</span>
               </span>
-              <span className="text-slate-600">·</span>
+              <span className="text-slate-300 dark:text-slate-600">·</span>
               <button
                 type="button"
                 onClick={toggleVoiceCallouts}
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
                   voiceCalloutsOn
-                    ? 'bg-white/15 text-white border-white/25'
-                    : 'bg-slate-950/40 text-slate-300 border-white/15'
+                    ? 'bg-emerald-50 dark:bg-white/15 text-emerald-800 dark:text-white border-emerald-200 dark:border-white/25'
+                    : 'bg-slate-100 dark:bg-slate-950/40 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-white/15'
                 }`}
                 title="Toggle Arcade Voice Callouts"
               >
                 {voiceCalloutsOn ? (
-                  <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
+                  <Volume2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                 ) : (
-                  <VolumeX className="w-3.5 h-3.5 text-slate-400" />
+                  <VolumeX className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
                 )}
                 <span>Voice: {voiceCalloutsOn ? 'On' : 'Off'}</span>
               </button>
@@ -1722,23 +1986,23 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
               <button
                 type="button"
                 onClick={() => soundFx.playCorrect(3)}
-                className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-400/15 hover:bg-amber-400/25 text-amber-200 border border-amber-400/30 cursor-pointer transition-colors"
+                className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-50 hover:bg-amber-100 dark:bg-amber-400/15 dark:hover:bg-amber-400/25 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-400/30 cursor-pointer transition-colors"
                 title="Test Streak Audio"
               >
                 Test Audio
               </button>
             </div>
 
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
               Interactive Educational Games Arena
             </h1>
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
               Survive the bomb table in <strong>Last Letter</strong>, solve equations under pressure in <strong>Math Boss Rush</strong>, or master roots on the <strong>Spelling Bee</strong> stage — backed by anti-pause shields and verified XP.
             </p>
           </div>
 
           {/* Game Mode Switcher */}
-          <div className="flex flex-wrap items-center gap-1.5 bg-slate-950/60 p-1.5 rounded-xl border border-white/15 self-start">
+          <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 dark:bg-slate-950/60 p-1.5 rounded-xl border border-slate-200 dark:border-white/15 self-start">
             <button
               type="button"
               onClick={() => {
@@ -1747,8 +2011,8 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
               }}
               className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${
                 activeGameTab === 'one_by_one'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-300 hover:text-white hover:bg-white/10'
+                  ? 'bg-white dark:bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-white/70 dark:hover:bg-white/10'
               }`}
             >
               <Flame className="w-3.5 h-3.5 text-rose-500" />
@@ -1764,7 +2028,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
               className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${
                 activeGameTab === 'math_quiz'
                   ? 'bg-emerald-500 text-slate-950 shadow-xs'
-                  : 'text-slate-300 hover:text-white hover:bg-white/10'
+                  : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-white/70 dark:hover:bg-white/10'
               }`}
             >
               <Swords className="w-3.5 h-3.5" />
@@ -1780,7 +2044,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
               className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${
                 activeGameTab === 'spelling_bee'
                   ? 'bg-amber-400 text-slate-950 shadow-xs'
-                  : 'text-slate-300 hover:text-white hover:bg-white/10'
+                  : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-white/70 dark:hover:bg-white/10'
               }`}
             >
               <Crown className="w-3.5 h-3.5" />
@@ -2736,11 +3000,12 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
               <div className="flex flex-wrap items-center justify-center gap-2">
                 <button
                   type="button"
+                  disabled={mathProblemResolved || mathDefeated || mathTimerPaused}
                   onClick={() => {
                     soundFx.playPowerUp('Formula Hint!');
                     setShowMathStepHint(true);
                   }}
-                  className="px-3.5 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-xs font-black cursor-pointer flex items-center gap-1.5"
+                  className="px-3.5 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-xs font-black cursor-pointer disabled:opacity-40 flex items-center gap-1.5"
                 >
                   <Lightbulb className="w-3.5 h-3.5" />
                   <span>Show Method &amp; Formula Hint</span>
@@ -2748,7 +3013,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
 
                 <button
                   type="button"
-                  disabled={mathDoubleCritArmed}
+                  disabled={mathDoubleCritArmed || mathProblemResolved || mathDefeated || mathTimerPaused}
                   onClick={() => {
                     soundFx.playPowerUp('2x Critical Strike Armed!');
                     setMathDoubleCritArmed(true);
@@ -2762,7 +3027,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
                 {mathTimerPreset > 0 && (
                   <button
                     type="button"
-                    disabled={mathFreezeUsed || mathProblemResolved}
+                    disabled={mathFreezeUsed || mathProblemResolved || mathDefeated || mathTimerPaused}
                     onClick={() => {
                       soundFx.playPowerUp('+10s Chrono Boost!');
                       setMathFreezeUsed(true);
@@ -2782,29 +3047,51 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
                 </div>
               )}
 
-              <form onSubmit={handleMathSubmit} className="max-w-md mx-auto flex gap-2.5">
-                <input
-                  type="number"
-                  step="any"
-                  value={mathAnswerInput}
-                  onChange={(e) => setMathAnswerInput(e.target.value)}
-                  placeholder="Enter numerical value..."
-                  className="flex-1 px-4 py-3.5 rounded-2xl border-2 border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-lg font-black text-center text-slate-900 dark:text-white focus:outline-none focus:border-emerald-600"
-                />
-                <button
-                  type="submit"
-                  className="px-6 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs uppercase tracking-wider cursor-pointer shadow-md"
-                >
-                  Attack Boss
-                </button>
-                <button
-                  type="button"
-                  onClick={() => generateNewMathProblem(mathDifficulty)}
-                  className="px-4 py-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 text-xs font-black text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                >
-                  Next
-                </button>
-              </form>
+              {mathDefeated ? (
+                <div className="max-w-lg mx-auto p-5 rounded-2xl border-2 border-rose-500 bg-rose-50 dark:bg-rose-950/50 space-y-3 text-center">
+                  <div className="text-3xl">💔</div>
+                  <h4 className="text-lg font-black text-rose-900 dark:text-rose-200">
+                    Boss Battle Defeat
+                  </h4>
+                  <p className="text-xs font-semibold text-rose-700 dark:text-rose-300">
+                    You earned {mathScore} XP and solved {mathSolvedHistory.filter((s) => s.correct).length} problems before losing your 3 hearts.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleRestartMathBattle}
+                    className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs cursor-pointer shadow-sm"
+                  >
+                    Retry Boss Rush (Restore 3 Hearts)
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleMathSubmit} className="max-w-md mx-auto flex gap-2.5">
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={mathAnswerInput}
+                    disabled={mathTimerPaused}
+                    onChange={(e) => setMathAnswerInput(e.target.value)}
+                    placeholder="Enter number or fraction (e.g. 7 or 3/4)..."
+                    className="flex-1 px-4 py-3.5 rounded-2xl border-2 border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-base sm:text-lg font-black text-center text-slate-900 dark:text-white focus:outline-none focus:border-emerald-600 disabled:opacity-50"
+                  />
+                  <button
+                    type="submit"
+                    disabled={mathTimerPaused}
+                    className="px-6 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-black text-xs uppercase tracking-wider cursor-pointer shadow-md"
+                  >
+                    {mathProblemResolved ? 'Next' : 'Attack Boss'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={mathTimerPaused || mathDefeated}
+                    onClick={() => generateNewMathProblem(mathDifficulty)}
+                    className="px-4 py-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 text-xs font-black text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+                  >
+                    Skip
+                  </button>
+                </form>
+              )}
 
               {mathFeedback && (
                 <div
@@ -2949,7 +3236,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      disabled={beeExtensionUsed || beeWordResolved}
+                      disabled={beeExtensionUsed || beeWordResolved || beeTimerPaused || beeDefeated}
                       onClick={() => {
                         soundFx.playPowerUp("+12s Judge's Extension!");
                         setBeeExtensionUsed(true);
@@ -3076,8 +3363,9 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
               <div className="flex flex-wrap items-center justify-center gap-2.5">
                 <button
                   type="button"
+                  disabled={beeTimerPaused || beeDefeated}
                   onClick={() => handleSpeakBeeWord('full')}
-                  className="px-5 py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs inline-flex items-center gap-2 shadow-md cursor-pointer"
+                  className="px-5 py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-slate-950 font-black text-xs inline-flex items-center gap-2 shadow-md cursor-pointer"
                 >
                   <Volume2 className="w-4 h-4" />
                   <span>Hear Word + Definition</span>
@@ -3085,15 +3373,16 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
 
                 <button
                   type="button"
+                  disabled={beeTimerPaused || beeDefeated}
                   onClick={() => handleSpeakBeeWord('sentence')}
-                  className="px-4 py-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-black text-xs cursor-pointer"
+                  className="px-4 py-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-40 font-black text-xs cursor-pointer"
                 >
                   🔊 Hear in Sentence
                 </button>
 
                 <button
                   type="button"
-                  disabled={beeRevealedCount >= maxAllowedBeeReveals}
+                  disabled={beeRevealedCount >= maxAllowedBeeReveals || beeWordResolved || beeDefeated || beeTimerPaused}
                   onClick={handleRevealNextBeeLetter}
                   className="px-4 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white font-black text-xs cursor-pointer"
                   title="Reveals up to 35% of the word (-8 XP & -2.5s Stage Clock per reveal)"
@@ -3141,31 +3430,53 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
                 </div>
               </div>
 
-              <form onSubmit={handleBeeSubmit} className="max-w-lg mx-auto flex gap-2.5">
-                <input
-                  type="text"
-                  value={beeInput}
-                  onChange={(e) => {
-                    soundFx.playKeystroke();
-                    setBeeInput(e.target.value);
-                  }}
-                  placeholder="Type exact spelling..."
-                  className="flex-1 px-4 py-3.5 rounded-2xl border-2 border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-base font-black uppercase text-center text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
-                />
-                <button
-                  type="submit"
-                  className="px-6 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs uppercase tracking-wider cursor-pointer"
-                >
-                  Submit
-                </button>
-                <button
-                  type="button"
-                  onClick={() => advanceToNextBeeWord()}
-                  className="px-4 py-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 text-xs font-black text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                >
-                  Next Word
-                </button>
-              </form>
+              {beeDefeated ? (
+                <div className="max-w-lg mx-auto p-5 rounded-2xl border-2 border-rose-500 bg-rose-50 dark:bg-rose-950/50 space-y-3 text-center">
+                  <div className="text-3xl">🐝💔</div>
+                  <h4 className="text-lg font-black text-rose-900 dark:text-rose-200">
+                    Tournament Eliminated
+                  </h4>
+                  <p className="text-xs font-semibold text-rose-700 dark:text-rose-300">
+                    Final Score: {beeScore} XP · Mastered Words: {beeMasteredWords.length}.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleRestartBeeStage}
+                    className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs cursor-pointer shadow-sm"
+                  >
+                    Play Stage Again (Restore 3 Hearts)
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleBeeSubmit} className="max-w-lg mx-auto flex gap-2.5">
+                  <input
+                    type="text"
+                    value={beeInput}
+                    disabled={beeTimerPaused}
+                    onChange={(e) => {
+                      soundFx.playKeystroke();
+                      setBeeInput(e.target.value);
+                    }}
+                    placeholder="Type exact spelling..."
+                    className="flex-1 px-4 py-3.5 rounded-2xl border-2 border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-base font-black uppercase text-center text-slate-900 dark:text-white focus:outline-none focus:border-amber-500 disabled:opacity-50"
+                  />
+                  <button
+                    type="submit"
+                    disabled={beeTimerPaused}
+                    className="px-6 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-black text-xs uppercase tracking-wider cursor-pointer"
+                  >
+                    {beeWordResolved ? 'Next' : 'Submit'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={beeTimerPaused || beeDefeated}
+                    onClick={() => advanceToNextBeeWord()}
+                    className="px-4 py-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 text-xs font-black text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+                  >
+                    Next Word
+                  </button>
+                </form>
+              )}
 
               {beeFeedback && (
                 <div

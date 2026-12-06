@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { MistakeAnalysisReport, MistakeAnalysisItem } from '../types/learningSystem';
 import { soundFx } from '../utils/audio';
+import { MathText } from './ui/MathText';
 
 interface QuizMistakesDiagnosticsViewProps {
   report: MistakeAnalysisReport;
@@ -97,7 +98,7 @@ export const QuizMistakesDiagnosticsView: React.FC<QuizMistakesDiagnosticsViewPr
             <span>Tutor Study Plan</span>
           </div>
           <p className="text-xs text-indigo-950 dark:text-indigo-200 font-medium leading-relaxed">
-            {report.tutorStudyPlan}
+            <MathText text={report.tutorStudyPlan} />
           </p>
         </div>
       </div>
@@ -113,7 +114,7 @@ export const QuizMistakesDiagnosticsView: React.FC<QuizMistakesDiagnosticsViewPr
             {report.misconceptions.map((m, i) => (
               <div key={i} className="text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
                 <span className="font-bold text-amber-600 mt-0.5">•</span>
-                <p className="leading-relaxed">{m}</p>
+                <p className="leading-relaxed"><MathText text={m} /></p>
               </div>
             ))}
           </div>
@@ -151,7 +152,7 @@ export const QuizMistakesDiagnosticsView: React.FC<QuizMistakesDiagnosticsViewPr
                       </span>
                     </div>
                     <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white leading-relaxed">
-                      {m.questionText}
+                      <MathText text={m.questionText} />
                     </p>
                   </div>
 
@@ -176,7 +177,7 @@ export const QuizMistakesDiagnosticsView: React.FC<QuizMistakesDiagnosticsViewPr
                       Your Selected Answer:
                     </span>
                     <p className="font-bold text-rose-900 dark:text-rose-200 mt-0.5">
-                      {m.userAnswer || '(None provided)'}
+                      {m.userAnswer ? <MathText text={m.userAnswer} /> : '(None provided)'}
                     </p>
                   </div>
 
@@ -185,7 +186,7 @@ export const QuizMistakesDiagnosticsView: React.FC<QuizMistakesDiagnosticsViewPr
                       Correct Answer:
                     </span>
                     <p className="font-bold text-emerald-900 dark:text-emerald-200 mt-0.5">
-                      {m.correctAnswer}
+                      <MathText text={m.correctAnswer} />
                     </p>
                   </div>
                 </div>
@@ -195,12 +196,12 @@ export const QuizMistakesDiagnosticsView: React.FC<QuizMistakesDiagnosticsViewPr
                   {m.diagnosedMisconception && (
                     <div className="text-amber-800 dark:text-amber-300 font-semibold flex items-start gap-1.5">
                       <span className="font-black text-amber-600">Cognitive Gap:</span>
-                      <span>{m.diagnosedMisconception}</span>
+                      <span><MathText text={m.diagnosedMisconception} /></span>
                     </div>
                   )}
                   <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
                     <span className="font-bold text-slate-800 dark:text-slate-200">Rule: </span>
-                    {m.explanation}
+                    <MathText text={m.explanation} />
                   </p>
                 </div>
               </div>

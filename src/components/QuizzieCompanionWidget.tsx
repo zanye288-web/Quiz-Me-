@@ -33,12 +33,18 @@ import {
   useMascotPreferences,
   getMascotIconDataUrl,
   downloadCustomMascotDesktopIcon,
+  getRecommendedMascotForWorld,
 } from './MascotAvatar';
 import { soundFx, AmbientSoundscapeMode } from '../utils/audio';
 import { UserStats as UserStatsType, PersonaType, QuizResponse, DifficultyType } from '../types/quiz';
 import { useAuth } from '../context/AuthContext';
 import { getLevelProgress } from '../utils/levelingSystem';
-import { useTheme, UI_THEME_CATALOG } from '../context/ThemeContext';
+import {
+  useTheme,
+  UI_THEME_CATALOG,
+  DESIGN_SYSTEM_THEMES,
+  resolveDesignSystemMeta,
+} from '../context/ThemeContext';
 import { getPopoverSpringProps, shouldAnimateUI } from '../utils/motionPresets';
 
 interface QuizzieCompanionWidgetProps {
@@ -217,7 +223,16 @@ export const QuizzieCompanionWidget: React.FC<QuizzieCompanionWidgetProps> = ({
   onOpenStarterTutorial,
 }) => {
   const { userProfile, updateUserProfileInCloud } = useAuth();
-  const { uiTheme, setUiTheme, reducedMotion, animationStyle, graphicsMode } = useTheme();
+  const {
+    uiTheme,
+    setUiTheme,
+    designSystem,
+    setDesignSystem,
+    activeWorld,
+    reducedMotion,
+    animationStyle,
+    graphicsMode,
+  } = useTheme();
   const osReducedMotion = useReducedMotion();
   const motionOpts = { reducedMotion, animationStyle, graphicsMode, osReducedMotion };
   const animateUI = shouldAnimateUI(motionOpts);
@@ -226,6 +241,8 @@ export const QuizzieCompanionWidget: React.FC<QuizzieCompanionWidgetProps> = ({
   const [isMinimized, setIsMinimized] = useState<boolean>(false);
   const [tipIndex, setTipIndex] = useState<number>(0);
   const [activeSubTab, setActiveSubTab] = useState<'mascots' | 'accessories' | 'tools'>('mascots');
+  const [accessoryFilter, setAccessoryFilter] = useState<'All' | 'Headwear' | 'Eyewear' | 'Flair' | 'Aura'>('All');
+  const [previewMoodOverride, setPreviewMoodOverride] = useState<MascotMood | null>(null);
   const [statusToast, setStatusToast] = useState<string | null>(null);
   const [isAmbientPlaying, setIsAmbientPlaying] = useState<boolean>(soundFx.isFocusHumming);
   const [ambientMode, setAmbientMode] = useState<AmbientSoundscapeMode>(soundFx.ambientMode);
@@ -237,14 +254,12 @@ export const QuizzieCompanionWidget: React.FC<QuizzieCompanionWidgetProps> = ({
   const [milestoneBannerText, setMilestoneBannerText] = useState<string | null>(null);
   const [previewDifficulty, setPreviewDifficulty] = useState<DifficultyType>('Intermediate');
 
-  // Automatically pop the Difficulty Rating Gauge when a new quiz starts running
+  // Track latest quiz title without forcing speech bubble open uninvited
   const prevQuizTitleRef = useRef<string | null>(activeQuiz?.quiz_title || null);
   useEffect(() => {
     if (activeQuiz && activeQuiz.quiz_title !== prevQuizTitleRef.current) {
       prevQuizTitleRef.current = activeQuiz.quiz_title;
       setBubbleMode('difficulty');
-      setShowSpeechBubble(true);
-      setBubbleAnimKey((k) => k + 1);
     }
   }, [activeQuiz]);
 
@@ -327,12 +342,14 @@ export const QuizzieCompanionWidget: React.FC<QuizzieCompanionWidgetProps> = ({
     showToast(`${currentMascotMeta.title} is now your profile picture!`);
   };
 
-  const mascotMood: MascotMood =
+  const baseMascotMood: MascotMood =
     bubbleMode === 'milestone' || stats.streak > 3
       ? 'streak'
       : persona === 'Teacher'
       ? 'teacher'
       : 'idle';
+  const mascotMood: MascotMood = previewMoodOverride || baseMascotMood;
+  const recommendedWorldMascot = getRecommendedMascotForWorld(activeWorld);
 
   const isMascotProfileActive = userProfile?.avatarType === 'mascot';
 
@@ -501,8 +518,12 @@ export const QuizzieCompanionWidget: React.FC<QuizzieCompanionWidgetProps> = ({
         <motion.div
           key={`${bubbleMode}-${bubbleAnimKey}`}
           {...popoverProps}
-          className="pointer-events-auto mb-3 w-[calc(100vw-1.5rem)] max-w-80 sm:max-w-[21rem] max-h-[calc(100dvh-10rem)] overflow-y-auto rounded-2xl p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-lg"
+          className="ds-speech-bubble relative pointer-events-auto mb-3 w-[calc(100vw-1.5rem)] max-w-80 sm:max-w-[21rem] max-h-[calc(100dvh-10rem)] overflow-y-auto rounded-2xl p-4 bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 shadow-xl"
         >
+          <span
+            aria-hidden="true"
+            className="hidden sm:block absolute -bottom-2 left-6 w-3.5 h-3.5 rotate-45 bg-white dark:bg-slate-900 border-r-2 border-b-2 border-slate-200 dark:border-slate-700"
+          />
           <div className="flex items-center justify-between gap-2 mb-2.5">
             {bubbleMode === 'milestone' ? (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 text-[11px] font-semibold">
@@ -809,6 +830,25 @@ export const QuizzieCompanionWidget: React.FC<QuizzieCompanionWidgetProps> = ({
 
             {activeSubTab === 'mascots' && (
               <>
+                <div className="flex items-center justify-between gap-2 pb-1">
+                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate">
+                    {currentMascotMeta.category} · {currentMascotMeta.rarity}
+                  </span>
+                  {recommendedWorldMascot.id !== mascotCharacter && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const res = purchaseMascot(recommendedWorldMascot.id);
+                        soundFx.playSelect?.();
+                        showToast(res.message);
+                      }}
+                      className="px-2 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold hover:bg-indigo-100 transition-colors cursor-pointer shrink-0"
+                    >
+                      Pair {recommendedWorldMascot.name} to World
+                    </button>
+                  )}
+                </div>
+
                 <div className="grid grid-cols-4 sm:grid-cols-5 gap-1.5">
                   {MASCOT_CATALOG.map((m) => {
                     const isSelected = mascotCharacter === m.id;
@@ -833,12 +873,13 @@ export const QuizzieCompanionWidget: React.FC<QuizzieCompanionWidgetProps> = ({
                             ? 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/60'
                             : 'border-amber-200 dark:border-amber-800/80 bg-amber-50/40 dark:bg-slate-900/40'
                         }`}
-                        title={`${m.title} — ${m.uniquePose}`}
+                        title={`${m.title} (${m.category}) — ${m.uniquePose}`}
                       >
                         <MascotAvatar
                           character={m.id}
                           theme={isSelected ? mascotTheme : m.defaultTheme}
                           accessory={isSelected ? mascotAccessory : m.defaultAccessory || 'none'}
+                          mood={isSelected ? mascotMood : 'idle'}
                           size="xs"
                           interactive={false}
                         />
@@ -858,6 +899,39 @@ export const QuizzieCompanionWidget: React.FC<QuizzieCompanionWidgetProps> = ({
                       </button>
                     );
                   })}
+                </div>
+
+                {/* Live Expression Tester */}
+                <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
+                  <div className="flex items-center justify-between text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1.5">
+                    <span>Expression Preview</span>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewMoodOverride(null)}
+                      className="text-[10px] text-indigo-600 dark:text-indigo-400 font-semibold hover:underline cursor-pointer"
+                    >
+                      Auto ({baseMascotMood})
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {(['idle', 'happy', 'confused', 'thinking', 'celebrate', 'streak'] as MascotMood[]).map((mMood) => (
+                      <button
+                        key={mMood}
+                        type="button"
+                        onClick={() => {
+                          soundFx.playClick?.();
+                          setPreviewMoodOverride(mMood);
+                        }}
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-semibold capitalize transition-colors cursor-pointer ${
+                          mascotMood === mMood
+                            ? 'bg-indigo-600 text-white'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
+                        }`}
+                      >
+                        {mMood}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 <div className="pt-2.5 border-t border-slate-200 dark:border-slate-800">
@@ -895,13 +969,34 @@ export const QuizzieCompanionWidget: React.FC<QuizzieCompanionWidgetProps> = ({
             {activeSubTab === 'accessories' && (
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between text-xs font-medium text-slate-600 dark:text-slate-300">
-                  <span>Unlock Accessories</span>
+                  <span>Fitted Accessories ({MASCOT_ACCESSORY_CATALOG.length - 1})</span>
                   <span className="text-amber-700 dark:text-amber-400 font-semibold tabular-nums">
                     {mascotCoins} Coins
                   </span>
                 </div>
+                <div className="flex flex-wrap gap-1">
+                  {(['All', 'Headwear', 'Eyewear', 'Flair', 'Aura'] as const).map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => {
+                        soundFx.playClick?.();
+                        setAccessoryFilter(cat);
+                      }}
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-semibold transition-colors cursor-pointer ${
+                        accessoryFilter === cat
+                          ? 'bg-indigo-600 text-white'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
                 <div className="grid grid-cols-3 gap-1.5">
-                  {MASCOT_ACCESSORY_CATALOG.map((acc) => {
+                  {MASCOT_ACCESSORY_CATALOG.filter(
+                    (acc) => accessoryFilter === 'All' || acc.category === accessoryFilter || acc.id === 'none'
+                  ).map((acc) => {
                     const isUnlocked = unlockedAccessories.includes(acc.id);
                     const isSelected = mascotAccessory === acc.id;
                     return (
@@ -955,6 +1050,51 @@ export const QuizzieCompanionWidget: React.FC<QuizzieCompanionWidgetProps> = ({
               <>
                 <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800">
                   {renderDifficultyGaugeCard(false)}
+                </div>
+
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 space-y-2">
+                  <div className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    <span className="flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                      <span>Design System</span>
+                    </span>
+                    <span className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400">
+                      {resolveDesignSystemMeta(designSystem).name}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {DESIGN_SYSTEM_THEMES.map((sys) => {
+                      const active = designSystem === sys.id;
+                      return (
+                        <button
+                          key={sys.id}
+                          type="button"
+                          onClick={() => {
+                            soundFx.playPop?.();
+                            setDesignSystem(sys.id);
+                            showToast(`Design System: ${sys.name}`);
+                          }}
+                          className={`px-2 py-1.5 rounded-lg border text-[11px] font-semibold flex items-center justify-between gap-1 transition-colors cursor-pointer truncate ${
+                            active
+                              ? 'border-indigo-600 bg-indigo-600 text-white'
+                              : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-indigo-400'
+                          }`}
+                          title={`${sys.name} · ${sys.navLabel}`}
+                        >
+                          <span className="truncate">{sys.name}</span>
+                          <span className="flex items-center gap-0.5 shrink-0">
+                            {sys.previewSwatches.slice(0, 2).map((hex, i) => (
+                              <span
+                                key={i}
+                                className="w-2 h-2 rounded-full border border-black/15"
+                                style={{ backgroundColor: hex }}
+                              />
+                            ))}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 space-y-2">
@@ -1208,62 +1348,17 @@ export const QuizzieCompanionWidget: React.FC<QuizzieCompanionWidgetProps> = ({
       )}
       </AnimatePresence>
 
-      {/* FLOATING COMPANION TRIGGER BAR */}
-      <div data-hud="companion-widget" className="pointer-events-auto flex items-center gap-1.5">
-        {!isOpen && (
-          <>
-            <button
-              type="button"
-              onClick={() => {
-                soundFx.playPop?.();
-                setShowSpeechBubble(true);
-                setBubbleMode('difficulty');
-                setBubbleAnimKey((k) => k + 1);
-              }}
-              className={`hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-full border shadow-sm text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${difficultyMeta.pillClass}`}
-              title={`Difficulty: ${difficultyMeta.difficulty} (${difficultyMeta.ratingPercent}% · ${difficultyMeta.xpMultiplier})`}
-            >
-              <Gauge className="w-3.5 h-3.5" />
-              <span>{difficultyMeta.difficulty}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                soundFx.playPop?.();
-                if (!showSpeechBubble) {
-                  setShowSpeechBubble(true);
-                  setBubbleAnimKey((k) => k + 1);
-                } else {
-                  setBubbleMode((prev) =>
-                    prev === 'hint' ? 'difficulty' : prev === 'difficulty' ? 'milestone' : 'hint'
-                  );
-                  setBubbleAnimKey((k) => k + 1);
-                }
-              }}
-              className="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-full bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shadow-sm text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
-              title="Switch Hint, Difficulty Gauge & Milestone"
-            >
-              <MessageSquare className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-              <span>
-                {showSpeechBubble
-                  ? bubbleMode === 'hint'
-                    ? 'Gauge'
-                    : bubbleMode === 'difficulty'
-                    ? 'Rank'
-                    : 'Hint'
-                  : 'Tips'}
-              </span>
-            </button>
-          </>
-        )}
-
+      {/* FLOATING COMPANION TRIGGER BAR (Single calm trigger pill; hidden on narrow phones during live quiz) */}
+      <div
+        data-hud="companion-widget"
+        className={`pointer-events-auto flex items-center gap-1.5 ${isQuizRunning ? 'hidden sm:flex' : 'flex'}`}
+      >
         <motion.button
           type="button"
-          whileHover={animateUI ? { scale: 1.06, y: -2 } : undefined}
-          whileTap={animateUI ? { scale: 0.94 } : undefined}
+          whileHover={animateUI ? { scale: 1.03, y: -1 } : undefined}
+          whileTap={animateUI ? { scale: 0.96 } : undefined}
           onClick={() => {
-            soundFx.playClick?.();
+            soundFx.playClick();
             setIsOpen((prev) => !prev);
           }}
           className="flex items-center gap-1.5 sm:gap-2 pl-1.5 sm:pl-2 pr-2.5 sm:pr-3.5 py-1.5 min-h-[40px] max-w-[calc(50vw-1rem)] sm:max-w-none bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-full shadow-md transition-colors hover:border-indigo-400 dark:hover:border-indigo-600 group cursor-pointer whitespace-nowrap"
@@ -1271,9 +1366,6 @@ export const QuizzieCompanionWidget: React.FC<QuizzieCompanionWidgetProps> = ({
         >
           <div className="relative shrink-0">
             <MascotAvatar mood={mascotMood} size="xs" interactive={false} />
-            {stats.streak > 2 && (
-              <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-amber-400 rounded-full border border-white dark:border-slate-900 animate-sparkle-twinkle" />
-            )}
           </div>
           <div className="flex items-center gap-1 sm:gap-1.5 text-xs min-w-0">
             <span className="font-semibold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors truncate">

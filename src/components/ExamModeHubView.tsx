@@ -257,24 +257,24 @@ export const ExamModeHubView: React.FC<ExamModeHubViewProps> = ({
   const sampleCredit = evaluateExamBoardGrade(selectedFormatId, 62);
 
   return (
-    <div className="w-full max-w-[1600px] mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5 animate-in fade-in duration-300 overflow-x-hidden">
+    <div className="w-full max-w-7xl mx-auto py-1 sm:py-2 space-y-5 pb-12 animate-in fade-in duration-300 overflow-x-hidden">
       {/* 1. HERO BANNER: OFFICIAL EXAM MODE & CBT SIMULATOR */}
-      <div className="rounded-3xl p-5 sm:p-7 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 border border-indigo-900/60 shadow-lg text-white relative overflow-hidden">
+      <div className="rounded-3xl p-5 sm:p-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm text-slate-900 dark:text-white relative overflow-hidden">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 relative z-10">
           <div className="space-y-2 max-w-3xl">
-            <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-indigo-200">
-              <span className="inline-flex items-center gap-1.5 text-amber-300 uppercase tracking-wider text-[11px] font-extrabold">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-600 dark:text-indigo-200">
+              <span className="inline-flex items-center gap-1.5 text-amber-700 dark:text-amber-300 uppercase tracking-wider text-[11px] font-extrabold">
                 <GraduationCap className="w-3.5 h-3.5" />
                 <span>Exam Mode Center</span>
               </span>
-              <span className="text-white/30">·</span>
+              <span className="text-slate-300 dark:text-white/30">·</span>
               <span>19 Countries &amp; Examination Boards</span>
             </div>
 
-            <h1 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight leading-tight text-balance">
+            <h1 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight leading-tight text-slate-900 dark:text-white text-balance">
               Standardized Examination Simulator &amp; Past-Paper Studio
             </h1>
-            <p className="text-xs sm:text-sm text-indigo-100/90 leading-relaxed font-medium">
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-indigo-100/90 leading-relaxed font-medium">
               Practice under authentic examination board conditions across 19 national &amp; international boards with official command words, Paper 1 Objective &amp; Paper 2 Theory structures, and board grading scales ({activeSpec.gradingScaleLabel}).
             </p>
           </div>
@@ -284,7 +284,7 @@ export const ExamModeHubView: React.FC<ExamModeHubViewProps> = ({
               type="button"
               disabled={isGeneratingExam}
               onClick={() => handleLaunchInstantMock(selectedFormatId)}
-              className="px-4 py-2.5 rounded-xl bg-amber-300 hover:bg-amber-200 disabled:opacity-60 text-slate-950 font-extrabold text-xs sm:text-sm shadow-sm cursor-pointer flex items-center gap-2 transition-colors whitespace-nowrap"
+              className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-slate-950 font-extrabold text-xs sm:text-sm shadow-sm cursor-pointer flex items-center gap-2 transition-colors whitespace-nowrap"
             >
               <span>
                 {isGeneratingExam
@@ -304,9 +304,9 @@ export const ExamModeHubView: React.FC<ExamModeHubViewProps> = ({
                     selectedFormatId
                   );
                 }}
-                className="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white border border-white/20 font-bold text-xs sm:text-sm cursor-pointer flex items-center gap-2 transition-colors whitespace-nowrap"
+                className="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-800 dark:text-white border border-slate-300 dark:border-white/20 font-bold text-xs sm:text-sm cursor-pointer flex items-center gap-2 transition-colors whitespace-nowrap"
               >
-                <FileText className="w-4 h-4 text-cyan-300" />
+                <FileText className="w-4 h-4 text-sky-600 dark:text-cyan-300" />
                 <span>Exam Notes</span>
               </button>
             )}
@@ -693,53 +693,53 @@ export const ExamModeHubView: React.FC<ExamModeHubViewProps> = ({
         </div>
 
         {/* Right 4 Cols: Selected Board Specification & Grading Scale Card */}
-        <div className="lg:col-span-4 rounded-3xl bg-slate-900 text-white p-6 space-y-4 border border-slate-800 shadow-sm">
-          <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/15">
+        <div className="lg:col-span-4 rounded-3xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white p-6 space-y-4 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-white/15">
             <div className="flex items-center gap-2.5">
               <span className="text-3xl">{activeSpec.badgeEmoji}</span>
               <div>
-                <div className="text-[10px] font-black uppercase tracking-wider text-amber-300">
+                <div className="text-[10px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-300">
                   OFFICIAL BOARD SPECIFICATION
                 </div>
-                <h3 className="text-base font-black text-white">{activeSpec.fullName}</h3>
+                <h3 className="text-base font-black text-slate-900 dark:text-white">{activeSpec.fullName}</h3>
               </div>
             </div>
           </div>
 
           <div className="space-y-3 text-xs">
-            <div className="p-3 rounded-2xl bg-white/10 border border-white/10 space-y-1">
-              <div className="text-[10px] font-black uppercase text-indigo-300">
+            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-white/10 border border-slate-200 dark:border-white/10 space-y-1">
+              <div className="text-[10px] font-black uppercase text-indigo-700 dark:text-indigo-300">
                 Paper Structure
               </div>
-              <div className="font-bold text-white">{activeSpec.paperStructure}</div>
+              <div className="font-bold text-slate-900 dark:text-white">{activeSpec.paperStructure}</div>
             </div>
 
-            <div className="p-3 rounded-2xl bg-white/10 border border-white/10 space-y-1">
-              <div className="text-[10px] font-black uppercase text-emerald-300">
+            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-white/10 border border-slate-200 dark:border-white/10 space-y-1">
+              <div className="text-[10px] font-black uppercase text-emerald-700 dark:text-emerald-300">
                 Grading Scale &amp; Score Conversion
               </div>
-              <div className="font-bold text-white">{activeSpec.gradingScaleLabel}</div>
+              <div className="font-bold text-slate-900 dark:text-white">{activeSpec.gradingScaleLabel}</div>
               <div className="grid grid-cols-2 gap-2 pt-2">
-                <div className="p-2 rounded-xl bg-emerald-500/20 border border-emerald-400/30">
-                  <div className="text-[10px] text-emerald-200 font-bold">82% Score →</div>
-                  <div className="text-xs font-black text-emerald-300">
+                <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-500/20 border border-emerald-200 dark:border-emerald-400/30">
+                  <div className="text-[10px] text-emerald-800 dark:text-emerald-200 font-bold">82% Score →</div>
+                  <div className="text-xs font-black text-emerald-900 dark:text-emerald-300">
                     {sampleDistinction.gradeBadge}
                   </div>
                 </div>
-                <div className="p-2 rounded-xl bg-amber-500/20 border border-amber-400/30">
-                  <div className="text-[10px] text-amber-200 font-bold">62% Score →</div>
-                  <div className="text-xs font-black text-amber-300">
+                <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-500/20 border border-amber-200 dark:border-amber-400/30">
+                  <div className="text-[10px] text-amber-800 dark:text-amber-200 font-bold">62% Score →</div>
+                  <div className="text-xs font-black text-amber-900 dark:text-amber-300">
                     {sampleCredit.gradeBadge}
                   </div>
                 </div>
               </div>
             </div>
 
-            <div className="p-3 rounded-2xl bg-white/10 border border-white/10 space-y-1">
-              <div className="text-[10px] font-black uppercase text-amber-300">
+            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-white/10 border border-slate-200 dark:border-white/10 space-y-1">
+              <div className="text-[10px] font-black uppercase text-amber-700 dark:text-amber-300">
                 Examiner Blueprint Directive
               </div>
-              <p className="text-indigo-100 leading-relaxed text-[11px]">
+              <p className="text-slate-700 dark:text-indigo-100 leading-relaxed text-[11px]">
                 {activeSpec.aiBlueprintDirective}
               </p>
             </div>

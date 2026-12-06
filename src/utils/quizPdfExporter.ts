@@ -1,6 +1,11 @@
 import { jsPDF } from 'jspdf';
 import { QuizResponse } from '../types/quiz';
-import { QuizSummaryData, AreaForStudy } from '../components/QuizSummaryCard';
+import { QuizSummaryData } from '../components/QuizSummaryCard';
+import {
+  formatMathToPdfSafeText,
+  formatMathToPlainUnicode,
+  formatMathToRichHtml,
+} from './mathNotation';
 
 export interface CompletedQuizPdfOptions {
   studentName?: string;
@@ -10,6 +15,7 @@ export interface CompletedQuizPdfOptions {
   includeAnswerKey?: boolean;
   includeStudyNotes?: boolean;
   filename?: string;
+  exportFontFamily?: string;
 }
 
 /**
@@ -45,7 +51,20 @@ export function generatePrintableQuizHtml(
     includeTakeaways = true,
     includeAreasForStudy = true,
     includeStudyNotes = true,
+    exportFontFamily,
   } = options;
+
+  const fmtRich = (t?: string) =>
+    t ? formatMathToRichHtml(t, { useKatex: false, stackedFractions: true }) : '';
+
+  const domExportFont =
+    typeof document !== 'undefined' && typeof getComputedStyle === 'function'
+      ? getComputedStyle(document.documentElement).getPropertyValue('--qol-font-export').trim()
+      : '';
+  const resolvedFontFamily =
+    exportFontFamily ||
+    domExportFont ||
+    '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 
   const accuracy = results.total > 0 ? Math.round((results.score / results.total) * 100) : 0;
   const dateStr = new Date().toLocaleDateString('en-US', {
@@ -79,7 +98,7 @@ export function generatePrintableQuizHtml(
               (t, i) => `
             <li>
               <span class="bullet-num">${i + 1}</span>
-              <div class="takeaway-text">${escapeHtml(t)}</div>
+              <div class="takeaway-text">${fmtRich(t)}</div>
             </li>
           `
             )
@@ -110,12 +129,12 @@ export function generatePrintableQuizHtml(
               return `
                 <div class="study-item">
                   <div class="study-header">
-                    <strong class="study-topic">${escapeHtml(area.topic)}</strong>
+                    <strong class="study-topic">${fmtRich(area.topic)}</strong>
                     <span class="priority-badge ${priorityClass}">${escapeHtml(area.needLevel)} Priority</span>
                   </div>
-                  <p class="study-explanation">${escapeHtml(area.explanation)}</p>
+                  <p class="study-explanation">${fmtRich(area.explanation)}</p>
                   <div class="study-action">
-                    <strong>Suggested Action:</strong> ${escapeHtml(area.suggestedAction)}
+                    <strong>Suggested Action:</strong> ${fmtRich(area.suggestedAction)}
                   </div>
                 </div>
               `;
@@ -153,7 +172,7 @@ export function generatePrintableQuizHtml(
                 return `
                   <div class="option-row ${optClass}">
                     <span class="option-letter">(${optLetter})</span>
-                    <span class="option-text">${escapeHtml(opt)}</span>
+                    <span class="option-text">${fmtRich(opt)}</span>
                     ${isTarget ? '<span class="tag-correct">✓ Target Answer</span>' : ''}
                     ${isUserChoice && !isTarget ? '<span class="tag-user">Your Response</span>' : ''}
                   </div>
@@ -172,7 +191,7 @@ export function generatePrintableQuizHtml(
             <span class="q-status ${statusClass}">${statusLabel}</span>
           </div>
 
-          <p class="question-text">${escapeHtml(q.question)}</p>
+          <p class="question-text">${fmtRich(q.question)}</p>
 
           ${q.code_snippet ? `<pre class="code-snippet"><code>${escapeHtml(q.code_snippet)}</code></pre>` : ''}
 
@@ -181,14 +200,14 @@ export function generatePrintableQuizHtml(
           <div class="answer-comparison">
             <div class="ans-row">
               <span class="ans-label">Your Answer:</span>
-              <span class="ans-value ${isCorrect ? 'text-correct' : 'text-incorrect'}">${escapeHtml(userAnswer)}</span>
+              <span class="ans-value ${isCorrect ? 'text-correct' : 'text-incorrect'}">${fmtRich(userAnswer)}</span>
             </div>
             ${
               !isCorrect
                 ? `
               <div class="ans-row">
                 <span class="ans-label">Correct Target:</span>
-                <span class="ans-value text-target">${escapeHtml(q.correct_answer)}</span>
+                <span class="ans-value text-target">${fmtRich(q.correct_answer)}</span>
               </div>
             `
                 : ''
@@ -199,7 +218,7 @@ export function generatePrintableQuizHtml(
             includeExplanations && q.explanation
               ? `
             <div class="explanation-box">
-              <strong>Pedagogical Explanation:</strong> ${escapeHtml(q.explanation)}
+              <strong>Pedagogical Explanation:</strong> ${fmtRich(q.explanation)}
             </div>
           `
               : ''
@@ -214,7 +233,7 @@ export function generatePrintableQuizHtml(
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>${escapeHtml(quiz.quiz_title)} - Study Materials</title>
+  <title>${escapeHtml(formatMathToPlainUnicode(quiz.quiz_title))} - Study Materials</title>
   <style>
     @page {
       size: A4 portrait;
@@ -224,7 +243,7 @@ export function generatePrintableQuizHtml(
       box-sizing: border-box;
     }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-family: ${resolvedFontFamily};
       font-size: 10pt;
       line-height: 1.5;
       color: #1e293b;
@@ -501,6 +520,16 @@ export function generatePrintableQuizHtml(
       margin-top: 8px;
     }
 
+    .qm-frac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      font-size: 0.86em;
+      line-height: 1.05;
+      margin: 0 2px;
+    }
+
     /* Print Specific Formatting */
     @media print {
       body {
@@ -531,7 +560,7 @@ export function generatePrintableQuizHtml(
   <!-- Main Document Header -->
   <div class="print-header">
     <div>
-      <h1 class="print-title">${escapeHtml(quiz.quiz_title)}</h1>
+      <h1 class="print-title">${fmtRich(quiz.quiz_title)}</h1>
       <p class="print-meta">Quiz Me! AI Curriculum & Assessment Engine &bull; Official Study Material</p>
     </div>
     <div class="score-badge">
@@ -558,7 +587,7 @@ export function generatePrintableQuizHtml(
       <div class="section-title">
         <span class="icon">✨</span> AI Executive Performance Synopsis
       </div>
-      <p class="synopsis-text">"${escapeHtml(summary.synopsis)}"</p>
+      <p class="synopsis-text">"${fmtRich(summary.synopsis)}"</p>
     </div>
   `
       : ''
@@ -652,12 +681,14 @@ export function exportCompletedQuizToPdf(
     }
   };
 
+  const safeTitle = formatMathToPdfSafeText(quiz.quiz_title);
+
   const drawHeaderBannerSmall = () => {
     doc.setFontSize(8);
     doc.setTextColor(148, 163, 184);
     doc.setFont('helvetica', 'normal');
     doc.text(
-      `${quiz.quiz_title} - Study Material | Quiz Me!`,
+      `${safeTitle} - Study Material | Quiz Me!`,
       margin,
       y
     );
@@ -676,7 +707,7 @@ export function exportCompletedQuizToPdf(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(14);
   const truncatedTitle =
-    quiz.quiz_title.length > 40 ? quiz.quiz_title.slice(0, 37) + '...' : quiz.quiz_title;
+    safeTitle.length > 40 ? safeTitle.slice(0, 37) + '...' : safeTitle;
   doc.text(truncatedTitle, margin + 5, y + 9);
 
   doc.setFont('helvetica', 'normal');
@@ -741,7 +772,7 @@ export function exportCompletedQuizToPdf(
     checkPageBreak(30);
     doc.setFillColor(238, 242, 255); // indigo-50
     doc.setDrawColor(199, 210, 254); // indigo-200
-    const synopsisLines = doc.splitTextToSize(summary.synopsis, contentWidth - 8);
+    const synopsisLines = doc.splitTextToSize(formatMathToPdfSafeText(summary.synopsis), contentWidth - 8);
     const boxHeight = synopsisLines.length * 4.2 + 12;
 
     doc.roundedRect(margin, y, contentWidth, boxHeight, 2, 2, 'FD');
@@ -772,7 +803,7 @@ export function exportCompletedQuizToPdf(
     doc.setDrawColor(187, 247, 208); // emerald-200
 
     summary.keyTakeaways.forEach((takeaway, idx) => {
-      const takeawayLines = doc.splitTextToSize(takeaway, contentWidth - 14);
+      const takeawayLines = doc.splitTextToSize(formatMathToPdfSafeText(takeaway), contentWidth - 14);
       const itemH = takeawayLines.length * 4 + 4;
       checkPageBreak(itemH);
 
@@ -807,8 +838,8 @@ export function exportCompletedQuizToPdf(
     y += 4;
 
     summary.areasForStudy.forEach((area) => {
-      const expLines = doc.splitTextToSize(area.explanation, contentWidth - 10);
-      const actLines = doc.splitTextToSize(`Action: ${area.suggestedAction}`, contentWidth - 10);
+      const expLines = doc.splitTextToSize(formatMathToPdfSafeText(area.explanation), contentWidth - 10);
+      const actLines = doc.splitTextToSize(`Action: ${formatMathToPdfSafeText(area.suggestedAction)}`, contentWidth - 10);
       const areaHeight = expLines.length * 3.8 + actLines.length * 3.8 + 12;
       checkPageBreak(areaHeight);
 
@@ -819,7 +850,7 @@ export function exportCompletedQuizToPdf(
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(8.5);
       doc.setTextColor(120, 53, 15);
-      doc.text(area.topic, margin + 4, y + 5);
+      doc.text(formatMathToPdfSafeText(area.topic), margin + 4, y + 5);
 
       // Priority tag
       const isHigh = area.needLevel === 'High';
@@ -863,13 +894,16 @@ export function exportCompletedQuizToPdf(
   quiz.questions.forEach((q, idx) => {
     const ans = answerMap.get(q.id);
     const isCorrect = ans ? ans.isCorrect : false;
-    const userAns = ans?.userAnswer || '(none)';
+    const userAns = formatMathToPdfSafeText(ans?.userAnswer || '(none)');
+    const safeQuestion = formatMathToPdfSafeText(q.question);
+    const safeCorrectAns = formatMathToPdfSafeText(q.correct_answer);
+    const safeExplanation = formatMathToPdfSafeText(q.explanation || '');
 
-    const qLines = doc.splitTextToSize(`${idx + 1}. ${q.question}`, contentWidth - 30);
+    const qLines = doc.splitTextToSize(`${idx + 1}. ${safeQuestion}`, contentWidth - 30);
     let estimatedH = qLines.length * 4.2 + 20;
 
-    if (includeExplanations && q.explanation) {
-      const expLines = doc.splitTextToSize(`Explanation: ${q.explanation}`, contentWidth - 12);
+    if (includeExplanations && safeExplanation) {
+      const expLines = doc.splitTextToSize(`Explanation: ${safeExplanation}`, contentWidth - 12);
       estimatedH += expLines.length * 3.6 + 6;
     }
 
@@ -915,14 +949,14 @@ export function exportCompletedQuizToPdf(
       doc.setTextColor(71, 85, 105);
       doc.text('Correct Target:', margin + 6, currentCardY);
       doc.setTextColor(3, 105, 161);
-      doc.text(q.correct_answer.slice(0, 70), margin + 30, currentCardY);
+      doc.text(safeCorrectAns.slice(0, 70), margin + 30, currentCardY);
     }
 
     currentCardY += 5;
 
     // Explanation Box
-    if (includeExplanations && q.explanation) {
-      const expLines = doc.splitTextToSize(q.explanation, contentWidth - 14);
+    if (includeExplanations && safeExplanation) {
+      const expLines = doc.splitTextToSize(safeExplanation, contentWidth - 14);
       doc.setFillColor(241, 245, 249);
       const expBoxH = expLines.length * 3.5 + 4;
       doc.rect(margin + 5, currentCardY - 1, contentWidth - 10, expBoxH, 'F');

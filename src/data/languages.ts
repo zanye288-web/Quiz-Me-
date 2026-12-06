@@ -756,6 +756,7 @@ export const SUPPORTED_LANGUAGES: SupportedLanguage[] = [
 export function getLanguageByCode(codeOrBcp47?: string | null): SupportedLanguage {
   if (!codeOrBcp47) return SUPPORTED_LANGUAGES[0];
   const normalized = codeOrBcp47.toLowerCase().trim();
+  if (!normalized) return SUPPORTED_LANGUAGES[0];
 
   // Exact match on code or bcp47
   const exact = SUPPORTED_LANGUAGES.find(
@@ -763,18 +764,54 @@ export function getLanguageByCode(codeOrBcp47?: string | null): SupportedLanguag
   );
   if (exact) return exact;
 
-  // Prefix match (e.g. 'es-AR' -> 'es')
+  // Prefix match only on full language subtag (e.g. 'es-AR' -> 'es')
   const prefix = normalized.split('-')[0];
-  const byPrefix = SUPPORTED_LANGUAGES.find(
-    (l) => l.code.toLowerCase() === prefix || l.bcp47.toLowerCase().startsWith(prefix)
-  );
-  if (byPrefix) return byPrefix;
+  if (prefix.length >= 2) {
+    const byPrefix = SUPPORTED_LANGUAGES.find(
+      (l) => l.code.toLowerCase() === prefix || l.bcp47.toLowerCase().split('-')[0] === prefix
+    );
+    if (byPrefix) return byPrefix;
+  }
 
-  // Match by name
-  const byName = SUPPORTED_LANGUAGES.find(
-    (l) => l.name.toLowerCase().includes(normalized) || l.nativeName.toLowerCase().includes(normalized)
-  );
-  if (byName) return byName;
+  // Match by name or native name (ignore single-char / trivial substrings)
+  if (normalized.length >= 3) {
+    const byName = SUPPORTED_LANGUAGES.find(
+      (l) => l.name.toLowerCase().includes(normalized) || l.nativeName.toLowerCase().includes(normalized)
+    );
+    if (byName) return byName;
+  }
 
   return SUPPORTED_LANGUAGES[0]; // fallback to English
+}
+
+export function isSupportedHumanLanguage(codeOrBcp47?: string | null): boolean {
+  if (!codeOrBcp47) return false;
+  const normalized = codeOrBcp47.toLowerCase().trim();
+  if (!normalized) return false;
+
+  if (
+    SUPPORTED_LANGUAGES.some(
+      (l) => l.code.toLowerCase() === normalized || l.bcp47.toLowerCase() === normalized
+    )
+  ) {
+    return true;
+  }
+
+  const prefix = normalized.split('-')[0];
+  if (
+    prefix.length >= 2 &&
+    SUPPORTED_LANGUAGES.some(
+      (l) => l.code.toLowerCase() === prefix || l.bcp47.toLowerCase().split('-')[0] === prefix
+    )
+  ) {
+    return true;
+  }
+
+  if (normalized.length >= 3) {
+    return SUPPORTED_LANGUAGES.some(
+      (l) => l.name.toLowerCase().includes(normalized) || l.nativeName.toLowerCase().includes(normalized)
+    );
+  }
+
+  return false;
 }

@@ -5,18 +5,96 @@
 @layer base {
   :root {
     color-scheme: light;
-    --app-font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --app-font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
     --app-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-family: var(--app-font-sans);
+    --qol-font-app: var(--app-font-sans);
+    --qol-font-heading: var(--qol-font-app);
+    --qol-font-question: var(--qol-font-app);
+    --qol-font-answer: var(--qol-font-app);
+    --qol-font-math: 'STIX Two Text', 'Cambria Math', Georgia, serif;
+    --qol-font-code: var(--app-font-mono);
+    --qol-font-dashboard: var(--qol-font-app);
+    --qol-font-export: var(--qol-font-app);
+    --qol-font-size: 16px;
+    --qol-font-weight: 400;
+    --qol-line-height: 1.55;
+    --qol-letter-spacing: 0em;
+    --qol-text-width: 72ch;
+    --qol-text-align: left;
+    --qol-heading-scale: 1.15;
+    --qol-paragraph-spacing: 0.75rem;
+
+    /* Phase 1 & 2 Design System Tokens — Light Mode Foundation (WCAG 2.2 AA) */
+    --qol-canvas: #f8fafc;
+    --qol-surface: #ffffff;
+    --qol-surface-subtle: #f1f5f9;
+    --qol-surface-hover: #e2e8f0;
+    --qol-border: #cbd5e1;
+    --qol-border-subtle: #e2e8f0;
+    --qol-border-strong: #64748b;
+    --qol-ink: #0f172a;
+    --qol-ink-secondary: #334155;
+    --qol-ink-muted: #475569;
+    --qol-accent: var(--accent-hex, #2563eb);
+    --qol-accent-ink: #ffffff;
+    --qol-success: #15803d;
+    --qol-warning: #b45309;
+    --qol-danger: #b91c1c;
+    --qol-chart-grid: #e2e8f0;
+    --qol-chart-axis: #94a3b8;
+    --qol-chart-tick: #475569;
+    --qol-chart-streak: #d97706;
+    --qol-chart-xp: #4f46e5;
+    --qol-chart-quizzes: #0284c7;
+    --qol-radius-sm: 0.5rem;
+    --qol-radius-md: 0.75rem;
+    --qol-radius-lg: 1rem;
+    --qol-shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+    --qol-shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.07);
+    --qol-shadow-md: 0 12px 28px -8px rgba(15, 23, 42, 0.14);
+
+    font-family: var(--qol-font-app);
   }
   .dark {
     color-scheme: dark;
+    /* Phase 1 & 2 Design System Tokens — Dark Mode Foundation */
+    --qol-canvas: #0b1120;
+    --qol-surface: #111827;
+    --qol-surface-subtle: #1e293b;
+    --qol-surface-hover: #293548;
+    --qol-border: #293548;
+    --qol-border-subtle: #1e293b;
+    --qol-border-strong: #64748b;
+    --qol-ink: #f8fafc;
+    --qol-ink-secondary: #cbd5e1;
+    --qol-ink-muted: #94a3b8;
+    --qol-accent: var(--accent-hex, #6366f1);
+    --qol-accent-ink: #ffffff;
+    --qol-success: #34d399;
+    --qol-warning: #fbbf24;
+    --qol-danger: #f87171;
+    --qol-chart-grid: #1e293b;
+    --qol-chart-axis: #334155;
+    --qol-chart-tick: #94a3b8;
+    --qol-chart-streak: #f59e0b;
+    --qol-chart-xp: #a78bfa;
+    --qol-chart-quizzes: #22d3ee;
+    --qol-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.35);
+    --qol-shadow-sm: 0 4px 12px rgba(0, 0, 0, 0.42);
+    --qol-shadow-md: 0 16px 36px -10px rgba(0, 0, 0, 0.65);
+  }
+
+  html {
+    font-size: var(--qol-font-size, 16px);
   }
 
   html, body {
-    background-color: #f8fafc;
-    color: #0f172a;
-    font-family: var(--app-font-sans);
+    background-color: var(--qol-canvas);
+    color: var(--qol-ink);
+    font-family: var(--qol-font-app);
+    font-weight: var(--qol-font-weight, 450);
+    line-height: var(--qol-line-height, 1.55);
+    letter-spacing: var(--qol-letter-spacing, 0em);
     transition: background-color 0.2s ease, color 0.2s ease;
     overflow-x: hidden;
     max-width: 100%;
@@ -26,36 +104,140 @@
     -webkit-tap-highlight-color: transparent;
   }
 
-  html.dark, html.dark body {
-    background-color: #090e1a;
-    color: #f1f5f9;
+  /* Light mode contrast safeguards (scoped away from intentional dark widgets/overlays) */
+  html:not(.dark) :not(.bg-slate-900):not(.bg-slate-950):not(.from-slate-900) > .text-slate-400,
+  html:not(.dark) .text-slate-400:where(:not(.bg-slate-900 *, .bg-slate-950 *, .from-slate-900 *, .from-indigo-950 *)) {
+    color: #475569;
+  }
+  html:not(.dark) .text-slate-500:where(:not(.bg-slate-900 *, .bg-slate-950 *, .from-slate-900 *, .from-indigo-950 *)) {
+    color: #334155;
+  }
+  html:not(.dark) .text-slate-600:where(:not(.bg-slate-900 *, .bg-slate-950 *, .from-slate-900 *, .from-indigo-950 *)) {
+    color: #1e293b;
+  }
+  html:not(.dark) .text-slate-300:where(:not(.bg-slate-900 *, .bg-slate-950 *, .from-slate-900 *, .from-indigo-950 *, .bg-emerald-900 *, .bg-indigo-900 *)) {
+    color: #475569;
   }
 
-  h1, h2, h3 {
+  /* Tables & Form Inputs Clarity in Light Mode */
+  html:not(.dark) table th {
+    color: #1e293b;
+  }
+  html:not(.dark) input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]),
+  html:not(.dark) textarea,
+  html:not(.dark) select {
+    border-color: #cbd5e1;
+  }
+
+  /* Accessible form controls, placeholders, disabled states & focus rings */
+  input::placeholder,
+  textarea::placeholder {
+    color: #475569;
+    opacity: 1;
+  }
+  html.dark input::placeholder,
+  html.dark textarea::placeholder {
+    color: #94a3b8;
+  }
+  :focus-visible {
+    outline: 2px solid var(--qm-primary, var(--qol-accent, #4338ca));
+    outline-offset: 2px;
+  }
+  select option {
+    background-color: var(--qm-card, var(--qol-surface));
+    color: var(--qm-text, var(--qol-ink));
+  }
+  button:disabled,
+  input:disabled,
+  select:disabled,
+  textarea:disabled {
+    cursor: not-allowed;
+  }
+
+  html.dark, html.dark body {
+    background-color: var(--qm-bg, var(--qol-canvas, #090e1a));
+    color: var(--qm-text, var(--qol-ink, #f8fafc));
+  }
+
+  h1, h2, h3, .qol-heading {
+    font-family: var(--qol-font-heading, var(--qol-font-app));
     text-wrap: balance;
-    letter-spacing: -0.02em;
+    letter-spacing: calc(var(--qol-letter-spacing, 0em) - 0.02em);
+  }
+
+  /* Dynamic Custom Primary Color Palette Overrides (--accent-hex) */
+  html[data-custom-accent="true"] .bg-indigo-600 {
+    background-color: var(--accent-hex, #4f46e5) !important;
+    color: var(--qol-accent-ink, #ffffff) !important;
+  }
+  html[data-custom-accent="true"] .border-indigo-500,
+  html[data-custom-accent="true"] .border-indigo-600 {
+    border-color: var(--accent-hex, #4f46e5) !important;
+  }
+  html[data-custom-accent="true"]:not(.dark) .text-indigo-600,
+  html[data-custom-accent="true"].dark .text-indigo-400 {
+    color: var(--qol-accent-text, var(--accent-hex, #4f46e5)) !important;
   }
 
   /* Dynamic Font Families (preserves monospace blocks & tabular-nums) */
-  html[data-font="sans"] { --app-font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-  html[data-font="serif"] { --app-font-sans: 'Playfair Display', Georgia, Cambria, 'Times New Roman', serif; }
+  html[data-font="sans"] { --app-font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; }
+  html[data-font="inter"] { --app-font-sans: 'Inter', system-ui, sans-serif; }
+  html[data-font="roboto"] { --app-font-sans: 'Roboto', system-ui, sans-serif; }
+  html[data-font="poppins"] { --app-font-sans: 'Poppins', system-ui, sans-serif; }
+  html[data-font="nunito"] { --app-font-sans: 'Nunito', system-ui, sans-serif; }
+  html[data-font="manrope"] { --app-font-sans: 'Manrope', system-ui, sans-serif; }
+  html[data-font="montserrat"] { --app-font-sans: 'Montserrat', system-ui, sans-serif; }
+  html[data-font="open_sans"] { --app-font-sans: 'Open Sans', system-ui, sans-serif; }
+  html[data-font="lato"] { --app-font-sans: 'Lato', system-ui, sans-serif; }
+  html[data-font="source_sans"] { --app-font-sans: 'Source Sans 3', system-ui, sans-serif; }
+  html[data-font="dm_sans"] { --app-font-sans: 'DM Sans', system-ui, sans-serif; }
+  html[data-font="merriweather"] { --app-font-sans: 'Merriweather', Georgia, serif; }
+  html[data-font="serif"] { --app-font-sans: 'Playfair Display', 'Lora', Georgia, Cambria, serif; }
   html[data-font="mono"] { --app-font-sans: 'JetBrains Mono', ui-monospace, monospace; }
+  html[data-font="ibm_plex_mono"] { --app-font-sans: 'IBM Plex Mono', ui-monospace, monospace; }
   html[data-font="rounded"] { --app-font-sans: 'Quicksand', system-ui, -apple-system, sans-serif; }
   html[data-font="outfit"] { --app-font-sans: 'Outfit', system-ui, -apple-system, sans-serif; }
-  html[data-font="lexend"] { --app-font-sans: 'Lexend', system-ui, -apple-system, sans-serif; letter-spacing: 0.005em; }
+  html[data-font="lexend"] { --app-font-sans: 'Lexend', system-ui, -apple-system, sans-serif; }
   html[data-font="space"] { --app-font-sans: 'Space Grotesk', system-ui, -apple-system, sans-serif; }
   html[data-font="lora"] { --app-font-sans: 'Lora', Georgia, Cambria, serif; }
   html[data-font="fredoka"] { --app-font-sans: 'Fredoka', 'Quicksand', system-ui, sans-serif; }
   html[data-font="sora"] { --app-font-sans: 'Sora', system-ui, -apple-system, sans-serif; }
-  html[data-font="caveat"] { --app-font-sans: 'Patrick Hand', cursive, sans-serif; letter-spacing: 0.01em; }
+  html[data-font="caveat"] { --app-font-sans: 'Patrick Hand', cursive, sans-serif; }
   html[data-font="atkinson"] { --app-font-sans: 'Atkinson Hyperlegible', system-ui, -apple-system, sans-serif; }
 
   body, button, input, textarea, select {
-    font-family: var(--app-font-sans);
+    font-family: var(--qol-font-app, var(--app-font-sans));
   }
 
-  .font-mono, code, pre, kbd, samp {
-    font-family: var(--app-font-mono) !important;
+  .qol-font-question {
+    font-family: var(--qol-font-question, var(--qol-font-app));
+    text-align: var(--qol-text-align, left);
+    line-height: var(--qol-line-height, 1.55);
+    letter-spacing: var(--qol-letter-spacing, 0em);
+  }
+  .qol-font-question p + p,
+  .qol-font-answer p + p {
+    margin-top: var(--qol-paragraph-spacing, 0.75rem);
+  }
+  .qol-font-answer {
+    font-family: var(--qol-font-answer, var(--qol-font-app));
+    line-height: var(--qol-line-height, 1.55);
+    letter-spacing: var(--qol-letter-spacing, 0em);
+  }
+  .qol-font-math {
+    font-family: var(--qol-font-math, 'STIX Two Text', Georgia, serif);
+    font-variant-numeric: lining-nums proportional-nums;
+  }
+  .qol-font-dashboard {
+    font-family: var(--qol-font-dashboard, var(--qol-font-app));
+    font-variant-numeric: tabular-nums;
+  }
+  .qol-font-export {
+    font-family: var(--qol-font-export, var(--qol-font-app));
+  }
+
+  .font-mono, code, pre, kbd, samp, .qol-code {
+    font-family: var(--qol-font-code, var(--app-font-mono)) !important;
     font-variant-numeric: tabular-nums;
   }
 
@@ -130,10 +312,7 @@
       border-color 180ms ease;
   }
 
-  /* UI Density compact mode scale */
-  html[data-density="compact"] {
-    font-size: 15px;
-  }
+  /* Compact UI density scales spacing cleanly via --qol-font-size in ThemeContext */
 }
 
 /* Bouncy Keyframes for Gamified UI & Kahoot! Arena */
@@ -453,8 +632,8 @@ html[data-glow="true"]:not([data-graphics-mode="simple"]):not(.low-spec-mode) .g
 /* ========================================================================== */
 
 .font-editorial {
-  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-  letter-spacing: -0.03em;
+  font-family: var(--app-font-sans);
+  letter-spacing: -0.025em;
 }
 
 /* Luminous Studio Canvas Surface with Subtle Drafting Dot-Matrix */
@@ -931,7 +1110,45 @@ html, body, #root {
   max-width: 100%;
   overflow-x: auto;
   overflow-y: hidden;
-  padding-bottom: 2px;
+  padding: 4px 2px;
+  margin: 0.35em 0;
+  -webkit-overflow-scrolling: touch;
+}
+
+#root .katex {
+  font-size: 1.04em;
+  line-height: 1.35;
+  color: inherit;
+}
+
+#root .qm-katex-inline {
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  vertical-align: -0.18em;
+  -webkit-overflow-scrolling: touch;
+}
+
+#root .qm-frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: middle;
+  font-size: 0.86em;
+  line-height: 1.1;
+  margin: 0 2px;
+}
+
+#root .qm-frac-num {
+  border-bottom: 1.25px solid currentColor;
+  padding: 0 3px 1px;
+  text-align: center;
+}
+
+#root .qm-frac-den {
+  padding: 1px 3px 0;
+  text-align: center;
 }
 
 #root img,
@@ -1575,9 +1792,12 @@ html[data-ui-theme="paper_ink"] .comic-tab-hero {
 
 html[data-ui-style="playful"] h1,
 html[data-ui-style="playful"] h2,
-html[data-ui-style="playful"] h3,
+html[data-ui-style="playful"] h3 {
+  font-family: 'Fredoka', var(--app-font-sans);
+  letter-spacing: -0.015em;
+}
 .font-display-game {
-  font-family: 'Fredoka', 'Plus Jakarta Sans', 'Outfit', sans-serif;
+  font-family: var(--app-font-sans);
   letter-spacing: -0.015em;
 }
 
@@ -1656,43 +1876,35 @@ html[data-ui-style="playful"] h3,
   filter: brightness(1.05);
 }
 
-/* Tactile Chromatic Panels + Card Decoration Engine */
+/* Clean Surface Panels + Card Decoration Engine */
 .comic-panel {
   position: relative;
   isolation: isolate;
   --deco-rgb: 99, 102, 241;
   --deco-rgb-alt: 14, 165, 233;
-  border: 1px solid rgba(var(--deco-rgb), 0.22);
-  box-shadow:
-    0 2px 6px rgba(15, 23, 42, 0.04),
-    0 10px 26px -10px rgba(var(--deco-rgb), 0.15);
-  transition: box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  border: 1px solid var(--qol-border-subtle);
+  box-shadow: var(--qol-shadow-xs);
+  transition: box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
 }
 
 .comic-panel:hover {
-  border-color: rgba(var(--deco-rgb), 0.42);
-  box-shadow:
-    0 4px 12px rgba(15, 23, 42, 0.06),
-    0 16px 34px -10px rgba(var(--deco-rgb), 0.24);
+  border-color: var(--qol-border);
+  box-shadow: var(--qol-shadow-sm);
 }
 
 html.dark .comic-panel {
-  border-color: rgba(var(--deco-rgb), 0.28);
-  box-shadow:
-    0 4px 14px rgba(0, 0, 0, 0.42),
-    0 10px 28px -12px rgba(var(--deco-rgb), 0.2);
+  border-color: var(--qol-border);
+  box-shadow: var(--qol-shadow-sm);
 }
 
 html.dark .comic-panel:hover {
-  border-color: rgba(var(--deco-rgb), 0.52);
-  box-shadow:
-    0 8px 22px rgba(0, 0, 0, 0.55),
-    0 16px 34px -10px rgba(var(--deco-rgb), 0.3);
+  border-color: var(--qol-border-strong);
+  box-shadow: var(--qol-shadow-md);
 }
 
 .comic-panel-sm {
-  border: 1px solid #cbd5e1;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+  border: 1px solid var(--qol-border);
+  box-shadow: var(--qol-shadow-xs);
   transition: box-shadow 0.16s ease, border-color 0.16s ease;
 }
 
@@ -2263,6 +2475,1092 @@ html.low-spec-mode .shadow-2xl,
 html.low-spec-mode .shadow-xl {
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15) !important;
 }
+
+/* ======================================================== */
+/* SUBTLE 1.02x GPU-COMPOSITED NAVIGATION HOVER SCALE        */
+/* ======================================================== */
+.nav-item-scale {
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  will-change: transform;
+  transition:
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html:not([data-motion="reduced"]):not([data-animation-style="minimal"]):not(.low-spec-mode) .nav-item-scale:hover {
+    transform: scale(1.02);
+  }
+}
+
+html:not([data-motion="reduced"]):not([data-animation-style="minimal"]):not(.low-spec-mode) .nav-item-scale:active {
+  transform: scale(0.985);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-item-scale:hover,
+  .nav-item-scale:active {
+    transform: none !important;
+  }
+}
+
+/* ==========================================================================
+   7 COMPLETE PRODUCT DESIGN SYSTEMS (Themes A - G)
+   Distinct surface chemistry, borders, shadows, typography, radii & chrome
+   ========================================================================== */
+
+/* Shared speech-bubble crisp tactile geometry (friendly vector polish) */
+.ds-speech-bubble {
+  border-width: 2px;
+  border-bottom-width: 4px;
+  box-shadow: 0 10px 24px -6px rgba(15, 23, 42, 0.14);
+}
+html.dark .ds-speech-bubble {
+  box-shadow: 0 12px 28px -6px rgba(0, 0, 0, 0.55);
+}
+
+/* Suppress halftone / heavy comic card patterns in clean architectural themes */
+html[data-design-system="linear"] .comic-panel[data-card-pattern]::before,
+html[data-design-system="notion"] .comic-panel[data-card-pattern]::before,
+html[data-design-system="vercel"] .comic-panel[data-card-pattern]::before,
+html[data-design-system="editorial_luxury"] .comic-panel[data-card-pattern]::before {
+  opacity: 0 !important;
+  background-image: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   7 COMPLETE PRODUCT DESIGN SYSTEMS (Themes A - G)
+   Composes geometry, elevation, borders, typography & layout cleanly with
+   every active Visual World's harmonious 60-30-10 color palette (--qm-*).
+   -------------------------------------------------------------------------- */
+
+/* THEME A — LINEAR PRECISION (Crisp 1px hairlines, inset edge highlights, 12px) */
+html[data-design-system="linear"] {
+  --qm-ds-radius: 12px;
+  --qm-ds-btn-radius: 10px;
+  --qm-ds-border-w: 1px;
+  --qm-ds-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+html[data-design-system="linear"].dark {
+  --qm-ds-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.06), 0 6px 20px rgba(0, 0, 0, 0.42);
+}
+
+/* THEME B — NOTION DOCUMENT (Quiet flat paper, minimal shadow, 10px) */
+html[data-design-system="notion"] {
+  --qm-ds-radius: 10px;
+  --qm-ds-btn-radius: 8px;
+  --qm-ds-border-w: 1px;
+  --qm-ds-shadow: none;
+}
+html[data-design-system="notion"] h1,
+html[data-design-system="notion"] h2 {
+  font-family: var(--qol-font-heading, var(--qol-font-app));
+  letter-spacing: -0.02em;
+}
+
+/* THEME C — VERCEL MONOCHROME (Sharp structural drafting grid & 8px geometry) */
+html[data-design-system="vercel"] {
+  --qm-ds-radius: 8px;
+  --qm-ds-btn-radius: 6px;
+  --qm-ds-border-w: 1px;
+  --qm-ds-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+}
+html[data-design-system="vercel"].dark {
+  --qm-ds-shadow: none;
+}
+html[data-design-system="vercel"][data-bg-pattern="world_default"] .atelier-canvas-bg {
+  background-image:
+    linear-gradient(to right, rgba(var(--qm-border-rgb), 0.25) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(var(--qm-border-rgb), 0.25) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* THEME D — STRIPE SAAS SLATE (Layered elevated depth & balanced 16px curves) */
+html[data-design-system="stripe"] {
+  --qm-ds-radius: 16px;
+  --qm-ds-btn-radius: 12px;
+  --qm-ds-border-w: 1px;
+  --qm-ds-shadow:
+    0 12px 26px -6px rgba(var(--qm-primary-rgb), 0.1),
+    0 6px 14px -8px rgba(15, 23, 42, 0.08);
+}
+html[data-design-system="stripe"].dark {
+  --qm-ds-shadow: 0 14px 32px -10px rgba(0, 0, 0, 0.52);
+}
+
+/* THEME E — FRAMER KINETIC (Bold display typography, floating pill topbar, 22px) */
+html[data-design-system="framer"] {
+  --qm-ds-radius: 22px;
+  --qm-ds-btn-radius: 9999px;
+  --qm-ds-border-w: 1px;
+  --qm-ds-shadow: 0 14px 32px -12px rgba(var(--qm-primary-rgb), 0.16);
+}
+html[data-design-system="framer"] h1,
+html[data-design-system="framer"] h2 {
+  letter-spacing: -0.035em;
+  font-weight: 800;
+}
+html[data-design-system="framer"] .ds-topbar-pill-frame {
+  margin: 0.5rem auto 0.25rem auto;
+  width: calc(100% - 1rem);
+  max-width: 80rem;
+  border-radius: 9999px;
+  border: 1px solid var(--qm-border);
+  box-shadow: 0 12px 28px -10px rgba(15, 23, 42, 0.18);
+}
+@media (min-width: 640px) {
+  html[data-design-system="framer"] .ds-topbar-pill-frame {
+    width: calc(100% - 1.5rem);
+  }
+}
+
+/* THEME F — EDITORIAL LUXURY (Gallery print balance, classic serif scale, 8px) */
+html[data-design-system="editorial_luxury"] {
+  --qm-ds-radius: 8px;
+  --qm-ds-btn-radius: 6px;
+  --qm-ds-border-w: 1px;
+  --qm-ds-shadow: 0 8px 24px -12px rgba(58, 45, 24, 0.1);
+}
+html[data-design-system="editorial_luxury"] h1,
+html[data-design-system="editorial_luxury"] h2,
+html[data-design-system="editorial_luxury"] h3 {
+  font-family: var(--qol-font-heading, var(--qol-font-app));
+  letter-spacing: -0.015em;
+}
+
+/* THEME G — FUTURISTIC CYBER HUD (Tactical chamfered 6px precision & HUD grid) */
+html[data-design-system="futuristic_cyber"] {
+  --qm-ds-radius: 6px;
+  --qm-ds-btn-radius: 4px;
+  --qm-ds-border-w: 1px;
+  --qm-ds-shadow: inset 0 0 0 1px rgba(var(--qm-primary-rgb), 0.12), 0 8px 22px -10px rgba(0, 0, 0, 0.35);
+}
+html[data-design-system="futuristic_cyber"][data-bg-pattern="world_default"] .atelier-canvas-bg {
+  background-image:
+    radial-gradient(circle at 15% 10%, rgba(var(--qm-primary-rgb), 0.12) 0%, transparent 45%),
+    linear-gradient(to right, rgba(var(--qm-primary-rgb), 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(var(--qm-primary-rgb), 0.06) 1px, transparent 1px);
+  background-size: 100% 100%, 36px 36px, 36px 36px;
+}
+
+/* ==========================================================================
+   PHASE 1 — TYPOGRAPHY ROLE & CONTROL CLASSES
+   Applies independent fonts, size, weight, line-height, tracking, prose width,
+   heading scale & paragraph spacing cleanly across active UI & Quiz screens.
+   ========================================================================== */
+html[data-qol-heading-custom="true"] h1,
+html[data-qol-heading-custom="true"] h2,
+html[data-qol-heading-custom="true"] h3,
+.qol-heading {
+  font-family: var(--qol-font-heading, var(--qol-font-app)) !important;
+}
+
+.qol-heading-scaled {
+  font-size: calc(var(--qol-font-size, 16px) * var(--qol-heading-scale, 1.15) * 1.15);
+  line-height: 1.25;
+}
+
+.qol-question-text {
+  font-family: var(--qol-font-question, var(--qol-font-app)) !important;
+  font-size: calc(var(--qol-font-size, 16px) * 1.18);
+  line-height: var(--qol-line-height, 1.55);
+  letter-spacing: var(--qol-letter-spacing, 0em);
+  max-width: var(--qol-text-width, 72ch);
+  text-align: var(--qol-text-align, left);
+}
+
+.qol-answer-text {
+  font-family: var(--qol-font-answer, var(--qol-font-app)) !important;
+  font-size: calc(var(--qol-font-size, 16px) * 0.96);
+  line-height: var(--qol-line-height, 1.55);
+  letter-spacing: var(--qol-letter-spacing, 0em);
+  text-align: var(--qol-text-align, left);
+}
+
+.qol-prose {
+  font-family: var(--qol-font-answer, var(--qol-font-app));
+  font-size: var(--qol-font-size, 16px);
+  font-weight: var(--qol-font-weight, 400);
+  line-height: var(--qol-line-height, 1.55);
+  letter-spacing: var(--qol-letter-spacing, 0em);
+  max-width: var(--qol-text-width, 72ch);
+  text-align: var(--qol-text-align, left);
+}
+
+.qol-prose p + p {
+  margin-top: var(--qol-paragraph-spacing, 0.75rem);
+}
+
+.qol-math {
+  font-family: var(--qol-font-math, 'STIX Two Text', 'Cambria Math', Georgia, serif) !important;
+  font-variant-numeric: lining-nums proportional-nums;
+}
+
+.qol-dashboard {
+  font-family: var(--qol-font-dashboard, var(--qol-font-app)) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.qol-export-surface {
+  font-family: var(--qol-font-export, var(--qol-font-app)) !important;
+}
+
+/* Phase 1 Standardized Design System Surface & Input Primitives */
+.qol-card {
+  background-color: var(--qol-surface);
+  color: var(--qol-ink);
+  border: 1px solid var(--qol-border-subtle);
+  border-radius: var(--qol-radius-lg);
+  box-shadow: var(--qol-shadow-xs);
+}
+
+.qol-surface-subtle {
+  background-color: var(--qol-surface-subtle);
+  border: 1px solid var(--qol-border-subtle);
+  border-radius: var(--qol-radius-md);
+}
+
+.qol-input {
+  background-color: var(--qol-surface);
+  color: var(--qol-ink);
+  border: 1px solid var(--qol-border);
+  border-radius: var(--qol-radius-md);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.qol-input::placeholder {
+  color: var(--qol-ink-muted);
+}
+
+.qol-input:focus {
+  outline: none;
+  border-color: var(--qol-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--qol-accent) 18%, transparent);
+}
+
+/* ==========================================================================
+   11 VISUAL WORLDS — UNIFIED DESIGN TOKEN ARCHITECTURE
+   Cleanly drives canvas, navigation, cards, heroes, buttons, patterns & motion
+   across both Light & Dark modes using --qm-* tokens from visualWorlds.ts.
+   ========================================================================== */
+
+:root {
+  --qm-primary: #4338ca;
+  --qm-primary-rgb: 67, 56, 202;
+  --qm-primary-text: #3730a3;
+  --qm-secondary: #0f766e;
+  --qm-secondary-rgb: 15, 118, 110;
+  --qm-tertiary: #d97706;
+  --qm-accent: #4338ca;
+  --qm-accent-ink: #ffffff;
+  --qm-bg: #f6f9fc;
+  --qm-surface: #eef2f6;
+  --qm-card: #ffffff;
+  --qm-nav: #ffffff;
+  --qm-button: #4338ca;
+  --qm-button-ink: #ffffff;
+  --qm-text: #0f172a;
+  --qm-text-secondary: #334155;
+  --qm-text-muted: #475569;
+  --qm-border: #dbe3ed;
+  --qm-border-rgb: 219, 227, 237;
+  --qm-success: #15803d;
+  --qm-warning: #b45309;
+  --qm-error: #b91c1c;
+  --qm-radius: 18px;
+  --qm-btn-radius: 12px;
+  --qm-border-w: 1px;
+  --qm-shadow: 0 4px 14px -4px rgba(15, 23, 42, 0.08);
+  --qm-hero-bg: linear-gradient(135deg, #1e1b4b 0%, #3730a3 55%, #0f766e 100%);
+  --qm-custom-gradient-bg: none;
+  --qm-custom-gradient-card: none;
+  --qm-custom-gradient-btn: none;
+  --qm-custom-gradient-nav: none;
+  --qm-gradient-blend: normal;
+}
+
+/* Display & Button Typography Roles */
+.qm-display,
+html[data-world] h1.qm-display-title {
+  font-family: var(--qol-font-display, var(--qol-font-heading, var(--qol-font-app)));
+  text-wrap: balance;
+}
+
+button,
+.qm-btn,
+[role="button"] {
+  font-family: var(--qol-font-button, var(--qol-font-app));
+}
+
+/* Unified World Canvas & Surface Layering (overrides legacy theme palettes cleanly) */
+html[data-world] .atelier-canvas-bg {
+  background-color: var(--qm-bg);
+  color: var(--qm-text);
+  background-image: var(--qm-custom-gradient-bg, none);
+}
+
+html[data-world] .ds-topbar {
+  background-color: color-mix(in srgb, var(--qm-nav) 94%, transparent) !important;
+  border-bottom: var(--qm-ds-border-w, var(--qm-border-w, 1px)) solid var(--qm-border) !important;
+  color: var(--qm-text);
+  backdrop-filter: blur(12px);
+}
+html[data-design-system="framer"] .ds-topbar-pill-frame {
+  border: var(--qm-ds-border-w, 1px) solid var(--qm-border) !important;
+}
+
+html[data-world] .ds-sidebar {
+  background-color: var(--qm-nav) !important;
+  border-right: var(--qm-ds-border-w, var(--qm-border-w, 1px)) solid var(--qm-border) !important;
+  color: var(--qm-text);
+}
+
+html[data-world] .qm-surface {
+  background-color: var(--qm-surface);
+  color: var(--qm-text);
+  border: var(--qm-ds-border-w, var(--qm-border-w, 1px)) solid var(--qm-border);
+  border-radius: var(--qm-ds-radius, var(--qm-radius));
+}
+
+html[data-world] .qm-card,
+html[data-world] .comic-panel,
+html[data-world] .comic-panel-sm {
+  background-color: var(--qm-card) !important;
+  background-image: var(--qm-custom-gradient-card, none) !important;
+  color: var(--qm-text);
+  border: var(--qm-ds-border-w, var(--qm-border-w, 1px)) solid var(--qm-border) !important;
+  border-radius: var(--qm-ds-radius, var(--qm-radius)) !important;
+  box-shadow: var(--qm-ds-shadow, var(--qm-shadow)) !important;
+}
+
+html[data-world] .qm-btn-primary {
+  background-color: var(--qm-button);
+  background-image: var(--qm-custom-gradient-btn, none);
+  color: var(--qm-button-ink);
+  border: var(--qm-ds-border-w, var(--qm-border-w, 1px)) solid color-mix(in srgb, var(--qm-button) 78%, #000000);
+  border-radius: var(--qm-ds-btn-radius, var(--qm-btn-radius));
+  box-shadow: var(--qm-ds-shadow, var(--qm-shadow));
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), filter 150ms ease, box-shadow 150ms ease;
+}
+
+html[data-world] .qm-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+html[data-world] .comic-tab-hero,
+html[data-world] .holo-command-deck,
+html[data-world] .command-deck-hero {
+  background-image: var(--qm-hero-bg) !important;
+  border-radius: var(--qm-ds-radius, var(--qm-radius)) !important;
+  border: var(--qm-ds-border-w, var(--qm-border-w, 1px)) solid color-mix(in srgb, var(--qm-primary) 42%, var(--qm-border)) !important;
+  box-shadow: var(--qm-ds-shadow, var(--qm-shadow)) !important;
+}
+
+/* Custom gradient support on Nav when enabled */
+html[data-world] .ds-topbar[data-custom-grad="true"] {
+  background-image: var(--qm-custom-gradient-nav) !important;
+}
+
+/* Surface Elevation Studio Controls */
+html[data-surface-elevation="flat"] .comic-panel,
+html[data-surface-elevation="flat"] .qm-card {
+  box-shadow: none !important;
+}
+html[data-surface-elevation="floating"] .comic-panel,
+html[data-surface-elevation="floating"] .qm-card {
+  box-shadow: 0 16px 34px -12px rgba(var(--qm-primary-rgb), 0.16), var(--qm-shadow) !important;
+}
+html[data-surface-elevation="layered"] .comic-panel,
+html[data-surface-elevation="layered"] .qm-card {
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.12), 0 5px 0 -2px rgba(var(--qm-border-rgb), 0.65), var(--qm-shadow) !important;
+}
+
+/* Button Shape Studio Controls */
+html[data-button-shape="pill"] button.qm-btn-shape,
+html[data-button-shape="pill"] .qm-btn-primary {
+  border-radius: 9999px !important;
+}
+html[data-button-shape="sharp"] button.qm-btn-shape,
+html[data-button-shape="sharp"] .qm-btn-primary {
+  border-radius: 6px !important;
+}
+html[data-button-shape="tactile3d"] button.qm-btn-shape,
+html[data-button-shape="tactile3d"] .qm-btn-primary {
+  border-radius: 14px !important;
+  border-bottom-width: 4px !important;
+}
+html[data-button-shape="tactile3d"] button.qm-btn-shape:active:not(:disabled),
+html[data-button-shape="tactile3d"] .qm-btn-primary:active:not(:disabled) {
+  transform: translateY(2px);
+  border-bottom-width: 2px !important;
+}
+html[data-button-shape="comic"] button.qm-btn-shape,
+html[data-button-shape="comic"] .qm-btn-primary {
+  border-radius: 10px !important;
+  border-width: 2px !important;
+  box-shadow: 3px 3px 0 0 var(--qm-border) !important;
+}
+html[data-button-shape="chamfered"] button.qm-btn-shape,
+html[data-button-shape="chamfered"] .qm-btn-primary {
+  border-radius: 4px !important;
+  clip-path: polygon(8px 0%, 100% 0%, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0% 100%, 0% 8px);
+}
+
+/* --------------------------------------------------------------------------
+   WORLD 01 — WOODLAND SANCTUARY (Sunlit Moss, Timber & Sage Glade)
+   -------------------------------------------------------------------------- */
+html[data-world="woodland_sanctuary"]:not(.dark) .atelier-canvas-bg {
+  background-color: #f4f1ea;
+  background-image:
+    radial-gradient(ellipse 80% 55% at 15% 0%, rgba(22, 101, 52, 0.10), transparent 55%),
+    radial-gradient(ellipse 70% 50% at 92% 10%, rgba(217, 119, 6, 0.09), transparent 52%),
+    repeating-linear-gradient(90deg, rgba(120, 90, 50, 0.025) 0px, rgba(120, 90, 50, 0.025) 2px, transparent 2px, transparent 32px);
+}
+html[data-world="woodland_sanctuary"].dark .atelier-canvas-bg {
+  background-color: #0e1913;
+  background-image:
+    radial-gradient(ellipse 80% 55% at 18% 0%, rgba(74, 222, 128, 0.11), transparent 55%),
+    radial-gradient(ellipse 65% 50% at 88% 8%, rgba(245, 158, 11, 0.09), transparent 52%);
+}
+html[data-world="woodland_sanctuary"]:not(.dark) .comic-panel,
+html[data-world="woodland_sanctuary"]:not(.dark) .qm-card {
+  background-image: linear-gradient(180deg, #fffdf8 0%, #faf6ec 100%) !important;
+  border-bottom-width: 3px !important;
+}
+
+/* --------------------------------------------------------------------------
+   WORLD 02 — COMIC CHAOS (Bold Ink, Halftones & Pop Art Panels)
+   -------------------------------------------------------------------------- */
+html[data-world="comic_chaos"]:not(.dark) .atelier-canvas-bg {
+  background-color: #fffbeb;
+  background-image:
+    radial-gradient(rgba(30, 41, 59, 0.11) 1.5px, transparent 1.5px),
+    linear-gradient(135deg, rgba(225, 29, 72, 0.05) 0%, transparent 50%);
+  background-size: 16px 16px, 100% 100%;
+}
+html[data-world="comic_chaos"].dark .atelier-canvas-bg {
+  background-color: #12101f;
+  background-image:
+    radial-gradient(rgba(250, 204, 21, 0.11) 1.5px, transparent 1.5px),
+    radial-gradient(circle at 90% 8%, rgba(251, 113, 133, 0.12), transparent 45%);
+  background-size: 16px 16px, 100% 100%;
+}
+html[data-world="comic_chaos"] .comic-panel,
+html[data-world="comic_chaos"] .qm-card {
+  border-width: 2px !important;
+  box-shadow: 4px 4px 0 0 var(--qm-border) !important;
+}
+
+/* --------------------------------------------------------------------------
+   WORLD 03 — MODERN ATELIER (Crisp SaaS Architectural Precision)
+   -------------------------------------------------------------------------- */
+html[data-world="modern_atelier"]:not(.dark) .atelier-canvas-bg {
+  background-color: #f6f9fc;
+  background-image:
+    radial-gradient(at 0% 0%, rgba(67, 56, 202, 0.08) 0px, transparent 48%),
+    radial-gradient(at 100% 0%, rgba(15, 118, 110, 0.06) 0px, transparent 44%);
+}
+html[data-world="modern_atelier"].dark .atelier-canvas-bg {
+  background-color: #090e1a;
+  background-image:
+    radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.16) 0px, transparent 48%),
+    radial-gradient(at 100% 0%, rgba(20, 184, 166, 0.10) 0px, transparent 44%);
+}
+
+/* --------------------------------------------------------------------------
+   WORLD 04 — TROPICAL PARADISE (Sun-Drenched Lagoon & Hibiscus Coral)
+   -------------------------------------------------------------------------- */
+html[data-world="tropical_paradise"]:not(.dark) .atelier-canvas-bg {
+  background-color: #ecfeff;
+  background-image:
+    radial-gradient(ellipse 75% 50% at 85% 0%, rgba(225, 29, 72, 0.09), transparent 55%),
+    radial-gradient(ellipse 70% 50% at 10% 10%, rgba(8, 145, 178, 0.12), transparent 55%);
+}
+html[data-world="tropical_paradise"].dark .atelier-canvas-bg {
+  background-color: #061b22;
+  background-image:
+    radial-gradient(ellipse 75% 50% at 85% 0%, rgba(251, 113, 133, 0.13), transparent 55%),
+    radial-gradient(ellipse 70% 50% at 12% 10%, rgba(34, 211, 238, 0.13), transparent 55%);
+}
+
+/* --------------------------------------------------------------------------
+   WORLD 05 — AURORA DREAMS (Boreal Ribbons & Polar Glass)
+   -------------------------------------------------------------------------- */
+html[data-world="aurora_dreams"]:not(.dark) .atelier-canvas-bg {
+  background-color: #eef6f7;
+  background-image:
+    radial-gradient(ellipse 80% 45% at 20% 0%, rgba(15, 118, 110, 0.11), transparent 55%),
+    radial-gradient(ellipse 75% 45% at 85% 5%, rgba(126, 34, 206, 0.09), transparent 55%);
+}
+html[data-world="aurora_dreams"].dark .atelier-canvas-bg {
+  background-color: #070c17;
+  background-image:
+    radial-gradient(ellipse 85% 48% at 22% 0%, rgba(45, 212, 191, 0.17), transparent 58%),
+    radial-gradient(ellipse 75% 48% at 82% 8%, rgba(192, 132, 252, 0.15), transparent 55%);
+}
+
+/* --------------------------------------------------------------------------
+   WORLD 06 — NEON ARCADE (Synth Grid & Tactile Arcade Contrast)
+   -------------------------------------------------------------------------- */
+html[data-world="neon_arcade"]:not(.dark) .atelier-canvas-bg {
+  background-color: #f4f2ff;
+  background-image:
+    linear-gradient(to right, rgba(109, 40, 217, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(109, 40, 217, 0.05) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+html[data-world="neon_arcade"].dark .atelier-canvas-bg {
+  background-color: #090612;
+  background-image:
+    radial-gradient(circle at 18% 10%, rgba(34, 211, 238, 0.15), transparent 42%),
+    radial-gradient(circle at 82% 12%, rgba(244, 114, 182, 0.14), transparent 42%),
+    linear-gradient(to right, rgba(167, 139, 250, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(167, 139, 250, 0.06) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;
+}
+
+/* --------------------------------------------------------------------------
+   WORLD 07 — CELESTIAL OBSERVATORY (Brass Orrery & Star Chart)
+   -------------------------------------------------------------------------- */
+html[data-world="celestial_observatory"]:not(.dark) .atelier-canvas-bg {
+  background-color: #f8f5ec;
+  background-image:
+    radial-gradient(circle at 88% 8%, rgba(180, 83, 9, 0.10), transparent 45%),
+    radial-gradient(rgba(30, 58, 138, 0.08) 1px, transparent 1px);
+  background-size: 100% 100%, 28px 28px;
+}
+html[data-world="celestial_observatory"].dark .atelier-canvas-bg {
+  background-color: #060916;
+  background-image:
+    radial-gradient(circle at 86% 10%, rgba(251, 191, 36, 0.11), transparent 45%),
+    radial-gradient(circle at 16% 14%, rgba(96, 165, 250, 0.12), transparent 45%),
+    radial-gradient(rgba(248, 250, 252, 0.14) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 34px 34px;
+}
+
+/* --------------------------------------------------------------------------
+   WORLD 08 — SAKURA SERENITY (Washi Paper, Sumi Ink & Spring Petals)
+   -------------------------------------------------------------------------- */
+html[data-world="sakura_serenity"]:not(.dark) .atelier-canvas-bg {
+  background-color: #fdf5f7;
+  background-image:
+    radial-gradient(ellipse 75% 50% at 88% 4%, rgba(219, 39, 119, 0.09), transparent 55%),
+    radial-gradient(ellipse 65% 45% at 10% 12%, rgba(217, 119, 6, 0.06), transparent 50%);
+}
+html[data-world="sakura_serenity"].dark .atelier-canvas-bg {
+  background-color: #170e15;
+  background-image:
+    radial-gradient(ellipse 75% 50% at 88% 4%, rgba(244, 114, 182, 0.14), transparent 55%),
+    radial-gradient(ellipse 65% 45% at 12% 14%, rgba(251, 191, 36, 0.08), transparent 50%);
+}
+
+/* --------------------------------------------------------------------------
+   WORLD 09 — ABYSS EXPLORER (Bioluminescent Trench & Ocean Caustics)
+   -------------------------------------------------------------------------- */
+html[data-world="abyss_explorer"]:not(.dark) .atelier-canvas-bg {
+  background-color: #eef6fb;
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% 0%, rgba(2, 132, 199, 0.11), transparent 60%),
+    radial-gradient(ellipse 65% 45% at 15% 15%, rgba(13, 148, 136, 0.09), transparent 50%);
+}
+html[data-world="abyss_explorer"].dark .atelier-canvas-bg {
+  background-color: #030b14;
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% 0%, rgba(56, 189, 248, 0.16), transparent 60%),
+    radial-gradient(ellipse 65% 45% at 15% 15%, rgba(45, 212, 191, 0.12), transparent 50%);
+}
+
+/* --------------------------------------------------------------------------
+   WORLD 10 — ROYAL ACADEMIA (Mahogany Folio, Crimson & Burnished Gold)
+   -------------------------------------------------------------------------- */
+html[data-world="royal_academia"]:not(.dark) .atelier-canvas-bg {
+  background-color: #faf5ee;
+  background-image:
+    radial-gradient(ellipse 75% 48% at 14% 0%, rgba(153, 27, 27, 0.08), transparent 55%),
+    radial-gradient(ellipse 70% 45% at 88% 8%, rgba(180, 83, 9, 0.09), transparent 50%);
+}
+html[data-world="royal_academia"].dark .atelier-canvas-bg {
+  background-color: #140c0c;
+  background-image:
+    radial-gradient(ellipse 75% 48% at 14% 0%, rgba(248, 113, 113, 0.12), transparent 55%),
+    radial-gradient(ellipse 70% 45% at 88% 8%, rgba(251, 191, 36, 0.10), transparent 50%);
+}
+
+/* --------------------------------------------------------------------------
+   WORLD 11 — STORYBOOK KINGDOM (Playful Castle, Mint Isles & Coral Banners)
+   -------------------------------------------------------------------------- */
+html[data-world="storybook_kingdom"]:not(.dark) .atelier-canvas-bg {
+  background-color: #edfbfd;
+  background-image:
+    radial-gradient(ellipse 75% 50% at 85% 4%, rgba(225, 29, 72, 0.08), transparent 52%),
+    radial-gradient(ellipse 75% 50% at 15% 6%, rgba(13, 148, 136, 0.10), transparent 54%);
+}
+html[data-world="storybook_kingdom"].dark .atelier-canvas-bg {
+  background-color: #0b1624;
+  background-image:
+    radial-gradient(ellipse 75% 50% at 85% 4%, rgba(251, 113, 133, 0.14), transparent 52%),
+    radial-gradient(ellipse 75% 50% at 15% 6%, rgba(45, 212, 191, 0.13), transparent 54%);
+}
+
+/* Background Pattern Studio Overrides (when user selects explicit pattern in Studio) */
+html[data-bg-pattern="none"] .atelier-canvas-bg {
+  background-image: var(--qm-custom-gradient-bg, none) !important;
+}
+html[data-bg-pattern="dots"] .atelier-canvas-bg {
+  background-image: radial-gradient(rgba(var(--qm-primary-rgb), 0.16) 1.5px, transparent 1.5px) !important;
+  background-size: 18px 18px !important;
+}
+html[data-bg-pattern="grid"] .atelier-canvas-bg {
+  background-image:
+    linear-gradient(to right, rgba(var(--qm-primary-rgb), 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(var(--qm-primary-rgb), 0.08) 1px, transparent 1px) !important;
+  background-size: 32px 32px !important;
+}
+html[data-bg-pattern="halftone"] .atelier-canvas-bg {
+  background-image: radial-gradient(rgba(var(--qm-primary-rgb), 0.22) 2px, transparent 2px) !important;
+  background-size: 14px 14px !important;
+}
+html[data-bg-pattern="wood_grain"] .atelier-canvas-bg {
+  background-image:
+    repeating-linear-gradient(90deg, rgba(120, 80, 40, 0.04) 0px, rgba(120, 80, 40, 0.04) 2px, transparent 2px, transparent 28px),
+    radial-gradient(ellipse 75% 50% at 20% 0%, rgba(var(--qm-primary-rgb), 0.1), transparent 55%) !important;
+}
+html[data-bg-pattern="waves"] .atelier-canvas-bg {
+  background-image: repeating-radial-gradient(circle at 0 0, transparent 0, rgba(var(--qm-secondary-rgb), 0.04) 24px, transparent 48px) !important;
+}
+html[data-bg-pattern="stars"] .atelier-canvas-bg {
+  background-image: radial-gradient(rgba(var(--qm-primary-rgb), 0.26) 1.2px, transparent 1.2px) !important;
+  background-size: 38px 38px !important;
+}
+html[data-bg-pattern="sakura"] .atelier-canvas-bg {
+  background-image:
+    radial-gradient(circle at 86% 8%, rgba(var(--qm-primary-rgb), 0.14), transparent 46%),
+    radial-gradient(circle at 14% 88%, rgba(var(--qm-secondary-rgb), 0.12), transparent 44%) !important;
+}
+html[data-bg-pattern="paper"] .atelier-canvas-bg {
+  background-image: repeating-linear-gradient(0deg, rgba(var(--qm-border-rgb), 0.14) 0px, rgba(var(--qm-border-rgb), 0.14) 1px, transparent 1px, transparent 28px) !important;
+}
+
+/* World Transition Overlay Keyframes */
+@keyframes qmWorldSweep {
+  0% {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  18% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  80% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.02);
+  }
+}
+
+.animate-qm-world-sweep {
+  animation: qmWorldSweep 900ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes qmPetalDrift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(12px, 14px, 0) rotate(8deg);
+  }
+}
+
+.animate-qm-ambient-drift {
+  animation: qmPetalDrift 12s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-qm-world-sweep,
+  .animate-qm-ambient-drift {
+    animation: none !important;
+  }
+}
+
+html[data-motion="reduced"] .animate-qm-world-sweep,
+html[data-motion="reduced"] .animate-qm-ambient-drift,
+html.low-spec-mode .animate-qm-world-sweep,
+html.low-spec-mode .animate-qm-ambient-drift,
+html[data-graphics-mode="simple"] .animate-qm-world-sweep,
+html[data-graphics-mode="simple"] .animate-qm-ambient-drift {
+  animation: none !important;
+}
+
+/* ==========================================================================
+   TRILLION-X VISUAL ENGINE — GLOBAL TOKEN BRIDGING & TACTILE HIERARCHY
+   Ensures every card, button, badge, surface, and ring visibly transforms
+   across all 11 Visual Worlds in both Light & Dark polarities with WCAG AA ink.
+   ========================================================================== */
+
+html[data-world] body {
+  background-color: var(--qm-bg);
+  color: var(--qm-text);
+}
+
+/* Bridge primary indigo interactive fills & text across all components cleanly */
+html[data-world]:not([data-custom-accent="true"]) .bg-indigo-600 {
+  background-color: var(--qm-button) !important;
+  color: var(--qm-button-ink) !important;
+  border-color: color-mix(in srgb, var(--qm-button) 80%, #000000);
+}
+html[data-world]:not([data-custom-accent="true"]) .hover\:bg-indigo-700:hover:not(:disabled),
+html[data-world]:not([data-custom-accent="true"]) .hover\:bg-indigo-500:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--qm-button) 88%, #000000) !important;
+}
+html[data-world]:not([data-custom-accent="true"]):not(.dark) .text-indigo-600,
+html[data-world]:not([data-custom-accent="true"]):not(.dark) .text-indigo-700 {
+  color: var(--qm-primary-text) !important;
+}
+html[data-world]:not([data-custom-accent="true"]).dark .text-indigo-400,
+html[data-world]:not([data-custom-accent="true"]).dark .text-indigo-300 {
+  color: var(--qm-primary) !important;
+}
+html[data-world]:not([data-custom-accent="true"]) .border-indigo-500,
+html[data-world]:not([data-custom-accent="true"]) .border-indigo-600 {
+  border-color: var(--qm-primary) !important;
+}
+html[data-world]:not([data-custom-accent="true"]):not(.dark) .bg-indigo-50,
+html[data-world]:not([data-custom-accent="true"]):not(.dark) .bg-indigo-100 {
+  background-color: color-mix(in srgb, var(--qm-primary) 11%, var(--qm-card)) !important;
+}
+html[data-world]:not([data-custom-accent="true"]).dark .bg-indigo-950\/40,
+html[data-world]:not([data-custom-accent="true"]).dark .bg-indigo-900\/30,
+html[data-world]:not([data-custom-accent="true"]).dark .bg-indigo-900\/40 {
+  background-color: color-mix(in srgb, var(--qm-primary) 18%, var(--qm-card)) !important;
+}
+
+/* Bridge ALL Visual Worlds' neutral white/slate card shells, dropdowns & borders cleanly to World Tokens */
+html[data-world]:not(.dark) .bg-white:not([data-keep-white="true"]),
+html[data-world]:not(.dark) .bg-white\/95:not([data-keep-white="true"]),
+html[data-world]:not(.dark) .bg-white\/90:not([data-keep-white="true"]) {
+  background-color: var(--qm-card);
+}
+html[data-world].dark .dark\:bg-slate-900:not([data-keep-white="true"]),
+html[data-world].dark .dark\:bg-slate-900\/90:not([data-keep-white="true"]),
+html[data-world].dark .dark\:bg-slate-900\/95:not([data-keep-white="true"]),
+html[data-world].dark .dark\:bg-slate-950:not([data-keep-white="true"]),
+html[data-world].dark .dark\:bg-slate-950\/95:not([data-keep-white="true"]) {
+  background-color: var(--qm-card);
+}
+html[data-world]:not(.dark) .bg-slate-50:not([data-keep-white="true"]),
+html[data-world]:not(.dark) .bg-slate-100:not([data-keep-white="true"]) {
+  background-color: var(--qm-surface);
+}
+html[data-world].dark .dark\:bg-slate-800:not([data-keep-white="true"]),
+html[data-world].dark .dark\:bg-slate-800\/80:not([data-keep-white="true"]) {
+  background-color: var(--qm-surface);
+}
+html[data-world] .border-slate-200,
+html[data-world] .border-slate-300,
+html[data-world].dark .dark\:border-slate-800,
+html[data-world].dark .dark\:border-slate-700 {
+  border-color: var(--qm-border);
+}
+
+/* Harmonized readable ink & balanced custom scrollbars across every World */
+html[data-world] ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+html[data-world] ::-webkit-scrollbar-track {
+  background: transparent;
+}
+html[data-world] ::-webkit-scrollbar-thumb {
+  background: rgba(var(--qm-border-rgb), 0.75);
+  border-radius: 9999px;
+}
+html[data-world] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(var(--qm-primary-rgb), 0.55);
+}
+
+/* High-Impact Hero World Showcase & Atmospheric Cards */
+.qm-hero-banner {
+  position: relative;
+  overflow: hidden;
+  border-radius: calc(var(--qm-radius, 18px) + 6px);
+  border: 1px solid color-mix(in srgb, var(--qm-primary) 34%, var(--qm-border));
+  box-shadow:
+    0 24px 48px -18px rgba(var(--qm-primary-rgb), 0.34),
+    0 10px 20px -10px rgba(15, 23, 42, 0.25);
+  background: var(--qm-hero-bg);
+}
+
+.qm-tactile-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  border-radius: var(--qm-ds-btn-radius, var(--qm-btn-radius, 12px));
+  border: 1px solid color-mix(in srgb, var(--qm-button) 78%, #000000);
+  background-color: var(--qm-button);
+  background-image: var(--qm-custom-gradient-btn, none);
+  color: var(--qm-button-ink);
+  box-shadow: 0 4px 12px -4px rgba(var(--qm-primary-rgb), 0.32);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), filter 150ms ease, box-shadow 150ms ease;
+}
+
+.qm-tactile-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+  box-shadow: 0 8px 18px -6px rgba(var(--qm-primary-rgb), 0.42);
+}
+
+.qm-tactile-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.qm-tactile-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-weight: 600;
+  border-radius: var(--qm-ds-btn-radius, var(--qm-btn-radius, 12px));
+  background-color: var(--qm-surface);
+  color: var(--qm-text);
+  border: 1px solid var(--qm-border);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms ease, background-color 150ms ease;
+}
+
+.qm-tactile-secondary:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--qm-primary) 50%, var(--qm-border));
+  background-color: color-mix(in srgb, var(--qm-surface) 75%, var(--qm-card));
+}
+
+.qm-tactile-secondary:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.qm-elevated-card {
+  background-color: var(--qm-card);
+  color: var(--qm-text);
+  border: var(--qm-ds-border-w, var(--qm-border-w, 1px)) solid var(--qm-border);
+  border-radius: var(--qm-ds-radius, var(--qm-radius, 16px));
+  box-shadow: var(--qm-ds-shadow, var(--qm-shadow));
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, box-shadow 200ms ease;
+}
+
+.qm-elevated-card:hover {
+  border-color: color-mix(in srgb, var(--qm-primary) 42%, var(--qm-border));
+}
+
+.qm-track-node {
+  border-radius: var(--qm-ds-radius, 14px);
+  border: 1px solid var(--qm-border);
+  background-color: var(--qm-card);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.qm-track-node[data-active="true"] {
+  border-color: var(--qm-primary);
+  box-shadow: 0 8px 18px -8px rgba(var(--qm-primary-rgb), 0.28);
+}
+
+/* Preserve expressive thick tactile lips ONLY when explicitly requested via 3D/Comic/Playful worlds & styles */
+html[data-button-shape="tactile3d"] .qm-tactile-btn,
+html[data-ui-style="3d"] .qm-tactile-btn,
+html[data-world="comic_chaos"] .qm-tactile-btn,
+html[data-world="storybook_kingdom"] .qm-tactile-btn {
+  border-bottom-width: 4px;
+}
+html[data-button-shape="tactile3d"] .qm-tactile-btn:active:not(:disabled),
+html[data-ui-style="3d"] .qm-tactile-btn:active:not(:disabled),
+html[data-world="comic_chaos"] .qm-tactile-btn:active:not(:disabled),
+html[data-world="storybook_kingdom"] .qm-tactile-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  border-bottom-width: 2px;
+}
+html[data-button-shape="tactile3d"] .qm-tactile-secondary,
+html[data-ui-style="3d"] .qm-tactile-secondary,
+html[data-world="comic_chaos"] .qm-tactile-secondary {
+  border-bottom-width: 3px;
+}
+html[data-ui-style="3d"] .qm-track-node,
+html[data-world="comic_chaos"] .qm-track-node,
+html[data-world="storybook_kingdom"] .qm-track-node {
+  border-bottom-width: 3px;
+}
+
+/* Tabular numbers helper for stats/scores/timers */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ============================================================================
+ * Phase 7 — Personalization, Accessibility, Reading Comfort & Localization CSS
+ * ============================================================================ */
+
+/* Accessible Skip-to-Content link (hidden until focused by keyboard) */
+.a11y-skip-link {
+  position: fixed;
+  top: -120px;
+  inset-inline-start: 16px;
+  z-index: 9999;
+  padding: 0.65rem 1.1rem;
+  border-radius: 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 800;
+  background-color: var(--qm-button, #312e81);
+  color: var(--qm-button-ink, #ffffff);
+  border: 2px solid currentColor;
+  box-shadow: 0 12px 24px -6px rgba(0, 0, 0, 0.45);
+  transition: top 120ms ease;
+}
+.a11y-skip-link:focus,
+.a11y-skip-link:focus-visible {
+  top: 12px;
+  outline: 3px solid #fde047;
+  outline-offset: 2px;
+}
+
+/* Enhanced High-Visibility Focus Indicator Ring */
+html[data-enhanced-focus="true"] :focus-visible {
+  outline: 3px solid var(--qm-primary, #4338ca) !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--qm-primary, #4338ca) 24%, transparent) !important;
+}
+html[data-enhanced-focus="true"].dark :focus-visible {
+  outline: 3px solid #fde047 !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 5px rgba(253, 224, 71, 0.25) !important;
+}
+
+/* Dyslexia-Friendly Reading Comfort */
+html[data-dyslexia="true"] main,
+html[data-dyslexia="true"] article,
+html[data-dyslexia="true"] .prose,
+html[data-dyslexia="true"] .qol-font-question,
+html[data-dyslexia="true"] .qol-font-answer {
+  word-spacing: var(--a11y-word-spacing, 0.14em);
+  letter-spacing: var(--a11y-letter-spacing, 0.04em);
+  line-height: var(--a11y-line-height, 1.78);
+  text-align: left !important;
+}
+html[data-dyslexia="true"][dir="rtl"] main {
+  text-align: right !important;
+}
+
+/* Warm Soft-Tint Reading Paper (Reduces stark white glare for dyslexia/photophobia) */
+html[data-dyslexia-paper="true"]:not(.dark) {
+  --qm-bg: #faf4e6;
+  --qm-card: #fdf9ef;
+  --qm-surface: #f5ecda;
+  --qol-canvas: #faf4e6;
+  --qol-surface: #fdf9ef;
+}
+html[data-dyslexia-paper="true"].dark {
+  --qm-bg: #16181d;
+  --qm-card: #1e2128;
+  --qm-surface: #252932;
+  --qol-canvas: #16181d;
+  --qol-surface: #1e2128;
+}
+
+/* Suppress italics in study passages for cleaner character shapes */
+html[data-suppress-italics="true"] main em,
+html[data-suppress-italics="true"] main i:not(.lucide),
+html[data-suppress-italics="true"] .qol-font-question em {
+  font-style: normal !important;
+  font-weight: 600;
+}
+
+/* Adjustable Reading Density */
+html[data-reading-density="spacious"] main p,
+html[data-reading-density="spacious"] .qol-font-question,
+html[data-reading-density="spacious"] .qol-font-answer {
+  line-height: var(--a11y-line-height, 1.82);
+}
+html[data-reading-density="spacious"] main p + p {
+  margin-top: var(--a11y-paragraph-spacing, 1.15rem);
+}
+html[data-reading-density="compact"] main p + p {
+  margin-top: var(--a11y-paragraph-spacing, 0.55rem);
+}
+
+/* WCAG AAA Maximum Contrast Mode — Independent Light & Dark Rules */
+html[data-contrast="maximum"] *,
+html[data-contrast="high"] .border {
+  border-color: var(--qm-border);
+}
+html[data-contrast="maximum"]:not(.dark) {
+  --qm-bg: #ffffff;
+  --qm-card: #ffffff;
+  --qm-surface: #ffffff;
+  --qm-nav: #ffffff;
+  --qm-text: #000000;
+  --qm-text-secondary: #111827;
+  --qm-text-muted: #111827;
+  --qm-border: #000000;
+  --qm-primary: #00008b;
+  --qm-primary-text: #00008b;
+  --qm-button: #00008b;
+  --qm-button-ink: #ffffff;
+}
+html[data-contrast="maximum"].dark {
+  --qm-bg: #000000;
+  --qm-card: #09090b;
+  --qm-surface: #09090b;
+  --qm-nav: #000000;
+  --qm-text: #ffffff;
+  --qm-text-secondary: #f4f4f5;
+  --qm-text-muted: #f4f4f5;
+  --qm-border: #ffffff;
+  --qm-primary: #fde047;
+  --qm-primary-text: #fde047;
+  --qm-button: #fde047;
+  --qm-button-ink: #000000;
+}
+html[data-contrast="maximum"] button,
+html[data-contrast="maximum"] input,
+html[data-contrast="maximum"] select,
+html[data-contrast="maximum"] textarea {
+  border-width: 2px !important;
+}
+html[data-contrast="maximum"] a {
+  text-decoration: underline !important;
+  text-underline-offset: 3px;
+}
+
+/* Color-Blind Safe Semantic Accents & Non-Color Reinforcement */
+html[data-color-blind="deuteranopia_safe"] {
+  --qol-success: #0284c7;
+  --qol-danger: #c2410c;
+}
+html[data-color-blind="tritanopia_safe"] {
+  --qol-success: #0d9488;
+  --qol-danger: #be123c;
+}
+html[data-color-blind="monochrome_patterns"] {
+  filter: grayscale(0.95) contrast(1.08);
+}
+
+/* Scaling & RTL overflow safety up to 135% root scale */
+@media (max-width: 640px) {
+  html {
+    overflow-x: hidden;
+  }
+  main {
+    overflow-wrap: anywhere;
+  }
+}
+
+
+
+
+
 
 
 

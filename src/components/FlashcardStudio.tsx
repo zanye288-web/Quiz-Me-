@@ -122,9 +122,9 @@ export const FlashcardStudio: React.FC<FlashcardStudioProps> = ({
         id: q.id || idx + 1,
         front: q.question,
         back: q.correct_answer,
-        mnemonic: q.hint ? `Tip: ${q.hint}` : undefined,
+        mnemonic: q.gamified_feedback?.hint ? `Tip: ${q.gamified_feedback.hint}` : undefined,
         detailedExplanation: q.explanation || 'Review question breakdown and rationale.',
-        category: q.cognitive_domain || 'Knowledge',
+        category: q.domain || 'Knowledge',
         difficulty: initialQuiz.difficulty || 'Intermediate',
       }));
       setCards(converted);
@@ -356,26 +356,26 @@ export const FlashcardStudio: React.FC<FlashcardStudioProps> = ({
   };
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-6 space-y-6">
+    <div className="max-w-6xl mx-auto py-1 sm:py-2 space-y-6 pb-10">
       {/* Header Banner */}
-      <div className="rounded-2xl p-6 sm:p-7 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 border border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xs">
+      <div className="rounded-2xl p-6 sm:p-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xs">
         <div className="flex items-center gap-3.5">
           <div className="w-11 h-11 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center shadow-xs shrink-0">
             <Layers className="w-5 h-5" />
           </div>
           <div className="space-y-1">
-            <div className="flex items-center gap-2 flex-wrap text-xs font-semibold text-amber-300">
+            <div className="flex items-center gap-2 flex-wrap text-xs font-semibold text-amber-700 dark:text-amber-300">
               <Sparkles className="w-3.5 h-3.5" />
               <span>Flashcard Generator &amp; Active Recall Drill</span>
             </div>
-            <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+            <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
               Flashcard Studio
             </h2>
           </div>
         </div>
 
         {/* Mode Switcher */}
-        <div className="flex items-center p-1 bg-slate-950/60 border border-slate-800 rounded-xl w-full sm:w-auto">
+        <div className="flex items-center p-1 bg-slate-100 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-xl w-full sm:w-auto">
           <button
             type="button"
             onClick={() => {
@@ -384,8 +384,8 @@ export const FlashcardStudio: React.FC<FlashcardStudioProps> = ({
             }}
             className={`flex-1 sm:flex-initial min-h-10 flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
               activeMode === 'generate'
-                ? 'bg-amber-400 text-slate-950 shadow-xs'
-                : 'text-slate-300 hover:text-white'
+                ? 'bg-indigo-600 dark:bg-amber-400 text-white dark:text-slate-950 shadow-xs'
+                : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
             }`}
           >
             <Wand2 className="w-4 h-4" />
@@ -400,8 +400,8 @@ export const FlashcardStudio: React.FC<FlashcardStudioProps> = ({
             }}
             className={`flex-1 sm:flex-initial min-h-10 flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
               activeMode === 'study'
-                ? 'bg-amber-400 text-slate-950 shadow-xs'
-                : 'text-slate-300 hover:text-white'
+                ? 'bg-indigo-600 dark:bg-amber-400 text-white dark:text-slate-950 shadow-xs'
+                : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
             }`}
           >
             <BookOpen className="w-4 h-4" />

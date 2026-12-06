@@ -23,6 +23,7 @@ import { soundFx } from '../utils/audio';
 import { QuizResponse, Question, UserStats } from '../types/quiz';
 import { QuizHistoryRecord } from './HistoryView';
 import { MascotAvatar } from './MascotAvatar';
+import { DigitalTwinAndPredictionsPanel } from './intelligence/DigitalTwinAndPredictionsPanel';
 
 interface LearningIntelligenceHubViewProps {
   stats: UserStats;
@@ -54,7 +55,7 @@ export const LearningIntelligenceHubView: React.FC<LearningIntelligenceHubViewPr
   onOpenMistakeNotebook,
   onAskTutorTopic,
 }) => {
-  const [activeTab, setActiveTab] = useState<'engine' | 'mastery_map' | 'revision_planner'>('engine');
+  const [activeTab, setActiveTab] = useState<'engine' | 'mastery_map' | 'digital_twin' | 'revision_planner'>('engine');
   const [selectedSubject, setSelectedSubject] = useState<string>('All');
   const [selectedNode, setSelectedNode] = useState<KnowledgeNode | null>(null);
 
@@ -67,7 +68,7 @@ export const LearningIntelligenceHubView: React.FC<LearningIntelligenceHubViewPr
     > = {};
 
     history.forEach((h) => {
-      const subject = h.subject || 'General STEM';
+      const subject = h.quizData?.subject || h.quizData?.pedagogical_topic || 'General STEM';
       const topic = h.quizTitle?.replace(/Quiz|Test|Exam|Mock/gi, '').trim() || 'Core Foundations';
       if (!topicStats[topic]) {
         topicStats[topic] = {
@@ -75,7 +76,7 @@ export const LearningIntelligenceHubView: React.FC<LearningIntelligenceHubViewPr
           correct: 0,
           total: 0,
           count: 0,
-          lastDate: h.completedAt || 'Recently',
+          lastDate: h.date || 'Recently',
         };
       }
       topicStats[topic].correct += h.score;
@@ -227,6 +228,20 @@ export const LearningIntelligenceHubView: React.FC<LearningIntelligenceHubViewPr
               }`}
             >
               Knowledge Map
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                soundFx.playClick();
+                setActiveTab('digital_twin');
+              }}
+              className={`min-h-10 px-4 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                activeTab === 'digital_twin'
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
+              }`}
+            >
+              Digital Twin &amp; Predictions
             </button>
           </div>
         </div>
@@ -556,6 +571,14 @@ export const LearningIntelligenceHubView: React.FC<LearningIntelligenceHubViewPr
             </div>
           )}
         </div>
+      )}
+
+      {activeTab === 'digital_twin' && (
+        <DigitalTwinAndPredictionsPanel
+          stats={stats}
+          history={history}
+          onStartTargetedPractice={onStartTargetedPractice}
+        />
       )}
     </div>
   );

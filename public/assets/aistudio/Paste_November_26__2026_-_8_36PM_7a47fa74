@@ -1,0 +1,1153 @@
+# MASTER PROJECT EXPANSION PROMPT
+## Transform the Existing Quiz Application into an Intelligent, Feature-Rich Learning and Competitive Platform
+
+I want you to significantly expand the existing quiz application by introducing a collection of powerful, interconnected features that improve learning, personalization, competition, performance tracking, and user engagement.
+
+This is not a request to create a few attractive screens.
+
+I want you to build a complete, professional-grade quiz and learning ecosystem with real functionality, reliable backend integration, persistent data, intelligent automation, and an exceptional user experience.
+
+The following features must be implemented:
+
+1. Personal Statistics & Performance Dashboard.
+2. Normal Quiz Creator.
+3. Exam Simulator.
+4. Survival Mode as a fully functional game mode.
+5. Adaptive Difficulty System.
+6. Knowledge Heatmap.
+7. Smart Revision & Weakness Recovery.
+8. Question Intelligence & Personalized Recommendations.
+9. Quiz History & Performance Comparison.
+10. Custom Quiz Challenges and Sharing.
+11. Learning Goals, Streaks & Achievements.
+12. Advanced Notifications and Learning Reminders.
+
+These features should work together instead of behaving like twelve unrelated additions.
+
+# SECTION 1 — FIRST, UNDERSTAND THE EXISTING APPLICATION
+
+Before modifying anything, thoroughly inspect the existing project.
+
+Understand:
+- The current application architecture.
+- Frontend framework and component structure.
+- Backend architecture and APIs.
+- Database structure and relationships.
+- Authentication and user management.
+- Existing quiz engine and question bank.
+- Existing scoring and progression systems.
+- Current design system, themes, and navigation.
+- Existing integrations and external services.
+- Current application performance and technical limitations.
+
+Identify which existing systems can be reused or improved.
+
+### Strict preservation requirements
+
+- Do not delete existing features simply because a new implementation would be easier.
+- Do not unnecessarily rewrite working systems.
+- Do not replace functional features with mockups.
+- Do not introduce duplicate systems when an existing one can be extended.
+- Maintain backward compatibility with existing user data.
+- Preserve the existing application identity while improving its design and functionality.
+
+Create an implementation plan before making major changes.
+
+---
+
+# SECTION 2 — PERSONAL STATISTICS & PERFORMANCE DASHBOARD
+
+Create a powerful personal analytics dashboard that gives every user a clear picture of their learning journey.
+
+The dashboard should feel like a professional analytics product rather than a basic collection of numbers.
+
+## A. Personal overview
+
+Display:
+
+- Total quizzes completed.
+- Total questions answered.
+- Overall accuracy percentage.
+- Correct answers.
+- Incorrect answers.
+- Average quiz score.
+- Highest score.
+- Lowest score.
+- Current learning streak.
+- Longest learning streak.
+- Total learning time.
+- Number of subjects studied.
+- Total XP earned.
+- Current level.
+- Personal best records.
+
+Use attractive cards with clear visual hierarchy.
+
+Allow users to click relevant statistics to explore the underlying information.
+
+## B. Performance analytics
+
+Provide detailed performance analysis across:
+
+- Daily performance.
+- Weekly performance.
+- Monthly performance.
+- Yearly performance.
+- Subject-specific performance.
+- Difficulty-specific performance.
+- Question-format performance.
+- Average response time.
+- Accuracy trends.
+- Improvement or decline over time.
+
+Include interactive charts, graphs, and visualizations.
+
+Users should be able to change time ranges, filter subjects, and explore their historical performance.
+
+## C. Performance insights
+
+Introduce an intelligent analysis system that identifies patterns such as:
+
+- Subjects where the user performs exceptionally well.
+- Subjects requiring more practice.
+- Topics with consistently low accuracy.
+- Areas showing recent improvement.
+- Areas where performance is declining.
+- Question types that cause the most difficulty.
+- Whether the user is improving in speed and accuracy.
+
+Provide meaningful, actionable recommendations rather than generic motivational messages.
+
+## D. Personal records
+
+Maintain records such as:
+
+- Highest quiz score.
+- Longest survival run.
+- Highest exam score.
+- Most consecutive correct answers.
+- Best subject performance.
+- Longest streak.
+- Fastest completed quiz.
+- Most improved topic.
+
+Allow users to view when and how they achieved each record.
+
+---
+
+# SECTION 3 — NORMAL QUIZ CREATOR
+
+Build a complete, intuitive quiz creation studio.
+
+Users should be able to create, customize, save, edit, duplicate, share, and publish their own quizzes.
+
+## A. Quiz creation
+
+Allow users to:
+
+- Enter a quiz title.
+- Add a description.
+- Select a subject.
+- Select topics.
+- Choose difficulty.
+- Set the number of questions.
+- Set a time limit or disable timing.
+- Choose scoring rules.
+- Configure answer feedback.
+- Add instructions.
+- Select visibility: private, unlisted, or public.
+- Save drafts.
+- Publish completed quizzes.
+
+## B. Supported question formats
+
+Support:
+
+- Multiple-choice questions.
+- True or false.
+- Multiple-select questions.
+- Fill in the blanks.
+- Short-answer questions.
+- Matching questions.
+- Ordering and sequencing.
+- Image-based questions.
+- Scenario-based questions.
+
+For every question, allow users to:
+
+- Write the question.
+- Add answer choices where appropriate.
+- Mark correct answers.
+- Add explanations.
+- Add hints.
+- Attach images when supported.
+- Assign a difficulty level.
+- Assign topic tags.
+- Set individual question points.
+
+## C. Quiz editor experience
+
+Create a clean editor with:
+
+- Add question.
+- Duplicate question.
+- Delete question.
+- Reorder questions using drag and drop.
+- Preview quiz.
+- Save changes.
+- Undo and redo where practical.
+- Automatic draft saving.
+- Question validation.
+- Clear error messages.
+
+Make it easy to create long quizzes without overwhelming the user.
+
+## D. Quiz management
+
+Provide a personal quiz library containing:
+
+- My quizzes.
+- Drafts.
+- Published quizzes.
+- Shared quizzes.
+- Recently edited quizzes.
+- Archived quizzes.
+
+Allow users to search, sort, filter, duplicate, edit, and delete their own quizzes.
+
+## E. Quiz sharing
+
+Allow users to share quizzes through:
+
+- Unique links.
+- Invitation codes.
+- QR codes where supported.
+- Direct in-app sharing.
+
+Include privacy settings and the ability to disable sharing.
+
+## F. Quiz creator quality controls
+
+Validate questions before publishing.
+
+Detect:
+- Missing correct answers.
+- Duplicate questions.
+- Incomplete options.
+- Invalid scoring configurations.
+- Ambiguous answer keys where detectable.
+- Empty question fields.
+
+Do not allow invalid quizzes to be published without clearly explaining the problem.
+
+---
+
+# SECTION 4 — EXAM SIMULATOR
+
+Create a realistic examination environment that allows users to prepare for school examinations, standardized tests, and other assessments.
+
+The experience should resemble a proper computer-based examination system.
+
+## A. Exam configuration
+
+Allow users to configure:
+
+- Examination title.
+- Subject.
+- Topics.
+- Number of questions.
+- Examination duration.
+- Difficulty.
+- Question formats.
+- Passing score.
+- Negative marking, if enabled.
+- Randomized question order.
+- Randomized answer options.
+- Whether explanations appear after submission.
+- Whether users can revisit previous questions.
+
+Support reusable examination templates.
+
+## B. Realistic examination interface
+
+Build a dedicated examination screen featuring:
+
+- Question number.
+- Current question.
+- Answer options.
+- Examination countdown.
+- Question navigation panel.
+- Answered question indicators.
+- Unanswered question indicators.
+- Flagged question indicators.
+- Previous and next navigation.
+- Submit examination control.
+- Confirmation before final submission.
+
+The interface must be distraction-free.
+
+## C. Examination controls
+
+Include:
+
+- Mark for review.
+- Return to flagged questions.
+- Change answers before submission.
+- Automatic saving of answers.
+- Automatic submission when time expires.
+- Clear handling of accidental page refreshes.
+- Recovery after temporary disconnections.
+
+Prevent accidental loss of examination progress.
+
+## D. Examination results
+
+After submission, provide:
+
+- Total score.
+- Percentage.
+- Pass or fail status.
+- Correct answers.
+- Incorrect answers.
+- Unanswered questions.
+- Time used.
+- Subject breakdown.
+- Topic breakdown.
+- Performance analysis.
+- Correct answers and explanations when permitted.
+
+## E. Examination history
+
+Allow users to:
+
+- View completed examinations.
+- Compare attempts.
+- Track score improvement.
+- Retake examinations.
+- Review mistakes.
+- Identify recurring weaknesses.
+
+Include a dedicated examination history section.
+
+## F. Examination integrity
+
+Where appropriate, implement configurable examination controls such as:
+
+- Full-screen mode.
+- Warning when leaving the exam screen.
+- Session tracking.
+- Server-side timing.
+- Secure answer submission.
+
+Do not falsely claim to provide foolproof anti-cheating protection. Clearly distinguish ordinary exam controls from genuine proctoring capabilities.
+
+---
+
+# SECTION 5 — SURVIVAL MODE: A NEW QUIZ GAME MODE
+
+Create an exciting Survival Mode that transforms ordinary quizzes into an increasingly challenging game.
+
+The objective is simple:
+
+**Answer correctly, survive as long as possible, and beat your personal best.**
+
+## A. Core gameplay
+
+- Players begin with a starting number of lives.
+- Each round presents a question.
+- Correct answers allow the player to continue.
+- Incorrect answers remove a life.
+- Losing all lives ends the run.
+- Questions gradually become more challenging.
+- The player earns points and XP for progress.
+- The game tracks the player's longest survival streak.
+
+Make the experience exciting without making it unnecessarily complicated.
+
+## B. Difficulty progression
+
+Introduce progressive difficulty stages.
+
+For example:
+
+- Stage 1: Beginner.
+- Stage 2: Easy.
+- Stage 3: Intermediate.
+- Stage 4: Advanced.
+- Stage 5: Expert.
+- Stage 6: Master.
+
+The difficulty should increase gradually based on the player's performance and the configured mode rules.
+
+Do not simply increase difficulty every round regardless of player ability.
+
+## C. Survival mechanics
+
+Introduce additional mechanics such as:
+
+**Lives:** Players have a limited number of attempts.
+
+**Streak bonuses:** Consecutive correct answers increase rewards.
+
+**Milestones:** Reward players for reaching specific question counts.
+
+**Power-ups:** Optional abilities such as:
+- Remove one incorrect option.
+- Reveal a useful hint.
+- Restore one life.
+- Freeze the timer briefly.
+
+Power-ups must have carefully controlled usage limits so they do not make the game trivial.
+
+**Bonus rounds:** Occasionally introduce special questions that provide extra rewards.
+
+**Boss rounds:** Introduce particularly challenging questions at major milestones.
+
+## D. Survival statistics
+
+Track:
+
+- Questions survived.
+- Highest stage reached.
+- Total correct answers.
+- Total incorrect answers.
+- Accuracy.
+- Longest answer streak.
+- Total survival time.
+- Best personal run.
+- Average difficulty survived.
+
+## E. Survival leaderboards
+
+Create:
+
+- Global survival rankings.
+- Friends rankings.
+- Weekly rankings.
+- Monthly rankings.
+- Subject-specific survival rankings.
+
+Use server-validated scores and prevent users from manipulating their results.
+
+## F. Survival results
+
+When a run ends, display:
+
+- Final score.
+- Questions survived.
+- Stage reached.
+- Accuracy.
+- Rewards earned.
+- New personal records.
+- Comparison with previous runs.
+- Retry option.
+- Return to game selection.
+
+Make Survival Mode feel like a proper standalone game mode with its own identity and interface.
+
+---
+
+# SECTION 6 — ADAPTIVE DIFFICULTY SYSTEM
+
+Build an intelligent difficulty engine that adjusts quiz difficulty according to each user's demonstrated ability.
+
+The objective is to keep questions challenging without making them frustrating or unnecessarily easy.
+
+## A. Performance-based adaptation
+
+Analyze:
+
+- Recent accuracy.
+- Historical accuracy.
+- Response time.
+- Question difficulty.
+- Topic familiarity.
+- Repeated mistakes.
+- Consistency.
+- Performance across different question formats.
+
+Use these signals to estimate the appropriate difficulty.
+
+## B. Difficulty adjustment
+
+If a user performs consistently well:
+
+- Gradually introduce harder questions.
+- Introduce more complex reasoning.
+- Reduce reliance on basic recall questions.
+- Increase challenge in mastered topics.
+
+If a user struggles:
+
+- Reduce difficulty gradually.
+- Introduce foundational questions.
+- Provide useful hints.
+- Recommend targeted revision.
+- Reintroduce difficult concepts after improvement.
+
+Avoid dramatic difficulty changes based on one incorrect answer.
+
+## C. Topic-specific adaptation
+
+Difficulty should be personalized by topic, not only by subject.
+
+For example:
+
+A learner may be advanced in algebra but still struggle with geometry.
+
+Do not treat both topics as having identical mastery levels.
+
+## D. User controls
+
+Provide settings that allow users to choose:
+
+- Manual difficulty.
+- Adaptive difficulty.
+- Beginner-friendly practice.
+- Challenge mode.
+
+Make it clear when adaptive difficulty is active.
+
+## E. Transparency
+
+Show users why difficulty has changed.
+
+Examples:
+
+- "Your accuracy in this topic has improved. We're introducing harder questions."
+- "Let's strengthen the fundamentals before moving forward."
+- "You're consistently answering advanced questions correctly."
+
+Never make the system feel unpredictable or unfair.
+
+## F. Adaptive engine quality
+
+- Use actual performance data.
+- Avoid relying on a single score.
+- Account for insufficient data.
+- Avoid incorrectly classifying new users.
+- Allow the system to recover from temporary performance fluctuations.
+- Keep difficulty changes explainable and measurable.
+
+---
+
+# SECTION 7 — KNOWLEDGE HEATMAP
+
+Create an interactive visual representation of the user's knowledge across subjects, topics, and subtopics.
+
+The Knowledge Heatmap should allow users to identify what they understand, what they are improving at, and what needs attention.
+
+## A. Heatmap structure
+
+Organize knowledge into:
+
+- Subjects.
+- Topics.
+- Subtopics.
+- Individual learning objectives where available.
+
+Each topic should have a visual mastery indicator.
+
+## B. Mastery levels
+
+Use clearly distinguishable states such as:
+
+- Not attempted.
+- Insufficient data.
+- Needs improvement.
+- Developing.
+- Proficient.
+- Mastered.
+
+Use a consistent visual scale and a legend.
+
+Do not confuse an unattempted topic with a topic the user has mastered or failed.
+
+## C. Interactive heatmap
+
+When a user selects a topic, show:
+
+- Total questions attempted.
+- Accuracy.
+- Correct answers.
+- Incorrect answers.
+- Recent performance.
+- Difficulty breakdown.
+- Last practiced date.
+- Mastery estimate.
+- Recommended next action.
+
+Allow users to drill down from subjects into topics and subtopics.
+
+## D. Knowledge visualization
+
+Include:
+
+- Color-coded topic grids.
+- Subject mastery summaries.
+- Progress indicators.
+- Historical mastery changes.
+- Weakness indicators.
+- Improvement indicators.
+
+The heatmap must be responsive and easy to understand.
+
+## E. Intelligent recommendations
+
+Use heatmap data to recommend:
+
+- Topics that need revision.
+- Topics ready for advanced practice.
+- Topics that have not been practiced recently.
+- Topics with inconsistent performance.
+- Topics requiring foundational learning.
+
+Provide a direct action to start a targeted quiz for any selected weak topic.
+
+## F. Mastery accuracy
+
+Do not calculate mastery from raw accuracy alone.
+
+Consider:
+- Number of attempts.
+- Recency of attempts.
+- Difficulty of questions.
+- Consistency of performance.
+- Performance across different question types.
+
+Indicate when a mastery estimate is based on limited data.
+
+---
+
+# SECTION 8 — SMART REVISION & WEAKNESS RECOVERY
+
+Create a personalized revision system that turns mistakes into opportunities for improvement.
+
+## A. Mistake collection
+
+Automatically collect questions the user answers incorrectly.
+
+Organize them into:
+
+- Recently missed.
+- Frequently missed.
+- Needs revision.
+- Improving.
+- Mastered after revision.
+
+## B. Smart revision sessions
+
+Allow users to start revision sessions based on:
+
+- All incorrect questions.
+- Recently missed questions.
+- Specific subjects.
+- Specific topics.
+- Weakest topics.
+- Questions due for review.
+
+## C. Spaced repetition
+
+Introduce an intelligent review schedule.
+
+Bring questions back at appropriate intervals based on:
+
+- Previous performance.
+- Number of successful recalls.
+- Time since last review.
+- Difficulty.
+- Confidence where collected.
+
+Do not repeatedly show the same question without a learning purpose.
+
+## D. Question variation
+
+Use the existing question intelligence system to present previously missed concepts in different ways.
+
+For example:
+- Original question.
+- Reworded question.
+- Different question format.
+- New scenario testing the same concept.
+- More advanced application.
+
+Preserve the original concept while ensuring generated variations have valid answers.
+
+## E. Revision results
+
+After each session, show:
+
+- Questions reviewed.
+- Questions corrected.
+- Topics improved.
+- Remaining weaknesses.
+- Recommended next review.
+
+---
+
+# SECTION 9 — QUESTION INTELLIGENCE & PERSONALIZED RECOMMENDATIONS
+
+Connect the new systems to the application's existing question bank.
+
+Build an intelligent system that helps determine which questions should be presented to each user.
+
+Consider:
+
+- Questions previously attempted.
+- Questions answered incorrectly.
+- Topics needing reinforcement.
+- Current difficulty.
+- Learning history.
+- Question exposure.
+- Time since last attempt.
+- Available question variations.
+
+## Question intelligence requirements
+
+- Reuse questions intelligently.
+- Avoid unnecessary repetition.
+- Support shuffled question orders.
+- Support transformed question formats.
+- Generate new questions where supported.
+- Validate answer keys.
+- Detect duplicate questions.
+- Maintain relationships between original questions and variations.
+- Track question quality and performance.
+
+AI-generated questions must be validated before being used in high-stakes examination environments.
+
+Never silently introduce incorrect answer keys into the question bank.
+
+## Personalized recommendations
+
+Create a recommendation section showing:
+
+- Suggested quizzes.
+- Recommended revision topics.
+- Suggested difficulty.
+- Topics to master next.
+- Recommended exam practice.
+- Survival challenges based on ability.
+
+Recommendations should be based on real user data, not random suggestions.
+
+---
+
+# SECTION 10 — QUIZ HISTORY & PERFORMANCE COMPARISON
+
+Create a complete history of the user's learning activities.
+
+Include:
+
+- Completed quizzes.
+- Abandoned quizzes.
+- Exam attempts.
+- Survival runs.
+- Shared quiz attempts.
+- Revision sessions.
+
+Each history entry should display relevant details such as date, score, duration, subject, difficulty, and result.
+
+Allow users to open past attempts and review their answers where permitted.
+
+## Performance comparison
+
+Allow users to compare:
+
+- Previous attempt versus latest attempt.
+- Performance across different dates.
+- Subject performance.
+- Exam results.
+- Survival records.
+- Accuracy improvement.
+
+Use clear charts and comparison indicators.
+
+Never overwrite previous attempts when users retake a quiz.
+
+---
+
+# SECTION 11 — CUSTOM QUIZ CHALLENGES & SHARING
+
+Make it easy for users to challenge friends and share their quizzes.
+
+Include:
+
+- Create a challenge.
+- Invite friends.
+- Generate challenge links.
+- Generate invitation codes.
+- Share quizzes.
+- Set challenge deadlines.
+- Set attempt limits.
+- View challenge participants.
+- Compare challenge results.
+- Display challenge leaderboards.
+
+Allow creators to choose whether participants can see correct answers immediately, after submission, or only after the challenge closes.
+
+Prevent unauthorized users from modifying shared quizzes or challenge results.
+
+---
+
+# SECTION 12 — LEARNING GOALS, STREAKS & ACHIEVEMENTS
+
+Introduce a motivational system that encourages consistent learning without becoming distracting.
+
+## Learning goals
+
+Allow users to set:
+
+- Daily question targets.
+- Weekly quiz targets.
+- Subject mastery goals.
+- Revision targets.
+- Study time goals.
+
+Display progress toward each goal.
+
+## Streak system
+
+Track:
+
+- Current streak.
+- Longest streak.
+- Daily activity.
+- Weekly consistency.
+
+Define clearly what counts toward maintaining a streak.
+
+Avoid misleading streak updates or awarding activity for incomplete sessions.
+
+## Achievements
+
+Introduce achievements for:
+
+- Completing quizzes.
+- Improving accuracy.
+- Mastering topics.
+- Maintaining streaks.
+- Completing examinations.
+- Reaching Survival Mode milestones.
+- Completing revision sessions.
+
+Achievements should have clear unlock conditions and persistent records.
+
+## Rewards
+
+Where supported by the existing application, connect achievements to:
+
+- XP.
+- Levels.
+- Badges.
+- Profile titles.
+- Cosmetic rewards.
+
+Ensure rewards are granted once per eligible achievement.
+
+---
+
+# SECTION 13 — ADVANCED NOTIFICATIONS & LEARNING REMINDERS
+
+Create an intelligent notification system.
+
+Support notifications for:
+
+- Learning goal progress.
+- Daily revision reminders.
+- New challenges.
+- Shared quiz invitations.
+- Challenge results.
+- Achievement unlocks.
+- Tournament or competition events where supported.
+- Important account activity.
+
+Allow users to:
+
+- Enable or disable notification categories.
+- Configure reminder schedules.
+- Control notification frequency.
+- View notification history.
+- Mark notifications as read.
+
+Avoid spamming users.
+
+Notifications should be useful, timely, and relevant.
+
+---
+
+# SECTION 14 — UNIFIED USER EXPERIENCE & VISUAL DESIGN
+
+All these features must feel like parts of one professionally designed application.
+
+Do not make every screen look identical, but maintain a consistent design system.
+
+## Design direction
+
+Aim for the quality of a premium educational platform combined with the engagement of a modern gaming application.
+
+Create distinct visual identities where appropriate:
+
+- Personal Statistics: clean, analytical, data-focused.
+- Quiz Creator: simple, productive, distraction-free.
+- Exam Simulator: formal, focused, examination-like.
+- Survival Mode: energetic, exciting, game-oriented.
+- Adaptive Difficulty: intelligent, informative, reassuring.
+- Knowledge Heatmap: visual, interactive, insight-focused.
+- Revision: focused, calm, learning-oriented.
+
+## UI requirements
+
+- Professional typography.
+- Consistent spacing.
+- Well-designed cards.
+- Clear visual hierarchy.
+- Smooth transitions.
+- Responsive layouts.
+- Thoughtful empty states.
+- Useful loading indicators.
+- Clear error messages.
+- Accessible color contrast.
+- Consistent icons.
+- Intuitive navigation.
+
+Support the application's existing theme system.
+
+If the application supports multiple themes, ensure every new feature works correctly in all of them.
+
+Avoid:
+- Generic dashboard designs.
+- Excessive gradients.
+- Unnecessary glass effects.
+- Overcrowded interfaces.
+- Excessive animations.
+- Inconsistent button styles.
+- Decorative controls that do nothing.
+
+Make usability the priority.
+
+---
+
+# SECTION 15 — DATABASE, BACKEND & SECURITY
+
+All features must use real application data and appropriate backend infrastructure.
+
+Inspect the current database before creating new tables or models.
+
+Extend existing structures where appropriate.
+
+Potential data structures may include:
+
+- User statistics.
+- Quiz definitions.
+- Quiz questions.
+- Quiz attempts.
+- Individual question responses.
+- Exam configurations.
+- Exam attempts.
+- Survival runs.
+- Topic mastery records.
+- Question review schedules.
+- Learning goals.
+- Achievements.
+- Notifications.
+- Shared challenges.
+- Performance snapshots.
+
+Choose the actual schema based on the existing application architecture.
+
+## Technical requirements
+
+- Secure authentication.
+- Proper authorization.
+- Server-side score validation.
+- Reliable data persistence.
+- Appropriate database indexes.
+- Efficient pagination.
+- Efficient queries.
+- Input validation.
+- Rate limiting where necessary.
+- Duplicate submission protection.
+- Error logging.
+- Recovery from interrupted sessions.
+- Appropriate caching.
+- Data integrity.
+- Safe handling of concurrent requests.
+
+Never trust client-side scores, achievement unlocks, XP calculations, examination timers, or reward claims.
+
+Implement appropriate privacy controls for personal statistics and user-created quizzes.
+
+---
+
+# SECTION 16 — PERFORMANCE & QUALITY ASSURANCE
+
+The application must remain fast and reliable as the new features are introduced.
+
+Pay attention to:
+
+- Dashboard loading speed.
+- Large quiz libraries.
+- Historical analytics queries.
+- Heatmap rendering.
+- Question generation latency.
+- Long examination sessions.
+- Large user activity histories.
+- Mobile performance.
+
+## Testing requirements
+
+Test every feature independently and test how the features interact.
+
+Examples:
+
+1. Complete a quiz and confirm personal statistics update.
+2. Answer questions incorrectly and confirm they enter revision.
+3. Complete a revision session and confirm mastery changes appropriately.
+4. Practice a topic and confirm the heatmap updates.
+5. Complete several quizzes and confirm adaptive difficulty responds appropriately.
+6. Create a quiz and confirm it can be saved, edited, published, and attempted.
+7. Start an examination, refresh the page, and verify progress recovery.
+8. Run Survival Mode until the game ends and confirm the final result is recorded.
+9. Retake a quiz and confirm the previous attempt remains in history.
+10. Unlock an achievement and verify that the reward is not granted twice.
+11. Change themes and confirm every new screen remains usable.
+12. Test all major features on desktop, tablet, and mobile.
+
+Fix discovered bugs before declaring a feature complete.
+
+---
+
+# SECTION 17 — THE MOST IMPORTANT INSTRUCTION: IMPLEMENT EVERYTHING STEP BY STEP
+
+**DO NOT TRY TO IMPLEMENT ALL THESE FEATURES SIMULTANEOUSLY.**
+
+I want you to approach this like a professional software development team working through a carefully managed development roadmap.
+
+Follow this exact sequence:
+
+<DEVELOPMENT PHASE 0 — PROJECT INSPECTION>
+Inspect the entire existing application, understand its architecture, identify dependencies, and prepare the implementation roadmap.
+
+Do not begin making large-scale modifications before understanding the project.
+
+<DEVELOPMENT PHASE 1 — PERSONAL STATISTICS>
+Implement the Personal Statistics and Performance Dashboard.
+
+Finish the interface, backend, database integration, calculations, charts, and testing.
+
+Only proceed when this feature is working.
+
+<DEVELOPMENT PHASE 2 — NORMAL QUIZ CREATOR>
+Build the complete quiz creation and management system.
+
+Test creation, editing, saving, publishing, previewing, and sharing.
+
+Only proceed when the feature is working.
+
+<DEVELOPMENT PHASE 3 — EXAM SIMULATOR>
+Implement the examination configuration, examination interface, timers, navigation, submission, scoring, results, and history.
+
+Test the entire examination process.
+
+Only proceed when the feature is working.
+
+<DEVELOPMENT PHASE 4 — SURVIVAL MODE>
+Implement the complete game mode, lives, progression, scoring, difficulty stages, power-ups, milestones, and results.
+
+Test full gameplay from beginning to end.
+
+Only proceed when the feature is working.
+
+<DEVELOPMENT PHASE 5 — ADAPTIVE DIFFICULTY>
+Implement the personalized difficulty engine.
+
+Connect it to actual quiz performance and topic-level learning data.
+
+Test how it responds to different performance patterns.
+
+Only proceed when the feature is working.
+
+<DEVELOPMENT PHASE 6 — KNOWLEDGE HEATMAP>
+Build the complete interactive heatmap.
+
+Connect it to actual performance and mastery records.
+
+Test topic navigation, mastery calculations, visual indicators, and recommendations.
+
+Only proceed when the feature is working.
+
+<DEVELOPMENT PHASE 7 — SMART REVISION & QUESTION INTELLIGENCE>
+Integrate mistake collection, spaced repetition, question variation, intelligent question selection, and personalized recommendations.
+
+Ensure they work with the adaptive difficulty engine and knowledge heatmap.
+
+<DEVELOPMENT PHASE 8 — HISTORY, CHALLENGES & SOCIAL FEATURES>
+Implement quiz history, performance comparisons, quiz sharing, and custom challenges.
+
+<DEVELOPMENT PHASE 9 — GOALS, ACHIEVEMENTS & NOTIFICATIONS>
+Implement learning goals, streaks, achievements, reward integration, and notification settings.
+
+<DEVELOPMENT PHASE 10 — FINAL INTEGRATION & QUALITY ASSURANCE>
+Review the entire application.
+
+Fix UI inconsistencies, broken interactions, database issues, performance problems, and integration bugs.
+
+Test all features together.
+
+Perform a final responsive design and accessibility review.
+
+---
+
+# STRICT PROGRESSIVE DEVELOPMENT RULES
+
+1. Work on ONE major development phase at a time.
+2. Do not begin the next phase simply because the current UI looks complete.
+3. Finish the backend, frontend, data integration, and testing for the current phase first.
+4. Do not skip a phase without explicitly explaining why.
+5. Do not replace actual functionality with placeholders.
+6. Do not fabricate data, statistics, achievements, or results.
+7. Do not introduce unnecessary dependencies.
+8. Reuse existing components and infrastructure wherever sensible.
+9. Keep existing working application features intact.
+10. Fix bugs introduced by your changes before proceeding.
+11. Keep track of completed work so development can resume from the correct point if interrupted.
+12. If context or execution limits prevent completion, save a precise progress report identifying the current phase, completed tasks, remaining tasks, known issues, and next action.
+13. Do not restart completed phases unnecessarily.
+14. Make reasonable technical decisions independently instead of constantly asking for approval on ordinary implementation details.
+15. If an essential decision genuinely requires clarification, ask before making an irreversible change.
+16. Never claim a feature is complete without testing its actual functionality.
+17. Prioritize stability and correctness over implementation speed.
+
+# REQUIRED DEVELOPMENT REPORT
+
+At the end of every development phase, provide:
+
+- Phase name.
+- Features implemented.
+- Backend work completed.
+- Database changes made.
+- UI components created or updated.
+- Tests performed.
+- Bugs discovered and resolved.
+- Remaining limitations.
+- Confirmation that existing functionality remains intact.
+- Next phase to implement.
+
+Maintain a clear project progress checklist.
+
+# FINAL DIRECTIVE
+
+I am not asking you to simply describe how these features could work.
+
+I am instructing you to progressively BUILD THEM INTO THE EXISTING APPLICATION.
+
+Start by inspecting the existing project.
+
+Then begin Phase 1.
+
+Complete Phase 1 properly before moving to Phase 2. Continue in the exact order until all phases are implemented, integrated, and tested.
+
+**DO NOT RUSH. DO NOT SKIP AHEAD. DO NOT IMPLEMENT EVERYTHING AT ONCE. DO NOT CONFUSE A BEAUTIFUL INTERFACE WITH A FUNCTIONAL FEATURE.**
+
+The final result should be a polished, intelligent, reliable, and genuinely useful quiz application that feels like a complete modern learning platform.

@@ -25,6 +25,9 @@ interface AuthContextType {
   isAuthLoading: boolean;
   isFirebaseConnected: boolean;
   isSwitchingAccount: boolean;
+  isGuestMode: boolean;
+  enterGuestMode: () => void;
+  exitGuestMode: () => void;
   signInWithGoogle: () => Promise<void>;
   logout: () => Promise<void>;
   switchAccount: () => Promise<void>;
@@ -41,6 +44,7 @@ interface AuthContextType {
 
 const LEGACY_SESSION_KEY = 'quizme_authenticated_scholar_v2';
 const SWITCH_ACCOUNT_FLAG_KEY = 'quizme_switching_account_flag';
+export const GUEST_PREVIEW_SESSION_KEY = 'quizme_guest_preview_v1';
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
@@ -52,6 +56,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [isSwitchingAccount, setIsSwitchingAccount] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
       return sessionStorage.getItem(SWITCH_ACCOUNT_FLAG_KEY) === 'true';
+    }
+    return false;
+  });
+  const [isGuestMode, setIsGuestMode] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      return sessionStorage.getItem(GUEST_PREVIEW_SESSION_KEY) === 'true';
     }
     return false;
   });
@@ -71,6 +81,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const unsubscribeAuth = onAuthStateChanged(auth, async (currentUser) => {
       if (currentUser) {
         setUser(currentUser);
+        setIsGuestMode(false);
         void testFirestoreConnection().then((ok) => {
           setIsFirebaseConnected(ok || true);
         });
@@ -78,6 +89,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           try {
             localStorage.setItem('quizme_active_uid', currentUser.uid);
             sessionStorage.removeItem(SWITCH_ACCOUNT_FLAG_KEY);
+            sessionStorage.removeItem(GUEST_PREVIEW_SESSION_KEY);
           } catch {
             // ignore
           }
@@ -185,7 +197,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         localStorage.removeItem(LEGACY_SESSION_KEY);
         localStorage.removeItem('quizme_active_uid');
         sessionStorage.removeItem(SWITCH_ACCOUNT_FLAG_KEY);
+        sessionStorage.removeItem(GUEST_PREVIEW_SESSION_KEY);
       }
+      setIsGuestMode(false);
       setIsSwitchingAccount(false);
       await signOut(auth);
     } catch (err) {
@@ -209,7 +223,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         localStorage.removeItem(LEGACY_SESSION_KEY);
         localStorage.removeItem('quizme_active_uid');
         sessionStorage.setItem(SWITCH_ACCOUNT_FLAG_KEY, 'true');
+        sessionStorage.removeItem(GUEST_PREVIEW_SESSION_KEY);
       }
+      setIsGuestMode(false);
       setIsSwitchingAccount(true);
       await signOut(auth);
     } catch (err) {
@@ -225,6 +241,30 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const cancelSwitchAccount = () => {
     sessionStorage.removeItem(SWITCH_ACCOUNT_FLAG_KEY);
     setIsSwitchingAccount(false);
+  };
+
+  const enterGuestMode = () => {
+    if (typeof window !== 'undefined') {
+      try {
+        sessionStorage.setItem(GUEST_PREVIEW_SESSION_KEY, 'true');
+        sessionStorage.removeItem(SWITCH_ACCOUNT_FLAG_KEY);
+      } catch {
+        // ignore storage restrictions
+      }
+    }
+    setIsSwitchingAccount(false);
+    setIsGuestMode(true);
+  };
+
+  const exitGuestMode = () => {
+    if (typeof window !== 'undefined') {
+      try {
+        sessionStorage.removeItem(GUEST_PREVIEW_SESSION_KEY);
+      } catch {
+        // ignore
+      }
+    }
+    setIsGuestMode(false);
   };
 
   const updatePersonaInCloud = async (persona: PersonaType) => {
@@ -315,6 +355,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         userProfile,
         isAuthLoading,
         isFirebaseConnected,
+        isGuestMode,
+        enterGuestMode,
+        exitGuestMode,
         signInWithGoogle,
         logout,
         switchAccount,

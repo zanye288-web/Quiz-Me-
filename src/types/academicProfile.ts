@@ -147,8 +147,9 @@ export interface QuestionSubPart {
   label: string; // e.g. "(a)", "(b)(i)"
   prompt: string;
   marks: number;
-  correct_answer: string;
-  explanation: string;
+  correct_answer?: string;
+  explanation?: string;
+  expectedAnswer?: string;
 }
 
 export interface QuestionVerificationReport {

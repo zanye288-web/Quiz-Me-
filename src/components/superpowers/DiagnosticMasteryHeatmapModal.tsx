@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   X,
   BarChart3,
@@ -31,6 +31,12 @@ export const DiagnosticMasteryHeatmapModal: React.FC<DiagnosticMasteryHeatmapMod
   const [selectedFilter, setSelectedFilter] = useState<'all' | 'critical' | 'review' | 'mastered'>('all');
   const [generatingTopicId, setGeneratingTopicId] = useState<string | null>(null);
   const [drillError, setDrillError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setDrillError(null);
+    }
+  }, [isOpen]);
 
   const topics: SyllabusHeatmapTopic[] = useMemo(() => {
     if (!isOpen) return [];
@@ -210,15 +216,34 @@ export const DiagnosticMasteryHeatmapModal: React.FC<DiagnosticMasteryHeatmapMod
         {/* Topics Heatmap Cards List */}
         <div className="flex-1 overflow-y-auto p-5 space-y-3">
           {filteredTopics.length === 0 ? (
-            <div className="py-12 px-6 text-center rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 space-y-2">
-              <BarChart3 className="w-8 h-8 mx-auto text-slate-400" />
-              <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                No Diagnostic History Yet
-              </h4>
-              <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-                Complete quizzes in Studio or Practice Mode to populate this heatmap with your real accuracy, recurring conceptual gaps, and AI-calibrated remedial drills.
-              </p>
-            </div>
+            topics.length > 0 ? (
+              <div className="py-12 px-6 text-center rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 space-y-3">
+                <BarChart3 className="w-8 h-8 mx-auto text-slate-400" />
+                <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                  No Topics Match This Filter
+                </h4>
+                <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+                  You have {topics.length} tracked topic(s) overall, but none under &ldquo;{selectedFilter}&rdquo;.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setSelectedFilter('all')}
+                  className="px-4 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold cursor-pointer"
+                >
+                  Show All Topics ({topics.length})
+                </button>
+              </div>
+            ) : (
+              <div className="py-12 px-6 text-center rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 space-y-2">
+                <BarChart3 className="w-8 h-8 mx-auto text-slate-400" />
+                <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                  No Diagnostic History Yet
+                </h4>
+                <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+                  Complete quizzes in Studio or Practice Mode to populate this heatmap with your real accuracy, recurring conceptual gaps, and AI-calibrated remedial drills.
+                </p>
+              </div>
+            )
           ) : (
             filteredTopics.map((topic) => {
               const isCritical = topic.status === 'critical_weakness';

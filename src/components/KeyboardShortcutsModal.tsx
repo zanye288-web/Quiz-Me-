@@ -31,6 +31,10 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
       shortcuts: [
         { keys: ['⌘', 'K'], description: 'Open Quick Command Palette & Search' },
         { keys: ['?'], description: 'Toggle this Keyboard Shortcuts Cheatsheet' },
+        { keys: ['Tab'], description: 'Jump to Skip-to-Main-Workspace link' },
+        { keys: ['Alt', 'A'], description: 'Open Accessibility & Language Studio' },
+        { keys: ['Alt', 'R'], description: 'Toggle Global Reading Focus Ruler' },
+        { keys: ['Alt', '↑ / ↓'], description: 'Move Reading Focus Ruler up or down' },
         { keys: ['N'], description: 'Quick jump to AI Study Notes' },
         { keys: ['T'], description: 'Open 1-on-1 AI Tutor Drawer' },
         { keys: ['M'], description: 'Toggle Sound Effects Audio on/off' },

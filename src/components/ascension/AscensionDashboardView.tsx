@@ -164,7 +164,7 @@ export const AscensionDashboardView: React.FC<AscensionDashboardViewProps> = ({
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <div className="max-w-7xl mx-auto py-1 sm:py-2 space-y-6 pb-10">
       {/* Toast Notification */}
       {actionNotice && (
         <div className="fixed bottom-6 right-6 z-50 px-5 py-3.5 bg-slate-900/95 text-white dark:bg-white/95 dark:text-slate-900 rounded-2xl shadow-xl border border-slate-700/50 dark:border-slate-200/50 flex items-center gap-3 animate-in fade-in duration-200">
@@ -174,31 +174,31 @@ export const AscensionDashboardView: React.FC<AscensionDashboardViewProps> = ({
       )}
 
       {/* ASCENSION HEADER / HERO BANNER */}
-      <div className="relative overflow-hidden rounded-2xl bg-slate-900 text-white p-5 sm:p-7 border border-slate-800 shadow-sm">
+      <div className="relative overflow-hidden rounded-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white p-5 sm:p-7 border border-slate-200 dark:border-slate-800 shadow-sm">
         <div className="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 sm:gap-6">
           {/* Character Identity */}
           <div className="flex items-center gap-3 sm:gap-5">
             <div className="relative shrink-0">
-              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-indigo-500/20 border border-indigo-400/40 flex items-center justify-center text-3xl sm:text-4xl">
+              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-indigo-50 dark:bg-indigo-500/20 border border-indigo-200 dark:border-indigo-400/40 flex items-center justify-center text-3xl sm:text-4xl">
                 {currentRank.emblem}
               </div>
-              <div className="absolute -bottom-2 -right-2 px-1.5 sm:px-2 py-0.5 rounded-md bg-indigo-600 text-[10px] font-bold tracking-wider uppercase border border-indigo-300/40 tabular-nums">
+              <div className="absolute -bottom-2 -right-2 px-1.5 sm:px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-bold tracking-wider uppercase border border-indigo-400/50 tabular-nums">
                 Lvl {profile.level}
               </div>
             </div>
 
             <div>
-              <div className="flex items-center gap-2 mb-1 text-[11px] font-bold uppercase tracking-wider text-indigo-300">
+              <div className="flex items-center gap-2 mb-1 text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
                 <span>{currentRank.title}</span>
-                <span className="text-slate-500">·</span>
-                <span className="text-amber-300">
+                <span className="text-slate-300 dark:text-slate-500">·</span>
+                <span className="text-amber-700 dark:text-amber-300">
                   {ASCENSION_TITLES.find((t) => t.id === profile.equippedTitleId)?.title || 'Novice Inquirer'}
                 </span>
               </div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
                 Project Ascension
               </h1>
-              <p className="text-xs text-slate-300 max-w-xl mt-1 line-clamp-2">
+              <p className="text-xs text-slate-600 dark:text-slate-300 max-w-xl mt-1 line-clamp-2">
                 {currentRank.description}
               </p>
             </div>
@@ -207,26 +207,26 @@ export const AscensionDashboardView: React.FC<AscensionDashboardViewProps> = ({
           {/* Quick Stats & Next Rank Target */}
           <div className="flex flex-wrap lg:flex-col items-start lg:items-end gap-3 w-full lg:w-auto">
             <div className="flex items-center gap-3">
-              <div className="px-3.5 py-1.5 rounded-xl bg-slate-800/80 border border-slate-700/80 flex items-center gap-2 tabular-nums">
-                <Flame className="w-4 h-4 text-orange-400" />
-                <span className="text-xs font-bold">{profile.consistency.streakDays} Day Streak</span>
-                <span className="text-[11px] text-slate-400">({profile.consistency.streakShields} Shields)</span>
+              <div className="px-3.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 flex items-center gap-2 tabular-nums">
+                <Flame className="w-4 h-4 text-orange-600 dark:text-orange-400" />
+                <span className="text-xs font-bold text-slate-900 dark:text-white">{profile.consistency.streakDays} Day Streak</span>
+                <span className="text-[11px] text-slate-600 dark:text-slate-400">({profile.consistency.streakShields} Shields)</span>
               </div>
-              <div className="px-3.5 py-1.5 rounded-xl bg-slate-800/80 border border-slate-700/80 flex items-center gap-2 tabular-nums">
-                <Sparkles className="w-4 h-4 text-amber-400" />
-                <span className="text-xs font-bold text-amber-300">{profile.gems} Gems</span>
+              <div className="px-3.5 py-1.5 rounded-xl bg-amber-50 dark:bg-slate-800/80 border border-amber-200 dark:border-slate-700/80 flex items-center gap-2 tabular-nums">
+                <Sparkles className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                <span className="text-xs font-bold text-amber-800 dark:text-amber-300">{profile.gems} Gems</span>
               </div>
             </div>
 
             {/* Level XP Bar */}
             <div className="w-full sm:w-64 space-y-1">
-              <div className="flex justify-between text-[11px] font-medium text-slate-300 tabular-nums">
+              <div className="flex justify-between text-[11px] font-medium text-slate-600 dark:text-slate-300 tabular-nums">
                 <span>Progress to Lvl {profile.level + 1}</span>
-                <span className="font-bold text-indigo-300">
+                <span className="font-bold text-indigo-700 dark:text-indigo-300">
                   {profile.currentLevelXp} / {profile.xpRequiredForNextLevel} XP ({progressPercent}%)
                 </span>
               </div>
-              <div className="w-full h-2 rounded-full bg-slate-800 overflow-hidden border border-slate-700">
+              <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden border border-slate-300 dark:border-slate-700">
                 <div
                   className="h-full bg-gradient-to-r from-indigo-500 to-violet-400 rounded-full transition-all duration-500"
                   style={{ width: `${progressPercent}%` }}

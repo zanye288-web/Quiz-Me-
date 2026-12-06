@@ -312,7 +312,7 @@ export const OfficialCertificateModal: React.FC<OfficialCertificateModalProps> =
                   <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
                   <span>Certificate of Achievement</span>
                 </div>
-                <h2 className="text-3xl sm:text-4xl font-serif font-black text-slate-900 tracking-tight pt-2">
+                <h2 className="text-3xl sm:text-4xl qol-heading font-black text-slate-900 tracking-tight pt-2">
                   Quiz Me!
                 </h2>
 

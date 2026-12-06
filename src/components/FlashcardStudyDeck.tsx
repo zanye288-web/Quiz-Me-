@@ -28,6 +28,7 @@ import {
   SpacedRepetitionItem,
   recordDailyPracticeMinutesAndQuestions,
 } from '../utils/adaptiveLearningEngine';
+import { MathText } from './ui/MathText';
 
 interface FlashcardStudyDeckProps {
   isOpen: boolean;
@@ -216,7 +217,7 @@ export const FlashcardStudyDeck: React.FC<FlashcardStudyDeckProps> = ({
                 </span>
               </h3>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-xs sm:max-w-md">
-                {quiz.quiz_title}
+                <MathText text={quiz.quiz_title} />
               </p>
             </div>
           </div>
@@ -334,7 +335,7 @@ export const FlashcardStudyDeck: React.FC<FlashcardStudyDeckProps> = ({
                     Question Prompt
                   </span>
                   <p className="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-relaxed">
-                    {currentCard.question}
+                    <MathText text={currentCard.question} />
                   </p>
 
                   {currentCard.code_snippet && (
@@ -350,7 +351,7 @@ export const FlashcardStudyDeck: React.FC<FlashcardStudyDeckProps> = ({
                       Verified Target Answer
                     </span>
                     <div className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/80">
-                      {currentCard.correct_answer}
+                      <MathText text={currentCard.correct_answer} />
                     </div>
                   </div>
 
@@ -359,7 +360,7 @@ export const FlashcardStudyDeck: React.FC<FlashcardStudyDeckProps> = ({
                       Conceptual Explanation
                     </span>
                     <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
-                      {currentCard.explanation}
+                      <MathText text={currentCard.explanation} />
                     </p>
                   </div>
                 </div>

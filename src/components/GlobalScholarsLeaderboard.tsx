@@ -623,7 +623,7 @@ export const GlobalScholarsLeaderboard: React.FC<GlobalScholarsLeaderboardProps>
     <section
       id="global-leaderboard-component"
       aria-label="Global Scholars Leaderboard"
-      className="w-full max-w-6xl mx-auto rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs p-5 sm:p-7 space-y-6 transition-colors"
+      className="w-full max-w-7xl mx-auto rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs p-5 sm:p-7 space-y-6 transition-colors"
     >
       {/* 1. Header & View Mode Switcher */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-200 dark:border-slate-800">

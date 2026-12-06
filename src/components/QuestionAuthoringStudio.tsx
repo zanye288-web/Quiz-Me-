@@ -54,12 +54,49 @@ import {
   Maximize2,
   Star,
   Zap,
+  ListOrdered,
+  GitCompareArrows,
+  ChevronDown,
+  ListChecks,
+  Sigma,
 } from 'lucide-react';
-import { Question, QuizResponse, PersonaType, DifficultyType, QuestionType } from '../types/quiz';
+import {
+  Question,
+  QuizResponse,
+  PersonaType,
+  DifficultyType,
+  QuestionType,
+  CreatorQuestionFormat,
+  MatchingPair,
+} from '../types/quiz';
+import { QuestionSubPart } from '../types/academicProfile';
 import { soundFx } from '../utils/audio';
 import { speechEngine } from '../utils/speech';
 import { ShareQuizModal } from './ShareQuizModal';
 import { printPaperQuiz } from '../utils/printablePaperQuizExporter';
+import {
+  CREATOR_QUESTION_FORMAT_CATALOG,
+  getFormatMeta,
+  resolveQuestionFormat,
+  deterministicShuffle,
+  formatMatchingSummary,
+  formatOrderingSummary,
+  formatStructuredSummary,
+  buildRatingScaleOptions,
+  gradeExtendedQuestion,
+} from '../utils/questionFormatHelpers';
+import {
+  MathText,
+  MathEditorModal,
+  MathInsertButton,
+} from './ui';
+import { formatMathToPlainUnicode } from '../utils/mathNotation';
+import {
+  analyzeQuizMathMigration,
+  applyQuizMathMigration,
+  revertQuizMathMigration,
+  QuizMathMigrationSnapshot,
+} from '../utils/mathMigration';
 
 export interface ExtendedFormQuestion extends Question {
   required?: boolean;
@@ -165,11 +202,30 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
   const [codeLanguage, setCodeLanguage] = useState('python');
 
   // Live Preview Form State (Multi-section pagination)
-  const [previewAnswers, setPreviewAnswers] = useState<Record<number, string | string[]>>({});
+  const [previewAnswers, setPreviewAnswers] = useState<Record<number, any>>({});
   const [previewSubmitted, setPreviewSubmitted] = useState(false);
   const [previewScore, setPreviewScore] = useState<{ score: number; total: number; percentage: number } | null>(null);
   const [previewCurrentSection, setPreviewCurrentSection] = useState<number>(1);
   const [previewTimeRemaining, setPreviewTimeRemaining] = useState<number>(0);
+
+  // Floating "+ Add Question Type" picker popover
+  const [isTypePickerOpen, setIsTypePickerOpen] = useState(false);
+
+  // New word-bank chip draft per question
+  const [wordBankDrafts, setWordBankDrafts] = useState<Record<number, string>>({});
+  // New rubric point draft per question
+  const [rubricDrafts, setRubricDrafts] = useState<Record<number, string>>({});
+
+  // Mathematical & Scientific Editor Target
+  const [mathEditorTarget, setMathEditorTarget] = useState<{
+    questionId: number;
+    field: 'question' | 'option' | 'multi_option' | 'correct_answer' | 'explanation';
+    optionIdx?: number;
+    currentVal: string;
+    label: string;
+  } | null>(null);
+  const [mathMigrationSnapshot, setMathMigrationSnapshot] = useState<QuizMathMigrationSnapshot | null>(null);
+  const [mathMigrationToast, setMathMigrationToast] = useState<string | null>(null);
 
   // Hidden File Input for JSON Import
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -342,93 +398,297 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
     }
   }, [formTheme]);
 
-  // Question Management Actions
-  const handleAddQuestion = (type: QuestionType = 'multiple_choice', targetSectionId?: number) => {
-    soundFx.playClick();
-    const newId = (questions[questions.length - 1]?.id || 0) + 1;
-    let defaultOptions: string[] | undefined = undefined;
-    let defaultCorrect = '';
+  // Build format-specific defaults when creating or switching question formats
+  const buildQuestionPatchForFormat = (
+    format: CreatorQuestionFormat,
+    existing?: Partial<ExtendedFormQuestion>
+  ): Partial<ExtendedFormQuestion> => {
+    const meta = getFormatMeta(format);
+    const base: Partial<ExtendedFormQuestion> = {
+      type: meta.legacyType,
+      authoring_format: format,
+      question_style: meta.questionStyle,
+    };
 
-    if (type === 'multiple_choice') {
-      defaultOptions = ['Option 1', 'Option 2', 'Option 3', 'Option 4'];
-      defaultCorrect = 'Option 1';
-    } else if (type === 'fill_in_blank') {
-      defaultCorrect = 'Correct Answer';
+    switch (format) {
+      case 'multiple_choice':
+      case 'dropdown': {
+        const opts =
+          existing?.options && existing.options.length >= 2 && existing.options[0] !== 'True'
+            ? existing.options
+            : ['Option 1', 'Option 2', 'Option 3', 'Option 4'];
+        return {
+          ...base,
+          options: opts,
+          correct_answer: opts.includes(existing?.correct_answer || '')
+            ? existing!.correct_answer!
+            : opts[0],
+          correct_answers: undefined,
+          selectedCorrectOptions: undefined,
+        };
+      }
+      case 'multi_select': {
+        const opts =
+          existing?.options && existing.options.length >= 2
+            ? existing.options
+            : ['Choice A (Correct)', 'Choice B (Correct)', 'Choice C', 'Choice D'];
+        const selected =
+          existing?.correct_answers && existing.correct_answers.length > 0
+            ? existing.correct_answers
+            : existing?.selectedCorrectOptions && existing.selectedCorrectOptions.length > 0
+            ? existing.selectedCorrectOptions
+            : [opts[0], opts[1] || opts[0]];
+        return {
+          ...base,
+          options: opts,
+          correct_answers: selected,
+          selectedCorrectOptions: selected,
+          correct_answer: selected.join(', '),
+        };
+      }
+      case 'true_false': {
+        const currentIsFalse = (existing?.correct_answer || '').trim().toLowerCase() === 'false';
+        return {
+          ...base,
+          options: ['True', 'False'],
+          correct_answer: currentIsFalse ? 'False' : 'True',
+          correct_answers: undefined,
+          selectedCorrectOptions: undefined,
+        };
+      }
+      case 'short_answer': {
+        return {
+          ...base,
+          options: undefined,
+          blank_context: undefined,
+          correct_answer:
+            existing?.correct_answer && !existing.correct_answer.startsWith('Option ')
+              ? existing.correct_answer
+              : 'Key Term',
+        };
+      }
+      case 'fill_in_blank': {
+        const keyTerm =
+          existing?.correct_answer && !existing.correct_answer.startsWith('Option ')
+            ? existing.correct_answer
+            : 'mitochondria';
+        return {
+          ...base,
+          options: undefined,
+          correct_answer: keyTerm,
+          blank_context: existing?.blank_context || {
+            prefix: 'Cellular respiration primarily occurs inside the',
+            suffix: 'of eukaryotic cells.',
+            word_bank: [keyTerm, 'ribosome', 'lysosome', 'chloroplast'],
+          },
+        };
+      }
+      case 'long_answer': {
+        return {
+          ...base,
+          options: undefined,
+          correct_answer:
+            existing?.correct_answer || 'Provide a clear step-by-step explanation with supporting evidence.',
+          rubric:
+            existing?.rubric && existing.rubric.length > 0
+              ? existing.rubric
+              : ['Defines the primary mechanism', 'Explains cause and effect clearly', 'Cites an accurate example'],
+        };
+      }
+      case 'mathematical': {
+        return {
+          ...base,
+          options: undefined,
+          correct_answer:
+            existing?.correct_answer && !existing.correct_answer.startsWith('Option ')
+              ? existing.correct_answer
+              : '42',
+        };
+      }
+      case 'code_challenge': {
+        const opts =
+          existing?.options && existing.options.length >= 2
+            ? existing.options
+            : ['16', '32', '64', 'Error'];
+        return {
+          ...base,
+          codeLanguage: existing?.codeLanguage || existing?.language || 'python',
+          language: existing?.codeLanguage || existing?.language || 'python',
+          codeSnippet:
+            existing?.codeSnippet ||
+            existing?.code_snippet ||
+            'def energy_yield(moles):\n    return moles * 32\n\nprint(energy_yield(2))',
+          code_snippet:
+            existing?.codeSnippet ||
+            existing?.code_snippet ||
+            'def energy_yield(moles):\n    return moles * 32\n\nprint(energy_yield(2))',
+          options: opts,
+          correct_answer: opts.includes(existing?.correct_answer || '') ? existing!.correct_answer! : '64',
+        };
+      }
+      case 'diagram_interpretation': {
+        const opts =
+          existing?.options && existing.options.length >= 2
+            ? existing.options
+            : ['Inner Membrane (Cristae)', 'Outer Membrane', 'Cytoplasm', 'Nucleolus'];
+        return {
+          ...base,
+          imageUrl:
+            existing?.imageUrl ||
+            existing?.image_url ||
+            'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0c/Animal_mitochondrion_diagram_en.svg/640px-Animal_mitochondrion_diagram_en.svg.png',
+          image_url:
+            existing?.imageUrl ||
+            existing?.image_url ||
+            'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0c/Animal_mitochondrion_diagram_en.svg/640px-Animal_mitochondrion_diagram_en.svg.png',
+          imageCaption: existing?.imageCaption || existing?.image_caption || 'Labeled anatomical structure diagram',
+          image_caption: existing?.imageCaption || existing?.image_caption || 'Labeled anatomical structure diagram',
+          options: opts,
+          correct_answer: opts.includes(existing?.correct_answer || '') ? existing!.correct_answer! : opts[0],
+        };
+      }
+      case 'matching': {
+        const pairs: MatchingPair[] =
+          existing?.matching_pairs && existing.matching_pairs.length >= 2
+            ? existing.matching_pairs
+            : [
+                { id: 'p1', left: 'Mitochondria', right: 'ATP energy production' },
+                { id: 'p2', left: 'Ribosome', right: 'Protein synthesis' },
+                { id: 'p3', left: 'Chloroplast', right: 'Photosynthesis' },
+              ];
+        return {
+          ...base,
+          options: undefined,
+          matching_pairs: pairs,
+          correct_answer: formatMatchingSummary(pairs),
+        };
+      }
+      case 'ordering': {
+        const seq =
+          existing?.sequence_items && existing.sequence_items.length >= 2
+            ? existing.sequence_items
+            : [
+                'Glycolysis splits glucose in the cytoplasm',
+                'Pyruvate enters the mitochondrial matrix',
+                'Krebs cycle generates NADH & FADH2',
+                'Electron transport chain synthesizes ATP',
+              ];
+        return {
+          ...base,
+          options: undefined,
+          sequence_items: seq,
+          correct_answer: formatOrderingSummary(seq),
+        };
+      }
+      case 'rating_scale': {
+        const min = existing?.rating_scale?.min ?? existing?.ratingMin ?? 1;
+        const max = existing?.rating_scale?.max ?? existing?.ratingMax ?? 5;
+        const lowLabel = existing?.rating_scale?.lowLabel ?? existing?.ratingLowLabel ?? 'Needs Practice';
+        const highLabel = existing?.rating_scale?.highLabel ?? existing?.ratingHighLabel ?? 'Mastered';
+        const targetValue = existing?.rating_scale?.targetValue;
+        return {
+          ...base,
+          options: undefined,
+          ratingMin: min,
+          ratingMax: max,
+          ratingLowLabel: lowLabel,
+          ratingHighLabel: highLabel,
+          rating_scale: { min, max, lowLabel, highLabel, targetValue },
+          correct_answer: typeof targetValue === 'number' ? String(targetValue) : 'Self-assessment',
+        };
+      }
+      case 'structured': {
+        const parts: QuestionSubPart[] =
+          existing?.sub_parts && existing.sub_parts.length > 0
+            ? existing.sub_parts
+            : [
+                { label: '(a)', prompt: 'State the primary law or definition.', marks: 2, expectedAnswer: 'Conservation of energy' },
+                { label: '(b)', prompt: 'Calculate the resulting output or explain why.', marks: 3, expectedAnswer: '32 ATP' },
+              ];
+        const totalMarks = parts.reduce((acc, p) => acc + (p.marks || 1), 0);
+        return {
+          ...base,
+          options: undefined,
+          sub_parts: parts,
+          points: totalMarks,
+          correct_answer: formatStructuredSummary(parts),
+        };
+      }
     }
+  };
 
+  // Question Management Actions
+  const handleAddQuestion = (
+    formatOrType: CreatorQuestionFormat | QuestionType = 'multiple_choice',
+    targetSectionId?: number
+  ) => {
+    soundFx.playClick();
+    setIsTypePickerOpen(false);
+    const newId = (questions[questions.length - 1]?.id || 0) + 1;
+    const format: CreatorQuestionFormat =
+      formatOrType === 'open_explanation'
+        ? 'long_answer'
+        : formatOrType === 'code_media_challenge'
+        ? 'code_challenge'
+        : (formatOrType as CreatorQuestionFormat);
+    const meta = getFormatMeta(format);
     const currentSection = targetSectionId || questions.find((q) => q.id === activeQuestionId)?.sectionId || 1;
+
+    const defaultStemByFormat: Partial<Record<CreatorQuestionFormat, string>> = {
+      true_false: `True or False: Statement #${newId}`,
+      multi_select: `Select all statements that accurately apply (#${newId}):`,
+      fill_in_blank: `Complete the statement using the missing term (#${newId}):`,
+      mathematical: `Solve the following expression or equation (#${newId}):`,
+      code_challenge: `What output is produced by the following code snippet?`,
+      diagram_interpretation: `Examine the diagram below and identify the highlighted structure:`,
+      matching: `Match each concept on the left with its correct description:`,
+      ordering: `Arrange the following steps in the correct sequence from first to last:`,
+      rating_scale: `Rate your confidence or agreement on the scale below:`,
+      structured: `Answer all parts (a)–(b) of this structured exam question:`,
+    };
+
+    const patch = buildQuestionPatchForFormat(format);
 
     const newQ: ExtendedFormQuestion = {
       id: newId,
       sectionId: currentSection,
-      type,
-      question: `Question #${newId}`,
-      options: defaultOptions,
-      correct_answer: defaultCorrect,
+      type: meta.legacyType,
+      authoring_format: format,
+      question_style: meta.questionStyle,
+      question: defaultStemByFormat[format] || `${meta.shortLabel} Question #${newId}`,
+      correct_answer: patch.correct_answer || 'Correct Answer',
       explanation: 'Explanation for correct answer.',
-      points: 5,
+      points: patch.points || 5,
       required: true,
       bloomLevel: 'Understand',
       gamified_feedback: {
         success_quote: 'Great job!',
         hint: 'Review key course material.',
       },
+      ...patch,
     };
 
     setQuestions([...questions, newQ]);
     setActiveQuestionId(newId);
+  };
+
+  const handleChangeQuestionFormat = (qId: number, newFormat: CreatorQuestionFormat) => {
+    soundFx.playSelect();
+    setQuestions((prev) =>
+      prev.map((q) => {
+        if (q.id !== qId) return q;
+        const patch = buildQuestionPatchForFormat(newFormat, q);
+        return { ...q, ...patch };
+      })
+    );
   };
 
   const handleAddTrueFalse = () => {
-    soundFx.playClick();
-    const newId = (questions[questions.length - 1]?.id || 0) + 1;
-    const currentSection = questions.find((q) => q.id === activeQuestionId)?.sectionId || 1;
-    const newQ: ExtendedFormQuestion = {
-      id: newId,
-      sectionId: currentSection,
-      type: 'multiple_choice',
-      question: `True or False: Statement #${newId}`,
-      options: ['True', 'False'],
-      correct_answer: 'True',
-      explanation: 'Explanation for why the statement is true.',
-      points: 5,
-      required: true,
-      bloomLevel: 'Remember',
-      gamified_feedback: {
-        success_quote: 'Accurate reasoning!',
-        hint: 'Evaluate the validity of the premise.',
-      },
-    };
-    setQuestions([...questions, newQ]);
-    setActiveQuestionId(newId);
+    handleAddQuestion('true_false');
   };
 
   const handleAddLikertScale = () => {
-    soundFx.playClick();
-    const newId = (questions[questions.length - 1]?.id || 0) + 1;
-    const currentSection = questions.find((q) => q.id === activeQuestionId)?.sectionId || 1;
-    const newQ: ExtendedFormQuestion = {
-      id: newId,
-      sectionId: currentSection,
-      type: 'multiple_choice',
-      question: `Rate your mastery confidence on this topic (1 to 5):`,
-      options: ['1 - Needs Practice', '2 - Developing', '3 - Proficient', '4 - Advanced', '5 - Mastered'],
-      correct_answer: '5 - Mastered',
-      explanation: 'Self-assessment reflection metrics.',
-      points: 5,
-      required: true,
-      ratingMin: 1,
-      ratingMax: 5,
-      ratingLowLabel: 'Needs Practice',
-      ratingHighLabel: 'Mastered',
-      bloomLevel: 'Understand',
-      gamified_feedback: {
-        success_quote: 'Self-reflection recorded!',
-        hint: 'Assess honestly to guide revision.',
-      },
-    };
-    setQuestions([...questions, newQ]);
-    setActiveQuestionId(newId);
+    handleAddQuestion('rating_scale');
   };
 
   const handleDuplicateQuestion = (qId: number) => {
@@ -831,6 +1091,131 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
           gamified_feedback: { success_quote: 'Constitutional mastery!', hint: 'Divides government into 3 branches.' },
         },
       ]);
+    } else if (templateType === 'showcase') {
+      setQuizTitle('Multi-Format Interactive Assessment Showcase');
+      setQuizDescription('Demonstrates Checkboxes, Fill-in-Blank with Word Bank, Matching Pairs, Ordering, Code, Math, and Structured Multi-Part questions.');
+      setTopicSubject('Interdisciplinary STEM');
+      setDifficulty('Intermediate');
+      setTimedModeEnabled(false);
+      setQuestions([
+        {
+          id: 1,
+          type: 'multiple_choice',
+          authoring_format: 'multi_select',
+          sectionId: 1,
+          question: 'Which of the following are prime numbers? (Select all that apply)',
+          options: ['2', '9', '13', '15', '17'],
+          correct_answers: ['2', '13', '17'],
+          selectedCorrectOptions: ['2', '13', '17'],
+          correct_answer: '2, 13, 17',
+          explanation: '2, 13, and 17 are only divisible by 1 and themselves; 9 = 3×3 and 15 = 3×5.',
+          points: 5,
+          required: true,
+          bloomLevel: 'Remember',
+          gamified_feedback: { success_quote: 'Prime precision!', hint: 'Check divisibility by 3.' },
+        },
+        {
+          id: 2,
+          type: 'fill_in_blank',
+          authoring_format: 'fill_in_blank',
+          question_style: 'fill_in_blank',
+          sectionId: 1,
+          question: 'Complete the statement on chemical bonding:',
+          blank_context: {
+            prefix: 'A covalent bond forms when two atoms',
+            suffix: 'one or more pairs of electrons.',
+            word_bank: ['share', 'transfer', 'destroy', 'ionize'],
+          },
+          correct_answer: 'share',
+          explanation: 'Covalent bonds involve shared electron pairs, whereas ionic bonds transfer electrons.',
+          points: 5,
+          required: true,
+          bloomLevel: 'Understand',
+          gamified_feedback: { success_quote: 'Chemical clarity!', hint: 'Contrast covalent vs ionic.' },
+        },
+        {
+          id: 3,
+          type: 'multiple_choice',
+          authoring_format: 'matching',
+          sectionId: 1,
+          question: 'Match each SI unit to the physical quantity it measures:',
+          matching_pairs: [
+            { id: 'm1', left: 'Joule (J)', right: 'Energy / Work' },
+            { id: 'm2', left: 'Watt (W)', right: 'Power' },
+            { id: 'm3', left: 'Pascal (Pa)', right: 'Pressure' },
+          ],
+          correct_answer: 'Joule (J) → Energy / Work; Watt (W) → Power; Pascal (Pa) → Pressure',
+          explanation: '1 Watt = 1 Joule/sec, and 1 Pascal = 1 Newton/m².',
+          points: 6,
+          required: true,
+          bloomLevel: 'Understand',
+          gamified_feedback: { success_quote: 'SI units matched!', hint: 'Power is energy per second.' },
+        },
+        {
+          id: 4,
+          type: 'multiple_choice',
+          authoring_format: 'ordering',
+          sectionId: 2,
+          question: 'Arrange the stages of mitosis in correct chronological order:',
+          sequence_items: ['Prophase', 'Metaphase', 'Anaphase', 'Telophase'],
+          correct_answer: '1. Prophase → 2. Metaphase → 3. Anaphase → 4. Telophase',
+          explanation: 'Remember PMAT: Prophase, Metaphase, Anaphase, Telophase.',
+          points: 5,
+          required: true,
+          bloomLevel: 'Remember',
+          gamified_feedback: { success_quote: 'PMAT mastered!', hint: 'Think of the acronym PMAT.' },
+        },
+        {
+          id: 5,
+          type: 'code_media_challenge',
+          authoring_format: 'code_challenge',
+          sectionId: 2,
+          question: 'What value does this Python list comprehension print?',
+          codeLanguage: 'python',
+          language: 'python',
+          codeSnippet: 'nums = [1, 2, 3, 4]\nprint(sum(x * x for x in nums if x % 2 == 0))',
+          code_snippet: 'nums = [1, 2, 3, 4]\nprint(sum(x * x for x in nums if x % 2 == 0))',
+          options: ['10', '20', '30', '4'],
+          correct_answer: '20',
+          explanation: 'Even numbers are 2 and 4; 2² + 4² = 4 + 16 = 20.',
+          points: 5,
+          required: true,
+          bloomLevel: 'Apply',
+          gamified_feedback: { success_quote: 'Clean code trace!', hint: 'Filter even integers first.' },
+        },
+        {
+          id: 6,
+          type: 'fill_in_blank',
+          authoring_format: 'mathematical',
+          question_style: 'mathematical',
+          sectionId: 2,
+          question: 'Solve for x: 3x - 7 = 14',
+          correct_answer: '7',
+          explanation: 'Add 7 to both sides: 3x = 21, then divide by 3 to get x = 7.',
+          points: 5,
+          required: true,
+          bloomLevel: 'Apply',
+          gamified_feedback: { success_quote: 'Algebraic accuracy!', hint: 'Isolate 3x first.' },
+        },
+        {
+          id: 7,
+          type: 'open_explanation',
+          authoring_format: 'structured',
+          question_style: 'structured',
+          sectionId: 2,
+          question: 'A car accelerates uniformly from rest at 4 m/s² for 5 seconds.',
+          sub_parts: [
+            { label: '(a)', prompt: 'Calculate its final velocity (m/s).', marks: 2, expectedAnswer: '20' },
+            { label: '(b)', prompt: 'Calculate the total distance traveled (m).', marks: 3, expectedAnswer: '50' },
+          ],
+          correct_answer: '(a) 20 | (b) 50',
+          explanation: 'v = at = 4×5 = 20 m/s; d = ½at² = ½(4)(25) = 50 m.',
+          points: 5,
+          required: true,
+          bloomLevel: 'Analyze',
+          gamified_feedback: { success_quote: 'Kinematics champion!', hint: 'Use v = u + at and s = ut + ½at².' },
+        },
+      ]);
     }
 
     setIsTemplatesOpen(false);
@@ -895,15 +1280,59 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
     timeLimitMinutes: timedModeEnabled && timerType === 'total' ? totalTimeLimitMinutes : undefined,
     perQuestionSeconds: timedModeEnabled && timerType === 'per_question' ? perQuestionSeconds : undefined,
     autoSubmitOnExpiry: timedModeEnabled ? autoSubmitOnExpiry : undefined,
-    questions: questions.map((q, idx) => ({
-      ...q,
-      id: idx + 1,
-      options: q.type === 'multiple_choice' ? q.options || ['True', 'False'] : undefined,
-      gamified_feedback: q.gamified_feedback || {
-        success_quote: 'Great job!',
-        hint: 'Review key concept.',
-      },
-    })),
+    questions: questions.map((q, idx) => {
+      const format = resolveQuestionFormat(q);
+      const meta = getFormatMeta(format);
+      const hasOptions =
+        format === 'multiple_choice' ||
+        format === 'multi_select' ||
+        format === 'true_false' ||
+        format === 'dropdown' ||
+        ((format === 'code_challenge' || format === 'diagram_interpretation') &&
+          Boolean(q.options && q.options.length > 0));
+
+      return {
+        ...q,
+        id: idx + 1,
+        type: meta.legacyType,
+        authoring_format: format,
+        question_style: q.question_style || meta.questionStyle,
+        options: hasOptions
+          ? q.options && q.options.length > 0
+            ? q.options
+            : format === 'true_false'
+            ? ['True', 'False']
+            : ['Option 1', 'Option 2']
+          : undefined,
+        correct_answers:
+          format === 'multi_select'
+            ? q.correct_answers || q.selectedCorrectOptions || [q.correct_answer]
+            : undefined,
+        image_url: q.imageUrl || q.image_url || undefined,
+        image_caption: q.imageCaption || q.image_caption || undefined,
+        code_snippet: q.codeSnippet || q.code_snippet || undefined,
+        language: q.codeLanguage || q.language || undefined,
+        blank_context: format === 'fill_in_blank' ? q.blank_context : undefined,
+        matching_pairs: format === 'matching' ? q.matching_pairs : undefined,
+        sequence_items: format === 'ordering' ? q.sequence_items : undefined,
+        rating_scale:
+          format === 'rating_scale'
+            ? q.rating_scale || {
+                min: q.ratingMin ?? 1,
+                max: q.ratingMax ?? 5,
+                lowLabel: q.ratingLowLabel,
+                highLabel: q.ratingHighLabel,
+              }
+            : undefined,
+        sub_parts: format === 'structured' ? q.sub_parts : undefined,
+        rubric: format === 'long_answer' ? q.rubric : undefined,
+        bloom_level: q.bloomLevel || q.bloom_level,
+        gamified_feedback: q.gamified_feedback || {
+          success_quote: 'Great job!',
+          hint: 'Review key concept.',
+        },
+      };
+    }),
     calculatorEnabled,
     dictionaryEnabled,
     study_guide: {
@@ -949,14 +1378,56 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
       quiz_title: quizTitle,
       summary: quizDescription,
       difficulty,
-      questions,
+      questions: getQuizResponseObject().questions,
     });
   };
 
   // Live Preview Interactions
-  const handleSelectPreviewOption = (qId: number, val: string) => {
+  const handleSelectPreviewOption = (qId: number, val: any) => {
     soundFx.playSelect();
     setPreviewAnswers((prev) => ({ ...prev, [qId]: val }));
+  };
+
+  const evaluatePreviewQuestion = (q: ExtendedFormQuestion, rawAns: any): boolean => {
+    const format = resolveQuestionFormat(q);
+    if (format === 'multi_select') {
+      return gradeExtendedQuestion(q, {
+        multiSelectAnswers: Array.isArray(rawAns) ? rawAns : [],
+      }).isCorrect;
+    }
+    if (format === 'matching') {
+      return gradeExtendedQuestion(q, {
+        matchingAnswers: rawAns && typeof rawAns === 'object' ? rawAns : {},
+      }).isCorrect;
+    }
+    if (format === 'ordering') {
+      const currentSeq = Array.isArray(rawAns)
+        ? rawAns
+        : deterministicShuffle(q.sequence_items || [], q.id);
+      return gradeExtendedQuestion(q, { sequenceOrder: currentSeq }).isCorrect;
+    }
+    if (format === 'rating_scale') {
+      const numVal = typeof rawAns === 'number' ? rawAns : Number(rawAns);
+      return gradeExtendedQuestion(q, {
+        ratingValue: !isNaN(numVal) && rawAns !== undefined && rawAns !== '' ? numVal : null,
+      }).isCorrect;
+    }
+    if (format === 'structured') {
+      return gradeExtendedQuestion(q, {
+        structuredPartAnswers: rawAns && typeof rawAns === 'object' ? rawAns : {},
+      }).isCorrect;
+    }
+    if (
+      format === 'fill_in_blank' ||
+      format === 'short_answer' ||
+      format === 'mathematical' ||
+      format === 'long_answer' ||
+      ((format === 'code_challenge' || format === 'diagram_interpretation') &&
+        (!q.options || q.options.length === 0))
+    ) {
+      return gradeExtendedQuestion(q, { textAnswer: String(rawAns || '') }).isCorrect;
+    }
+    return gradeExtendedQuestion(q, { selectedOption: String(rawAns || '') }).isCorrect;
   };
 
   const handlePreviewSubmit = (e: React.FormEvent) => {
@@ -969,10 +1440,7 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
       const pts = q.points || 5;
       max += pts;
       const userAns = previewAnswers[q.id];
-      if (
-        userAns &&
-        String(userAns).trim().toLowerCase() === q.correct_answer.trim().toLowerCase()
-      ) {
+      if (evaluatePreviewQuestion(q, userAns)) {
         earned += pts;
       }
     });
@@ -994,7 +1462,7 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
   };
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-6 space-y-6">
+    <div className="max-w-7xl mx-auto py-1 sm:py-2 space-y-5 pb-10">
       {/* Hidden File Input for JSON import */}
       <input
         type="file"
@@ -1006,7 +1474,14 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
 
       {/* Undo Toast Notification */}
       {deletedQuestionUndo && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 p-3.5 bg-slate-900 text-white rounded-2xl shadow-2xl border-2 border-slate-700 animate-slideUp">
+        <div
+          className="fixed bottom-6 right-6 z-50 flex items-center gap-3 p-3.5 rounded-2xl shadow-2xl border-2 animate-slideUp"
+          style={{
+            backgroundColor: 'var(--qm-card)',
+            borderColor: 'var(--qm-primary)',
+            color: 'var(--qm-text)',
+          }}
+        >
           <span className="text-xs font-bold">Question removed</span>
           <button
             type="button"
@@ -1020,18 +1495,32 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
       )}
 
       {/* Top Studio Navigation Bar */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-2xs space-y-3">
+      <div
+        className="rounded-2xl border p-4 shadow-2xs space-y-3"
+        style={{
+          backgroundColor: 'var(--qm-card)',
+          borderColor: 'var(--qm-border)',
+          color: 'var(--qm-text)',
+        }}
+      >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className={`w-10 h-10 rounded-xl ${themeStyles.banner} flex items-center justify-center text-white shadow-xs`}>
+            <div className={`w-10 h-10 rounded-xl ${themeStyles.banner} flex items-center justify-center text-white shadow-xs shrink-0`}>
               <FileText className="w-5 h-5 text-white" />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-lg font-bold text-slate-900 dark:text-white truncate max-w-[280px] sm:max-w-md">
+                <h1 className="text-lg font-bold truncate max-w-[280px] sm:max-w-md" style={{ color: 'var(--qm-text)' }}>
                   {quizTitle || 'Untitled Quiz'}
                 </h1>
-                <span className="text-xs px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 border border-purple-200 dark:border-purple-800 font-semibold">
+                <span
+                  className="text-xs px-2 py-0.5 rounded-md border font-semibold"
+                  style={{
+                    backgroundColor: 'color-mix(in srgb, var(--qm-primary) 12%, var(--qm-surface))',
+                    borderColor: 'color-mix(in srgb, var(--qm-primary) 30%, var(--qm-border))',
+                    color: 'var(--qm-primary-text)',
+                  }}
+                >
                   Studio
                 </span>
                 {timedModeEnabled && (
@@ -1043,28 +1532,39 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
                   </span>
                 )}
               </div>
-              <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+              <div className="flex items-center gap-2 text-[11px] font-medium" style={{ color: 'var(--qm-text-muted)' }}>
                 <Check className="w-3.5 h-3.5 text-emerald-500" />
                 <span>{isSaving ? 'Saving...' : lastSavedTimestamp}</span>
               </div>
             </div>
           </div>
 
-          {/* Action Buttons */}
+          {/* Action Buttons — uniform h-9 */}
           <div className="flex items-center gap-2 flex-wrap self-end sm:self-center">
             {/* Theme Picker */}
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setShowThemePicker(!showThemePicker)}
-                className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
+                className="w-9 h-9 flex items-center justify-center rounded-xl border transition-colors cursor-pointer hover:brightness-95"
+                style={{
+                  backgroundColor: 'var(--qm-surface)',
+                  borderColor: 'var(--qm-border)',
+                  color: 'var(--qm-text)',
+                }}
                 title="Customize Theme Color"
               >
                 <Palette className="w-4 h-4" />
               </button>
 
               {showThemePicker && (
-                <div className="absolute right-0 top-full mt-2 p-2 bg-white dark:bg-slate-900 border-2 border-slate-900 dark:border-slate-700 rounded-2xl shadow-xl z-50 flex gap-2">
+                <div
+                  className="absolute right-0 top-full mt-2 p-2 border-2 rounded-2xl shadow-xl z-50 flex gap-2"
+                  style={{
+                    backgroundColor: 'var(--qm-card)',
+                    borderColor: 'var(--qm-border)',
+                  }}
+                >
                   {(['purple', 'indigo', 'emerald', 'amber', 'rose', 'cyan'] as FormThemeColor[]).map((clr) => (
                     <button
                       key={clr}
@@ -1084,7 +1584,7 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
                           : clr === 'rose'
                           ? 'bg-rose-600'
                           : 'bg-cyan-600'
-                      } ${formTheme === clr ? 'ring-2 ring-slate-900 dark:ring-white ring-offset-1' : ''}`}
+                      } ${formTheme === clr ? 'ring-2 ring-current ring-offset-1' : ''}`}
                     />
                   ))}
                 </div>
@@ -1095,19 +1595,96 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
             <button
               type="button"
               onClick={handlePrintPaperExam}
-              className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="h-9 px-3 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer hover:brightness-95 whitespace-nowrap"
+              style={{
+                backgroundColor: 'var(--qm-surface)',
+                borderColor: 'var(--qm-border)',
+                color: 'var(--qm-text)',
+              }}
               title="Print classroom paper test with answer key"
             >
-              <Printer className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+              <Printer className="w-4 h-4" style={{ color: 'var(--qm-primary-text)' }} />
               <span>Print Paper Test</span>
             </button>
+
+            {/* Non-Destructive Math Formatting / Undo */}
+            {mathMigrationSnapshot ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const reverted = revertQuizMathMigration(getQuizResponseObject(), mathMigrationSnapshot);
+                  setQuestions((prev) =>
+                    prev.map((pq, i) => ({
+                      ...pq,
+                      ...(reverted.questions[i] || {}),
+                      id: pq.id,
+                    }))
+                  );
+                  setMathMigrationSnapshot(null);
+                  setMathMigrationToast('Reverted math formatting to raw snapshot.');
+                  setTimeout(() => setMathMigrationToast(null), 2500);
+                }}
+                className="h-9 px-3 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                title="Restore raw notation before normalization"
+              >
+                <Undo2 className="w-3.5 h-3.5" />
+                <span>Undo Math</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  const currentQuiz = getQuizResponseObject();
+                  const report = analyzeQuizMathMigration(currentQuiz);
+                  if (report.confidentChangeCount === 0) {
+                    setMathMigrationToast(
+                      report.uncertainCount > 0
+                        ? `${report.uncertainCount} uncertain expression(s) skipped for manual check.`
+                        : 'All expressions already look formatted.'
+                    );
+                    setTimeout(() => setMathMigrationToast(null), 2500);
+                    return;
+                  }
+                  const { migratedQuiz, snapshot } = applyQuizMathMigration(currentQuiz, { includeUncertain: false });
+                  setMathMigrationSnapshot(snapshot);
+                  setQuestions((prev) =>
+                    prev.map((pq, i) => ({
+                      ...pq,
+                      ...(migratedQuiz.questions[i] || {}),
+                      id: pq.id,
+                    }))
+                  );
+                  setMathMigrationToast(
+                    `Formatted ${report.confidentChangeCount} math field(s)${
+                      report.uncertainCount > 0 ? ` (${report.uncertainCount} uncertain skipped)` : ''
+                    }.`
+                  );
+                  setTimeout(() => setMathMigrationToast(null), 3500);
+                }}
+                className="h-9 px-3 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer hover:brightness-95 whitespace-nowrap"
+                style={{
+                  backgroundColor: 'var(--qm-surface)',
+                  borderColor: 'var(--qm-border)',
+                  color: 'var(--qm-text)',
+                }}
+                title="Safely format x^2, H2O, <=, sqrt, and units across questions (reversible)"
+              >
+                <Sigma className="w-4 h-4 text-indigo-500" />
+                <span>Format Math</span>
+              </button>
+            )}
 
             {/* Save to Library */}
             <button
               type="button"
               onClick={handleSaveToLibrary}
               disabled={isSaving}
-              className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="h-9 px-3 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer hover:brightness-95 whitespace-nowrap"
+              style={{
+                backgroundColor: 'var(--qm-surface)',
+                borderColor: 'var(--qm-border)',
+                color: 'var(--qm-text)',
+              }}
             >
               <CheckCircle2 className="w-4 h-4 text-emerald-500" />
               <span>Save</span>
@@ -1117,9 +1694,14 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
             <button
               type="button"
               onClick={() => setIsShareModalOpen(true)}
-              className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="h-9 px-3 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer hover:brightness-95 whitespace-nowrap"
+              style={{
+                backgroundColor: 'var(--qm-surface)',
+                borderColor: 'var(--qm-border)',
+                color: 'var(--qm-text)',
+              }}
             >
-              <Share2 className="w-4 h-4 text-blue-500" />
+              <Share2 className="w-4 h-4 text-sky-500" />
               <span>Share</span>
             </button>
 
@@ -1127,7 +1709,11 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
             <button
               type="button"
               onClick={handlePlayQuiz}
-              className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-sm transition-transform active:translate-y-0.5 cursor-pointer ${themeStyles.buttonPrimary}`}
+              className="h-9 px-4 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-sm transition-all hover:brightness-110 active:translate-y-0.5 cursor-pointer whitespace-nowrap"
+              style={{
+                backgroundColor: 'var(--qm-button)',
+                color: 'var(--qm-button-ink)',
+              }}
             >
               <Play className="w-4 h-4 fill-current" />
               <span>Play Quiz</span>
@@ -1135,16 +1721,24 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
           </div>
         </div>
 
-        {/* 5 Google Forms Tabs */}
-        <div className="flex items-center gap-2 border-t border-slate-200 dark:border-slate-800 pt-3 flex-wrap">
+        {mathMigrationToast && (
+          <div className="px-3 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 text-xs font-semibold text-indigo-800 dark:text-indigo-200 flex items-center gap-2">
+            <Sigma className="w-3.5 h-3.5 shrink-0" />
+            <span>{mathMigrationToast}</span>
+          </div>
+        )}
+
+        {/* 5 Studio Tabs — uniform h-9 */}
+        <div className="flex items-center gap-2 border-t pt-3 flex-wrap" style={{ borderColor: 'var(--qm-border)' }}>
           <button
             type="button"
             onClick={() => setActiveTab('questions')}
-            className={`px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+            className="h-9 px-4 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center"
+            style={
               activeTab === 'questions'
-                ? `${themeStyles.banner} text-white shadow-xs`
-                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-            }`}
+                ? { backgroundColor: 'var(--qm-button)', color: 'var(--qm-button-ink)' }
+                : { color: 'var(--qm-text-secondary)' }
+            }
           >
             Questions ({questions.length})
           </button>
@@ -1152,11 +1746,12 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
           <button
             type="button"
             onClick={() => setActiveTab('preview')}
-            className={`px-4 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer ${
+            className="h-9 px-4 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer"
+            style={
               activeTab === 'preview'
-                ? `${themeStyles.banner} text-white shadow-xs`
-                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-            }`}
+                ? { backgroundColor: 'var(--qm-button)', color: 'var(--qm-button-ink)' }
+                : { color: 'var(--qm-text-secondary)' }
+            }
           >
             <Eye className="w-3.5 h-3.5" />
             <span>Preview Form</span>
@@ -1165,11 +1760,12 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
           <button
             type="button"
             onClick={() => setActiveTab('diagnostics')}
-            className={`px-4 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer ${
+            className="h-9 px-4 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer"
+            style={
               activeTab === 'diagnostics'
-                ? `${themeStyles.banner} text-white shadow-xs`
-                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-            }`}
+                ? { backgroundColor: 'var(--qm-button)', color: 'var(--qm-button-ink)' }
+                : { color: 'var(--qm-text-secondary)' }
+            }
           >
             <BarChart2 className="w-3.5 h-3.5" />
             <span>Responses &amp; Diagnostics ({totalPoints} Pts)</span>
@@ -1178,11 +1774,12 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
           <button
             type="button"
             onClick={() => setActiveTab('settings')}
-            className={`px-4 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer ${
+            className="h-9 px-4 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer"
+            style={
               activeTab === 'settings'
-                ? `${themeStyles.banner} text-white shadow-xs`
-                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-            }`}
+                ? { backgroundColor: 'var(--qm-button)', color: 'var(--qm-button-ink)' }
+                : { color: 'var(--qm-text-secondary)' }
+            }
           >
             <Settings className="w-3.5 h-3.5" />
             <span>Settings &amp; Timers</span>
@@ -1191,7 +1788,7 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
           <button
             type="button"
             onClick={() => setActiveTab('features')}
-            className={`px-3 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer ${
+            className={`h-9 px-3 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer ${
               activeTab === 'features'
                 ? 'bg-amber-400 text-slate-950 font-black shadow-xs'
                 : 'text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40'
@@ -1209,7 +1806,14 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
       {activeTab === 'questions' && (
         <div className="relative space-y-5">
           {/* Form Header Card */}
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs overflow-hidden">
+          <div
+            className="rounded-2xl border shadow-2xs overflow-hidden"
+            style={{
+              backgroundColor: 'var(--qm-card)',
+              borderColor: 'var(--qm-border)',
+              color: 'var(--qm-text)',
+            }}
+          >
             <div className={`h-2 w-full ${themeStyles.banner}`} />
 
             <div className="p-6 space-y-4">
@@ -1218,7 +1822,8 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
                 value={quizTitle}
                 onChange={(e) => setQuizTitle(e.target.value)}
                 placeholder="Untitled Quiz"
-                className="w-full text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white bg-transparent border-b border-transparent hover:border-slate-200 focus:border-purple-600 focus:outline-none transition-colors pb-1"
+                className="w-full text-2xl sm:text-3xl font-bold bg-transparent border-b border-transparent focus:outline-none transition-colors pb-1"
+                style={{ color: 'var(--qm-text)' }}
               />
 
               <textarea
@@ -1226,28 +1831,39 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
                 value={quizDescription}
                 onChange={(e) => setQuizDescription(e.target.value)}
                 placeholder="Form description & learner instructions..."
-                className="w-full text-sm text-slate-600 dark:text-slate-300 bg-transparent border-b border-transparent hover:border-slate-200 focus:border-purple-600 focus:outline-none transition-colors resize-none"
+                className="w-full text-sm bg-transparent border-b border-transparent focus:outline-none transition-colors resize-none"
+                style={{ color: 'var(--qm-text-secondary)' }}
               />
 
               {/* Tags, Timed Mode Badge & Quick Controls */}
-              <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-slate-800 flex-wrap text-xs">
+              <div className="flex items-center justify-between gap-3 pt-3 border-t flex-wrap text-xs" style={{ borderColor: 'var(--qm-border)' }}>
                 <div className="flex items-center gap-2">
-                  <span className="font-bold text-slate-500">Subject:</span>
+                  <span className="font-bold" style={{ color: 'var(--qm-text-muted)' }}>Subject:</span>
                   <input
                     type="text"
                     value={topicSubject}
                     onChange={(e) => setTopicSubject(e.target.value)}
                     placeholder="Subject topic..."
-                    className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-bold text-xs"
+                    className="h-8 px-2.5 rounded-lg border font-bold text-xs"
+                    style={{
+                      backgroundColor: 'var(--qm-surface)',
+                      borderColor: 'var(--qm-border)',
+                      color: 'var(--qm-text)',
+                    }}
                   />
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <span className="font-bold text-slate-500">Difficulty:</span>
+                  <span className="font-bold" style={{ color: 'var(--qm-text-muted)' }}>Difficulty:</span>
                   <select
                     value={difficulty}
                     onChange={(e) => setDifficulty(e.target.value as DifficultyType)}
-                    className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-bold text-xs"
+                    className="h-8 px-2.5 rounded-lg border font-bold text-xs"
+                    style={{
+                      backgroundColor: 'var(--qm-surface)',
+                      borderColor: 'var(--qm-border)',
+                      color: 'var(--qm-text)',
+                    }}
                   >
                     <option value="Beginner">Beginner</option>
                     <option value="Intermediate">Intermediate</option>
@@ -1256,7 +1872,7 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
                 </div>
 
                 {/* Timed Mode Quick Switch */}
-                <div className="flex items-center gap-2 bg-amber-50 dark:bg-amber-950/40 px-3 py-1.5 rounded-xl border border-amber-200 dark:border-amber-800">
+                <div className="flex items-center gap-2 h-8 bg-amber-50 dark:bg-amber-950/40 px-3 rounded-xl border border-amber-200 dark:border-amber-800">
                   <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                   <label className="flex items-center gap-1.5 font-semibold text-amber-900 dark:text-amber-300 cursor-pointer">
                     <span>Timed Mode</span>
@@ -1274,7 +1890,7 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
                   )}
                 </div>
 
-                <div className="font-semibold text-purple-600 dark:text-purple-400 tabular-nums">
+                <div className="font-semibold tabular-nums" style={{ color: 'var(--qm-primary-text)' }}>
                   Total: {totalPoints} Pts · {questions.length} Qs · {sections.length} Section{sections.length > 1 ? 's' : ''}
                 </div>
               </div>
@@ -1292,11 +1908,12 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
                 <div
                   key={q.id}
                   onClick={() => setActiveQuestionId(q.id)}
-                  className={`bg-white dark:bg-slate-900 rounded-2xl border transition-colors ${
-                    isActive
-                      ? `shadow-sm ${themeStyles.borderActive}`
-                      : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
-                  }`}
+                  className="rounded-2xl border transition-colors"
+                  style={{
+                    backgroundColor: 'var(--qm-card)',
+                    borderColor: isActive ? 'var(--qm-primary)' : 'var(--qm-border)',
+                    borderWidth: isActive ? '2px' : '1px',
+                  }}
                 >
                   <div className="p-5 sm:p-6 space-y-4">
                     {/* Top Row: Reordering controls, Question Input & Question Type Selector */}
@@ -1339,8 +1956,21 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
                           onChange={(e) =>
                             handleUpdateQuestion(q.id, { question: e.target.value })
                           }
-                          placeholder="Question title..."
+                          placeholder="Question title... (supports x^2, H2O, sqrt(x), $LaTeX$)"
                           className="w-full text-base font-bold text-slate-900 dark:text-white bg-slate-50 dark:bg-slate-800/80 p-2.5 rounded-xl border border-transparent hover:border-slate-300 focus:border-purple-600 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-colors"
+                        />
+
+                        <MathInsertButton
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setMathEditorTarget({
+                              questionId: q.id,
+                              field: 'question',
+                              currentVal: q.question,
+                              label: `Question ${idx + 1} Prompt`,
+                            });
+                          }}
+                          title="Insert mathematical formula or scientific symbol"
                         />
 
                         {/* Read Stem Aloud (TTS Voice Over) */}
@@ -1357,239 +1987,1293 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
                         </button>
                       </div>
 
-                      {/* Question Type Dropdown */}
+                      {/* Categorized Question Format Dropdown (14 Types) */}
                       <div className="shrink-0 w-full sm:w-auto">
                         <select
-                          value={q.type}
-                          onChange={(e) => {
-                            const newType = e.target.value as QuestionType;
-                            let newOpts = q.options;
-                            if (newType === 'multiple_choice' && (!newOpts || newOpts.length === 0)) {
-                              newOpts = ['Option 1', 'Option 2', 'Option 3', 'Option 4'];
-                            }
-                            handleUpdateQuestion(q.id, {
-                              type: newType,
-                              options: newOpts,
-                              correct_answer: newOpts?.[0] || 'Correct Answer',
-                            });
-                          }}
-                          className="w-full sm:w-44 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-900 dark:text-white focus:outline-none"
+                          value={resolveQuestionFormat(q)}
+                          onChange={(e) =>
+                            handleChangeQuestionFormat(q.id, e.target.value as CreatorQuestionFormat)
+                          }
+                          aria-label="Question type"
+                          className="w-full sm:w-56 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-purple-500 cursor-pointer"
                         >
-                          <option value="multiple_choice">Multiple Choice</option>
-                          <option value="fill_in_blank">Short Answer</option>
-                          <option value="open_explanation">Paragraph / Open</option>
+                          <optgroup label="Choice & Selection">
+                            {CREATOR_QUESTION_FORMAT_CATALOG.filter((f) => f.category === 'choice').map((f) => (
+                              <option key={f.id} value={f.id}>
+                                {f.label}
+                              </option>
+                            ))}
+                          </optgroup>
+                          <optgroup label="Text & Quantitative">
+                            {CREATOR_QUESTION_FORMAT_CATALOG.filter((f) => f.category === 'text').map((f) => (
+                              <option key={f.id} value={f.id}>
+                                {f.label}
+                              </option>
+                            ))}
+                          </optgroup>
+                          <optgroup label="Interactive & Applied">
+                            {CREATOR_QUESTION_FORMAT_CATALOG.filter((f) => f.category === 'interactive').map((f) => (
+                              <option key={f.id} value={f.id}>
+                                {f.label}
+                              </option>
+                            ))}
+                          </optgroup>
+                          <optgroup label="Media & Code">
+                            {CREATOR_QUESTION_FORMAT_CATALOG.filter((f) => f.category === 'media').map((f) => (
+                              <option key={f.id} value={f.id}>
+                                {f.label}
+                              </option>
+                            ))}
+                          </optgroup>
                         </select>
                       </div>
                     </div>
 
-                    {/* Image / Diagram Banner if attached */}
-                    {q.imageUrl && (
+                    {/* Image / Diagram Banner if attached (for non-diagram types with optional image) */}
+                    {resolveQuestionFormat(q) !== 'diagram_interpretation' && (q.imageUrl || q.image_url) && (
                       <div className="pl-6 space-y-1">
                         <img
-                          src={q.imageUrl}
-                          alt={q.imageCaption || 'Question Diagram'}
+                          src={q.imageUrl || q.image_url || ''}
+                          alt={q.imageCaption || q.image_caption || 'Question Diagram'}
                           className="max-h-48 rounded-xl border border-slate-200 dark:border-slate-700 object-cover"
                         />
-                        {q.imageCaption && (
-                          <div className="text-[11px] text-slate-500 italic">{q.imageCaption}</div>
+                        {(q.imageCaption || q.image_caption) && (
+                          <div className="text-[11px] text-slate-500 italic">{q.imageCaption || q.image_caption}</div>
                         )}
                       </div>
                     )}
 
-                    {/* Code Snippet Block if attached */}
-                    {q.codeSnippet && (
+                    {/* Code Snippet Block if attached (for non-code_challenge types with optional code) */}
+                    {resolveQuestionFormat(q) !== 'code_challenge' && (q.codeSnippet || q.code_snippet) && (
                       <div className="pl-6">
                         <div className="p-3 rounded-xl bg-slate-950 text-emerald-400 font-mono text-xs overflow-x-auto border border-slate-800">
                           <div className="text-[10px] text-slate-500 uppercase pb-1 font-bold">
-                            {q.codeLanguage || 'Code Block'}
+                            {q.codeLanguage || q.language || 'Code Block'}
                           </div>
-                          <pre>{q.codeSnippet}</pre>
+                          <pre>{q.codeSnippet || q.code_snippet}</pre>
                         </div>
                       </div>
                     )}
 
-                    {/* Options Editor (When Multiple Choice) */}
-                    {q.type === 'multiple_choice' && (
-                      <div className="space-y-2.5 pl-6">
-                        {(q.options || []).map((opt, optIdx) => {
-                          const isCorrect = q.correct_answer === opt;
+                    {/* FORMAT-SPECIFIC INLINE EDITORS */}
+                    {(() => {
+                      const fmt = resolveQuestionFormat(q);
 
-                          return (
-                            <div
-                              key={optIdx}
-                              className={`flex items-center gap-3 p-2 rounded-xl border transition-all ${
-                                isCorrect
-                                  ? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40'
-                                  : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
-                              }`}
-                            >
+                      // 1. Multiple Choice / Dropdown
+                      if (fmt === 'multiple_choice' || fmt === 'dropdown') {
+                        return (
+                          <div className="space-y-2.5 pl-6">
+                            {fmt === 'dropdown' && (
+                              <div className="text-[11px] font-semibold text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 px-3 py-1.5 rounded-lg border border-purple-200 dark:border-purple-800 inline-flex items-center gap-1.5">
+                                <ChevronDown className="w-3.5 h-3.5" />
+                                <span>Rendered as a compact Dropdown menu for test-takers</span>
+                              </div>
+                            )}
+                            {(q.options || []).map((opt, optIdx) => {
+                              const isCorrect = q.correct_answer === opt;
+                              return (
+                                <div
+                                  key={optIdx}
+                                  className={`flex items-center gap-3 p-2 rounded-xl border transition-all ${
+                                    isCorrect
+                                      ? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40'
+                                      : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
+                                  }`}
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      soundFx.playSelect();
+                                      handleUpdateQuestion(q.id, { correct_answer: opt });
+                                    }}
+                                    className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-black transition-colors shrink-0 cursor-pointer ${
+                                      isCorrect
+                                        ? 'bg-emerald-600 text-white'
+                                        : 'border-2 border-slate-300 dark:border-slate-600 hover:border-emerald-500 text-slate-400'
+                                    }`}
+                                    title={isCorrect ? 'Correct Answer' : 'Click to mark as correct answer'}
+                                  >
+                                    {isCorrect ? '✓' : ''}
+                                  </button>
+
+                                  <input
+                                    type="text"
+                                    value={opt}
+                                    onChange={(e) => handleUpdateOption(q.id, optIdx, e.target.value)}
+                                    placeholder={`Option ${optIdx + 1}`}
+                                    className="flex-1 bg-transparent border-none text-sm text-slate-900 dark:text-white font-medium focus:outline-none"
+                                  />
+
+                                  <MathInsertButton
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setMathEditorTarget({
+                                        questionId: q.id,
+                                        field: 'option',
+                                        optionIdx: optIdx,
+                                        currentVal: opt,
+                                        label: `Q${idx + 1} Option ${optIdx + 1}`,
+                                      });
+                                    }}
+                                  />
+
+                                  {isCorrect && (
+                                    <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-900 px-2 py-0.5 rounded">
+                                      Correct Key
+                                    </span>
+                                  )}
+
+                                  {(q.options?.length || 0) > 2 && (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleDeleteOption(q.id, optIdx);
+                                      }}
+                                      className="text-slate-400 hover:text-red-500 p-1 cursor-pointer"
+                                      title="Delete option"
+                                    >
+                                      <X className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+                                </div>
+                              );
+                            })}
+
+                            <div className="pt-1 flex items-center gap-4 flex-wrap">
                               <button
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  soundFx.playSelect();
-                                  handleUpdateQuestion(q.id, { correct_answer: opt });
+                                  handleAddOption(q.id);
                                 }}
-                                className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-black transition-colors shrink-0 cursor-pointer ${
-                                  isCorrect
-                                    ? 'bg-emerald-600 text-white'
-                                    : 'border-2 border-slate-300 dark:border-slate-600 hover:border-emerald-500 text-slate-400'
-                                }`}
-                                title={isCorrect ? 'Correct Answer' : 'Click to mark as correct answer'}
+                                className="text-xs font-bold text-purple-600 dark:text-purple-400 hover:underline flex items-center gap-1 cursor-pointer"
                               >
-                                {isCorrect ? '✓' : ''}
+                                <Plus className="w-3.5 h-3.5" />
+                                <span>Add option</span>
                               </button>
 
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleAiSuggestDistractors(q.id);
+                                }}
+                                className="text-xs font-bold text-amber-600 dark:text-amber-400 hover:underline flex items-center gap-1 cursor-pointer"
+                              >
+                                <Wand2 className="w-3.5 h-3.5" />
+                                <span>AI Suggest Distractors</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setMediaModalQuestionId(q.id);
+                                  setMediaImageUrl(q.imageUrl || q.image_url || '');
+                                  setMediaImageCaption(q.imageCaption || q.image_caption || '');
+                                }}
+                                className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 cursor-pointer"
+                              >
+                                <ImageIcon className="w-3.5 h-3.5" />
+                                <span>Attach Image</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setCodeModalQuestionId(q.id);
+                                  setCodeSnippetText(q.codeSnippet || q.code_snippet || '');
+                                  setCodeLanguage(q.codeLanguage || q.language || 'python');
+                                }}
+                                className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1 cursor-pointer"
+                              >
+                                <Code className="w-3.5 h-3.5" />
+                                <span>Attach Code</span>
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      }
+
+                      // 2. Checkboxes (Multi-Select)
+                      if (fmt === 'multi_select') {
+                        const selectedSet = new Set<string>(
+                          q.correct_answers || q.selectedCorrectOptions || (q.correct_answer ? [q.correct_answer] : [])
+                        );
+                        const toggleMultiCorrect = (opt: string) => {
+                          soundFx.playSelect();
+                          const next = new Set(selectedSet);
+                          if (next.has(opt)) {
+                            if (next.size > 1) next.delete(opt);
+                          } else {
+                            next.add(opt);
+                          }
+                          const arr = Array.from(next);
+                          handleUpdateQuestion(q.id, {
+                            correct_answers: arr,
+                            selectedCorrectOptions: arr,
+                            correct_answer: arr.join(', '),
+                          });
+                        };
+
+                        return (
+                          <div className="space-y-2.5 pl-6">
+                            <div className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/40 px-3 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-800 inline-flex items-center gap-1.5">
+                              <ListChecks className="w-3.5 h-3.5" />
+                              <span>Check all options that should be marked correct ({selectedSet.size} selected)</span>
+                            </div>
+                            {(q.options || []).map((opt, optIdx) => {
+                              const isCorrect = selectedSet.has(opt);
+                              return (
+                                <div
+                                  key={optIdx}
+                                  className={`flex items-center gap-3 p-2 rounded-xl border transition-all ${
+                                    isCorrect
+                                      ? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40'
+                                      : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
+                                  }`}
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      toggleMultiCorrect(opt);
+                                    }}
+                                    className={`w-6 h-6 rounded-lg flex items-center justify-center text-xs font-black transition-colors shrink-0 cursor-pointer ${
+                                      isCorrect
+                                        ? 'bg-emerald-600 text-white'
+                                        : 'border-2 border-slate-300 dark:border-slate-600 hover:border-emerald-500 text-slate-400'
+                                    }`}
+                                  >
+                                    {isCorrect ? '✓' : ''}
+                                  </button>
+
+                                  <input
+                                    type="text"
+                                    value={opt}
+                                    onChange={(e) => {
+                                      const newVal = e.target.value;
+                                      const opts = [...(q.options || [])];
+                                      const oldVal = opts[optIdx];
+                                      opts[optIdx] = newVal;
+                                      const nextSelected = Array.from(selectedSet).map((s) =>
+                                        s === oldVal ? newVal : s
+                                      );
+                                      handleUpdateQuestion(q.id, {
+                                        options: opts,
+                                        correct_answers: nextSelected,
+                                        selectedCorrectOptions: nextSelected,
+                                        correct_answer: nextSelected.join(', '),
+                                      });
+                                    }}
+                                    placeholder={`Choice ${optIdx + 1}`}
+                                    className="flex-1 bg-transparent border-none text-sm text-slate-900 dark:text-white font-medium focus:outline-none"
+                                  />
+
+                                  {isCorrect && (
+                                    <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-900 px-2 py-0.5 rounded">
+                                      Required Pick
+                                    </span>
+                                  )}
+
+                                  {(q.options?.length || 0) > 2 && (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        const opts = (q.options || []).filter((_, i) => i !== optIdx);
+                                        const nextSelected = Array.from(selectedSet).filter((s) =>
+                                          opts.includes(s)
+                                        );
+                                        const finalSelected = nextSelected.length > 0 ? nextSelected : [opts[0]];
+                                        handleUpdateQuestion(q.id, {
+                                          options: opts,
+                                          correct_answers: finalSelected,
+                                          selectedCorrectOptions: finalSelected,
+                                          correct_answer: finalSelected.join(', '),
+                                        });
+                                      }}
+                                      className="text-slate-400 hover:text-red-500 p-1 cursor-pointer"
+                                    >
+                                      <X className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+                                </div>
+                              );
+                            })}
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleAddOption(q.id);
+                              }}
+                              className="text-xs font-bold text-purple-600 dark:text-purple-400 hover:underline flex items-center gap-1 cursor-pointer"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>Add checkbox option</span>
+                            </button>
+                          </div>
+                        );
+                      }
+
+                      // 3. True / False
+                      if (fmt === 'true_false') {
+                        return (
+                          <div className="pl-6 grid grid-cols-2 gap-3 max-w-md">
+                            {['True', 'False'].map((choice) => {
+                              const isCorrect = q.correct_answer.trim().toLowerCase() === choice.toLowerCase();
+                              return (
+                                <button
+                                  key={choice}
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    soundFx.playSelect();
+                                    handleUpdateQuestion(q.id, {
+                                      options: ['True', 'False'],
+                                      correct_answer: choice,
+                                    });
+                                  }}
+                                  className={`p-3 rounded-xl border-2 text-sm font-black flex items-center justify-between transition-all cursor-pointer ${
+                                    isCorrect
+                                      ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200'
+                                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'
+                                  }`}
+                                >
+                                  <span>{choice}</span>
+                                  {isCorrect && (
+                                    <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-600 text-white uppercase">
+                                      Correct
+                                    </span>
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        );
+                      }
+
+                      // 4. Short Answer
+                      if (fmt === 'short_answer') {
+                        return (
+                          <div className="pl-6 space-y-2">
+                            <div className="p-2.5 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 text-xs text-slate-500">
+                              Participants type a concise answer (auto-graded case-insensitively).
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-bold text-slate-500 shrink-0">Correct Answer:</span>
                               <input
                                 type="text"
-                                value={opt}
+                                value={q.correct_answer}
                                 onChange={(e) =>
-                                  handleUpdateOption(q.id, optIdx, e.target.value)
+                                  handleUpdateQuestion(q.id, { correct_answer: e.target.value })
                                 }
-                                placeholder={`Option ${optIdx + 1}`}
-                                className="flex-1 bg-transparent border-none text-sm text-slate-900 dark:text-white font-medium focus:outline-none"
+                                placeholder="Exact correct answer string..."
+                                className="flex-1 p-2 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/30 text-xs font-bold text-slate-900 dark:text-white focus:outline-none"
                               />
+                            </div>
+                          </div>
+                        );
+                      }
 
-                              {isCorrect && (
-                                <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-900 px-2 py-0.5 rounded">
-                                  Correct Key
+                      // 5. Fill in the Blank (+ Word Bank)
+                      if (fmt === 'fill_in_blank') {
+                        const bc = q.blank_context || { prefix: '', suffix: '', word_bank: [] };
+                        const wordBank = bc.word_bank || [];
+                        const draftWord = wordBankDrafts[q.id] || '';
+                        return (
+                          <div className="pl-6 space-y-3">
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                              <div>
+                                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                                  Text Before Blank
+                                </label>
+                                <input
+                                  type="text"
+                                  value={bc.prefix || ''}
+                                  onChange={(e) =>
+                                    handleUpdateQuestion(q.id, {
+                                      blank_context: { ...bc, prefix: e.target.value },
+                                    })
+                                  }
+                                  placeholder="e.g., Water boils at"
+                                  className="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-[10px] font-bold uppercase text-emerald-600 dark:text-emerald-400 mb-1">
+                                  Missing Answer Key
+                                </label>
+                                <input
+                                  type="text"
+                                  value={q.correct_answer}
+                                  onChange={(e) =>
+                                    handleUpdateQuestion(q.id, { correct_answer: e.target.value })
+                                  }
+                                  placeholder="Exact blank answer..."
+                                  className="w-full p-2 rounded-xl border border-emerald-400 dark:border-emerald-700 bg-emerald-50/70 dark:bg-emerald-950/40 text-xs font-bold text-slate-900 dark:text-white focus:outline-none"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                                  Text After Blank
+                                </label>
+                                <input
+                                  type="text"
+                                  value={bc.suffix || ''}
+                                  onChange={(e) =>
+                                    handleUpdateQuestion(q.id, {
+                                      blank_context: { ...bc, suffix: e.target.value },
+                                    })
+                                  }
+                                  placeholder="e.g., degrees Celsius."
+                                  className="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none"
+                                />
+                              </div>
+                            </div>
+
+                            {/* Word Bank Builder */}
+                            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
+                              <div className="flex items-center justify-between">
+                                <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                                  Optional Word Bank (leave empty for free typing):
                                 </span>
-                              )}
-
-                              {(q.options?.length || 0) > 2 && (
+                                {wordBank.length > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleUpdateQuestion(q.id, {
+                                        blank_context: { ...bc, word_bank: [] },
+                                      });
+                                    }}
+                                    className="text-[10px] font-bold text-rose-500 hover:underline cursor-pointer"
+                                  >
+                                    Clear Word Bank
+                                  </button>
+                                )}
+                              </div>
+                              <div className="flex flex-wrap gap-1.5">
+                                {wordBank.map((word, wIdx) => (
+                                  <span
+                                    key={wIdx}
+                                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border ${
+                                      word.trim().toLowerCase() === q.correct_answer.trim().toLowerCase()
+                                        ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border-emerald-400'
+                                        : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700'
+                                    }`}
+                                  >
+                                    <span>{word}</span>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleUpdateQuestion(q.id, {
+                                          blank_context: {
+                                            ...bc,
+                                            word_bank: wordBank.filter((_, idx) => idx !== wIdx),
+                                          },
+                                        });
+                                      }}
+                                      className="text-slate-400 hover:text-rose-500 cursor-pointer"
+                                    >
+                                      <X className="w-3 h-3" />
+                                    </button>
+                                  </span>
+                                ))}
+                              </div>
+                              <div className="flex gap-2">
+                                <input
+                                  type="text"
+                                  value={draftWord}
+                                  onChange={(e) =>
+                                    setWordBankDrafts((prev) => ({ ...prev, [q.id]: e.target.value }))
+                                  }
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter' && draftWord.trim()) {
+                                      e.preventDefault();
+                                      handleUpdateQuestion(q.id, {
+                                        blank_context: {
+                                          ...bc,
+                                          word_bank: [...wordBank, draftWord.trim()],
+                                        },
+                                      });
+                                      setWordBankDrafts((prev) => ({ ...prev, [q.id]: '' }));
+                                    }
+                                  }}
+                                  placeholder="Add word bank chip..."
+                                  className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none"
+                                />
                                 <button
                                   type="button"
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    handleDeleteOption(q.id, optIdx);
+                                    if (!draftWord.trim()) return;
+                                    handleUpdateQuestion(q.id, {
+                                      blank_context: {
+                                        ...bc,
+                                        word_bank: [...wordBank, draftWord.trim()],
+                                      },
+                                    });
+                                    setWordBankDrafts((prev) => ({ ...prev, [q.id]: '' }));
                                   }}
-                                  className="text-slate-400 hover:text-red-500 p-1 cursor-pointer"
-                                  title="Delete option"
+                                  className="px-3 py-1.5 rounded-lg bg-purple-600 text-white text-xs font-bold cursor-pointer"
                                 >
-                                  <X className="w-3.5 h-3.5" />
+                                  Add Chip
                                 </button>
-                              )}
+                              </div>
                             </div>
-                          );
-                        })}
+                          </div>
+                        );
+                      }
 
-                        {/* Add Option & AI Distractor Button */}
-                        <div className="pt-1 flex items-center gap-4 flex-wrap">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleAddOption(q.id);
-                            }}
-                            className="text-xs font-bold text-purple-600 dark:text-purple-400 hover:underline flex items-center gap-1 cursor-pointer"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                            <span>Add option</span>
-                          </button>
+                      // 6. Long Answer / Paragraph Essay (+ Rubric)
+                      if (fmt === 'long_answer') {
+                        const rubric = q.rubric || [];
+                        const draftRubric = rubricDrafts[q.id] || '';
+                        return (
+                          <div className="pl-6 space-y-2.5">
+                            <textarea
+                              rows={2}
+                              value={q.correct_answer}
+                              onChange={(e) =>
+                                handleUpdateQuestion(q.id, { correct_answer: e.target.value })
+                              }
+                              placeholder="Exemplar model answer..."
+                              className="w-full p-2.5 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/30 text-xs text-slate-900 dark:text-white focus:outline-none"
+                            />
+                            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
+                              <div className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                                Grading Rubric Criteria ({rubric.length}):
+                              </div>
+                              <div className="space-y-1">
+                                {rubric.map((crit, rIdx) => (
+                                  <div key={rIdx} className="flex items-center gap-2 text-xs">
+                                    <span className="w-5 h-5 rounded-md bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-bold flex items-center justify-center shrink-0">
+                                      {rIdx + 1}
+                                    </span>
+                                    <input
+                                      type="text"
+                                      value={crit}
+                                      onChange={(e) => {
+                                        const next = [...rubric];
+                                        next[rIdx] = e.target.value;
+                                        handleUpdateQuestion(q.id, { rubric: next });
+                                      }}
+                                      className="flex-1 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleUpdateQuestion(q.id, {
+                                          rubric: rubric.filter((_, i) => i !== rIdx),
+                                        });
+                                      }}
+                                      className="text-slate-400 hover:text-rose-500 cursor-pointer"
+                                    >
+                                      <X className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                ))}
+                              </div>
+                              <div className="flex gap-2">
+                                <input
+                                  type="text"
+                                  value={draftRubric}
+                                  onChange={(e) =>
+                                    setRubricDrafts((prev) => ({ ...prev, [q.id]: e.target.value }))
+                                  }
+                                  placeholder="Add rubric criterion..."
+                                  className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    if (!draftRubric.trim()) return;
+                                    handleUpdateQuestion(q.id, {
+                                      rubric: [...rubric, draftRubric.trim()],
+                                    });
+                                    setRubricDrafts((prev) => ({ ...prev, [q.id]: '' }));
+                                  }}
+                                  className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold cursor-pointer"
+                                >
+                                  Add Criterion
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      }
 
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleAiSuggestDistractors(q.id);
-                            }}
-                            className="text-xs font-bold text-amber-600 dark:text-amber-400 hover:underline flex items-center gap-1 cursor-pointer"
-                            title="Generate 3 plausible incorrect options with AI"
-                          >
-                            <Wand2 className="w-3.5 h-3.5" />
-                            <span>AI Suggest Distractors</span>
-                          </button>
+                      // 7. Mathematical Problem
+                      if (fmt === 'mathematical') {
+                        return (
+                          <div className="pl-6 space-y-2.5">
+                            <div className="p-2.5 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/60 dark:bg-indigo-950/30 text-xs text-indigo-800 dark:text-indigo-200 flex items-center gap-2">
+                              <Sigma className="w-4 h-4 shrink-0" />
+                              <span>Supports numeric, fraction, decimal &amp; unit equivalence (e.g., 0.5 = 1/2, x = 4 = 4.0).</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-bold text-slate-500 shrink-0">Exact Value / Formula:</span>
+                              <input
+                                type="text"
+                                value={q.correct_answer}
+                                onChange={(e) =>
+                                  handleUpdateQuestion(q.id, { correct_answer: e.target.value })
+                                }
+                                placeholder="e.g. 42, 3/4, 9.8 m/s^2"
+                                className="flex-1 p-2 rounded-xl border border-emerald-400 dark:border-emerald-700 bg-emerald-50/60 dark:bg-emerald-950/30 font-mono text-xs font-bold text-slate-900 dark:text-white focus:outline-none"
+                              />
+                              <MathInsertButton
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setMathEditorTarget({
+                                    questionId: q.id,
+                                    field: 'correct_answer',
+                                    currentVal: q.correct_answer,
+                                    label: `Q${idx + 1} Exact Mathematical Answer`,
+                                  });
+                                }}
+                                label="Math"
+                              />
+                            </div>
+                          </div>
+                        );
+                      }
 
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setMediaModalQuestionId(q.id);
-                              setMediaImageUrl(q.imageUrl || '');
-                              setMediaImageCaption(q.imageCaption || '');
-                            }}
-                            className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 cursor-pointer"
-                          >
-                            <ImageIcon className="w-3.5 h-3.5" />
-                            <span>Attach Image</span>
-                          </button>
+                      // 8. Code Challenge
+                      if (fmt === 'code_challenge') {
+                        const useMcqOptions = Boolean(q.options && q.options.length > 0);
+                        return (
+                          <div className="pl-6 space-y-3">
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs font-bold text-slate-500">Language:</span>
+                                <select
+                                  value={q.codeLanguage || q.language || 'python'}
+                                  onChange={(e) =>
+                                    handleUpdateQuestion(q.id, {
+                                      codeLanguage: e.target.value,
+                                      language: e.target.value,
+                                    })
+                                  }
+                                  className="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-900 dark:text-white"
+                                >
+                                  <option value="python">Python</option>
+                                  <option value="javascript">JavaScript</option>
+                                  <option value="typescript">TypeScript</option>
+                                  <option value="java">Java</option>
+                                  <option value="cpp">C++</option>
+                                  <option value="sql">SQL</option>
+                                  <option value="html">HTML / CSS</option>
+                                </select>
+                              </div>
 
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setCodeModalQuestionId(q.id);
-                              setCodeSnippetText(q.codeSnippet || '');
-                              setCodeLanguage(q.codeLanguage || 'python');
-                            }}
-                            className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1 cursor-pointer"
-                          >
-                            <Code className="w-3.5 h-3.5" />
-                            <span>Attach Code</span>
-                          </button>
-                        </div>
-                      </div>
-                    )}
+                              <div className="flex items-center gap-2 text-xs">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleUpdateQuestion(q.id, {
+                                      options: useMcqOptions ? undefined : ['Option A', 'Option B', 'Option C', 'Option D'],
+                                      correct_answer: useMcqOptions ? (q.correct_answer || 'Output') : 'Option A',
+                                    });
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg border border-indigo-300 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 font-bold cursor-pointer"
+                                >
+                                  {useMcqOptions ? 'Switch to Typed Output' : 'Switch to Multiple Choice'}
+                                </button>
+                              </div>
+                            </div>
 
-                    {/* Short Answer Editor */}
-                    {q.type === 'fill_in_blank' && (
-                      <div className="pl-6 space-y-2">
-                        <div className="p-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 text-xs text-slate-500">
-                          Short answer text input will be provided to participants.
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold text-slate-500">Correct Answer:</span>
-                          <input
-                            type="text"
-                            value={q.correct_answer}
-                            onChange={(e) =>
-                              handleUpdateQuestion(q.id, { correct_answer: e.target.value })
-                            }
-                            placeholder="Exact correct answer string..."
-                            className="flex-1 p-2 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/30 text-xs font-bold text-slate-900 dark:text-white focus:outline-none"
-                          />
-                        </div>
-                      </div>
-                    )}
+                            <textarea
+                              rows={4}
+                              value={q.codeSnippet ?? q.code_snippet ?? ''}
+                              onChange={(e) =>
+                                handleUpdateQuestion(q.id, {
+                                  codeSnippet: e.target.value,
+                                  code_snippet: e.target.value,
+                                })
+                              }
+                              placeholder="Paste or write code snippet..."
+                              className="w-full p-3 rounded-xl bg-slate-950 text-emerald-400 font-mono text-xs border border-slate-800 focus:outline-none"
+                            />
 
-                    {/* Paragraph / Open Explanation Editor */}
-                    {q.type === 'open_explanation' && (
-                      <div className="pl-6 space-y-2">
-                        <div className="p-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 text-xs text-slate-500">
-                          Long-answer text response box for essays and concept explanations.
-                        </div>
-                        <textarea
-                          rows={2}
-                          value={q.correct_answer}
-                          onChange={(e) =>
-                            handleUpdateQuestion(q.id, { correct_answer: e.target.value })
-                          }
-                          placeholder="Exemplar answer / grading rubric key points..."
-                          className="w-full p-2.5 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/30 text-xs text-slate-900 dark:text-white focus:outline-none"
-                        />
-                      </div>
-                    )}
+                            {useMcqOptions ? (
+                              <div className="space-y-2">
+                                {(q.options || []).map((opt, optIdx) => {
+                                  const isCorrect = q.correct_answer === opt;
+                                  return (
+                                    <div key={optIdx} className="flex items-center gap-2">
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          handleUpdateQuestion(q.id, { correct_answer: opt });
+                                        }}
+                                        className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-black shrink-0 cursor-pointer ${
+                                          isCorrect
+                                            ? 'bg-emerald-600 text-white'
+                                            : 'border-2 border-slate-300 dark:border-slate-600 text-slate-400'
+                                        }`}
+                                      >
+                                        {isCorrect ? '✓' : ''}
+                                      </button>
+                                      <input
+                                        type="text"
+                                        value={opt}
+                                        onChange={(e) => handleUpdateOption(q.id, optIdx, e.target.value)}
+                                        className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs text-slate-900 dark:text-white"
+                                      />
+                                    </div>
+                                  );
+                                })}
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleAddOption(q.id);
+                                  }}
+                                  className="text-xs font-bold text-purple-600 dark:text-purple-400 hover:underline flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Plus className="w-3.5 h-3.5" />
+                                  <span>Add option</span>
+                                </button>
+                              </div>
+                            ) : (
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs font-bold text-slate-500">Expected Output:</span>
+                                <input
+                                  type="text"
+                                  value={q.correct_answer}
+                                  onChange={(e) =>
+                                    handleUpdateQuestion(q.id, { correct_answer: e.target.value })
+                                  }
+                                  className="flex-1 p-2 rounded-xl border border-emerald-400 bg-emerald-50/50 dark:bg-emerald-950/30 font-mono text-xs font-bold text-slate-900 dark:text-white"
+                                />
+                              </div>
+                            )}
+                          </div>
+                        );
+                      }
+
+                      // 9. Diagram / Image Interpretation
+                      if (fmt === 'diagram_interpretation') {
+                        const imgUrl = q.imageUrl ?? q.image_url ?? '';
+                        const imgCaption = q.imageCaption ?? q.image_caption ?? '';
+                        const useMcqOptions = Boolean(q.options && q.options.length > 0);
+                        return (
+                          <div className="pl-6 space-y-3">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                              <input
+                                type="text"
+                                value={imgUrl}
+                                onChange={(e) =>
+                                  handleUpdateQuestion(q.id, {
+                                    imageUrl: e.target.value,
+                                    image_url: e.target.value,
+                                  })
+                                }
+                                placeholder="Image / Diagram URL (https://...)"
+                                className="p-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-white"
+                              />
+                              <input
+                                type="text"
+                                value={imgCaption}
+                                onChange={(e) =>
+                                  handleUpdateQuestion(q.id, {
+                                    imageCaption: e.target.value,
+                                    image_caption: e.target.value,
+                                  })
+                                }
+                                placeholder="Diagram caption or figure note..."
+                                className="p-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white"
+                              />
+                            </div>
+                            {imgUrl && (
+                              <img
+                                src={imgUrl}
+                                alt={imgCaption || 'Diagram preview'}
+                                className="max-h-44 rounded-xl border border-slate-200 dark:border-slate-700 object-contain bg-slate-950/5"
+                              />
+                            )}
+                            <div className="flex items-center justify-between">
+                              <span className="text-[11px] font-bold text-slate-500">
+                                Answer Mode: {useMcqOptions ? 'Multiple Choice' : 'Typed Response'}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleUpdateQuestion(q.id, {
+                                    options: useMcqOptions ? undefined : ['Label A', 'Label B', 'Label C', 'Label D'],
+                                    correct_answer: useMcqOptions ? (q.correct_answer || 'Answer') : 'Label A',
+                                  });
+                                }}
+                                className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                              >
+                                {useMcqOptions ? 'Switch to Typed Answer' : 'Switch to MCQ Options'}
+                              </button>
+                            </div>
+                            {useMcqOptions ? (
+                              <div className="space-y-2">
+                                {(q.options || []).map((opt, optIdx) => {
+                                  const isCorrect = q.correct_answer === opt;
+                                  return (
+                                    <div key={optIdx} className="flex items-center gap-2">
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          handleUpdateQuestion(q.id, { correct_answer: opt });
+                                        }}
+                                        className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-black shrink-0 cursor-pointer ${
+                                          isCorrect
+                                            ? 'bg-emerald-600 text-white'
+                                            : 'border-2 border-slate-300 dark:border-slate-600 text-slate-400'
+                                        }`}
+                                      >
+                                        {isCorrect ? '✓' : ''}
+                                      </button>
+                                      <input
+                                        type="text"
+                                        value={opt}
+                                        onChange={(e) => handleUpdateOption(q.id, optIdx, e.target.value)}
+                                        className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white"
+                                      />
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            ) : (
+                              <input
+                                type="text"
+                                value={q.correct_answer}
+                                onChange={(e) =>
+                                  handleUpdateQuestion(q.id, { correct_answer: e.target.value })
+                                }
+                                placeholder="Exact correct diagram label or interpretation..."
+                                className="w-full p-2 rounded-xl border border-emerald-400 bg-emerald-50/50 dark:bg-emerald-950/30 text-xs font-bold text-slate-900 dark:text-white"
+                              />
+                            )}
+                          </div>
+                        );
+                      }
+
+                      // 10. Matching Pairs
+                      if (fmt === 'matching') {
+                        const pairs = q.matching_pairs || [];
+                        const updatePairs = (nextPairs: MatchingPair[]) => {
+                          handleUpdateQuestion(q.id, {
+                            matching_pairs: nextPairs,
+                            correct_answer: formatMatchingSummary(nextPairs),
+                          });
+                        };
+                        return (
+                          <div className="pl-6 space-y-2.5">
+                            <div className="text-[11px] font-semibold text-cyan-700 dark:text-cyan-300 bg-cyan-50 dark:bg-cyan-950/40 px-3 py-1.5 rounded-lg border border-cyan-200 dark:border-cyan-800 inline-flex items-center gap-1.5">
+                              <GitCompareArrows className="w-3.5 h-3.5" />
+                              <span>Define matching pairs — right-column items auto-shuffle for test-takers</span>
+                            </div>
+                            <div className="space-y-2">
+                              {pairs.map((pair, pIdx) => (
+                                <div key={pair.id} className="flex items-center gap-2">
+                                  <span className="text-xs font-black text-slate-400 w-5">{pIdx + 1}.</span>
+                                  <input
+                                    type="text"
+                                    value={pair.left}
+                                    onChange={(e) => {
+                                      const next = [...pairs];
+                                      next[pIdx] = { ...pair, left: e.target.value };
+                                      updatePairs(next);
+                                    }}
+                                    placeholder="Prompt / Term..."
+                                    className="flex-1 p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold text-slate-900 dark:text-white"
+                                  />
+                                  <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
+                                  <input
+                                    type="text"
+                                    value={pair.right}
+                                    onChange={(e) => {
+                                      const next = [...pairs];
+                                      next[pIdx] = { ...pair, right: e.target.value };
+                                      updatePairs(next);
+                                    }}
+                                    placeholder="Matching definition..."
+                                    className="flex-1 p-2 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/40 dark:bg-emerald-950/30 text-xs font-semibold text-slate-900 dark:text-white"
+                                  />
+                                  {pairs.length > 2 && (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        updatePairs(pairs.filter((_, idx) => idx !== pIdx));
+                                      }}
+                                      className="text-slate-400 hover:text-rose-500 p-1 cursor-pointer"
+                                    >
+                                      <X className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                updatePairs([
+                                  ...pairs,
+                                  {
+                                    id: `p${Date.now()}`,
+                                    left: `Term ${pairs.length + 1}`,
+                                    right: `Match ${pairs.length + 1}`,
+                                  },
+                                ]);
+                              }}
+                              className="text-xs font-bold text-purple-600 dark:text-purple-400 hover:underline flex items-center gap-1 cursor-pointer"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>Add Matching Pair</span>
+                            </button>
+                          </div>
+                        );
+                      }
+
+                      // 11. Ordering / Sequence
+                      if (fmt === 'ordering') {
+                        const items = q.sequence_items || [];
+                        const updateSeq = (nextSeq: string[]) => {
+                          handleUpdateQuestion(q.id, {
+                            sequence_items: nextSeq,
+                            correct_answer: formatOrderingSummary(nextSeq),
+                          });
+                        };
+                        return (
+                          <div className="pl-6 space-y-2.5">
+                            <div className="text-[11px] font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 px-3 py-1.5 rounded-lg border border-amber-200 dark:border-amber-800 inline-flex items-center gap-1.5">
+                              <ListOrdered className="w-3.5 h-3.5" />
+                              <span>Enter steps in the exact CORRECT order (shuffled automatically when played)</span>
+                            </div>
+                            <div className="space-y-1.5">
+                              {items.map((item, sIdx) => (
+                                <div key={sIdx} className="flex items-center gap-2">
+                                  <span className="w-6 h-6 rounded-lg bg-slate-900 dark:bg-slate-700 text-white text-xs font-black flex items-center justify-center shrink-0">
+                                    {sIdx + 1}
+                                  </span>
+                                  <input
+                                    type="text"
+                                    value={item}
+                                    onChange={(e) => {
+                                      const next = [...items];
+                                      next[sIdx] = e.target.value;
+                                      updateSeq(next);
+                                    }}
+                                    placeholder={`Step ${sIdx + 1}`}
+                                    className="flex-1 p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-900 dark:text-white"
+                                  />
+                                  <button
+                                    type="button"
+                                    disabled={sIdx === 0}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      const next = [...items];
+                                      [next[sIdx - 1], next[sIdx]] = [next[sIdx], next[sIdx - 1]];
+                                      updateSeq(next);
+                                    }}
+                                    className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-25 cursor-pointer"
+                                  >
+                                    <ArrowUp className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={sIdx === items.length - 1}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      const next = [...items];
+                                      [next[sIdx + 1], next[sIdx]] = [next[sIdx], next[sIdx + 1]];
+                                      updateSeq(next);
+                                    }}
+                                    className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-25 cursor-pointer"
+                                  >
+                                    <ArrowDown className="w-3.5 h-3.5" />
+                                  </button>
+                                  {items.length > 2 && (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        updateSeq(items.filter((_, idx) => idx !== sIdx));
+                                      }}
+                                      className="p-1 text-slate-400 hover:text-rose-500 cursor-pointer"
+                                    >
+                                      <X className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                updateSeq([...items, `Step ${items.length + 1}`]);
+                              }}
+                              className="text-xs font-bold text-purple-600 dark:text-purple-400 hover:underline flex items-center gap-1 cursor-pointer"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>Add Step</span>
+                            </button>
+                          </div>
+                        );
+                      }
+
+                      // 12. Rating / Likert Scale
+                      if (fmt === 'rating_scale') {
+                        const cfg = q.rating_scale || {
+                          min: q.ratingMin ?? 1,
+                          max: q.ratingMax ?? 5,
+                          lowLabel: q.ratingLowLabel || 'Needs Practice',
+                          highLabel: q.ratingHighLabel || 'Mastered',
+                        };
+                        const updateScale = (patch: Partial<typeof cfg>) => {
+                          const merged = { ...cfg, ...patch };
+                          handleUpdateQuestion(q.id, {
+                            rating_scale: merged,
+                            ratingMin: merged.min,
+                            ratingMax: merged.max,
+                            ratingLowLabel: merged.lowLabel,
+                            ratingHighLabel: merged.highLabel,
+                            correct_answer:
+                              typeof merged.targetValue === 'number'
+                                ? String(merged.targetValue)
+                                : 'Self-assessment',
+                          });
+                        };
+                        const scaleVals = buildRatingScaleOptions(cfg);
+                        return (
+                          <div className="pl-6 space-y-3">
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                              <div>
+                                <label className="block text-[10px] font-bold text-slate-500 mb-1">Scale Range</label>
+                                <select
+                                  value={`${cfg.min}-${cfg.max}`}
+                                  onChange={(e) => {
+                                    const [mn, mx] = e.target.value.split('-').map(Number);
+                                    updateScale({ min: mn, max: mx });
+                                  }}
+                                  className="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold text-slate-900 dark:text-white"
+                                >
+                                  <option value="1-5">1 to 5</option>
+                                  <option value="1-7">1 to 7</option>
+                                  <option value="1-10">1 to 10</option>
+                                  <option value="0-5">0 to 5</option>
+                                </select>
+                              </div>
+                              <div>
+                                <label className="block text-[10px] font-bold text-slate-500 mb-1">Low Label</label>
+                                <input
+                                  type="text"
+                                  value={cfg.lowLabel || ''}
+                                  onChange={(e) => updateScale({ lowLabel: e.target.value })}
+                                  className="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-[10px] font-bold text-slate-500 mb-1">High Label</label>
+                                <input
+                                  type="text"
+                                  value={cfg.highLabel || ''}
+                                  onChange={(e) => updateScale({ highLabel: e.target.value })}
+                                  className="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-[10px] font-bold text-slate-500 mb-1">Target Rating (Opt)</label>
+                                <select
+                                  value={typeof cfg.targetValue === 'number' ? String(cfg.targetValue) : ''}
+                                  onChange={(e) =>
+                                    updateScale({
+                                      targetValue: e.target.value === '' ? undefined : Number(e.target.value),
+                                    })
+                                  }
+                                  className="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold text-slate-900 dark:text-white"
+                                >
+                                  <option value="">Any (Survey)</option>
+                                  {scaleVals.map((v) => (
+                                    <option key={v} value={v}>
+                                      Exact: {v}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
+                              <span className="text-[11px] font-semibold text-slate-500">{cfg.lowLabel || cfg.min}</span>
+                              <div className="flex items-center gap-1.5 flex-wrap justify-center">
+                                {scaleVals.map((v) => (
+                                  <span
+                                    key={v}
+                                    className={`w-7 h-7 rounded-lg text-xs font-black flex items-center justify-center border ${
+                                      cfg.targetValue === v
+                                        ? 'bg-emerald-600 text-white border-emerald-700'
+                                        : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700'
+                                    }`}
+                                  >
+                                    {v}
+                                  </span>
+                                ))}
+                              </div>
+                              <span className="text-[11px] font-semibold text-slate-500">{cfg.highLabel || cfg.max}</span>
+                            </div>
+                          </div>
+                        );
+                      }
+
+                      // 13. Structured Multi-Part (a, b, c)
+                      if (fmt === 'structured') {
+                        const parts = q.sub_parts || [];
+                        const letters = ['(a)', '(b)', '(c)', '(d)', '(e)', '(f)'];
+                        const updateParts = (nextParts: QuestionSubPart[]) => {
+                          const relabeled = nextParts.map((p, idx) => ({
+                            ...p,
+                            label: letters[idx] || `(${idx + 1})`,
+                          }));
+                          const totalMarks = relabeled.reduce((acc, p) => acc + (p.marks || 1), 0);
+                          handleUpdateQuestion(q.id, {
+                            sub_parts: relabeled,
+                            points: totalMarks,
+                            correct_answer: formatStructuredSummary(relabeled),
+                          });
+                        };
+                        return (
+                          <div className="pl-6 space-y-2.5">
+                            <div className="space-y-2">
+                              {parts.map((part, pIdx) => (
+                                <div
+                                  key={pIdx}
+                                  className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 space-y-2"
+                                >
+                                  <div className="flex items-center gap-2">
+                                    <span className="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-xs font-black shrink-0">
+                                      {part.label}
+                                    </span>
+                                    <input
+                                      type="text"
+                                      value={part.prompt}
+                                      onChange={(e) => {
+                                        const next = [...parts];
+                                        next[pIdx] = { ...part, prompt: e.target.value };
+                                        updateParts(next);
+                                      }}
+                                      placeholder="Sub-question prompt..."
+                                      className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white"
+                                    />
+                                    <input
+                                      type="number"
+                                      min={1}
+                                      max={20}
+                                      value={part.marks ?? 2}
+                                      onChange={(e) => {
+                                        const next = [...parts];
+                                        next[pIdx] = { ...part, marks: parseInt(e.target.value, 10) || 1 };
+                                        updateParts(next);
+                                      }}
+                                      className="w-14 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-black text-center text-slate-900 dark:text-white"
+                                      title="Marks for this part"
+                                    />
+                                    <span className="text-[10px] font-bold text-slate-400">m</span>
+                                    {parts.length > 1 && (
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          updateParts(parts.filter((_, idx) => idx !== pIdx));
+                                        }}
+                                        className="text-slate-400 hover:text-rose-500 p-1 cursor-pointer"
+                                      >
+                                        <X className="w-3.5 h-3.5" />
+                                      </button>
+                                    )}
+                                  </div>
+                                  <input
+                                    type="text"
+                                    value={part.expectedAnswer || ''}
+                                    onChange={(e) => {
+                                      const next = [...parts];
+                                      next[pIdx] = { ...part, expectedAnswer: e.target.value };
+                                      updateParts(next);
+                                    }}
+                                    placeholder={`Expected answer key for ${part.label}...`}
+                                    className="w-full px-2.5 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/30 text-xs font-bold text-slate-900 dark:text-white"
+                                  />
+                                </div>
+                              ))}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                updateParts([
+                                  ...parts,
+                                  {
+                                    label: letters[parts.length] || `(${parts.length + 1})`,
+                                    prompt: 'Explain the next implication.',
+                                    marks: 2,
+                                    expectedAnswer: '',
+                                  },
+                                ]);
+                              }}
+                              className="text-xs font-bold text-purple-600 dark:text-purple-400 hover:underline flex items-center gap-1 cursor-pointer"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>Add Sub-Part ({letters[parts.length] || 'next'})</span>
+                            </button>
+                          </div>
+                        );
+                      }
+
+                      return null;
+                    })()}
 
                     {/* Answer Key & Feedback Section (Active Card) */}
                     {isActive && (
                       <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                           <div>
-                            <div className="flex items-center justify-between mb-1">
+                            <div className="flex items-center justify-between mb-1 gap-2">
                               <label className="font-bold text-slate-500 dark:text-slate-400">
                                 Explanation &amp; Teaching Feedback:
                               </label>
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleAiWriteExplanation(q.id);
-                                }}
-                                className="text-[11px] font-bold text-amber-600 dark:text-amber-400 hover:underline flex items-center gap-1 cursor-pointer"
-                              >
-                                <Sparkles className="w-3 h-3" />
-                                <span>AI Write</span>
-                              </button>
+                              <div className="flex items-center gap-2">
+                                <MathInsertButton
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setMathEditorTarget({
+                                      questionId: q.id,
+                                      field: 'explanation',
+                                      currentVal: q.explanation || '',
+                                      label: `Q${idx + 1} Explanation`,
+                                    });
+                                  }}
+                                />
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleAiWriteExplanation(q.id);
+                                  }}
+                                  className="text-[11px] font-bold text-amber-600 dark:text-amber-400 hover:underline flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Sparkles className="w-3 h-3" />
+                                  <span>AI Write</span>
+                                </button>
+                              </div>
                             </div>
                             <textarea
                               rows={2}
@@ -1710,17 +3394,58 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
             })}
           </div>
 
-          {/* Floating Action Palette (Google Forms Signature) */}
-          <div className="sticky bottom-4 z-40 flex items-center justify-center">
+          {/* Floating Action Palette (Google Forms Signature + 14-Type Picker) */}
+          <div className="sticky bottom-4 z-40 flex flex-col items-center gap-2">
+            {isTypePickerOpen && (
+              <div className="w-full max-w-3xl p-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-slate-900 dark:border-slate-700 shadow-2xl space-y-3 animate-scaleIn">
+                <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
+                  <div>
+                    <div className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white">
+                      Choose Question Type ({CREATOR_QUESTION_FORMAT_CATALOG.length} Formats)
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      Insert any interactive, quantitative, or media-rich question directly into your quiz.
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsTypePickerOpen(false)}
+                    className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                  {CREATOR_QUESTION_FORMAT_CATALOG.map((fmt) => (
+                    <button
+                      key={fmt.id}
+                      type="button"
+                      onClick={() => handleAddQuestion(fmt.id)}
+                      className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-purple-500 hover:bg-purple-50/60 dark:hover:bg-purple-950/30 text-left transition-all cursor-pointer group"
+                    >
+                      <div className="text-xs font-black text-slate-900 dark:text-white group-hover:text-purple-600 dark:group-hover:text-purple-400">
+                        {fmt.shortLabel}
+                      </div>
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400 leading-tight mt-0.5 line-clamp-2">
+                        {fmt.description}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="flex items-center gap-2 p-2 rounded-2xl bg-slate-900 text-white shadow-2xl border-2 border-slate-700 backdrop-blur-md flex-wrap justify-center">
               <button
                 type="button"
-                onClick={() => handleAddQuestion('multiple_choice')}
+                onClick={() => setIsTypePickerOpen((prev) => !prev)}
                 className="px-3 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-black flex items-center gap-1.5 transition-colors cursor-pointer"
-                title="Add Multiple Choice question"
+                title="Choose from 14 question types"
               >
                 <Plus className="w-4 h-4" />
-                <span>Add Question</span>
+                <span>Add Question Type</span>
+                <ChevronDown className={`w-3.5 h-3.5 transition-transform ${isTypePickerOpen ? 'rotate-180' : ''}`} />
               </button>
 
               <button
@@ -1745,12 +3470,22 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
 
               <button
                 type="button"
-                onClick={handleAddLikertScale}
+                onClick={() => handleAddQuestion('matching')}
                 className="px-3 py-2 rounded-xl hover:bg-slate-800 text-slate-200 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
-                title="Add 1-5 Confidence Scale Question"
+                title="Add Matching Pairs Question"
               >
-                <Sliders className="w-4 h-4 text-amber-400" />
-                <span>Rating Scale</span>
+                <GitCompareArrows className="w-4 h-4 text-cyan-400" />
+                <span>Matching</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleAddQuestion('ordering')}
+                className="px-3 py-2 rounded-xl hover:bg-slate-800 text-slate-200 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                title="Add Ordering / Sequence Question"
+              >
+                <ListOrdered className="w-4 h-4 text-amber-400" />
+                <span>Ordering</span>
               </button>
 
               <button
@@ -1863,11 +3598,12 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
             {questions
               .filter((q) => (q.sectionId || 1) === previewCurrentSection)
               .map((q, idx) => {
+                const fmt = resolveQuestionFormat(q);
+                const fmtMeta = getFormatMeta(fmt);
                 const userAns = previewAnswers[q.id];
-                const isCorrect =
-                  previewSubmitted &&
-                  userAns &&
-                  String(userAns).trim().toLowerCase() === q.correct_answer.trim().toLowerCase();
+                const isCorrect = previewSubmitted && evaluatePreviewQuestion(q, userAns);
+                const imgUrl = q.imageUrl || q.image_url;
+                const codeText = q.codeSnippet || q.code_snippet;
 
                 return (
                   <div
@@ -1882,8 +3618,11 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="space-y-1">
+                        <span className="inline-block text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                          {fmtMeta.shortLabel}
+                        </span>
                         <div className="text-base font-bold text-slate-900 dark:text-white">
-                          {idx + 1}. {q.question} {q.required !== false && <span className="text-red-500">*</span>}
+                          {idx + 1}. <MathText text={q.question} /> {q.required !== false && <span className="text-red-500">*</span>}
                         </div>
                       </div>
                       <span className="text-xs font-black text-slate-400 shrink-0">
@@ -1892,19 +3631,36 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
                     </div>
 
                     {/* Image Attachment in Preview */}
-                    {q.imageUrl && (
+                    {imgUrl && (
                       <div className="space-y-1">
                         <img
-                          src={q.imageUrl}
-                          alt={q.imageCaption || 'Diagram'}
-                          className="max-h-56 rounded-xl border border-slate-200 dark:border-slate-700 object-cover"
+                          src={imgUrl}
+                          alt={q.imageCaption || q.image_caption || 'Diagram'}
+                          className="max-h-56 rounded-xl border border-slate-200 dark:border-slate-700 object-contain"
                         />
+                        {(q.imageCaption || q.image_caption) && (
+                          <div className="text-xs text-slate-500 italic">{q.imageCaption || q.image_caption}</div>
+                        )}
                       </div>
                     )}
 
-                    {/* Multiple Choice Options */}
-                    {q.type === 'multiple_choice' && (
-                      <div className="space-y-2 pt-1">
+                    {/* Code Snippet in Preview */}
+                    {codeText && (
+                      <div className="p-3.5 rounded-xl bg-slate-950 text-emerald-400 font-mono text-xs overflow-x-auto border border-slate-800">
+                        <div className="text-[10px] text-slate-400 uppercase pb-1 font-bold">
+                          {q.codeLanguage || q.language || 'Code'}
+                        </div>
+                        <pre>{codeText}</pre>
+                      </div>
+                    )}
+
+                    {/* Multiple Choice / True-False / Code or Diagram with Options */}
+                    {(fmt === 'multiple_choice' ||
+                      fmt === 'true_false' ||
+                      ((fmt === 'code_challenge' || fmt === 'diagram_interpretation') &&
+                        q.options &&
+                        q.options.length > 0)) && (
+                      <div className={fmt === 'true_false' ? 'grid grid-cols-2 gap-3 pt-1' : 'space-y-2 pt-1'}>
                         {(q.options || []).map((opt, optIdx) => {
                           const isSelected = userAns === opt;
                           const isTarget = opt === q.correct_answer;
@@ -1930,7 +3686,7 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
                                 onChange={() => handleSelectPreviewOption(q.id, opt)}
                                 className="text-purple-600 focus:ring-purple-500"
                               />
-                              <span className="flex-1">{opt}</span>
+                              <span className="flex-1"><MathText text={opt} /></span>
                               {previewSubmitted && isTarget && (
                                 <span className="text-xs font-black text-emerald-600 dark:text-emerald-400">
                                   ✓ Correct
@@ -1942,29 +3698,344 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
                       </div>
                     )}
 
-                    {/* Fill in Blank Input */}
-                    {q.type === 'fill_in_blank' && (
+                    {/* Dropdown Selection */}
+                    {fmt === 'dropdown' && (
+                      <div className="pt-1 space-y-2">
+                        <select
+                          disabled={previewSubmitted}
+                          value={typeof userAns === 'string' ? userAns : ''}
+                          onChange={(e) => handleSelectPreviewOption(q.id, e.target.value)}
+                          className="w-full sm:w-80 p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-semibold text-slate-900 dark:text-white"
+                        >
+                          <option value="">Select an answer...</option>
+                          {(q.options || []).map((opt, optIdx) => (
+                            <option key={optIdx} value={opt}>
+                              {formatMathToPlainUnicode(opt)}
+                            </option>
+                          ))}
+                        </select>
+                        {previewSubmitted && (
+                          <div className="text-xs font-bold text-emerald-600">
+                            Correct Answer: <MathText text={q.correct_answer} />
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Checkboxes (Multi-Select) */}
+                    {fmt === 'multi_select' && (
+                      <div className="space-y-2 pt-1">
+                        {(q.options || []).map((opt, optIdx) => {
+                          const selectedList: string[] = Array.isArray(userAns) ? userAns : [];
+                          const isChecked = selectedList.includes(opt);
+                          const isTarget = (q.correct_answers || q.selectedCorrectOptions || [q.correct_answer]).includes(opt);
+                          let optBorder = 'border-slate-200 dark:border-slate-700';
+                          if (previewSubmitted) {
+                            if (isTarget) optBorder = 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200';
+                            else if (isChecked) optBorder = 'border-red-400 bg-red-50 dark:bg-red-950/40 text-red-900';
+                          }
+                          return (
+                            <label
+                              key={optIdx}
+                              className={`flex items-center gap-3 p-3 rounded-xl border text-sm font-medium cursor-pointer transition-colors ${optBorder} ${
+                                isChecked && !previewSubmitted ? 'bg-purple-50 dark:bg-purple-950/30 border-purple-500' : ''
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                disabled={previewSubmitted}
+                                checked={isChecked}
+                                onChange={() => {
+                                  const next = isChecked
+                                    ? selectedList.filter((item) => item !== opt)
+                                    : [...selectedList, opt];
+                                  handleSelectPreviewOption(q.id, next);
+                                }}
+                                className="rounded text-purple-600 focus:ring-purple-500"
+                              />
+                              <span className="flex-1"><MathText text={opt} /></span>
+                              {previewSubmitted && isTarget && (
+                                <span className="text-xs font-black text-emerald-600 dark:text-emerald-400">
+                                  ✓ Correct
+                                </span>
+                              )}
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {/* Fill in Blank (+ Word Bank) */}
+                    {fmt === 'fill_in_blank' && (
+                      <div className="pt-1 space-y-2.5">
+                        {(q.blank_context?.prefix || q.blank_context?.suffix) && (
+                          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-800 dark:text-slate-100 flex flex-wrap items-center gap-2">
+                            {q.blank_context?.prefix && <span><MathText text={q.blank_context.prefix} /></span>}
+                            <span className="px-3 py-0.5 rounded-lg border-2 border-dashed border-purple-500 bg-purple-50 dark:bg-purple-950/40 text-purple-800 dark:text-purple-200 font-black">
+                              {(typeof userAns === 'string' && userAns) ? <MathText text={userAns} /> : '________'}
+                            </span>
+                            {q.blank_context?.suffix && <span><MathText text={q.blank_context.suffix} /></span>}
+                          </div>
+                        )}
+                        {q.blank_context?.word_bank && q.blank_context.word_bank.length > 0 ? (
+                          <div className="flex flex-wrap gap-2">
+                            {q.blank_context.word_bank.map((w, wIdx) => (
+                              <button
+                                key={wIdx}
+                                type="button"
+                                disabled={previewSubmitted}
+                                onClick={() => handleSelectPreviewOption(q.id, w)}
+                                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                                  userAns === w
+                                    ? 'bg-purple-600 text-white border-purple-700'
+                                    : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700'
+                                }`}
+                              >
+                                <MathText text={w} />
+                              </button>
+                            ))}
+                          </div>
+                        ) : (
+                          <input
+                            type="text"
+                            disabled={previewSubmitted}
+                            value={(userAns as string) || ''}
+                            onChange={(e) => handleSelectPreviewOption(q.id, e.target.value)}
+                            placeholder="Type missing term..."
+                            className="w-full sm:w-80 p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-sm focus:outline-none focus:border-purple-600"
+                          />
+                        )}
+                        {previewSubmitted && (
+                          <div className="text-xs font-bold text-emerald-600">
+                            Correct Answer: <MathText text={q.correct_answer} />
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Short Answer / Mathematical / Typed Code or Diagram */}
+                    {(fmt === 'short_answer' ||
+                      fmt === 'mathematical' ||
+                      ((fmt === 'code_challenge' || fmt === 'diagram_interpretation') &&
+                        (!q.options || q.options.length === 0))) && (
                       <div className="pt-1">
                         <input
                           type="text"
                           disabled={previewSubmitted}
                           value={(userAns as string) || ''}
                           onChange={(e) => handleSelectPreviewOption(q.id, e.target.value)}
-                          placeholder="Your answer..."
+                          placeholder={fmt === 'mathematical' ? 'Enter numeric or algebraic value...' : 'Your answer...'}
                           className="w-full sm:w-80 p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-sm focus:outline-none focus:border-purple-600"
                         />
                         {previewSubmitted && (
                           <div className="mt-2 text-xs font-bold text-emerald-600">
-                            Correct Answer: {q.correct_answer}
+                            Correct Answer: <MathText text={q.correct_answer} />
                           </div>
                         )}
+                      </div>
+                    )}
+
+                    {/* Long Answer / Essay */}
+                    {fmt === 'long_answer' && (
+                      <div className="pt-1 space-y-2">
+                        <textarea
+                          rows={3}
+                          disabled={previewSubmitted}
+                          value={(userAns as string) || ''}
+                          onChange={(e) => handleSelectPreviewOption(q.id, e.target.value)}
+                          placeholder="Write your full explanation..."
+                          className="w-full p-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-sm focus:outline-none focus:border-purple-600"
+                        />
+                        {previewSubmitted && (
+                          <div className="text-xs font-bold text-emerald-600">
+                            Model Answer: <MathText text={q.correct_answer} />
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Matching Pairs */}
+                    {fmt === 'matching' && (
+                      <div className="pt-1 space-y-2">
+                        {(() => {
+                          const pairs: MatchingPair[] = q.matching_pairs || [];
+                          const shuffledRights: string[] = deterministicShuffle<string>(
+                            pairs.map((p) => p.right),
+                            `preview-match-${q.id}`
+                          );
+                          const currentMap: Record<string, string> =
+                            userAns && typeof userAns === 'object' ? userAns : {};
+                          return pairs.map((pair) => (
+                            <div
+                              key={pair.id}
+                              className="flex flex-col sm:flex-row sm:items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700"
+                            >
+                              <span className="flex-1 text-xs font-bold text-slate-900 dark:text-white">
+                                <MathText text={pair.left} />
+                              </span>
+                              <select
+                                disabled={previewSubmitted}
+                                value={currentMap[pair.id] || ''}
+                                onChange={(e) =>
+                                  handleSelectPreviewOption(q.id, {
+                                    ...currentMap,
+                                    [pair.id]: e.target.value,
+                                  })
+                                }
+                                className="sm:w-64 p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white"
+                              >
+                                <option value="">Choose match...</option>
+                                {shuffledRights.map((r, rIdx) => (
+                                  <option key={rIdx} value={r}>
+                                    {formatMathToPlainUnicode(r)}
+                                  </option>
+                                ))}
+                              </select>
+                              {previewSubmitted && (
+                                <span className="text-[11px] font-bold text-emerald-600">
+                                  Key: <MathText text={pair.right} />
+                                </span>
+                              )}
+                            </div>
+                          ));
+                        })()}
+                      </div>
+                    )}
+
+                    {/* Ordering / Sequence */}
+                    {fmt === 'ordering' && (
+                      <div className="pt-1 space-y-2">
+                        {(() => {
+                          const seq: string[] = Array.isArray(userAns)
+                            ? userAns
+                            : deterministicShuffle(q.sequence_items || [], q.id);
+                          return seq.map((step, sIdx) => (
+                            <div
+                              key={`${step}-${sIdx}`}
+                              className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700"
+                            >
+                              <span className="w-6 h-6 rounded-lg bg-purple-600 text-white text-xs font-black flex items-center justify-center shrink-0">
+                                {sIdx + 1}
+                              </span>
+                              <span className="flex-1 text-xs font-bold text-slate-900 dark:text-white">
+                                <MathText text={step} />
+                              </span>
+                              {!previewSubmitted && (
+                                <div className="flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    disabled={sIdx === 0}
+                                    onClick={() => {
+                                      const next = [...seq];
+                                      [next[sIdx - 1], next[sIdx]] = [next[sIdx], next[sIdx - 1]];
+                                      handleSelectPreviewOption(q.id, next);
+                                    }}
+                                    className="p-1 rounded border border-slate-300 dark:border-slate-700 disabled:opacity-30 cursor-pointer"
+                                  >
+                                    <ArrowUp className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={sIdx === seq.length - 1}
+                                    onClick={() => {
+                                      const next = [...seq];
+                                      [next[sIdx + 1], next[sIdx]] = [next[sIdx], next[sIdx + 1]];
+                                      handleSelectPreviewOption(q.id, next);
+                                    }}
+                                    className="p-1 rounded border border-slate-300 dark:border-slate-700 disabled:opacity-30 cursor-pointer"
+                                  >
+                                    <ArrowDown className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          ));
+                        })()}
+                        {previewSubmitted && (
+                          <div className="text-xs font-bold text-emerald-600">
+                            Correct Order: <MathText text={q.correct_answer} />
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Rating Scale */}
+                    {fmt === 'rating_scale' && (
+                      <div className="pt-1 space-y-2">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <span className="text-xs font-semibold text-slate-500">
+                            {q.rating_scale?.lowLabel || q.ratingLowLabel || 'Low'}
+                          </span>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            {buildRatingScaleOptions(q.rating_scale).map((val) => (
+                              <button
+                                key={val}
+                                type="button"
+                                disabled={previewSubmitted}
+                                onClick={() => handleSelectPreviewOption(q.id, val)}
+                                className={`w-9 h-9 rounded-xl border-2 text-sm font-black transition-all cursor-pointer ${
+                                  userAns === val
+                                    ? 'bg-purple-600 text-white border-purple-700 shadow-sm'
+                                    : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700'
+                                }`}
+                              >
+                                {val}
+                              </button>
+                            ))}
+                          </div>
+                          <span className="text-xs font-semibold text-slate-500">
+                            {q.rating_scale?.highLabel || q.ratingHighLabel || 'High'}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Structured Multi-Part */}
+                    {fmt === 'structured' && (
+                      <div className="pt-1 space-y-2.5">
+                        {(() => {
+                          const currentParts: Record<string, string> =
+                            userAns && typeof userAns === 'object' ? userAns : {};
+                          return (q.sub_parts || []).map((part, pIdx) => (
+                            <div
+                              key={pIdx}
+                              className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-1.5"
+                            >
+                              <div className="flex items-center justify-between text-xs font-bold text-slate-900 dark:text-white">
+                                <span>
+                                  <strong className="text-indigo-600 dark:text-indigo-400 mr-1.5">{part.label}</strong>
+                                  <MathText text={part.prompt} />
+                                </span>
+                                {part.marks && <span className="text-slate-400">[{part.marks}m]</span>}
+                              </div>
+                              <input
+                                type="text"
+                                disabled={previewSubmitted}
+                                value={currentParts[part.label] || ''}
+                                onChange={(e) =>
+                                  handleSelectPreviewOption(q.id, {
+                                    ...currentParts,
+                                    [part.label]: e.target.value,
+                                  })
+                                }
+                                placeholder={`Answer for ${part.label}...`}
+                                className="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white"
+                              />
+                              {previewSubmitted && part.expectedAnswer && (
+                                <div className="text-[11px] font-bold text-emerald-600">
+                                  Key: <MathText text={part.expectedAnswer} />
+                                </div>
+                              )}
+                            </div>
+                          ));
+                        })()}
                       </div>
                     )}
 
                     {/* Feedback Explanation */}
                     {previewSubmitted && q.explanation && (
                       <div className="p-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs text-slate-700 dark:text-slate-300 mt-2">
-                        <strong>Feedback:</strong> {q.explanation}
+                        <strong>Feedback:</strong> <MathText text={q.explanation} />
                       </div>
                     )}
                   </div>
@@ -2143,7 +4214,7 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
                       {q.points || 5} pts
                     </span>
                     <div className="text-[10px] text-slate-400 uppercase font-bold mt-1">
-                      {q.type.replace('_', ' ')}
+                      {getFormatMeta(resolveQuestionFormat(q)).shortLabel}
                     </div>
                   </div>
                 </div>
@@ -2455,17 +4526,23 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2">
               <div className="font-black text-blue-600 dark:text-blue-400 flex items-center gap-1.5 text-sm">
                 <CheckSquare className="w-4 h-4" />
-                <span>3. Question Types &amp; Formats (8)</span>
+                <span>3. Question Types &amp; Formats (14)</span>
               </div>
-              <ul className="space-y-1 text-slate-600 dark:text-slate-300 text-[11px] list-disc pl-4">
-                <li>Multiple Choice with dynamic options</li>
+              <ul className="space-y-1 text-slate-600 dark:text-slate-300 text-[11px] list-disc pl-4 columns-2">
+                <li>Multiple Choice (single key)</li>
                 <li>Checkboxes (multi-select)</li>
-                <li>Short Answer / Fill in the blank</li>
-                <li>Paragraph essay / Open explanation</li>
-                <li>True / False rapid binary format</li>
-                <li>1-to-5 Likert confidence rating scale</li>
-                <li>Code challenge with syntax formatting</li>
-                <li>Dropdown selection</li>
+                <li>True / False binary</li>
+                <li>Dropdown selection menu</li>
+                <li>Short Answer</li>
+                <li>Fill in the Blank + Word Bank</li>
+                <li>Essay / Long Explanation + Rubric</li>
+                <li>Mathematical equivalence grading</li>
+                <li>Matching Pairs (auto-shuffled)</li>
+                <li>Ordering / Sequence steps</li>
+                <li>Structured Multi-Part (a, b, c)</li>
+                <li>Rating / Likert Scale (1–5, 1–10)</li>
+                <li>Code Challenge (syntax highlighted)</li>
+                <li>Diagram / Image Interpretation</li>
               </ul>
             </div>
 
@@ -2767,6 +4844,24 @@ B) False`}
                   Rousseau, Montesquieu, separation of powers, and civic social contracts.
                 </p>
               </button>
+
+              <button
+                type="button"
+                onClick={() => handleLoadTemplate('showcase')}
+                className="w-full p-3.5 rounded-2xl border-2 border-indigo-300 dark:border-indigo-700 bg-indigo-50/40 dark:bg-indigo-950/20 hover:border-indigo-500 text-left transition-all hover:shadow-xs group cursor-pointer"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="font-black text-sm text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
+                    Multi-Format Interactive Showcase
+                  </div>
+                  <span className="text-[10px] font-black uppercase tracking-wider text-indigo-600 bg-indigo-100 dark:bg-indigo-950 px-2 py-0.5 rounded">
+                    7 Formats
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 mt-1">
+                  Multi-Select, Word-Bank Blank, Matching Pairs, Ordering, Code Challenge, Math, and Multi-Part (a, b).
+                </p>
+              </button>
             </div>
 
             <div className="flex justify-end pt-2 border-t border-slate-100 dark:border-slate-800">
@@ -2895,7 +4990,9 @@ B) False`}
                   if (mediaModalQuestionId !== null) {
                     handleUpdateQuestion(mediaModalQuestionId, {
                       imageUrl: mediaImageUrl,
+                      image_url: mediaImageUrl,
                       imageCaption: mediaImageCaption,
+                      image_caption: mediaImageCaption,
                     });
                   }
                   setMediaModalQuestionId(null);
@@ -2980,7 +5077,9 @@ B) False`}
                   if (codeModalQuestionId !== null) {
                     handleUpdateQuestion(codeModalQuestionId, {
                       codeSnippet: codeSnippetText,
+                      code_snippet: codeSnippetText,
                       codeLanguage,
+                      language: codeLanguage,
                     });
                   }
                   setCodeModalQuestionId(null);
@@ -3001,6 +5100,27 @@ B) False`}
         quiz={getQuizResponseObject()}
         cloudQuizId={savedCloudId}
         onSavedToCloud={(id) => setSavedCloudId(id)}
+      />
+
+      {/* Mathematical & Scientific Editor Modal */}
+      <MathEditorModal
+        isOpen={mathEditorTarget !== null}
+        onClose={() => setMathEditorTarget(null)}
+        initialValue={mathEditorTarget?.currentVal || ''}
+        fieldLabel={mathEditorTarget?.label || 'Question Field'}
+        onInsert={(formatted) => {
+          if (!mathEditorTarget) return;
+          const { questionId, field, optionIdx } = mathEditorTarget;
+          if (field === 'question') {
+            handleUpdateQuestion(questionId, { question: formatted });
+          } else if (field === 'option' && typeof optionIdx === 'number') {
+            handleUpdateOption(questionId, optionIdx, formatted);
+          } else if (field === 'correct_answer') {
+            handleUpdateQuestion(questionId, { correct_answer: formatted });
+          } else if (field === 'explanation') {
+            handleUpdateQuestion(questionId, { explanation: formatted });
+          }
+        }}
       />
     </div>
   );

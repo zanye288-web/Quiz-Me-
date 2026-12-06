@@ -32,6 +32,7 @@ import {
   normalizeQuizForLiveBattle,
 } from '../../services/liveSession';
 import { soundFx } from '../../utils/audio';
+import { MathText } from '../ui/MathText';
 
 interface LiveSessionRoomProps {
   roomCode: string;
@@ -144,6 +145,8 @@ export const LiveSessionRoom: React.FC<LiveSessionRoomProps> = ({
 
   const questionTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const rewardsAwardedRef = useRef(false);
+  const emoteTimeoutsRef = useRef<number[]>([]);
+  const latestSelectOptionRef = useRef<(optionText: string) => void>(() => {});
 
   // Subscribe to real-time updates
   useEffect(() => {
@@ -158,6 +161,8 @@ export const LiveSessionRoom: React.FC<LiveSessionRoomProps> = ({
     return () => {
       unsubscribe();
       soundFx.stopKahootMusic();
+      emoteTimeoutsRef.current.forEach((id) => window.clearTimeout(id));
+      emoteTimeoutsRef.current = [];
     };
   }, [roomCode]);
 
@@ -334,9 +339,10 @@ export const LiveSessionRoom: React.FC<LiveSessionRoomProps> = ({
       leftPercent: 15 + Math.floor(Math.random() * 70),
     };
     setFloatingEmotes((prev) => [...prev.slice(-10), newEmote]);
-    setTimeout(() => {
+    const tid = window.setTimeout(() => {
       setFloatingEmotes((prev) => prev.filter((e) => e.id !== newEmote.id));
     }, 2400);
+    emoteTimeoutsRef.current.push(tid);
   };
 
   const handleToggleMusic = () => {
@@ -455,6 +461,8 @@ export const LiveSessionRoom: React.FC<LiveSessionRoomProps> = ({
     setIsSubmitting(false);
   };
 
+  latestSelectOptionRef.current = handleSelectOption;
+
   // Keyboard shortcuts 1, 2, 3, 4 for Kahoot! shapes
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -474,12 +482,12 @@ export const LiveSessionRoom: React.FC<LiveSessionRoomProps> = ({
       };
       const idx = keyMap[e.key.toLowerCase()];
       if (idx !== undefined && opts[idx] && !hiddenOptionIndices.includes(idx)) {
-        handleSelectOption(opts[idx]);
+        latestSelectOptionRef.current(opts[idx]);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [session.status, showGetReadySplash, currentQuestion, hiddenOptionIndices, localSelectedOption]);
+  }, [session.status, showGetReadySplash, currentQuestion, hiddenOptionIndices]);
 
   const handleNextStep = async () => {
     soundFx.playClick();
@@ -541,31 +549,31 @@ export const LiveSessionRoom: React.FC<LiveSessionRoomProps> = ({
       </div>
 
       {/* ================= TOP CONTROL & GAME CODE BAR ================= */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 rounded-2xl bg-slate-900 text-white border border-slate-800 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 rounded-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-800 shadow-sm">
         <div className="flex items-center gap-3">
           {/* Code Badge */}
           <button
             type="button"
             onClick={handleCopyRoomCode}
-            className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-indigo-600/20 border border-indigo-500/40 text-indigo-200 font-mono font-black text-xs hover:bg-indigo-600/30 transition-all cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-indigo-50 dark:bg-indigo-600/20 border border-indigo-200 dark:border-indigo-500/40 text-indigo-800 dark:text-indigo-200 font-mono font-black text-xs hover:bg-indigo-100 dark:hover:bg-indigo-600/30 transition-all cursor-pointer"
             title="Click to copy Game Code"
           >
-            <span className="text-[10px] uppercase tracking-wider text-indigo-300 font-sans">
+            <span className="text-[10px] uppercase tracking-wider text-indigo-700 dark:text-indigo-300 font-sans">
               CODE:
             </span>
-            <span className="tracking-widest text-sm text-white">{roomCode}</span>
+            <span className="tracking-widest text-sm text-indigo-950 dark:text-white">{roomCode}</span>
             {copiedCode ? (
-              <Check className="w-3.5 h-3.5 text-emerald-400" />
+              <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
             ) : (
-              <Copy className="w-3 h-3 text-indigo-300" />
+              <Copy className="w-3 h-3 text-indigo-600 dark:text-indigo-300" />
             )}
           </button>
 
           <div className="hidden sm:block">
-            <h2 className="text-xs font-black text-white truncate max-w-xs">
+            <h2 className="text-xs font-black text-slate-900 dark:text-white truncate max-w-xs">
               {session.quiz?.quiz_title}
             </h2>
-            <p className="text-[11px] text-slate-400 font-medium">
+            <p className="text-[11px] text-slate-600 dark:text-slate-400 font-medium">
               {session.status === 'lobby'
                 ? 'Waiting for players to join...'
                 : session.status === 'finished'
@@ -576,13 +584,13 @@ export const LiveSessionRoom: React.FC<LiveSessionRoomProps> = ({
         </div>
 
         {/* Center Reaction Emote Bar */}
-        <div className="flex items-center gap-1 bg-slate-800/90 px-2 py-1 rounded-xl border border-slate-700">
+        <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800/90 px-2 py-1 rounded-xl border border-slate-200 dark:border-slate-700">
           {['🔥', '🎉', '⚡', '🧠', '👑', '🚀'].map((em) => (
             <button
               key={em}
               type="button"
               onClick={() => handleTriggerEmote(em)}
-              className="w-7 h-7 rounded-lg hover:bg-slate-700 flex items-center justify-center text-sm transition-transform cursor-pointer"
+              className="w-7 h-7 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center text-sm transition-transform cursor-pointer"
               title={`Send ${em} reaction`}
             >
               {em}
@@ -598,7 +606,7 @@ export const LiveSessionRoom: React.FC<LiveSessionRoomProps> = ({
             className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
               isMusicOn
                 ? 'bg-indigo-600 text-white border-indigo-500 shadow-xs'
-                : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'
+                : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700'
             }`}
             title="Turn game music on or off"
           >
@@ -607,14 +615,14 @@ export const LiveSessionRoom: React.FC<LiveSessionRoomProps> = ({
           </button>
 
           {currentParticipant && (
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700">
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
               {currentParticipant.streak >= 2 && (
-                <span className="inline-flex items-center gap-0.5 text-xs font-black text-amber-400">
-                  <Flame className="w-3.5 h-3.5 fill-amber-400" />
+                <span className="inline-flex items-center gap-0.5 text-xs font-black text-amber-600 dark:text-amber-400">
+                  <Flame className="w-3.5 h-3.5 fill-amber-500 dark:fill-amber-400" />
                   {currentParticipant.streak}
                 </span>
               )}
-              <span className="text-xs font-black text-white font-mono">
+              <span className="text-xs font-black text-slate-900 dark:text-white font-mono">
                 {(currentParticipant.score || 0).toLocaleString()} pts
               </span>
             </div>
@@ -813,8 +821,8 @@ export const LiveSessionRoom: React.FC<LiveSessionRoomProps> = ({
                 </div>
 
                 {/* Stage Question Text */}
-                <h2 className="text-lg sm:text-2xl font-black text-slate-900 dark:text-white leading-snug max-w-3xl mx-auto py-1">
-                  {currentQuestion.question}
+                <h2 className="qol-font-question text-lg sm:text-2xl font-black text-slate-900 dark:text-white leading-snug max-w-3xl mx-auto py-1">
+                  <MathText text={currentQuestion.question} />
                 </h2>
 
                 {currentQuestion.code_snippet && (
@@ -951,8 +959,8 @@ export const LiveSessionRoom: React.FC<LiveSessionRoomProps> = ({
                           <div className="w-9 h-9 rounded-xl bg-black/20 flex items-center justify-center text-sm font-black shrink-0">
                             {tile.symbol}
                           </div>
-                          <span className="text-sm sm:text-base font-bold leading-snug">
-                            {opt}
+                          <span className="qol-font-answer text-sm sm:text-base font-bold leading-snug">
+                            <MathText text={opt} />
                           </span>
                         </div>
 
@@ -1213,16 +1221,16 @@ export const LiveSessionRoom: React.FC<LiveSessionRoomProps> = ({
                 </div>
 
                 {/* Mini Top Standings */}
-                <div className="bg-slate-900 text-white rounded-2xl p-5 border border-slate-800 shadow-md space-y-3">
+                <div className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-400">
+                    <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-700 dark:text-amber-400">
                       <Trophy className="w-4 h-4" />
                       <span>Top Players</span>
                     </div>
                     <button
                       type="button"
                       onClick={() => setReviewSubView('scoreboard')}
-                      className="text-[11px] font-bold text-indigo-300 hover:text-white underline cursor-pointer"
+                      className="text-[11px] font-bold text-indigo-700 dark:text-indigo-300 hover:underline cursor-pointer"
                     >
                       See All →
                     </button>
@@ -1234,7 +1242,7 @@ export const LiveSessionRoom: React.FC<LiveSessionRoomProps> = ({
                       return (
                         <div
                           key={p.id}
-                          className="p-2.5 rounded-xl bg-slate-800/90 border border-slate-700/80 flex items-center justify-between"
+                          className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/80 flex items-center justify-between"
                         >
                           <div className="flex items-center gap-2 min-w-0">
                             <span className="w-5 h-5 rounded-md bg-amber-400 text-slate-950 font-black text-[11px] flex items-center justify-center shrink-0">
@@ -1242,14 +1250,14 @@ export const LiveSessionRoom: React.FC<LiveSessionRoomProps> = ({
                             </span>
                             <span className="font-bold text-xs truncate">{p.name}</span>
                             {p.streak >= 2 && (
-                              <span className="text-[10px] font-black text-amber-400">
+                              <span className="text-[10px] font-black text-amber-600 dark:text-amber-400">
                                 🔥{p.streak}
                               </span>
                             )}
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
                             {roundPts > 0 && (
-                              <span className="text-[10px] font-bold text-emerald-400">
+                              <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
                                 +{roundPts}
                               </span>
                             )}
@@ -1266,9 +1274,9 @@ export const LiveSessionRoom: React.FC<LiveSessionRoomProps> = ({
             </div>
           ) : (
             /* FULL SCOREBOARD VIEW */
-            <div className="rounded-2xl bg-slate-900 text-white p-6 border border-slate-800 shadow-lg space-y-5">
+            <div className="rounded-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-5">
               <div className="text-center space-y-1">
-                <div className="text-xs font-bold uppercase tracking-widest text-indigo-400">
+                <div className="text-xs font-bold uppercase tracking-widest text-indigo-700 dark:text-indigo-400">
                   Live Standings
                 </div>
                 <h3 className="text-xl sm:text-2xl font-black">Leaderboard</h3>
@@ -1283,7 +1291,7 @@ export const LiveSessionRoom: React.FC<LiveSessionRoomProps> = ({
                       className={`p-3.5 rounded-xl flex items-center justify-between transition-all ${
                         idx === 0
                           ? 'bg-indigo-600 text-white shadow-md'
-                          : 'bg-slate-800 text-white border border-slate-700'
+                          : 'bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700'
                       }`}
                     >
                       <div className="flex items-center gap-3">

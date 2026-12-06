@@ -27,10 +27,15 @@ interface BadgesGridProps {
   onCelebrateBadge?: (badge: BadgeDefinition) => void;
 }
 
+type EvaluatedBadge = BadgeDefinition & {
+  isUnlocked: boolean;
+  progress: { current: number; target: number; percent: number };
+};
+
 export const BadgesGrid: React.FC<BadgesGridProps> = ({ stats, onCelebrateBadge }) => {
   const [selectedFilter, setSelectedFilter] = useState<'all' | 'unlocked' | 'locked' | BadgeTier>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedBadgeDetail, setSelectedBadgeDetail] = useState<BadgeDefinition | null>(null);
+  const [selectedBadgeDetail, setSelectedBadgeDetail] = useState<EvaluatedBadge | null>(null);
 
   // Compute status for all badges
   const evaluatedBadges = useMemo(() => {
@@ -256,8 +261,8 @@ export const BadgesGrid: React.FC<BadgesGridProps> = ({ stats, onCelebrateBadge 
                   {/* Tier & XP Chip */}
                   <div className="flex flex-col items-end gap-1">
                     <span
-                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
-                        badge.isUnlocked ? tierConfig.pillBgLight + ' ' + tierConfig.pillBgDark : 'bg-slate-200 dark:bg-slate-800 text-slate-500'
+                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border ${
+                        badge.isUnlocked ? tierConfig.badgeBg : 'border-transparent bg-slate-200 dark:bg-slate-800 text-slate-500'
                       }`}
                     >
                       {badge.tier}
@@ -300,7 +305,7 @@ export const BadgesGrid: React.FC<BadgesGridProps> = ({ stats, onCelebrateBadge 
                 ) : (
                   <div className="space-y-1">
                     <div className="flex items-center justify-between text-[10px] font-bold text-slate-500 dark:text-slate-400">
-                      <span>{badge.progress.label}</span>
+                      <span>{badge.progress.current} / {badge.progress.target}</span>
                       <span>{badge.progress.percent}%</span>
                     </div>
                     <div className="w-full bg-slate-200 dark:bg-slate-800 h-1.5 rounded-full overflow-hidden">
@@ -362,9 +367,9 @@ export const BadgesGrid: React.FC<BadgesGridProps> = ({ stats, onCelebrateBadge 
 
               <div className="space-y-1">
                 <span
-                  className={`inline-block px-3 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
-                    BADGE_TIER_CONFIG[selectedBadgeDetail.tier].pillBgLight
-                  } ${BADGE_TIER_CONFIG[selectedBadgeDetail.tier].pillBgDark}`}
+                  className={`inline-block px-3 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border ${
+                    BADGE_TIER_CONFIG[selectedBadgeDetail.tier].badgeBg
+                  }`}
                 >
                   {selectedBadgeDetail.tier} Tier • {selectedBadgeDetail.category}
                 </span>
@@ -386,7 +391,7 @@ export const BadgesGrid: React.FC<BadgesGridProps> = ({ stats, onCelebrateBadge 
                 </div>
                 <div className="flex items-center justify-between text-[11px] text-slate-500">
                   <span>Current Progress:</span>
-                  <span className="font-bold">{selectedBadgeDetail.progress.label}</span>
+                  <span className="font-bold">{selectedBadgeDetail.progress.current} / {selectedBadgeDetail.progress.target}</span>
                 </div>
                 <div className="w-full bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
                   <div

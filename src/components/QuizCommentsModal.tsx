@@ -23,6 +23,7 @@ import {
   addQuizComment,
   deleteQuizComment,
 } from '../services/firestore';
+import { MathText, MathEditorModal, MathInsertButton, insertMathSnippetIntoText } from './ui';
 
 interface QuizCommentsModalProps {
   quizId: string;
@@ -62,6 +63,8 @@ export const QuizCommentsModal: React.FC<QuizCommentsModalProps> = ({
   const [commentText, setCommentText] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [isMathEditorOpen, setIsMathEditorOpen] = useState(false);
+  const commentTextareaRef = React.useRef<HTMLTextAreaElement | null>(null);
   const [moderationWarning, setModerationWarning] = useState<{
     warningMessage: string;
     violations: string[];
@@ -279,7 +282,7 @@ export const QuizCommentsModal: React.FC<QuizCommentsModalProps> = ({
             </div>
 
             <h3 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white truncate">
-              {quizTitle}
+              <MathText text={quizTitle} />
             </h3>
           </div>
 
@@ -416,7 +419,7 @@ export const QuizCommentsModal: React.FC<QuizCommentsModalProps> = ({
                   </div>
 
                   <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed pl-10 whitespace-pre-wrap">
-                    {c.content}
+                    <MathText text={c.content} />
                   </p>
                 </div>
               );
@@ -469,17 +472,23 @@ export const QuizCommentsModal: React.FC<QuizCommentsModalProps> = ({
 
           <div className="relative">
             <textarea
+              ref={commentTextareaRef}
               rows={2}
               maxLength={500}
               value={commentText}
               onChange={(e) => setCommentText(e.target.value)}
               onKeyDown={(e) => {
+                if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'm') {
+                  e.preventDefault();
+                  setIsMathEditorOpen(true);
+                  return;
+                }
                 if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
                   e.preventDefault();
                   handleSubmitComment(e);
                 }
               }}
-              placeholder={`Share study insights, questions, or tips as ${user?.displayName || 'a scholar'}... (Ctrl+Enter to post)`}
+              placeholder={`Share study insights, questions, or formulas as ${user?.displayName || 'a scholar'}... (Ctrl+Shift+M for Math, Ctrl+Enter to post)`}
               className="w-full px-4 py-3 rounded-2xl border border-slate-200/90 dark:border-slate-700/90 bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-white placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none shadow-2xs"
             />
           </div>
@@ -488,7 +497,9 @@ export const QuizCommentsModal: React.FC<QuizCommentsModalProps> = ({
             <div className="flex items-center gap-2 text-[11px] text-slate-400 font-semibold tabular-nums">
               <span>{commentText.length} / 500</span>
               <span aria-hidden="true">·</span>
-              <span>Posting as <strong className="text-slate-600 dark:text-slate-300">{user?.displayName || 'Scholar Guest'}</strong></span>
+              <MathInsertButton onClick={() => setIsMathEditorOpen(true)} label="Math" />
+              <span aria-hidden="true" className="hidden sm:inline">·</span>
+              <span className="hidden sm:inline">Posting as <strong className="text-slate-600 dark:text-slate-300">{user?.displayName || 'Scholar Guest'}</strong></span>
             </div>
 
             <button
@@ -506,6 +517,22 @@ export const QuizCommentsModal: React.FC<QuizCommentsModalProps> = ({
           </div>
         </form>
       </div>
+
+      <MathEditorModal
+        isOpen={isMathEditorOpen}
+        onClose={() => setIsMathEditorOpen(false)}
+        fieldLabel="Discussion Comment"
+        onInsert={(snippet) => {
+          const el = commentTextareaRef.current;
+          const { nextValue } = insertMathSnippetIntoText(
+            commentText,
+            snippet,
+            el?.selectionStart,
+            el?.selectionEnd
+          );
+          setCommentText(nextValue.slice(0, 500));
+        }}
+      />
     </div>
   );
 };

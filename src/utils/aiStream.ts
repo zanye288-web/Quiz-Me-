@@ -37,7 +37,9 @@ export async function consumeAiSseStream(
   grounding?: StreamGroundingMetadata;
   latencyMs?: number;
 }> {
-  const headers = await getAuthHeaders();
+  const headers = await getAuthHeaders({
+    'Content-Type': 'application/json',
+  });
   const response = await fetch(url, {
     method: 'POST',
     headers,

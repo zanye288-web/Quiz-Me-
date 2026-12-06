@@ -217,10 +217,12 @@ export const UserStats: React.FC<UserStatsProps> = ({
               {accuracyPercent}%
             </span>
             {nextMilestone && (
-              <Gift
-                className="w-3 h-3 text-fuchsia-500 ml-auto shrink-0"
+              <span
+                className="ml-auto shrink-0 inline-flex items-center"
                 title={`Next Milestone Chest at Level ${nextMilestone.level}: ${nextMilestone.title}`}
-              />
+              >
+                <Gift className="w-3 h-3 text-fuchsia-500" />
+              </span>
             )}
             {!nextMilestone && (
               <ChevronRight className="w-3 h-3 text-slate-400 ml-auto group-hover:translate-x-0.5 transition-transform" />

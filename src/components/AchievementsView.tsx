@@ -38,6 +38,7 @@ import {
 import { audioEngine } from '../utils/audioEngine';
 import { BadgeCelebrationModal } from './BadgeCelebrationModal';
 import { MasteryProgressPath } from './MasteryProgressPath';
+import { WorkspaceStateCard } from './WorkspaceStateCard';
 import { generateLiveInterleavedMixQuiz } from '../utils/adaptiveLearningEngine';
 
 interface AchievementsViewProps {
@@ -350,17 +351,17 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
   const completionPercentage = Math.round((unlockedList.length / BADGE_CATALOG.length) * 100);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 animate-in fade-in duration-300 pb-12">
+    <div className="max-w-7xl mx-auto py-1 sm:py-2 space-y-6 animate-in fade-in duration-300 pb-12">
       {/* Top Hero Banner */}
-      <div className="rounded-3xl text-white p-6 sm:p-8 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 border border-indigo-900/60 shadow-lg">
+      <div className="rounded-3xl text-slate-900 dark:text-white p-6 sm:p-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-3 max-w-2xl">
             <div className="flex flex-wrap items-center gap-2.5 text-xs font-semibold">
-              <div className="inline-flex items-center gap-1.5 text-amber-300 font-bold">
-                <Trophy className="w-3.5 h-3.5 text-amber-400" />
+              <div className="inline-flex items-center gap-1.5 text-amber-700 dark:text-amber-300 font-bold">
+                <Trophy className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                 <span>Trophy Vault · {BADGE_CATALOG.length.toLocaleString()} Achievements</span>
               </div>
-              <span className="text-indigo-200/80">
+              <span className="text-slate-600 dark:text-indigo-200/80">
                 · 5 Prestige Tiers
               </span>
               {onSelectTab && (
@@ -370,50 +371,50 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
                     audioEngine.playEvent('ui.click');
                     onSelectTab('ascension');
                   }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-500/30 hover:bg-indigo-500/50 text-white border border-indigo-400/40 cursor-pointer transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-500/30 dark:hover:bg-indigo-500/50 text-indigo-800 dark:text-white border border-indigo-200 dark:border-indigo-400/40 cursor-pointer transition-colors whitespace-nowrap shrink-0"
                 >
-                  <Crown className="w-3.5 h-3.5 text-amber-300" />
+                  <Crown className="w-3.5 h-3.5 text-amber-600 dark:text-amber-300" />
                   <span>Open Ascension Hub</span>
                 </button>
               )}
             </div>
 
-            <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-balance">
+            <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white text-balance">
               Scholar Achievements &amp; Trophy Vault
             </h1>
-            <p className="text-indigo-100/90 text-sm leading-relaxed">
-              Conquer over <span className="font-bold text-white tabular-nums">{BADGE_CATALOG.length.toLocaleString()}</span> milestones across Daily Streaks, Precision Mastery, Live Arena Battles, Scholar Levels, and Polymath Synergies.
+            <p className="text-slate-600 dark:text-indigo-100/90 text-sm leading-relaxed">
+              Conquer over <span className="font-bold text-slate-900 dark:text-white tabular-nums">{BADGE_CATALOG.length.toLocaleString()}</span> milestones across Daily Streaks, Precision Mastery, Live Arena Battles, Scholar Levels, and Polymath Synergies.
             </p>
           </div>
 
           {/* Right Summary Stat Cards */}
           <div className="grid grid-cols-3 gap-3 shrink-0">
-            <div className="p-4 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 text-center">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-200">
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/10 border border-slate-200 dark:border-white/15 text-center">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-indigo-200">
                 Unlocked
               </div>
-              <div className="text-xl sm:text-2xl font-black text-white mt-1 tabular-nums">
+              <div className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white mt-1 tabular-nums">
                 {unlockedList.length.toLocaleString()}
-                <span className="text-xs text-indigo-300 font-semibold">
+                <span className="text-xs text-slate-600 dark:text-indigo-300 font-semibold">
                   /{BADGE_CATALOG.length.toLocaleString()}
                 </span>
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 text-center">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-amber-200">
+            <div className="p-4 rounded-2xl bg-amber-50 dark:bg-white/10 border border-amber-200 dark:border-white/15 text-center">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-200">
                 Bonus XP
               </div>
-              <div className="text-xl sm:text-2xl font-black text-amber-400 mt-1 tabular-nums">
+              <div className="text-xl sm:text-2xl font-black text-amber-700 dark:text-amber-400 mt-1 tabular-nums">
                 +{totalBonusXpEarned.toLocaleString()}
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 text-center">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-200">
+            <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-white/10 border border-emerald-200 dark:border-white/15 text-center">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-200">
                 Vault Mastery
               </div>
-              <div className="text-xl sm:text-2xl font-black text-emerald-400 mt-1 tabular-nums">
+              <div className="text-xl sm:text-2xl font-black text-emerald-700 dark:text-emerald-400 mt-1 tabular-nums">
                 {completionPercentage}%
               </div>
             </div>
@@ -421,7 +422,7 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
         </div>
 
         {/* Tier Breakdown Progress Strip */}
-        <div className="relative z-10 mt-6 pt-5 border-t border-white/10 grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+        <div className="relative z-10 mt-6 pt-5 border-t border-slate-200 dark:border-white/10 grid grid-cols-2 sm:grid-cols-5 gap-2.5">
           {(['Bronze', 'Silver', 'Gold', 'Diamond', 'Mythic'] as BadgeTier[]).map((tier) => {
             const info = tierBreakdown[tier];
             const tierCfg = BADGE_TIER_CONFIG[tier];
@@ -437,20 +438,20 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
                 }}
                 className={`p-3 rounded-xl border text-left transition-colors cursor-pointer flex items-center justify-between ${
                   isSelected
-                    ? 'bg-white/15 border-white/60 ring-1 ring-white/40'
-                    : 'bg-white/5 hover:bg-white/10 border-white/10'
+                    ? 'bg-indigo-50 dark:bg-white/15 border-indigo-400 dark:border-white/60 ring-1 ring-indigo-300 dark:ring-white/40'
+                    : 'bg-slate-50 hover:bg-slate-100 border-slate-200 dark:bg-white/5 dark:hover:bg-white/10 dark:border-white/10'
                 }`}
               >
                 <div className="flex items-center gap-2.5">
                   <div className={`w-3.5 h-3.5 rounded-full bg-gradient-to-br ${tierCfg.gradient}`} />
                   <div>
-                    <div className="text-xs font-bold text-white">{tier}</div>
-                    <div className="text-[11px] text-slate-300 font-medium tabular-nums">
+                    <div className="text-xs font-bold text-slate-900 dark:text-white">{tier}</div>
+                    <div className="text-[11px] text-slate-600 dark:text-slate-300 font-medium tabular-nums">
                       {info.unlocked} / {info.total}
                     </div>
                   </div>
                 </div>
-                <span className="text-[11px] font-bold text-indigo-200 tabular-nums">
+                <span className="text-[11px] font-bold text-indigo-700 dark:text-indigo-200 tabular-nums">
                   {info.total > 0 ? Math.round((info.unlocked / info.total) * 100) : 0}%
                 </span>
               </button>
@@ -459,15 +460,15 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
         </div>
 
         {/* Bottom Action Row */}
-        <div className="relative z-10 mt-5 pt-4 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="relative z-10 mt-5 pt-4 border-t border-slate-200 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex-1 space-y-1.5">
-            <div className="flex items-center justify-between text-xs font-bold text-indigo-200">
+            <div className="flex items-center justify-between text-xs font-bold text-indigo-800 dark:text-indigo-200">
               <span>Global Achievement Vault Progress</span>
-              <span>
+              <span className="tabular-nums">
                 {unlockedList.length.toLocaleString()} of {BADGE_CATALOG.length.toLocaleString()} Unlocked
               </span>
             </div>
-            <div className="w-full h-2.5 rounded-full bg-slate-800/90 overflow-hidden p-0.5">
+            <div className="w-full h-2.5 rounded-full bg-slate-200 dark:bg-slate-800/90 overflow-hidden p-0.5">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-amber-400 via-emerald-400 to-fuchsia-400 transition-all duration-700"
                 style={{ width: `${Math.max(2, completionPercentage)}%` }}
@@ -492,12 +493,12 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
             <button
               type="button"
               onClick={handleShareAchievements}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition-all cursor-pointer border border-white/15"
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 text-slate-800 dark:text-white text-xs font-bold transition-all cursor-pointer border border-slate-200 dark:border-white/15"
             >
               {copiedSummary ? (
                 <>
-                  <Check className="w-4 h-4 text-emerald-400" />
-                  <span className="text-emerald-300">Copied Vault Summary!</span>
+                  <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                  <span className="text-emerald-700 dark:text-emerald-300">Copied Vault Summary!</span>
                 </>
               ) : (
                 <>
@@ -886,28 +887,19 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
 
       {/* Achievement Cards Grid */}
       {paginatedBadges.length === 0 ? (
-        <div className="p-12 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center space-y-3">
-          <Trophy className="w-10 h-10 text-slate-400 mx-auto" />
-          <h3 className="text-base font-black text-slate-900 dark:text-white">
-            No Matching Achievements Found
-          </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-            Try clearing your search query or switching your category and tier filters.
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedCategory('all');
-              setSelectedTier('all');
-              setStatusFilter('all');
-              setSearchQuery('');
-              setCurrentPage(1);
-            }}
-            className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold cursor-pointer"
-          >
-            Reset All Filters
-          </button>
-        </div>
+        <WorkspaceStateCard
+          variant="empty"
+          title="No Matching Achievements Found"
+          description="Try clearing your search query or switching your category and tier filters to browse all collectible trophies."
+          actionLabel="Reset All Filters"
+          onAction={() => {
+            setSelectedCategory('all');
+            setSelectedTier('all');
+            setStatusFilter('all');
+            setSearchQuery('');
+            setCurrentPage(1);
+          }}
+        />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {paginatedBadges.map(({ badge, unlocked, progress }) => {

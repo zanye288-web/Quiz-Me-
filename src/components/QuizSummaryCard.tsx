@@ -25,6 +25,7 @@ import { soundFx } from '../utils/audio';
 import { speechEngine } from '../utils/speech';
 import { exportCompletedQuizToPdf, printCompletedQuizPdf } from '../utils/quizPdfExporter';
 import { apiFetch } from '../lib/apiClient';
+import { MathText } from './ui/MathText';
 
 export interface AreaForStudy {
   topic: string;
@@ -424,7 +425,7 @@ ${summaryData.quickStudyTip}
               </div>
 
               <p className="text-sm sm:text-base text-slate-800 dark:text-slate-200 leading-relaxed font-medium">
-                "{summaryData.synopsis}"
+                &ldquo;<MathText text={summaryData.synopsis} />&rdquo;
               </p>
 
               <div className="flex items-center gap-4 text-xs font-medium text-slate-500 dark:text-slate-400 pt-2 border-t border-indigo-100/60 dark:border-indigo-900/30 flex-wrap tabular-nums">
@@ -504,7 +505,7 @@ ${summaryData.quickStudyTip}
                           {idx + 1}
                         </div>
                         <p className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 leading-relaxed">
-                          {takeaway}
+                          <MathText text={takeaway} />
                         </p>
                       </div>
                     ))}
@@ -530,7 +531,7 @@ ${summaryData.quickStudyTip}
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-bold text-slate-900 dark:text-white">
-                            {area.topic}
+                            <MathText text={area.topic} />
                           </span>
                           <span
                             className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold border uppercase tracking-wider ${getPriorityBadgeClass(
@@ -542,12 +543,12 @@ ${summaryData.quickStudyTip}
                         </div>
 
                         <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                          {area.explanation}
+                          <MathText text={area.explanation} />
                         </p>
 
                         <div className="pt-1.5 flex items-start gap-1.5 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50/60 dark:bg-indigo-950/40 p-2 rounded-xl border border-indigo-100 dark:border-indigo-900/30">
                           <ArrowRight className="w-3.5 h-3.5 shrink-0 mt-0.5 text-indigo-500" />
-                          <span>Action: {area.suggestedAction}</span>
+                          <span>Action: <MathText text={area.suggestedAction} /></span>
                         </div>
                       </div>
                     ))}
@@ -567,7 +568,7 @@ ${summaryData.quickStudyTip}
                     High-Yield Study Strategy
                   </span>
                   <p className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
-                    {summaryData.quickStudyTip}
+                    <MathText text={summaryData.quickStudyTip} />
                   </p>
                 </div>
               </div>
@@ -575,7 +576,7 @@ ${summaryData.quickStudyTip}
               {summaryData.suggestedNextStep && (
                 <div className="sm:self-center shrink-0 w-full sm:w-auto">
                   <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-800 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700">
-                    <span className="text-slate-400">Next:</span> {summaryData.suggestedNextStep}
+                    <span className="text-slate-400">Next:</span> <MathText text={summaryData.suggestedNextStep} />
                   </span>
                 </div>
               )}

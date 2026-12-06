@@ -1,0 +1,1244 @@
+QOL — ULTIMATE MASTER DEVELOPMENT PROMPT
+Complete Application Transformation, Feature Expansion, UI/UX Redesign, Quality-of-Life Improvements and Performance Optimisation
+You are working on an existing application called QOL.
+Your mission is to transform QOL into an exceptionally polished, powerful, modern, intelligent, user-friendly and feature-rich quiz, learning, examination and competitive platform.
+This is not a request to create a separate application or simply redesign a few screens. You must carefully inspect the existing project and progressively improve the actual application, its architecture, frontend, backend, database, user experience and functionality.
+The final product should feel like a professionally developed commercial application: fast, intuitive, visually impressive, accessible, reliable and genuinely enjoyable to use.
+IMPORTANT: Do not attempt to implement everything simultaneously. Work through the project in clearly defined phases, completing, integrating and testing each phase before moving to the next.
+
+PART 1 — NON-NEGOTIABLE DEVELOPMENT PRINCIPLES
+Follow these principles throughout the entire project.
+1. Preserve the existing application
+•	Inspect the complete existing codebase before making changes.
+•	Understand the current architecture, frameworks, components, routes, database, APIs, authentication and design system.
+•	Identify existing features and how they work.
+•	Preserve functional features, user data, existing integrations and established workflows.
+•	Improve existing implementations where possible instead of unnecessarily replacing them.
+•	Never delete a working feature simply because a redesign makes it inconvenient.
+•	Avoid duplicate systems, unnecessary dependencies and conflicting components.
+2. Build real functionality
+Every new feature must actually work.
+Do not create:
+•	Fake buttons.
+•	Non-functional settings.
+•	Static dashboard statistics presented as real data.
+•	Mock leaderboards.
+•	Simulated saving without persistence.
+•	Export buttons that produce invalid files.
+•	Placeholder pages pretending to be finished features.
+Connect every feature to the appropriate frontend, backend, database and services.
+3. Develop progressively
+•	Complete one development phase at a time.
+•	Do not jump ahead to later phases.
+•	Do not start another major feature while the current one is incomplete.
+•	Test each phase before proceeding.
+•	Fix discovered bugs immediately.
+•	Maintain a development checklist.
+•	Save progress checkpoints so work can continue without repeating completed tasks.
+4. Maintain professional quality
+Prioritise:
+•	Excellent usability.
+•	Visual consistency.
+•	Accessibility.
+•	Reliability.
+•	Performance.
+•	Responsive design.
+•	Maintainable architecture.
+•	Secure data handling.
+•	Thoughtful interactions.
+Do not mistake a beautiful interface for a completed feature.
+
+PART 2 — COMPLETE UI/UX REDESIGN
+2.1 Establish a professional design system
+Create a consistent, reusable design system across the application.
+Improve:
+•	Typography.
+•	Colour palettes.
+•	Spacing.
+•	Layouts.
+•	Component hierarchy.
+•	Buttons.
+•	Input fields.
+•	Cards.
+•	Navigation.
+•	Modals.
+•	Dropdowns.
+•	Tooltips.
+•	Notifications.
+•	Tables.
+•	Charts.
+•	Progress indicators.
+•	Loading states.
+•	Empty states.
+•	Error states.
+Create reusable components rather than independently styling every page.
+The design should be modern, elegant, clean and purposeful.
+Use professional design inspiration from products such as:
+•	Linear: clean layouts, excellent hierarchy and efficient workflows.
+•	Notion: organisation, flexible layouts and simplicity.
+•	Stripe: polished interfaces, clear information and excellent typography.
+•	Vercel: minimalism, technical sophistication and consistency.
+•	Raycast: powerful shortcuts, command palette and productivity.
+•	Apple: accessibility, visual clarity and intuitive interactions.
+Use these as inspiration, not templates to copy.
+2.2 Completely improve navigation
+Organise the application into intuitive sections.
+Suggested structure:
+Learn
+•	Dashboard.
+•	Quizzes.
+•	Practice.
+•	Revision.
+•	Question Bank.
+Compete
+•	Tournaments.
+•	1v1 Battles.
+•	Leaderboards.
+•	Spectator Mode.
+Create
+•	Quiz Creator.
+•	Exam Simulator.
+•	Question Management.
+•	Import and Export.
+Insights
+•	Personal Statistics.
+•	Knowledge Heatmap.
+•	Performance Analytics.
+•	Learning Progress.
+Personal
+•	Achievements.
+•	History.
+•	Notifications.
+•	Profile.
+•	Settings.
+Adapt this structure to the existing application instead of blindly duplicating navigation.
+Navigation must remain easy to understand on desktop, tablet and mobile.
+2.3 Declutter the entire interface
+Perform a complete UI audit.
+Identify:
+•	Repeated information.
+•	Excessive cards.
+•	Unnecessary buttons.
+•	Overcrowded dashboards.
+•	Redundant navigation.
+•	Excessive borders and shadows.
+•	Confusing settings.
+•	Poor spacing.
+•	Excessively large headings.
+•	Inconsistent component sizes.
+•	Features competing for attention.
+Apply the principle:
+Show users what they need, when they need it. Keep everything else accessible without allowing it to clutter the interface.
+Use:
+•	Progressive disclosure.
+•	Contextual menus.
+•	Collapsible sections.
+•	Expandable analytics.
+•	Sensible defaults.
+•	Clear visual hierarchy.
+•	One primary action per screen where appropriate.
+Do not simply shrink everything or hide important features inside deeply nested menus.
+2.4 Redesign the dashboard
+Create a useful, personalised dashboard.
+Prioritise:
+•	Welcome section.
+•	Continue learning.
+•	Quick actions.
+•	Recent activity.
+•	Important performance statistics.
+•	Learning progress.
+•	Daily goals.
+•	Recommended quizzes.
+•	Upcoming challenges.
+Allow users to customise dashboard widgets where practical.
+Avoid overwhelming users with dozens of cards and charts.
+
+PART 3 — LIGHT MODE AND DARK MODE REDESIGN
+THIS SECTION IS A HIGH PRIORITY
+The existing Light Mode must become significantly easier to see, read and navigate.
+Do not treat Light Mode as an afterthought or simply invert the Dark Mode colours.
+Develop two independently designed, professionally balanced themes.
+3.1 Light Mode — visibility-first redesign
+Light Mode must have a genuinely bright, clean and readable appearance.
+Use:
+•	Clear white or very light neutral backgrounds.
+•	Distinct surface colours for cards and panels.
+•	Dark, highly readable primary text.
+•	Clearly visible secondary text.
+•	Strong and consistent border contrast.
+•	Easily identifiable interactive elements.
+•	Accessible accent colours.
+•	Distinct hover, focus, active and selected states.
+Suggested starting palette:
+Element	Suggested colour
+Main background	#F8FAFC
+Primary surfaces	#FFFFFF
+Secondary surfaces	#F1F5F9
+Primary text	#0F172A
+Secondary text	#475569
+Muted text	#64748B
+Borders	#CBD5E1
+Primary accent	#2563EB
+Success	#15803D
+Warning	#B45309
+Error	#DC2626
+
+These are starting references, not rigid requirements. Refine them after testing.
+Light Mode visibility requirements
+1.	Text must never blend into the background.
+2.	Secondary text must remain readable, not excessively pale.
+3.	Card boundaries must be distinguishable without relying entirely on shadows.
+4.	Input fields must have visible boundaries and readable placeholders.
+5.	Disabled controls must remain understandable.
+6.	Dropdown menus must have clear backgrounds and text.
+7.	Modals must be visually separated from the underlying interface.
+8.	Buttons must have obvious labels and distinguishable states.
+9.	Charts must use colours that remain identifiable against light backgrounds.
+10.	Progress bars must have visible tracks and fills.
+11.	Selected navigation items must be obvious.
+12.	Tooltips must have sufficient contrast.
+13.	Tables must have readable headers, row separation and hover states.
+14.	Icons must not disappear against their backgrounds.
+15.	Focus indicators must be visible for keyboard users.
+Contrast and accessibility
+Target WCAG 2.2 AA contrast requirements:
+•	At least 4.5:1 for normal text.
+•	At least 3:1 for large text.
+•	At least 3:1 for meaningful UI components and graphical indicators.
+Test actual colour combinations rather than assuming they are accessible.
+Do not use pale grey text for important information. Avoid white text on light-coloured buttons unless the contrast is sufficient.
+Light Mode visual identity
+Light Mode should feel:
+•	Bright.
+•	Clean.
+•	Professional.
+•	Spacious.
+•	Comfortable.
+•	Modern.
+•	Easy to scan.
+Do not make everything pure white. Use subtle neutral surface variations to establish hierarchy.
+3.2 Dark Mode
+Dark Mode should have its own carefully designed colour system.
+Use:
+•	Comfortable dark backgrounds.
+•	Distinct surface levels.
+•	Readable text.
+•	Controlled accent colours.
+•	Visible borders.
+•	Comfortable contrast without excessive brightness.
+Avoid excessive pure black surfaces, glowing effects and neon accents.
+3.3 Theme switching
+Provide:
+•	Light Mode.
+•	Dark Mode.
+•	System Default.
+•	Optional scheduled switching if practical.
+Requirements:
+•	Theme changes must apply throughout the application.
+•	No inconsistent components.
+•	No flashing between themes during page loading.
+•	Save preferences persistently.
+•	Synchronise preferences across devices when supported.
+•	Ensure charts, editors, modals, exports and all other components respect the selected theme.
+3.4 Theme testing
+Inspect every screen in both modes.
+Specifically test:
+•	Dashboard.
+•	Quiz interface.
+•	Quiz Creator.
+•	Exam Simulator.
+•	Tournament pages.
+•	1v1 Battles.
+•	Spectator Mode.
+•	Statistics.
+•	Knowledge Heatmap.
+•	Settings.
+•	Forms.
+•	Tables.
+•	Dropdowns.
+•	Notifications.
+•	Export previews.
+Do not declare Light Mode finished until every important element is readable and visually distinguishable.
+
+PART 4 — TYPOGRAPHY AND FONT CUSTOMISATION
+Create a complete font and typography management system.
+4.1 Font library
+Include suitable fonts such as:
+•	Inter.
+•	Roboto.
+•	Poppins.
+•	Nunito.
+•	Manrope.
+•	Outfit.
+•	Montserrat.
+•	Open Sans.
+•	Lato.
+•	Source Sans 3.
+•	DM Sans.
+•	Merriweather.
+•	Lora.
+•	Atkinson Hyperlegible.
+•	JetBrains Mono.
+•	IBM Plex Mono.
+Respect font licensing and use properly licensed font files.
+4.2 Typography controls
+Allow users to customise:
+•	Main application font.
+•	Heading font.
+•	Question font.
+•	Answer font.
+•	Mathematical notation font.
+•	Code font.
+•	Dashboard typography.
+•	Export typography.
+•	Font size.
+•	Font weight.
+•	Line height.
+•	Letter spacing.
+•	Text alignment.
+•	Paragraph spacing.
+Provide:
+•	Live preview.
+•	Reset to default.
+•	Font presets.
+•	Readability presets.
+•	Persistent preferences.
+4.3 Custom font uploads
+Where technically supported, allow users to upload:
+•	TTF.
+•	OTF.
+•	WOFF.
+•	WOFF2.
+Validate uploaded files, handle failures safely and ensure uploaded fonts do not compromise application security.
+
+PART 5 — PERSONAL STATISTICS AND PERFORMANCE ANALYTICS
+Build a complete personal statistics dashboard.
+Track:
+•	Total quizzes completed.
+•	Total questions attempted.
+•	Correct answers.
+•	Incorrect answers.
+•	Overall accuracy.
+•	Average score.
+•	Highest score.
+•	Lowest score.
+•	Current streak.
+•	Longest streak.
+•	Total learning time.
+•	Average response time.
+•	Subject performance.
+•	Difficulty performance.
+•	Question-format performance.
+•	XP and level.
+•	Personal records.
+Provide:
+•	Daily statistics.
+•	Weekly statistics.
+•	Monthly statistics.
+•	Yearly statistics.
+•	Historical performance charts.
+•	Subject comparisons.
+•	Progress trends.
+•	Accuracy over time.
+•	Time spent learning.
+•	Strongest and weakest topics.
+Generate useful insights such as:
+•	Subjects where performance is improving.
+•	Topics that require revision.
+•	Areas of consistent strength.
+•	Areas where accuracy is declining.
+•	Recommended next activities.
+All statistics must use genuine stored user activity.
+
+PART 6 — NORMAL QUIZ CREATOR
+Build a complete quiz creation and management system.
+6.1 Quiz configuration
+Allow users to configure:
+•	Quiz title.
+•	Description.
+•	Subject.
+•	Topics.
+•	Difficulty.
+•	Number of questions.
+•	Time limit.
+•	Scoring rules.
+•	Passing score.
+•	Feedback settings.
+•	Answer reveal settings.
+•	Visibility.
+•	Sharing permissions.
+6.2 Supported question formats
+Include:
+•	Multiple choice.
+•	True or false.
+•	Multiple select.
+•	Fill in the blank.
+•	Short answer.
+•	Matching.
+•	Ordering.
+•	Image-based questions.
+•	Scenario-based questions.
+6.3 Editing tools
+Provide:
+•	Add and remove questions.
+•	Reorder questions.
+•	Duplicate questions.
+•	Edit answers.
+•	Add explanations.
+•	Add hints.
+•	Add images.
+•	Set question difficulty.
+•	Set points.
+•	Preview quizzes.
+•	Autosave.
+•	Undo and redo.
+•	Validation.
+6.4 Quiz management
+Include:
+•	Drafts.
+•	Published quizzes.
+•	Shared quizzes.
+•	Recently edited.
+•	Archived quizzes.
+•	Search.
+•	Filters.
+•	Categories.
+•	Favourites.
+•	Bulk actions.
+6.5 Sharing
+Support:
+•	Shareable links.
+•	Access codes.
+•	QR codes where supported.
+•	Private and public quizzes.
+•	Participant permissions.
+•	Attempt limits.
+•	Expiration dates where appropriate.
+
+PART 7 — EXAM SIMULATOR
+Create a realistic examination environment.
+7.1 Configuration
+Allow users to set:
+•	Examination name.
+•	Subject.
+•	Topics.
+•	Duration.
+•	Question count.
+•	Difficulty.
+•	Question formats.
+•	Passing score.
+•	Negative marking.
+•	Randomisation.
+•	Answer review permissions.
+•	Feedback settings.
+7.2 Examination interface
+Provide:
+•	Clear question display.
+•	Countdown timer.
+•	Question navigation.
+•	Answered question indicators.
+•	Unanswered question indicators.
+•	Flagged questions.
+•	Previous and next controls.
+•	Autosaving.
+•	Submission confirmation.
+•	Automatic submission when time expires.
+Preserve exam progress after refreshes and recoverable disconnections.
+7.3 Results
+Display:
+•	Score.
+•	Percentage.
+•	Pass or fail.
+•	Correct and incorrect answers.
+•	Time taken.
+•	Subject performance.
+•	Topic breakdown.
+•	Explanations where permitted.
+•	Comparison with previous attempts.
+Maintain a permanent attempt history. Never overwrite previous results when a user retakes an examination.
+
+PART 8 — SURVIVAL MODE
+Create Survival Mode as a distinct, exciting quiz game mode.
+Gameplay
+•	Players begin with a configurable number of lives.
+•	Correct answers allow progression.
+•	Incorrect answers remove lives.
+•	The game ends when all lives are lost.
+•	Difficulty increases as players progress.
+•	Questions must be validated and appropriately balanced.
+Game progression
+Include:
+•	Beginner stages.
+•	Intermediate stages.
+•	Advanced stages.
+•	Expert stages.
+•	Master stages.
+•	Milestone rounds.
+•	Bonus rounds.
+•	Boss rounds.
+Gameplay enhancements
+Consider:
+•	Streak bonuses.
+•	Limited hints.
+•	Remove incorrect options.
+•	Restore a life.
+•	Freeze the timer.
+•	Bonus lives.
+•	Special challenge questions.
+Ensure power-ups are balanced and cannot be abused.
+Survival statistics
+Track:
+•	Questions survived.
+•	Highest stage.
+•	Accuracy.
+•	Longest streak.
+•	Time survived.
+•	Best run.
+•	Power-ups used.
+Provide:
+•	Personal records.
+•	Friends leaderboard.
+•	Global leaderboard.
+•	Weekly and monthly rankings.
+•	Subject-specific records.
+
+PART 9 — ADAPTIVE DIFFICULTY
+Build an intelligent difficulty adjustment system.
+Use:
+•	Recent accuracy.
+•	Historical accuracy.
+•	Response time.
+•	Question difficulty.
+•	Topic familiarity.
+•	Repeated mistakes.
+•	Performance consistency.
+•	Question format.
+•	Learning history.
+Gradually adjust question difficulty.
+Requirements:
+•	Adapt difficulty independently for individual topics.
+•	Do not overreact to a single incorrect answer.
+•	Provide suitable challenges.
+•	Avoid making questions unnecessarily difficult.
+•	Allow learners to improve without feeling punished.
+•	Explain difficulty adjustments.
+•	Handle new users with insufficient data appropriately.
+Provide difficulty preferences:
+•	Manual.
+•	Adaptive.
+•	Beginner-friendly.
+•	Challenge mode.
+The system should be transparent and allow users to override its recommendations.
+
+PART 10 — KNOWLEDGE HEATMAP
+Create a visual representation of learning mastery.
+Display performance by:
+•	Subject.
+•	Topic.
+•	Subtopic.
+•	Individual skill.
+Possible mastery states:
+•	Not attempted.
+•	Insufficient data.
+•	Needs improvement.
+•	Developing.
+•	Proficient.
+•	Mastered.
+Each topic should provide:
+•	Attempts.
+•	Accuracy.
+•	Difficulty.
+•	Recent performance.
+•	Mastery estimate.
+•	Improvement trend.
+•	Recommended revision.
+Allow users to click a topic and launch a targeted quiz.
+Do not classify an unattempted topic as a weakness. Distinguish insufficient data from poor performance.
+
+PART 11 — SMART REVISION AND WEAKNESS RECOVERY
+Create a personalised revision system.
+Automatically identify:
+•	Recently missed questions.
+•	Frequently missed questions.
+•	Weak topics.
+•	Topics due for revision.
+•	Topics showing improvement.
+•	Mastered topics.
+Provide:
+•	Revision sessions.
+•	Topic-specific practice.
+•	Weakness-focused quizzes.
+•	Spaced repetition.
+•	Revision reminders.
+•	Progress tracking.
+Use question variations to prevent memorisation of answers without understanding.
+Variations may include:
+•	Reworded questions.
+•	Different question formats.
+•	New scenarios.
+•	Application-based questions.
+•	More challenging versions.
+The revision system should learn from the user's performance and schedule suitable reviews.
+
+PART 12 — QUESTION INTELLIGENCE AND CENTRAL QUESTION BANK
+Build a central question intelligence system.
+Use a combined strategy:
+16.	Reuse suitable existing questions.
+17.	Transform existing questions into valid variations.
+18.	Generate genuinely new questions when needed.
+Do not rely entirely on newly generated questions.
+Question records
+Store appropriate information such as:
+•	Question content.
+•	Answer options.
+•	Correct answer.
+•	Explanation.
+•	Subject.
+•	Topic.
+•	Subtopic.
+•	Difficulty.
+•	Question format.
+•	Source.
+•	Tags.
+•	Creation date.
+•	Usage count.
+•	Last-used date.
+•	Quality status.
+•	Parent question.
+•	Related variations.
+Intelligence features
+Include:
+•	Duplicate detection.
+•	Similarity checking.
+•	Question validation.
+•	Answer validation.
+•	Difficulty classification.
+•	Topic classification.
+•	Quality scoring.
+•	Question history.
+•	Reuse tracking.
+•	Variation tracking.
+AI-generated questions must be checked for:
+•	Correct answers.
+•	Ambiguity.
+•	Factual accuracy.
+•	Repeated content.
+•	Appropriate difficulty.
+•	Clear wording.
+Never silently introduce unverified questions into important examinations.
+
+PART 13 — TOURNAMENT MODE
+Develop a complete competitive tournament system.
+Tournament management
+Support:
+•	Tournament creation.
+•	Registration.
+•	Participant management.
+•	Tournament discovery.
+•	Entry requirements.
+•	Start and end times.
+•	Rules.
+•	Question categories.
+•	Difficulty settings.
+•	Time limits.
+•	Rewards.
+Tournament formats
+Support where appropriate:
+•	Single elimination.
+•	Double elimination.
+•	Round robin.
+•	Group stages.
+•	Group-to-knockout.
+•	League formats.
+Competition features
+Include:
+•	Brackets.
+•	Match schedules.
+•	Live scoreboards.
+•	Match history.
+•	Tournament standings.
+•	Advancement rules.
+•	Winner announcements.
+•	Rewards.
+•	Tournament leaderboards.
+Ensure tournament results are calculated securely on the server.
+
+PART 14 — 1v1 QUIZ BATTLES
+Create a real-time one-versus-one quiz competition system.
+Include:
+•	Random matchmaking.
+•	Friend challenges.
+•	Private battle rooms.
+•	Invitations.
+•	Matchmaking preferences.
+•	Subject selection.
+•	Difficulty selection.
+•	Time limits.
+•	Question synchronisation.
+•	Live scoring.
+•	Winner determination.
+•	Match history.
+•	Player statistics.
+Handle:
+•	Disconnections.
+•	Timeouts.
+•	Simultaneous answers.
+•	Ties.
+•	Abandoned matches.
+•	Reconnection attempts.
+Prevent cheating through server-authoritative answer validation and scoring.
+
+PART 15 — SPECTATOR MODE
+Allow users to watch ongoing competitions.
+Include:
+•	Live match discovery.
+•	Tournament spectators.
+•	Live scoreboards.
+•	Player information.
+•	Match progress.
+•	Reactions.
+•	Spectator counts.
+•	Following players.
+•	Match sharing.
+•	Match summaries.
+Do not reveal correct answers to spectators before the appropriate time.
+Include moderation and abuse-prevention tools.
+
+PART 16 — PERSONAL GOALS, XP, ACHIEVEMENTS AND REWARDS
+Build a meaningful progression system.
+Learning goals
+Allow users to set:
+•	Daily question targets.
+•	Weekly quiz targets.
+•	Subject mastery goals.
+•	Revision targets.
+•	Learning time goals.
+•	Accuracy goals.
+XP and levels
+Award experience for legitimate learning activities.
+Include:
+•	XP history.
+•	Levels.
+•	Progress indicators.
+•	Level-up notifications.
+•	Achievements.
+•	Badges.
+•	Titles.
+•	Optional cosmetic rewards.
+Prevent duplicate rewards and fraudulent XP claims.
+Achievements
+Create achievements for:
+•	Quiz completion.
+•	Accuracy milestones.
+•	Learning streaks.
+•	Topic mastery.
+•	Exam performance.
+•	Survival records.
+•	Tournament participation.
+•	Revision consistency.
+
+PART 17 — QUIZ HISTORY AND CHALLENGES
+Create a complete activity history.
+Track:
+•	Completed quizzes.
+•	Abandoned quizzes.
+•	Exams.
+•	Survival runs.
+•	Revision sessions.
+•	Challenges.
+•	Competitive matches.
+Allow users to:
+•	Search history.
+•	Filter results.
+•	Compare attempts.
+•	View detailed results.
+•	Retake quizzes.
+•	Review previous mistakes.
+Create shareable challenges with:
+•	Invitations.
+•	Access codes.
+•	Deadlines.
+•	Attempt limits.
+•	Participant lists.
+•	Leaderboards.
+•	Configurable answer reveal policies.
+
+PART 18 — QUALITY-OF-LIFE FEATURES
+Implement a comprehensive collection of practical tools.
+18.1 Export Studio
+Allow users to export quizzes, questions and results into:
+•	PDF.
+•	PPTX.
+•	DOCX.
+•	XLSX.
+•	CSV.
+PDF export
+Include:
+•	Professional templates.
+•	Page size.
+•	Orientation.
+•	Margins.
+•	Headers and footers.
+•	Page numbering.
+•	Font selection.
+•	Font size.
+•	Answer sheets.
+•	Answer keys.
+•	Explanations.
+•	Custom branding.
+PowerPoint export
+Include:
+•	Question slides.
+•	Answer slides.
+•	Explanation slides.
+•	Title slides.
+•	Section dividers.
+•	Custom themes.
+•	Editable text and shapes.
+•	Presenter-friendly layouts.
+Word export
+Include:
+•	Editable questions.
+•	Numbered options.
+•	Answer keys.
+•	Explanations.
+•	Professional document layouts.
+Excel and CSV export
+Include:
+•	Structured question banks.
+•	Answer data.
+•	Performance reports.
+•	Statistics.
+•	Topic breakdowns.
+Export requirements
+•	Preview before export.
+•	Select specific questions.
+•	Choose answer-key visibility.
+•	Choose templates.
+•	Handle large exports efficiently.
+•	Validate generated files.
+•	Provide meaningful error messages.
+•	Maintain an export history where useful.
+Do not merely rename files or generate invalid documents. Test actual exported files.
+18.2 Import Studio
+Allow users to import questions from:
+•	PDF.
+•	DOCX.
+•	XLSX.
+•	CSV.
+•	Supported structured formats.
+Provide:
+•	File validation.
+•	Content extraction.
+•	Question recognition.
+•	Answer recognition.
+•	Preview.
+•	Editing before import.
+•	Duplicate detection.
+•	Import reports.
+Never silently import malformed questions.
+18.3 Keyboard shortcuts
+Provide useful shortcuts for:
+•	Navigation.
+•	Quiz answering.
+•	Question creation.
+•	Search.
+•	Saving.
+•	Exporting.
+•	Opening settings.
+•	Switching themes.
+Allow custom keybindings where practical.
+Prevent conflicts with browser and operating-system shortcuts.
+18.4 Command palette
+Create a searchable command palette similar in spirit to Raycast.
+Users should be able to:
+•	Navigate to pages.
+•	Start quizzes.
+•	Create quizzes.
+•	Search questions.
+•	Open settings.
+•	Switch themes.
+•	Launch revision.
+•	Access recent activities.
+Provide keyboard access and clear command descriptions.
+18.5 Global search
+Allow users to search:
+•	Quizzes.
+•	Questions.
+•	Topics.
+•	Subjects.
+•	History.
+•	Tournaments.
+•	Challenges.
+•	Saved content.
+Include filters, recent searches and useful empty states.
+18.6 Organisation tools
+Provide:
+•	Folders.
+•	Tags.
+•	Favourites.
+•	Categories.
+•	Bulk selection.
+•	Bulk actions.
+•	Sorting.
+•	Filtering.
+•	Archive.
+•	Recently deleted where supported.
+18.7 Autosave and recovery
+Implement:
+•	Automatic saving.
+•	Save status.
+•	Version history where appropriate.
+•	Undo and redo.
+•	Draft recovery.
+•	Unsaved-change warnings.
+•	Safe restoration.
+Do not lose user work after accidental refreshes or recoverable failures.
+18.8 Personalisation
+Allow users to customise:
+•	Dashboard widgets.
+•	Default quiz settings.
+•	Preferred difficulty.
+•	Default export settings.
+•	Theme.
+•	Fonts.
+•	Interface preferences.
+•	Notifications.
+Persist preferences appropriately.
+18.9 Accessibility
+Support:
+•	Keyboard navigation.
+•	Screen readers.
+•	Visible focus indicators.
+•	Accessible colour contrast.
+•	Adjustable text sizes.
+•	Reduced motion.
+•	Dyslexia-friendly font options.
+•	Clear form labels.
+•	Accessible charts.
+•	Comfortable reading layouts.
+18.10 Notification centre
+Include:
+•	Quiz invitations.
+•	Challenge notifications.
+•	Tournament updates.
+•	Achievement notifications.
+•	Learning reminders.
+•	Revision reminders.
+•	Results.
+•	Account activity.
+Allow users to control notification categories and frequency.
+Avoid unnecessary notification spam.
+18.11 Additional productivity improvements
+Look for other useful enhancements, including:
+•	Focus mode.
+•	Fullscreen quiz mode.
+•	Better timers.
+•	Clear tooltips.
+•	Helpful confirmation dialogs.
+•	Consistent toast notifications.
+•	Better loading skeletons.
+•	Helpful empty states.
+•	Better error recovery.
+•	Contextual help.
+•	Recently used items.
+•	Quick actions.
+Only introduce features that genuinely improve usability.
+
+PART 19 — SETTINGS AND USER CONTROL
+Organise settings into clear categories.
+Suggested sections:
+•	Appearance.
+•	Typography.
+•	Accessibility.
+•	Quiz preferences.
+•	Exam preferences.
+•	Notifications.
+•	Keyboard shortcuts.
+•	Privacy.
+•	Account.
+•	Data management.
+•	Export preferences.
+Use progressive disclosure so advanced options do not overwhelm ordinary users.
+Every setting must work, save correctly and provide clear feedback.
+
+PART 20 — BACKEND, DATABASE AND SECURITY
+Inspect the existing backend and database before changing anything.
+Extend existing structures where appropriate.
+Potential data entities include:
+•	Users.
+•	User preferences.
+•	Quizzes.
+•	Questions.
+•	Question variations.
+•	Quiz attempts.
+•	User responses.
+•	Exam configurations.
+•	Exam attempts.
+•	Survival runs.
+•	Topic mastery.
+•	Revision schedules.
+•	Learning goals.
+•	Achievements.
+•	Notifications.
+•	Tournaments.
+•	Tournament participants.
+•	Matches.
+•	Spectator sessions.
+•	Challenges.
+•	Export records.
+•	Import records.
+•	Performance snapshots.
+These are conceptual suggestions. Adapt them to the existing architecture.
+Security requirements
+Implement:
+•	Proper authentication.
+•	Authorisation.
+•	Input validation.
+•	Server-side score calculation.
+•	Secure reward handling.
+•	Rate limiting.
+•	Duplicate submission protection.
+•	Appropriate database permissions.
+•	Safe file handling.
+•	Audit logs where appropriate.
+•	Data privacy protections.
+Never trust the client to determine:
+•	Final scores.
+•	Exam timing.
+•	XP rewards.
+•	Achievement unlocks.
+•	Tournament outcomes.
+•	Survival results.
+•	Reward claims.
+Protect sensitive question and answer data from being exposed prematurely.
+
+PART 21 — PERFORMANCE AND RELIABILITY
+Optimise the application for:
+•	Large question banks.
+•	Large quiz libraries.
+•	Analytics dashboards.
+•	Heatmaps.
+•	Long examination sessions.
+•	Real-time matches.
+•	Tournament activity.
+•	Large exports.
+•	Mobile devices.
+•	Slow or unstable connections.
+Use appropriate:
+•	Pagination.
+•	Caching.
+•	Database indexing.
+•	Lazy loading.
+•	Efficient queries.
+•	Background processing.
+•	Error handling.
+•	Recovery mechanisms.
+Avoid unnecessary dependencies and excessive animations.
+
+PART 22 — TESTING AND QUALITY ASSURANCE
+Test all important workflows.
+Examples:
+19.	Completing a quiz updates personal statistics.
+20.	Incorrect answers enter the revision system.
+21.	Revision activity updates topic mastery.
+22.	Topic practice updates the knowledge heatmap.
+23.	Multiple quizzes inform adaptive difficulty.
+24.	Quiz creation, editing, saving and publishing work.
+25.	Exported PDF files open correctly.
+26.	Exported PPTX files contain editable content.
+27.	DOCX and spreadsheet exports are valid.
+28.	Imported questions are validated.
+29.	Exam progress survives a refresh.
+30.	Exam submissions are recorded correctly.
+31.	Survival results are saved.
+32.	Tournament progression is accurate.
+33.	1v1 matches handle disconnections.
+34.	Spectators cannot see protected answers prematurely.
+35.	Retakes preserve historical attempts.
+36.	Achievements do not award duplicate rewards.
+37.	User preferences persist.
+38.	Keyboard shortcuts work.
+39.	Command palette commands work.
+40.	Light Mode has readable contrast on every screen.
+41.	Dark Mode remains visually consistent.
+42.	Responsive layouts work at different screen sizes.
+43.	Existing features continue to function.
+Fix bugs discovered during testing before declaring a phase complete.
+
+PART 23 — DEVELOPMENT ROADMAP
+Follow this exact progressive development approach. You may adjust dependencies when necessary, but do not skip phases.
+PHASE 0 — Project inspection and planning
+•	Inspect the entire codebase.
+•	Identify existing functionality.
+•	Map the architecture.
+•	Identify technical limitations.
+•	Review the database.
+•	Identify existing bugs.
+•	Create an implementation roadmap.
+•	Record the current state before making major changes.
+Do not begin mass modifications before understanding the project.
+PHASE 1 — Design system and UI decluttering
+•	Establish design tokens.
+•	Improve typography.
+•	Improve spacing.
+•	Standardise components.
+•	Simplify navigation.
+•	Declutter existing screens.
+•	Preserve functionality.
+PHASE 2 — Light Mode and Dark Mode
+•	Redesign both themes independently.
+•	Prioritise Light Mode visibility.
+•	Implement accessible colour contrast.
+•	Test all components.
+•	Ensure persistent theme preferences.
+PHASE 3 — Typography and personalisation
+•	Font library.
+•	Typography controls.
+•	Font uploads where supported.
+•	Appearance settings.
+•	Personal preferences.
+PHASE 4 — Personal statistics
+•	Data tracking.
+•	Dashboard.
+•	Charts.
+•	Historical trends.
+•	Performance insights.
+PHASE 5 — Normal Quiz Creator
+•	Quiz configuration.
+•	Question editor.
+•	Validation.
+•	Quiz management.
+•	Sharing.
+PHASE 6 — Exam Simulator
+•	Configuration.
+•	Examination interface.
+•	Timing.
+•	Autosave.
+•	Submission.
+•	Results and history.
+PHASE 7 — Survival Mode
+•	Gameplay.
+•	Lives.
+•	Difficulty progression.
+•	Power-ups.
+•	Records.
+•	Leaderboards.
+PHASE 8 — Adaptive Difficulty
+•	Performance analysis.
+•	Topic-specific adaptation.
+•	Difficulty recommendations.
+•	User controls.
+PHASE 9 — Knowledge Heatmap
+•	Mastery calculations.
+•	Visualisation.
+•	Topic drill-down.
+•	Targeted practice.
+PHASE 10 — Question Intelligence and Smart Revision
+•	Central question bank.
+•	Reuse and variations.
+•	New question generation.
+•	Validation.
+•	Weakness recovery.
+•	Spaced repetition.
+PHASE 11 — Competitive systems
+•	Tournament Mode.
+•	1v1 Battles.
+•	Spectator Mode.
+•	Competitive statistics.
+•	Secure real-time functionality.
+PHASE 12 — Progression and social features
+•	Goals.
+•	XP.
+•	Achievements.
+•	Challenges.
+•	History.
+•	Leaderboards.
+•	Notifications.
+PHASE 13 — Export Studio and Import Studio
+•	PDF.
+•	PPTX.
+•	DOCX.
+•	XLSX.
+•	CSV.
+•	File import.
+•	Validation.
+•	Preview.
+PHASE 14 — Productivity and accessibility
+•	Keyboard shortcuts.
+•	Command palette.
+•	Global search.
+•	Organisation tools.
+•	Autosave and recovery.
+•	Accessibility improvements.
+PHASE 15 — Final integration and optimisation
+•	Integrate all systems.
+•	Resolve inconsistencies.
+•	Optimise performance.
+•	Test every workflow.
+•	Check both themes.
+•	Test responsive layouts.
+•	Fix bugs.
+•	Verify existing functionality.
+
+PART 24 — STRICT EXECUTION RULES
+These instructions override any tendency to rush.
+44.	Work on only one major phase at a time.
+45.	Inspect before modifying.
+46.	Create a checklist before starting each phase.
+47.	Complete frontend implementation.
+48.	Complete backend implementation.
+49.	Complete database integration.
+50.	Complete validation and error handling.
+51.	Test the actual feature.
+52.	Fix bugs before moving forward.
+53.	Preserve completed work.
+54.	Do not rebuild functioning features unnecessarily.
+55.	Do not create fake data to make dashboards look populated.
+56.	Do not leave unfinished placeholders.
+57.	Do not implement superficial buttons.
+58.	Do not sacrifice accessibility for aesthetics.
+59.	Do not introduce unnecessary dependencies.
+60.	Do not remove existing features without a clear technical reason.
+61.	Do not claim a feature works unless it has been tested.
+62.	Keep documentation and implementation notes updated.
+63.	If context or execution limits interrupt development, save a precise checkpoint.
+Checkpoint format
+Record:
+•	Current phase.
+•	Completed tasks.
+•	Remaining tasks.
+•	Files modified.
+•	Database changes.
+•	Bugs discovered.
+•	Tests completed.
+•	Outstanding issues.
+•	Exact next action.
+When continuing, resume from the last checkpoint instead of restarting completed work.
+
+PART 25 — REQUIRED REPORT AFTER EVERY PHASE
+At the end of each phase, provide a concise but informative report containing:
+64.	Phase completed.
+65.	Features implemented.
+66.	Frontend changes.
+67.	Backend changes.
+68.	Database changes.
+69.	Files modified.
+70.	Tests performed.
+71.	Bugs fixed.
+72.	Known limitations.
+73.	Confirmation that existing functionality was preserved.
+74.	Next phase.
+Be honest about incomplete work.
+
+FINAL DIRECTIVE — BEGIN NOW, BUT WORK STEP BY STEP
+Start by thoroughly inspecting the existing QOL application.
+Do not immediately attempt to build every feature.
+First understand the existing project, identify its strengths and weaknesses, determine what can be improved without breaking existing functionality, and create a realistic implementation plan.
+Then begin PHASE 1.
+Complete Phase 1 properly, test it, report the results and only then proceed to Phase 2.
+Continue through the roadmap in order, maintaining checkpoints and testing every major feature.
+SPECIAL PRIORITY: Light Mode must become genuinely easy to see. It must have readable text, visible controls, distinct surfaces, accessible contrast and a professional visual identity. Do not consider this requirement satisfied merely because the background is white.
+Your goal is not simply to make QOL look better. Your goal is to make it substantially better to use, more capable, more reliable, more intelligent and more enjoyable.
+Build a coherent, high-quality product—not a collection of disconnected features.
+Take your time. Make thoughtful decisions. Work progressively. Test everything. Never sacrifice working functionality for visual changes.

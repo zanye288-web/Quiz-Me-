@@ -104,7 +104,6 @@ export interface GenerateQuizParams {
 }
 
 export async function generateQuizFromAI(params: GenerateQuizParams): Promise<QuizResponse> {
-  const ai = getGenAI();
   const apiKey = process.env.GEMINI_API_KEY;
 
   if (!apiKey) {
@@ -392,7 +391,7 @@ ${numChunks > 1 ? `BATCH 1 OF ${numChunks}: Focus on Foundational Concepts, Prim
     const primaryParts = [...promptParts, { text: primaryPromptText }];
 
     const primaryPromise = callGeminiWithFallback({
-      profile: 'fast',
+      profile: 'balanced',
       enableSearch: wantsWebResearch,
       enableUrlContext: hasUrlContext,
       contents: { parts: primaryParts },
@@ -470,7 +469,7 @@ ${numChunks > 1 ? `BATCH 1 OF ${numChunks}: Focus on Foundational Concepts, Prim
 
       try {
         const chunkResponse = await callGeminiWithFallback({
-          profile: 'fast',
+          profile: 'balanced',
           enableSearch: wantsWebResearch,
           enableUrlContext: hasUrlContext,
           contents: { parts: chunkParts },
@@ -541,7 +540,7 @@ ${allQuestions.slice(-10).map((q) => `- ${q.question.slice(0, 90)}`).join('\n')}
 ${baseTextContent}`;
 
         const deficitRes = await callGeminiWithFallback({
-          profile: 'fast',
+          profile: 'balanced',
           contents: { parts: [...promptParts, { text: deficitPrompt }] },
           config: {
             systemInstruction,
@@ -3664,6 +3663,7 @@ export interface WordChainValidationInput {
   timeRemainingSeconds?: number;
   maxTimerSeconds?: number;
   currentStreak?: number;
+  modeVariant?: 'classic' | 'subject';
 }
 
 export interface WordChainValidationResult {
@@ -3686,33 +3686,373 @@ export interface WordChainValidationResult {
   relatedConcepts: string[];
 }
 
-const SUBJECT_CURATED_BANK: Record<string, Record<string, { word: string; def: string; detail: string; diff: 'Easy' | 'Medium' | 'Hard' | 'Expert' }[]>> = {
+interface CuratedChainEntry {
+  word: string;
+  def: string;
+  detail: string;
+  diff: 'Easy' | 'Medium' | 'Hard' | 'Expert';
+}
+
+const SUBJECT_CURATED_BANK: Record<string, Record<string, CuratedChainEntry[]>> = {
   Biology: {
-    A: [{ word: 'ALLELE', def: 'One of two or more alternative forms of a gene.', detail: 'Alleles arise by mutation and are found at the same place on a chromosome, determining hereditary traits.', diff: 'Medium' }, { word: 'ATP', def: 'Adenosine triphosphate, the primary energy currency of the cell.', detail: 'Synthesized in mitochondria during cellular respiration and used to power metabolic reactions.', diff: 'Easy' }],
-    B: [{ word: 'BIOME', def: 'A large naturally occurring community of flora and fauna occupying a major habitat.', detail: 'Examples include tundra, rainforest, savanna, and coral reefs.', diff: 'Easy' }, { word: 'BACTERIOPHAGE', def: 'A virus that parasitizes a bacterium by infecting it and reproducing inside it.', detail: 'Widely used in molecular biology and genetic engineering research.', diff: 'Hard' }],
-    C: [{ word: 'CELL', def: 'The smallest structural and functional unit of an organism.', detail: 'All living organisms are composed of one or more cells (prokaryotic or eukaryotic).', diff: 'Easy' }, { word: 'CHLOROPHYLL', def: 'Green photosynthetic pigment found in plants, algae, and cyanobacteria.', detail: 'Absorbs light energy primarily in blue and red wavelengths to drive photosynthesis.', diff: 'Medium' }],
-    D: [{ word: 'DNA', def: 'Deoxyribonucleic acid, the carrier of genetic information in living things.', detail: 'Structured as a double helix of nucleotides containing adenine, thymine, cytosine, and guanine.', diff: 'Easy' }, { word: 'DENDRITE', def: 'Branched protoplasmic extension of a nerve cell that propagates electrochemical stimulation.', detail: 'Receives synaptic inputs from axons of other neurons.', diff: 'Medium' }],
-    E: [{ word: 'ENZYME', def: 'A biological catalyst protein that accelerates chemical reactions in cells.', detail: 'Lowers activation energy by binding specific substrates at its active site.', diff: 'Easy' }, { word: 'ENDOPLASMIC', def: 'Relating to the endoplasmic reticulum network of membranes inside eukaryotic cells.', detail: 'Involved in protein synthesis (rough ER) and lipid metabolism (smooth ER).', diff: 'Hard' }],
-    G: [{ word: 'GENE', def: 'A distinct sequence of nucleotides forming part of a chromosome.', detail: 'Encodes functional RNA or protein molecules that govern hereditary traits.', diff: 'Easy' }, { word: 'GENOME', def: 'The complete set of genes or genetic material present in a cell or organism.', detail: 'Includes both coding genes and non-coding sequences of DNA/RNA.', diff: 'Medium' }],
-    H: [{ word: 'HOMEOSTASIS', def: 'Self-regulating process by which biological systems maintain internal stability.', detail: 'Examples include body temperature regulation, blood pH, and glucose balance.', diff: 'Medium' }],
-    L: [{ word: 'LUNG', def: 'Primary respiratory organ in air-breathing vertebrates for gas exchange.', detail: 'Oxygen diffuses into capillaries across millions of alveoli while CO2 is exhaled.', diff: 'Easy' }, { word: 'LYSOSOME', def: 'Membrane-bound cell organelle containing digestive hydrolytic enzymes.', detail: 'Breaks down excess or worn-out cell parts and invading pathogens.', diff: 'Medium' }],
-    M: [{ word: 'MITOSIS', def: 'Cell division that produces two genetically identical daughter cells.', detail: 'Proceeds through prophase, metaphase, anaphase, and telophase.', diff: 'Easy' }, { word: 'MITOCHONDRIA', def: 'Organelle that generates most of the chemical energy (ATP) needed to power the cell.', detail: 'Contains its own circular DNA and performs oxidative phosphorylation.', diff: 'Medium' }],
-    N: [{ word: 'NEURON', def: 'Specialized excitable cell that transmits electrical and chemical nerve impulses.', detail: 'Consists of a cell body (soma), dendrites, and an axon.', diff: 'Easy' }, { word: 'NUCLEUS', def: 'Membrane-bound organelle that houses the cell chromosomes and genome.', detail: 'Coordinates gene expression, DNA replication, and cell division.', diff: 'Easy' }],
-    O: [{ word: 'OSMOSIS', def: 'Net movement of solvent molecules through a selectively permeable membrane.', detail: 'Water moves from higher water potential (lower solute) to lower water potential.', diff: 'Easy' }],
-    P: [{ word: 'PHOTOSYNTHESIS', def: 'Process by which green plants convert light energy into chemical energy (glucose).', detail: 'Combines carbon dioxide and water using chlorophyll, releasing oxygen as a byproduct.', diff: 'Easy' }, { word: 'PHLOEM', def: 'Vascular tissue in plants that conducts sugars and metabolic products downward from leaves.', detail: 'Works alongside xylem to transport nutrients throughout the plant.', diff: 'Medium' }],
-    R: [{ word: 'RIBOSOME', def: 'Macromolecular machine inside cells that performs biological protein synthesis (translation).', detail: 'Reads mRNA codons and links amino acids carried by tRNA into polypeptide chains.', diff: 'Medium' }, { word: 'RESPIRATION', def: 'Metabolic process converting biochemical energy from nutrients into ATP.', detail: 'Includes glycolysis, the Krebs cycle, and the electron transport chain.', diff: 'Easy' }],
-    S: [{ word: 'SYNAPSE', def: 'Junction between two nerve cells where impulses pass by neurotransmitter diffusion.', detail: 'Enables rapid neuronal communication and synaptic plasticity for memory.', diff: 'Medium' }],
-    T: [{ word: 'TISSUE', def: 'Ensemble of similar cells and extracellular matrix carrying out a specific function.', detail: 'The four primary animal tissue types are epithelial, connective, muscle, and nervous.', diff: 'Easy' }, { word: 'TRANSCRIPTION', def: 'Process of copying a segment of DNA into messenger RNA (mRNA) by RNA polymerase.', detail: 'The first step of gene expression before translation at the ribosome.', diff: 'Medium' }],
-    X: [{ word: 'XYLEM', def: 'Plant vascular tissue that conveys water and dissolved minerals upward from the roots.', detail: 'Also provides structural mechanical support via lignified cell walls.', diff: 'Medium' }],
-    Z: [{ word: 'ZYGOTE', def: 'A diploid eukaryotic cell formed by a fertilization event between two gametes.', detail: 'Contains the combined genetic information needed to form a new organism.', diff: 'Easy' }],
+    A: [{ word: 'ALLELE', def: 'One of two or more alternative forms of a gene.', detail: 'Alleles arise by mutation and occupy the same locus on a chromosome.', diff: 'Medium' }, { word: 'ATP', def: 'Adenosine triphosphate, the primary energy currency of the cell.', detail: 'Synthesized in mitochondria during cellular respiration.', diff: 'Easy' }, { word: 'ALVEOLI', def: 'Tiny air sacs in the lungs where oxygen and CO2 gas exchange occurs.', detail: 'Thin capillary walls maximize diffusion efficiency.', diff: 'Medium' }],
+    B: [{ word: 'BIOME', def: 'A large naturally occurring community of flora and fauna.', detail: 'Examples include tundra, rainforest, savanna, and coral reefs.', diff: 'Easy' }, { word: 'BACTERIA', def: 'Single-celled prokaryotic microorganisms lacking a nucleus.', detail: 'Play vital roles in decomposition, nitrogen fixation, and microbiomes.', diff: 'Easy' }],
+    C: [{ word: 'CELL', def: 'The smallest structural and functional unit of an organism.', detail: 'All living organisms are composed of prokaryotic or eukaryotic cells.', diff: 'Easy' }, { word: 'CHLOROPHYLL', def: 'Green photosynthetic pigment found in plants and algae.', detail: 'Absorbs blue and red wavelengths to power carbon fixation.', diff: 'Medium' }, { word: 'CHROMOSOME', def: 'Thread-like DNA structure carrying genetic instructions.', detail: 'Humans carry 46 chromosomes arranged in 23 pairs.', diff: 'Medium' }],
+    D: [{ word: 'DNA', def: 'Deoxyribonucleic acid, the carrier of genetic information.', detail: 'Structured as a double helix of nucleotides (A, T, C, G).', diff: 'Easy' }, { word: 'DENDRITE', def: 'Branched extension of a neuron receiving synaptic signals.', detail: 'Integrates incoming electrical impulses toward the cell soma.', diff: 'Medium' }],
+    E: [{ word: 'ENZYME', def: 'Biological protein catalyst accelerating chemical reactions in cells.', detail: 'Lowers activation energy by binding substrates at its active site.', diff: 'Easy' }, { word: 'ECOSYSTEM', def: 'Community of living organisms interacting with their physical environment.', detail: 'Energy flows through trophic levels while nutrients cycle.', diff: 'Easy' }],
+    F: [{ word: 'FERMENTATION', def: 'Anaerobic metabolic pathway converting sugars into acids or alcohol.', detail: 'Regenerates NAD+ when oxygen is unavailable.', diff: 'Medium' }, { word: 'FOSSIL', def: 'Preserved remains or traces of ancient organisms in rock.', detail: 'Provides key evolutionary records across geological strata.', diff: 'Easy' }],
+    G: [{ word: 'GENE', def: 'A hereditary DNA unit coding for functional RNA or protein.', detail: 'Passed from parents to offspring along chromosomes.', diff: 'Easy' }, { word: 'GENOME', def: 'Complete set of genetic material in an organism.', detail: 'Includes coding exons and regulatory sequences.', diff: 'Medium' }],
+    H: [{ word: 'HOMEOSTASIS', def: 'Self-regulating maintenance of stable internal physiological conditions.', detail: 'Controls body temperature, blood pH, and plasma glucose.', diff: 'Medium' }, { word: 'HEMOGLOBIN', def: 'Iron-containing oxygen-transport protein in red blood cells.', detail: 'Binds O2 cooperatively in lungs and releases it in tissues.', diff: 'Medium' }],
+    I: [{ word: 'IMMUNITY', def: 'Biological defense capacity resisting infection and pathogens.', detail: 'Involves innate barriers and adaptive T/B lymphocyte memory.', diff: 'Easy' }, { word: 'INSULIN', def: 'Pancreatic hormone regulating cellular glucose uptake.', detail: 'Secreted by beta cells when blood glucose rises.', diff: 'Medium' }],
+    J: [{ word: 'JEJUNUM', def: 'Middle section of the small intestine specialized for nutrient absorption.', detail: 'Lined with villi and microvilli between duodenum and ileum.', diff: 'Hard' }],
+    K: [{ word: 'KERATIN', def: 'Fibrous structural protein forming hair, nails, and outer epidermis.', detail: 'Provides mechanical waterproofing and tissue resilience.', diff: 'Medium' }, { word: 'KARYOTYPE', def: 'Ordered visual profile of an organism chromosomes.', detail: 'Detects chromosomal aneuploidies such as trisomy 21.', diff: 'Hard' }],
+    L: [{ word: 'LUNG', def: 'Primary respiratory organ facilitating oxygen uptake.', detail: 'Diaphragm contraction drives inhalation into alveolar beds.', diff: 'Easy' }, { word: 'LYSOSOME', def: 'Digestive organelle containing hydrolytic enzymes.', detail: 'Breaks down cellular debris and engulfed pathogens.', diff: 'Medium' }],
+    M: [{ word: 'MITOSIS', def: 'Equational nuclear division producing two identical daughter cells.', detail: 'Proceeds through prophase, metaphase, anaphase, and telophase.', diff: 'Easy' }, { word: 'MITOCHONDRIA', def: 'Double-membrane organelles generating ATP via oxidative phosphorylation.', detail: 'Called the powerhouse of eukaryotic cells.', diff: 'Medium' }],
+    N: [{ word: 'NEURON', def: 'Excitable nervous system cell transmitting action potentials.', detail: 'Communicates across synapses using neurotransmitters.', diff: 'Easy' }, { word: 'NUCLEUS', def: 'Membrane-bound organelle storing genomic DNA in eukaryotes.', detail: 'Site of DNA replication and mRNA transcription.', diff: 'Easy' }],
+    O: [{ word: 'OSMOSIS', def: 'Net diffusion of water across a selectively permeable membrane.', detail: 'Moves down the water potential gradient.', diff: 'Easy' }, { word: 'ORGANELLE', def: 'Specialized membrane-bound subunit inside a cell.', detail: 'Examples include mitochondria, chloroplasts, and Golgi apparatus.', diff: 'Easy' }],
+    P: [{ word: 'PHOTOSYNTHESIS', def: 'Conversion of light energy into glucose in chloroplasts.', detail: 'Combines CO2 and water, releasing oxygen gas.', diff: 'Easy' }, { word: 'PROTEIN', def: 'Polypeptide macromolecule folded into specific 3D structures.', detail: 'Serves structural, enzymatic, and signaling cellular roles.', diff: 'Easy' }],
+    Q: [{ word: 'QUATERNARY', def: 'Highest protein structure level formed by multiple polypeptide subunits.', detail: 'Hemoglobin exhibits quaternary four-chain architecture.', diff: 'Hard' }],
+    R: [{ word: 'RIBOSOME', def: 'Molecular complex translating mRNA codons into proteins.', detail: 'Composed of ribosomal RNA and structural proteins.', diff: 'Medium' }, { word: 'RESPIRATION', def: 'Cellular breakdown of glucose to produce ATP energy.', detail: 'Includes glycolysis, Krebs cycle, and electron transport.', diff: 'Easy' }],
+    S: [{ word: 'SYNAPSE', def: 'Junction where one neuron transmits signals to another cell.', detail: 'Chemical synapses rely on neurotransmitter vesicle exocytosis.', diff: 'Medium' }, { word: 'STOMATA', def: 'Leaf epidermal pores flanked by guard cells for gas exchange.', detail: 'Regulate CO2 intake and water transpiration.', diff: 'Medium' }],
+    T: [{ word: 'TISSUE', def: 'Group of specialized cells working together to perform a function.', detail: 'Primary animal tissues: epithelial, connective, muscle, nervous.', diff: 'Easy' }, { word: 'TRANSCRIPTION', def: 'Synthesis of complementary RNA from a DNA template strand.', detail: 'Catalyzed by RNA polymerase inside the nucleus.', diff: 'Medium' }, { word: 'THYLAKOID', def: 'Flattened chloroplast membrane sac hosting light-dependent photosynthesis reactions.', detail: 'Contains photosystems I & II and ATP synthase complexes.', diff: 'Hard' }, { word: 'THYROID', def: 'Endocrine gland secreting thyroxine to regulate basal metabolic rate.', detail: 'Located in the anterior neck and regulated by pituitary TSH.', diff: 'Medium' }],
+    U: [{ word: 'URACIL', def: 'Pyrimidine nucleobase present in RNA instead of thymine.', detail: 'Pairs with adenine during RNA transcription.', diff: 'Medium' }],
+    V: [{ word: 'VACUOLE', def: 'Fluid-filled organelle maintaining turgor pressure in plant cells.', detail: 'Stores water, ions, and metabolites.', diff: 'Easy' }, { word: 'VIRUS', def: 'Acellular infectious agent replicating solely inside host cells.', detail: 'Consists of DNA or RNA encased in a protein capsid.', diff: 'Easy' }],
+    W: [{ word: 'WHITEBLOODCELL', def: 'Immune leukocyte defending the body against pathogens.', detail: 'Includes neutrophils, lymphocytes, and macrophages.', diff: 'Easy' }],
+    X: [{ word: 'XYLEM', def: 'Plant vascular tissue transporting water upward from roots.', detail: 'Reinforced with lignin for structural stem support.', diff: 'Medium' }],
+    Y: [{ word: 'YEAST', def: 'Single-celled fungus widely used in fermentation and genetics.', detail: 'Performs alcoholic fermentation in anaerobic conditions.', diff: 'Easy' }],
+    Z: [{ word: 'ZYGOTE', def: 'Diploid cell formed immediately by the fusion of sperm and egg.', detail: 'Undergoes cleavage divisions to develop into an embryo.', diff: 'Easy' }],
+  },
+  Physics: {
+    A: [{ word: 'ACCELERATION', def: 'Rate of change of velocity with respect to time.', detail: 'Measured in m/s^2 and driven by net unbalanced force.', diff: 'Easy' }, { word: 'AMPERE', def: 'SI base unit of electric current (1 coulomb per second).', detail: 'Named after French physicist Andre-Marie Ampere.', diff: 'Easy' }],
+    B: [{ word: 'BUOYANCY', def: 'Upward fluid force opposing the weight of an immersed object.', detail: 'Described by Archimedes principle as weight of displaced fluid.', diff: 'Medium' }, { word: 'BAROMETER', def: 'Instrument measuring atmospheric pressure.', detail: 'Mercury barometers balance air pressure against liquid column weight.', diff: 'Easy' }],
+    C: [{ word: 'CAPACITOR', def: 'Passive electrical component storing energy in an electric field.', detail: 'Capacitance is measured in farads (C = Q/V).', diff: 'Medium' }, { word: 'CONDUCTION', def: 'Transfer of thermal energy or charge through direct contact.', detail: 'Metals conduct rapidly via delocalized free electrons.', diff: 'Easy' }],
+    D: [{ word: 'DENSITY', def: 'Mass per unit volume of a substance.', detail: 'Scalar quantity measured in kg/m^3.', diff: 'Easy' }, { word: 'DIFFRACTION', def: 'Bending of waves around obstacles or through narrow apertures.', detail: 'Most pronounced when slit width approximates wavelength.', diff: 'Medium' }],
+    E: [{ word: 'ENTROPY', def: 'Thermodynamic measure of microscopic disorder and energy dispersal.', detail: 'The Second Law states total entropy increases in isolated systems.', diff: 'Hard' }, { word: 'ENERGY', def: 'Capacity of a physical system to perform mechanical work.', detail: 'Conserved across kinetic, potential, thermal, and radiant forms.', diff: 'Easy' }],
+    F: [{ word: 'FRICTION', def: 'Contact force opposing relative sliding motion between surfaces.', detail: 'Depends on surface roughness and normal contact force.', diff: 'Easy' }, { word: 'FREQUENCY', def: 'Number of wave oscillations completed per second (Hertz).', detail: 'Inversely proportional to wave period (f = 1/T).', diff: 'Easy' }],
+    G: [{ word: 'GRAVITY', def: 'Attractive fundamental interaction proportional to mass.', detail: 'Near Earth surface, gravitational field strength is ~9.81 m/s^2.', diff: 'Easy' }],
+    H: [{ word: 'HERTZ', def: 'SI derived unit of frequency equal to one cycle per second.', detail: 'Used across acoustics, AC circuits, and electromagnetic waves.', diff: 'Easy' }],
+    I: [{ word: 'INERTIA', def: 'Tendency of matter to resist changes in its state of motion.', detail: 'Quantified directly by an object mass in Newton First Law.', diff: 'Easy' }, { word: 'INDUCTANCE', def: 'Property of a conductor opposing changes in electric current.', detail: 'Measured in henrys and central to transformers.', diff: 'Hard' }],
+    J: [{ word: 'JOULE', def: 'SI derived unit of work and energy (1 newton-meter).', detail: 'Named after James Prescott Joule.', diff: 'Easy' }],
+    K: [{ word: 'KINETIC', def: 'Energy possessed by a body due to its motion (1/2 mv^2).', detail: 'Equals the net mechanical work performed to accelerate the mass.', diff: 'Easy' }, { word: 'KELVIN', def: 'SI base unit of thermodynamic temperature starting at absolute zero.', detail: '0 K equals -273.15 degrees Celsius.', diff: 'Easy' }],
+    L: [{ word: 'LENS', def: 'Transparent optical element refracting light to converge or diverge.', detail: 'Governed by the thin-lens equation 1/f = 1/u + 1/v.', diff: 'Easy' }, { word: 'LASER', def: 'Device emitting coherent monochromatic light via stimulated emission.', detail: 'Stands for Light Amplification by Stimulated Emission of Radiation.', diff: 'Medium' }],
+    M: [{ word: 'MOMENTUM', def: 'Vector product of mass and velocity (p = mv).', detail: 'Strictly conserved in all closed collisions.', diff: 'Easy' }, { word: 'MAGNETISM', def: 'Physical force exerted by moving charges and magnetic dipoles.', detail: 'Unified with electricity into electromagnetism by Maxwell.', diff: 'Easy' }],
+    N: [{ word: 'NEWTON', def: 'SI unit of force accelerating 1 kg by 1 m/s^2.', detail: 'Defined by Newton Second Law F = ma.', diff: 'Easy' }],
+    O: [{ word: 'OHM', def: 'SI unit of electrical resistance equal to 1 volt per ampere.', detail: 'Forms the basis of Ohm Law (V = IR).', diff: 'Easy' }, { word: 'OPTICS', def: 'Branch of physics studying light propagation, reflection, and refraction.', detail: 'Includes geometric ray optics and wave interference.', diff: 'Easy' }],
+    P: [{ word: 'PHOTON', def: 'Massless elementary quantum of electromagnetic radiation.', detail: 'Carries energy E = hf proportional to wave frequency.', diff: 'Medium' }, { word: 'PENDULUM', def: 'Suspended mass swinging periodically under gravity.', detail: 'Simple pendulum period depends on length and gravity (T = 2π√(L/g)).', diff: 'Easy' }],
+    Q: [{ word: 'QUANTUM', def: 'Discrete indivisible packet of physical energy or momentum.', detail: 'Foundational concept of quantum mechanics introduced by Planck.', diff: 'Medium' }],
+    R: [{ word: 'RESISTOR', def: 'Circuit component limiting electric current and dissipating heat.', detail: 'Obeys V = IR in ohmic conductors.', diff: 'Easy' }, { word: 'REFRACTION', def: 'Bending of waves entering a medium with a different wave speed.', detail: 'Governed by Snell Law: n1 sin(θ1) = n2 sin(θ2).', diff: 'Medium' }],
+    S: [{ word: 'SCALAR', def: 'Physical quantity defined solely by magnitude without direction.', detail: 'Mass, temperature, speed, and time are scalars.', diff: 'Easy' }],
+    T: [{ word: 'TORQUE', def: 'Rotational equivalent of linear force producing angular acceleration.', detail: 'Calculated as τ = r × F sin(θ) in newton-meters.', diff: 'Medium' }, { word: 'THERMODYNAMICS', def: 'Study of heat, work, temperature, and energy transformations.', detail: 'Governed by four fundamental laws.', diff: 'Medium' }],
+    U: [{ word: 'ULTRASOUND', def: 'High-frequency acoustic waves above human hearing (>20 kHz).', detail: 'Used in medical imaging and non-destructive sonar testing.', diff: 'Easy' }],
+    V: [{ word: 'VELOCITY', def: 'Vector rate of change of displacement with time.', detail: 'Specifies both speed and direction of motion.', diff: 'Easy' }, { word: 'VOLTAGE', def: 'Electrical potential difference between two points in a circuit.', detail: 'Measured in volts (joules per coulomb).', diff: 'Easy' }],
+    W: [{ word: 'WAVELENGTH', def: 'Spatial distance between consecutive identical points on a wave.', detail: 'Related to wave speed by v = fλ.', diff: 'Easy' }],
+    X: [{ word: 'XRAY', def: 'High-energy ionizing electromagnetic wave with short wavelength.', detail: 'Widely applied in medical radiography and crystallography.', diff: 'Easy' }],
+    Y: [{ word: 'YOUNGMODULUS', def: 'Elastic ratio of tensile stress to axial strain in solids.', detail: 'Measures material stiffness in pascals.', diff: 'Hard' }],
+    Z: [{ word: 'ZEEMAN', def: 'Splitting of atomic spectral lines in a static magnetic field.', detail: 'Demonstrates quantization of electron angular momentum.', diff: 'Expert' }],
+  },
+  Chemistry: {
+    A: [{ word: 'ATOM', def: 'Smallest unit of an element retaining chemical identity.', detail: 'Contains a proton-neutron nucleus surrounded by electrons.', diff: 'Easy' }, { word: 'ACID', def: 'Proton donor or electron-pair acceptor forming H3O+ in water.', detail: 'Characterized by pH values below 7.', diff: 'Easy' }],
+    B: [{ word: 'BOND', def: 'Electrostatic attraction holding atoms together in molecules.', detail: 'Includes covalent, ionic, and metallic bonding.', diff: 'Easy' }, { word: 'BUFFER', def: 'Solution resisting sharp pH changes when small acid/base is added.', detail: 'Made of a weak acid paired with its conjugate base.', diff: 'Medium' }],
+    C: [{ word: 'CATALYST', def: 'Substance lowering activation energy without being consumed.', detail: 'Speeds both forward and reverse rates equally.', diff: 'Easy' }, { word: 'COVALENT', def: 'Chemical bond formed by sharing electron pairs between nonmetals.', detail: 'Creates discrete molecular compounds.', diff: 'Easy' }],
+    D: [{ word: 'DISTILLATION', def: 'Separation of liquid mixtures by selective boiling and condensation.', detail: 'Relies on differences in component boiling points.', diff: 'Easy' }],
+    E: [{ word: 'ELECTRON', def: 'Negatively charged subatomic particle governing chemical bonding.', detail: 'Occupies quantized atomic orbitals.', diff: 'Easy' }, { word: 'ELECTROLYSIS', def: 'Driving non-spontaneous redox reactions using direct electric current.', detail: 'Oxidation occurs at anode; reduction occurs at cathode.', diff: 'Medium' }],
+    F: [{ word: 'FLUORINE', def: 'Most electronegative halogen element (atomic number 9).', detail: 'Readily forms ionic fluorides and strong C-F bonds.', diff: 'Easy' }],
+    G: [{ word: 'GAS', def: 'State of matter with compressible volume expanding to fill containers.', detail: 'Approximated by the ideal gas equation PV = nRT.', diff: 'Easy' }],
+    H: [{ word: 'HYDROGEN', def: 'Lightest chemical element with atomic number 1.', detail: 'Forms water with oxygen and drives stellar fusion.', diff: 'Easy' }, { word: 'HALOGEN', def: 'Group 17 reactive nonmetal elements needing one valence electron.', detail: 'Includes fluorine, chlorine, bromine, and iodine.', diff: 'Medium' }],
+    I: [{ word: 'ISOTOPE', def: 'Atoms of the same element differing in neutron number.', detail: 'Have identical chemical properties but different mass numbers.', diff: 'Easy' }, { word: 'IONIC', def: 'Bonding via complete electron transfer creating oppositely charged ions.', detail: 'Forms high-melting crystalline lattices.', diff: 'Easy' }],
+    J: [{ word: 'JOULE', def: 'SI energy unit used to express reaction enthalpy and heat.', detail: 'Enthalpy changes are commonly reported in kJ/mol.', diff: 'Easy' }],
+    K: [{ word: 'KINETICS', def: 'Study of chemical reaction rates and reaction mechanisms.', detail: 'Analyzes rate laws, temperature effects, and activation barriers.', diff: 'Medium' }],
+    L: [{ word: 'LITHIUM', def: 'Lightest solid metal and Group 1 alkali element.', detail: 'Widely used in rechargeable electrochemical cells.', diff: 'Easy' }],
+    M: [{ word: 'MOLECULE', def: 'Electrically neutral group of two or more covalently bonded atoms.', detail: 'Represents the smallest unit of a molecular compound.', diff: 'Easy' }, { word: 'MOLARITY', def: 'Concentration measured in moles of solute per liter of solution.', detail: 'Standard unit written as M (mol/L).', diff: 'Medium' }],
+    N: [{ word: 'NEUTRON', def: 'Uncharged nucleon stabilizing atomic nuclei against proton repulsion.', detail: 'Discovered by James Chadwick in 1932.', diff: 'Easy' }, { word: 'NITROGEN', def: 'Diatomic Group 15 element forming ~78% of Earth atmosphere.', detail: 'Essential component of amino acids and nucleic acids.', diff: 'Easy' }],
+    O: [{ word: 'OXIDATION', def: 'Loss of electrons or increase in oxidation state during a reaction.', detail: 'Always paired simultaneously with reduction.', diff: 'Easy' }, { word: 'OXYGEN', def: 'Chalcogen element essential for aerobic respiration and combustion.', detail: 'Atomic number 8 with strong oxidizing power.', diff: 'Easy' }],
+    P: [{ word: 'POLYMER', def: 'Macromolecule built by chaining repeating small monomer units.', detail: 'Includes polyethylene, nylon, starch, and proteins.', diff: 'Easy' }, { word: 'PROTON', def: 'Positively charged nucleon defining an element atomic number.', detail: 'Equal to the number of electrons in a neutral atom.', diff: 'Easy' }],
+    Q: [{ word: 'QUENCH', def: 'Rapid cooling or reagent addition to halt a chemical reaction.', detail: 'Preserves kinetic products or specific crystal phases.', diff: 'Hard' }],
+    R: [{ word: 'REDOX', def: 'Reaction involving simultaneous electron loss (oxidation) and gain (reduction).', detail: 'Powers batteries, corrosion, and metabolic pathways.', diff: 'Easy' }],
+    S: [{ word: 'SOLVENT', def: 'Substance dissolving a solute to produce a homogeneous solution.', detail: 'Water is the universal polar solvent.', diff: 'Easy' }, { word: 'STOICHIOMETRY', def: 'Quantitative mass and mole relationships in balanced chemical equations.', detail: 'Determines limiting reagents and theoretical yield.', diff: 'Medium' }],
+    T: [{ word: 'TITRATION', def: 'Quantitative volumetric technique to determine unknown solution concentration.', detail: 'Uses an indicator or pH meter to detect the equivalence point.', diff: 'Easy' }, { word: 'THERMOCHEMISTRY', def: 'Study of heat energy absorbed or released during chemical reactions.', detail: 'Applies enthalpy, calorimetry, and Hess Law.', diff: 'Medium' }],
+    U: [{ word: 'URANIUM', def: 'Dense radioactive actinide metal (atomic number 92).', detail: 'Isotope U-235 sustains nuclear fission reactors.', diff: 'Easy' }],
+    V: [{ word: 'VALENCE', def: 'Outermost shell electrons responsible for forming chemical bonds.', detail: 'Determines periodic group reactivity.', diff: 'Easy' }],
+    W: [{ word: 'WATER', def: 'Polar solvent molecule (H2O) with extensive hydrogen bonding.', detail: 'Exhibits high specific heat capacity and surface tension.', diff: 'Easy' }],
+    X: [{ word: 'XENON', def: 'Heavy Group 18 noble gas capable of forming fluorides.', detail: 'Used in high-intensity flash lamps and ion thrusters.', diff: 'Medium' }],
+    Y: [{ word: 'YIELD', def: 'Quantity of desired chemical product recovered from a reaction.', detail: 'Percent yield compares actual output to theoretical maximum.', diff: 'Easy' }],
+    Z: [{ word: 'ZINC', def: 'Transition metal (Zn) commonly used in galvanizing and batteries.', detail: 'Forms a +2 cation and essential enzyme cofactors.', diff: 'Easy' }],
+  },
+  Mathematics: {
+    A: [{ word: 'ALGEBRA', def: 'Mathematical study of symbols, equations, and algebraic structures.', detail: 'Generalizes arithmetic operations using variables.', diff: 'Easy' }, { word: 'ASYMPTOTE', def: 'Line approached arbitrarily closely by a curve as it extends infinitely.', detail: 'Common in rational, exponential, and logarithmic graphs.', diff: 'Medium' }],
+    B: [{ word: 'BINOMIAL', def: 'Algebraic polynomial expression consisting of two summed terms.', detail: 'Expansions follow Pascal triangle and binomial coefficients.', diff: 'Easy' }],
+    C: [{ word: 'CALCULUS', def: 'Mathematics of continuous change via derivatives and integrals.', detail: 'Founded independently by Newton and Leibniz.', diff: 'Easy' }, { word: 'COSINE', def: 'Trigonometric ratio of adjacent side to hypotenuse in right triangles.', detail: 'Periodic even function oscillating between -1 and 1.', diff: 'Easy' }],
+    D: [{ word: 'DERIVATIVE', def: 'Instantaneous rate of change or tangent slope of a function.', detail: 'Formalized as the limit of the difference quotient.', diff: 'Medium' }, { word: 'DENOMINATOR', def: 'Bottom number of a fraction showing total equal parts.', detail: 'Must never equal zero in real or complex arithmetic.', diff: 'Easy' }],
+    E: [{ word: 'EQUATION', def: 'Mathematical statement asserting two expressions are equal.', detail: 'Solved by applying balanced inverse operations.', diff: 'Easy' }, { word: 'EXPONENT', def: 'Power indicating repeated multiplication of a base.', detail: 'Follows index laws such as a^m * a^n = a^(m+n).', diff: 'Easy' }],
+    F: [{ word: 'FUNCTION', def: 'Relation assigning each input value exactly one output.', detail: 'Passes the vertical line test on Cartesian coordinates.', diff: 'Easy' }, { word: 'FACTORIAL', def: 'Product of all positive integers up to n (written n!).', detail: 'Used in permutations, combinations, and Taylor series.', diff: 'Easy' }],
+    G: [{ word: 'GEOMETRY', def: 'Branch of mathematics studying shapes, sizes, and spatial properties.', detail: 'Encompasses Euclidean, coordinate, and differential geometry.', diff: 'Easy' }, { word: 'GRADIENT', def: 'Steepness (slope) of a line or vector of partial derivatives.', detail: 'Points in the direction of steepest ascent.', diff: 'Medium' }],
+    H: [{ word: 'HYPOTENUSE', def: 'Longest side of a right-angled triangle opposite the 90-degree angle.', detail: 'Satisfies a^2 + b^2 = c^2 by the Pythagorean theorem.', diff: 'Easy' }],
+    I: [{ word: 'INTEGRAL', def: 'Accumulation operator computing area under curves or antiderivatives.', detail: 'Linked to differentiation by the Fundamental Theorem of Calculus.', diff: 'Medium' }, { word: 'INTEGER', def: 'Whole number that can be positive, negative, or zero.', detail: 'Contains no fractional or decimal component.', diff: 'Easy' }],
+    J: [{ word: 'JACOBIAN', def: 'Matrix or determinant of all first-order partial derivatives.', detail: 'Scales differential volume under multivariable coordinate changes.', diff: 'Expert' }],
+    K: [{ word: 'KERNEL', def: 'Null space of vectors mapped to zero by a linear transformation.', detail: 'Measures the dimension lost by a matrix transformation.', diff: 'Hard' }],
+    L: [{ word: 'LOGARITHM', def: 'Inverse function to exponentiation answering what power yields a number.', detail: 'Converts multiplication problems into addition.', diff: 'Medium' }, { word: 'LIMIT', def: 'Value approached by a function as its input approaches a point.', detail: 'Forms the foundation of continuity and calculus.', diff: 'Medium' }],
+    M: [{ word: 'MATRIX', def: 'Rectangular array of numbers arranged in rows and columns.', detail: 'Represents systems of linear equations and transformations.', diff: 'Medium' }, { word: 'MEDIAN', def: 'Middle value dividing an ordered dataset into two equal halves.', detail: 'Resistant to extreme numerical outliers.', diff: 'Easy' }],
+    N: [{ word: 'NUMERATOR', def: 'Top value of a fraction counting selected parts.', detail: 'Divided by the denominator to compute decimal value.', diff: 'Easy' }],
+    O: [{ word: 'OCTAGON', def: 'Eight-sided polygon with interior angles totaling 1080 degrees.', detail: 'Each regular octagon interior angle equals 135 degrees.', diff: 'Easy' }],
+    P: [{ word: 'PARABOLA', def: 'Symmetric U-shaped conic section formed by quadratic equations.', detail: 'Every point is equidistant from a focus and directrix.', diff: 'Easy' }, { word: 'PROBABILITY', def: 'Quantitative likelihood of an event occurring between 0 and 1.', detail: 'Central to statistics, combinatorics, and stochastic modeling.', diff: 'Easy' }],
+    Q: [{ word: 'QUADRATIC', def: 'Polynomial equation of degree two (ax^2 + bx + c = 0).', detail: 'Solved via factoring, completing the square, or quadratic formula.', diff: 'Easy' }],
+    R: [{ word: 'RADIAN', def: 'SI angular unit where 2π radians equal a full circle.', detail: 'Defined by arc length divided by circle radius.', diff: 'Medium' }],
+    S: [{ word: 'SINE', def: 'Trigonometric ratio of opposite side to hypotenuse in right triangles.', detail: 'Fundamental periodic waveform in physics and engineering.', diff: 'Easy' }],
+    T: [{ word: 'THEOREM', def: 'Mathematical proposition proven rigorously from axioms.', detail: 'Forms verified building blocks of mathematical proof.', diff: 'Easy' }, { word: 'TANGENT', def: 'Line touching a curve at a single point without crossing locally.', detail: 'In trigonometry, equals sine divided by cosine.', diff: 'Easy' }],
+    U: [{ word: 'UNION', def: 'Set operation combining all unique elements present in given sets.', detail: 'Denoted by the symbol A ∪ B.', diff: 'Easy' }],
+    V: [{ word: 'VECTOR', def: 'Quantity possessing both magnitude and geometric direction.', detail: 'Added head-to-tail and scaled in vector spaces.', diff: 'Easy' }, { word: 'VARIANCE', def: 'Average squared deviation of data points from their mean.', detail: 'Square root of variance equals standard deviation.', diff: 'Medium' }],
+    W: [{ word: 'WRONSKIAN', def: 'Determinant testing linear independence of differential equation solutions.', detail: 'Nonzero Wronskian guarantees linearly independent basis solutions.', diff: 'Expert' }],
+    X: [{ word: 'XAXIS', def: 'Horizontal reference axis in a two-dimensional Cartesian plane.', detail: 'Points along it have y-coordinate equal to zero.', diff: 'Easy' }],
+    Y: [{ word: 'YINTERCEPT', def: 'Point where a graph crosses the vertical y-axis (x = 0).', detail: 'In y = mx + c, equals the constant term c.', diff: 'Easy' }],
+    Z: [{ word: 'ZERO', def: 'Additive identity number representing null quantity.', detail: 'Acts as placeholder in positional decimal notation.', diff: 'Easy' }],
+  },
+  'Computer Science': {
+    A: [{ word: 'ALGORITHM', def: 'Step-by-step finite procedure for solving a computational problem.', detail: 'Evaluated by time and space Big-O asymptotic complexity.', diff: 'Easy' }, { word: 'ARRAY', def: 'Contiguous indexed collection storing elements of fixed type.', detail: 'Supports O(1) constant-time random access by index.', diff: 'Easy' }],
+    B: [{ word: 'BINARY', def: 'Base-2 numeral representation using digits 0 and 1.', detail: 'Underlies all digital logic gates and machine memory.', diff: 'Easy' }, { word: 'BOOLEAN', def: 'Data type holding only true or false truth values.', detail: 'Supports AND, OR, and NOT logical operations.', diff: 'Easy' }],
+    C: [{ word: 'COMPILER', def: 'Program translating high-level source code into machine code.', detail: 'Performs lexical analysis, parsing, optimization, and code generation.', diff: 'Medium' }, { word: 'CACHE', def: 'High-speed memory layer storing frequently accessed data.', detail: 'Reduces latency compared to main RAM or disk storage.', diff: 'Easy' }],
+    D: [{ word: 'DATABASE', def: 'Organized electronic collection of structured records for querying.', detail: 'Includes relational SQL tables and NoSQL document stores.', diff: 'Easy' }, { word: 'DEBUGGING', def: 'Process of isolating and resolving defects in software.', detail: 'Uses breakpoints, stack traces, and unit regression tests.', diff: 'Easy' }],
+    E: [{ word: 'ENCRYPTION', def: 'Encoding plaintext into ciphertext to protect confidentiality.', detail: 'Modern cryptography uses symmetric AES and asymmetric RSA/ECC.', diff: 'Medium' }],
+    F: [{ word: 'FIREWALL', def: 'Network security barrier filtering incoming and outgoing traffic.', detail: 'Enforces packet inspection rules between trusted and untrusted zones.', diff: 'Easy' }, { word: 'FUNCTION', def: 'Reusable named subroutine accepting parameters and returning a value.', detail: 'Promotes modularity and single-responsibility design.', diff: 'Easy' }],
+    G: [{ word: 'GRAPH', def: 'Non-linear data structure of vertices connected by edges.', detail: 'Models networks, routing, dependencies, and shortest paths.', diff: 'Medium' }],
+    H: [{ word: 'HASHING', def: 'Mapping arbitrary data onto fixed-size keys via a hash function.', detail: 'Enables O(1) average lookup in hash tables.', diff: 'Medium' }, { word: 'HTTP', def: 'Application-layer protocol powering hypertext web communication.', detail: 'Uses GET, POST, PUT, and DELETE request methods.', diff: 'Easy' }],
+    I: [{ word: 'INTERFACE', def: 'Contract defining methods and properties a class must implement.', detail: 'Decouples abstraction from concrete implementation.', diff: 'Medium' }, { word: 'ITERATION', def: 'Repeated execution of code blocks using loops.', detail: 'Contrast with recursion which invokes the function itself.', diff: 'Easy' }],
+    J: [{ word: 'JSON', def: 'Lightweight text format representing structured key-value objects.', detail: 'Universal standard for REST APIs and web configuration.', diff: 'Easy' }],
+    K: [{ word: 'KERNEL', def: 'Core operating system program managing hardware and CPU scheduling.', detail: 'Bridges user applications, memory, and device drivers.', diff: 'Medium' }],
+    L: [{ word: 'LATENCY', def: 'Time delay between issuing a request and receiving the first response.', detail: 'Minimized via caching, CDNs, and edge compute.', diff: 'Medium' }],
+    M: [{ word: 'MUTEX', def: 'Synchronization lock preventing simultaneous thread access to shared state.', detail: 'Prevents race conditions in concurrent programming.', diff: 'Hard' }, { word: 'MEMORY', def: 'Hardware storage holding active program instructions and variables.', detail: 'Encompasses registers, L1/L2 cache, RAM, and virtual swap.', diff: 'Easy' }],
+    N: [{ word: 'NETWORK', def: 'Interconnected computing devices exchanging data over protocols.', detail: 'Structured via TCP/IP and OSI communication layers.', diff: 'Easy' }],
+    O: [{ word: 'OBJECT', def: 'Runtime instance bundling state properties with behavior methods.', detail: 'Core unit of object-oriented programming.', diff: 'Easy' }],
+    P: [{ word: 'POINTER', def: 'Variable holding the memory address of another value.', detail: 'Enables dynamic data structures like linked lists and trees.', diff: 'Medium' }, { word: 'PROTOCOL', def: 'Standardized rules governing data formatting and transmission.', detail: 'Examples include TCP, DNS, TLS, and WebSockets.', diff: 'Easy' }],
+    Q: [{ word: 'QUEUE', def: 'First-In-First-Out (FIFO) linear data structure.', detail: 'Used in job schedulers, breadth-first search, and message brokers.', diff: 'Easy' }],
+    R: [{ word: 'RECURSION', def: 'Problem-solving technique where a function calls itself on smaller inputs.', detail: 'Requires a base case to guarantee termination.', diff: 'Medium' }, { word: 'ROUTER', def: 'Networking device forwarding packets toward destination IP addresses.', detail: 'Connects separate subnets across the internet.', diff: 'Easy' }],
+    S: [{ word: 'STACK', def: 'Last-In-First-Out (LIFO) collection supporting push and pop.', detail: 'Manages function call frames and undo history.', diff: 'Easy' }, { word: 'SYNTAX', def: 'Formal grammar rules defining valid statements in a language.', detail: 'Syntax errors prevent parsing before execution begins.', diff: 'Easy' }],
+    T: [{ word: 'THREAD', def: 'Smallest sequence of programmed instructions managed by a scheduler.', detail: 'Shares process memory while maintaining its own stack.', diff: 'Medium' }],
+    U: [{ word: 'UNICODE', def: 'Universal character encoding standard representing global scripts.', detail: 'UTF-8 encodes Unicode backward-compatibly with ASCII.', diff: 'Easy' }],
+    V: [{ word: 'VARIABLE', def: 'Named symbolic storage container bound to a memory value.', detail: 'May be mutable or immutable depending on language semantics.', diff: 'Easy' }],
+    W: [{ word: 'WEBSOCKET', def: 'Persistent full-duplex TCP communication protocol for real-time apps.', detail: 'Eliminates repeated HTTP polling overhead.', diff: 'Medium' }],
+    X: [{ word: 'XML', def: 'Extensible markup language encoding hierarchical tagged data.', detail: 'Self-descriptive format for schemas and config files.', diff: 'Easy' }],
+    Y: [{ word: 'YAML', def: 'Human-readable indentation-based data serialization format.', detail: 'Widely used for CI pipelines and cloud manifests.', diff: 'Easy' }],
+    Z: [{ word: 'ZERO', def: 'Starting index of arrays in zero-based programming languages.', detail: 'Represents offset zero from base pointer address.', diff: 'Easy' }],
+  },
+  History: {
+    A: [{ word: 'ARMISTICE', def: 'Formal agreement between warring parties to stop fighting.', detail: 'The 1918 Armistice ended active combat in World War I.', diff: 'Medium' }, { word: 'ABOLITION', def: 'Legal movement and act ending enslaved labor.', detail: 'Key 18th-19th century reform movement across Atlantic societies.', diff: 'Easy' }],
+    B: [{ word: 'BYZANTINE', def: 'Eastern Roman Empire centered at Constantinople for a millennium.', detail: 'Preserved Greco-Roman law, Orthodox art, and classical manuscripts.', diff: 'Medium' }],
+    C: [{ word: 'CONSTITUTION', def: 'Supreme foundational law defining state powers and citizen rights.', detail: 'Establishes separation of executive, legislative, and judicial branches.', diff: 'Easy' }, { word: 'COLONIALISM', def: 'Policy of acquiring and governing foreign territories and peoples.', detail: 'Reshaped global trade, borders, and independence movements.', diff: 'Easy' }],
+    D: [{ word: 'DEMOCRACY', def: 'System of governance where supreme authority rests with the citizens.', detail: 'Traces ancient roots to Athens and modern representative republics.', diff: 'Easy' }, { word: 'DYNASTY', def: 'Succession of rulers from the same royal lineage or family.', detail: 'Common framework organizing ancient Chinese and Egyptian eras.', diff: 'Easy' }],
+    E: [{ word: 'EMPIRE', def: 'Extensive political unit uniting diverse territories under central rule.', detail: 'Examples include Roman, Mali, Ottoman, and British empires.', diff: 'Easy' }],
+    F: [{ word: 'FEUDALISM', def: 'Medieval social system trading land fiefs for military service.', detail: 'Structured relationships between monarchs, lords, knights, and serfs.', diff: 'Easy' }],
+    G: [{ word: 'GUILD', def: 'Medieval craft or merchant association regulating trade quality.', detail: 'Trained apprentices and set prices inside growing towns.', diff: 'Medium' }],
+    H: [{ word: 'HUMANISM', def: 'Renaissance philosophy emphasizing human agency and classical texts.', detail: 'Sparked advances in art, secular scholarship, and science.', diff: 'Medium' }],
+    I: [{ word: 'INDEPENDENCE', def: 'Sovereign self-rule free from external imperial control.', detail: 'Achieved globally through constitutional negotiation or revolution.', diff: 'Easy' }],
+    J: [{ word: 'JURY', def: 'Sworn body of citizens rendering verdicts in legal trials.', detail: 'Cornerstone of Magna Carta and common-law justice.', diff: 'Easy' }],
+    K: [{ word: 'KINGDOM', def: 'Monarchical realm governed by a king or queen.', detail: 'Prominent medieval kingdoms included Ghana, Songhai, and England.', diff: 'Easy' }],
+    L: [{ word: 'LIBERTY', def: 'Political and civil freedom from arbitrary state oppression.', detail: 'Central ideal of Enlightenment constitutional charters.', diff: 'Easy' }],
+    M: [{ word: 'MONARCHY', def: 'Form of government headed by a hereditary sovereign.', detail: 'Ranges from absolute rule to constitutional parliamentary crowns.', diff: 'Easy' }],
+    N: [{ word: 'NATIONALISM', def: 'Political ideology prioritizing shared national identity and sovereignty.', detail: 'Drove 19th-century unifications and 20th-century decolonization.', diff: 'Medium' }],
+    O: [{ word: 'OLIGARCHY', def: 'Government controlled by a small privileged elite.', detail: 'Power rests on wealth, nobility, or military command.', diff: 'Medium' }],
+    P: [{ word: 'PARLIAMENT', def: 'Representative legislative assembly debating laws and budgets.', detail: 'Evolved into modern bicameral democratic legislatures.', diff: 'Easy' }],
+    Q: [{ word: 'QUARTERING', def: 'Forced housing of troops inside civilian homes.', detail: 'Controversial colonial grievance restricted in bills of rights.', diff: 'Medium' }],
+    R: [{ word: 'RENAISSANCE', def: 'European cultural rebirth from the 14th to 17th century.', detail: 'Revived classical art, anatomy, astronomy, and humanism.', diff: 'Easy' }, { word: 'REVOLUTION', def: 'Rapid fundamental transformation of political order or industry.', detail: 'Includes the Industrial, American, and French revolutions.', diff: 'Easy' }],
+    S: [{ word: 'SOVEREIGNTY', def: 'Supreme independent authority of a state to govern itself.', detail: 'Recognized formally since the 1648 Peace of Westphalia.', diff: 'Medium' }],
+    T: [{ word: 'TREATY', def: 'Formally ratified international agreement between sovereign states.', detail: 'Concludes wars, defines borders, and sets trade rules.', diff: 'Easy' }],
+    U: [{ word: 'URBANIZATION', def: 'Population shift from rural farming regions into cities.', detail: 'Accelerated sharply alongside Industrial Revolution factories.', diff: 'Easy' }],
+    V: [{ word: 'VASSAL', def: 'Noble pledging loyalty and military service in exchange for land.', detail: 'Core relationship inside European feudal hierarchies.', diff: 'Medium' }],
+    W: [{ word: 'WESTPHALIA', def: '1648 treaties establishing territorial state sovereignty.', detail: 'Ended the Thirty Years War in Europe.', diff: 'Hard' }],
+    X: [{ word: 'XENOPHON', def: 'Ancient Greek historian and student of Socrates.', detail: 'Authored Anabasis and accounts of Spartan society.', diff: 'Hard' }],
+    Y: [{ word: 'YEOMAN', def: 'Independent landowning small farmer in pre-industrial England.', detail: 'Formed a free agrarian middle class.', diff: 'Hard' }],
+    Z: [{ word: 'ZIGGURAT', def: 'Terraced stepped temple tower of ancient Mesopotamia.', detail: 'Built in Sumerian and Babylonian cities as sacred centers.', diff: 'Medium' }],
+  },
+  Geography: {
+    A: [{ word: 'ARCHIPELAGO', def: 'Chain or cluster of islands scattered across a sea.', detail: 'Examples include Indonesia, Japan, and the Philippines.', diff: 'Medium' }],
+    B: [{ word: 'BIOME', def: 'Major regional ecological community shaped by climate and soil.', detail: 'Includes savanna, taiga, desert, and tropical rainforest.', diff: 'Easy' }],
+    C: [{ word: 'CONTINENT', def: 'One of Earth seven major landmasses.', detail: 'Includes Africa, Asia, Europe, Americas, Australia, Antarctica.', diff: 'Easy' }, { word: 'CLIMATE', def: 'Long-term average atmospheric conditions over 30+ years.', detail: 'Governed by latitude, altitude, ocean currents, and winds.', diff: 'Easy' }],
+    D: [{ word: 'DELTA', def: 'Fan-shaped sediment landform deposited at a river mouth.', detail: 'Fertile alluvial plains such as the Nile and Niger deltas.', diff: 'Easy' }],
+    E: [{ word: 'EQUATOR', def: 'Zero-degree latitude line dividing Northern and Southern hemispheres.', detail: 'Receives highest annual solar insolation.', diff: 'Easy' }, { word: 'EROSION', def: 'Wearing away and transport of rock or soil by wind, water, or ice.', detail: 'Sculpts valleys, coastal cliffs, and canyons.', diff: 'Easy' }],
+    F: [{ word: 'FJORD', def: 'Deep narrow sea inlet carved by ancient valley glaciers.', detail: 'Prominent along Norway, New Zealand, and Chilean coastlines.', diff: 'Medium' }],
+    G: [{ word: 'GLACIER', def: 'Slow-moving river of compacted perennial ice.', detail: 'Carves U-shaped valleys and stores freshwater reserves.', diff: 'Easy' }],
+    H: [{ word: 'HEMISPHERE', def: 'Half sphere of the Earth divided by equator or prime meridian.', detail: 'Creates North/South and East/West global hemispheres.', diff: 'Easy' }],
+    I: [{ word: 'ISTHMUS', def: 'Narrow strip of land linking two larger landmasses across water.', detail: 'Panama connects North and South America.', diff: 'Medium' }],
+    J: [{ word: 'JETSTREAM', def: 'Fast upper-tropospheric wind ribbon steering weather systems.', detail: 'Flows west to east along sharp temperature boundaries.', diff: 'Medium' }],
+    K: [{ word: 'KARST', def: 'Soluble limestone landscape marked by caves and sinkholes.', detail: 'Formed by weak carbonic acid dissolving carbonate rock.', diff: 'Hard' }],
+    L: [{ word: 'LATITUDE', def: 'Angular distance north or south of the equator.', detail: 'Major determinant of solar angle and climate zones.', diff: 'Easy' }, { word: 'LONGITUDE', def: 'Angular coordinate east or west of the Greenwich Prime Meridian.', detail: 'Governs global solar time zones.', diff: 'Easy' }],
+    M: [{ word: 'MONSOON', def: 'Seasonal prevailing wind shift bringing intense wet and dry cycles.', detail: 'Crucial to South and Southeast Asian agriculture.', diff: 'Easy' }],
+    N: [{ word: 'NOMAD', def: 'Community moving seasonally in search of pasture or water.', detail: 'Adapted to arid steppes and semi-desert margins.', diff: 'Easy' }],
+    O: [{ word: 'OCEAN', def: 'Vast continuous body of saline water covering 71% of Earth.', detail: 'Moderates global climate via heat capacity and currents.', diff: 'Easy' }],
+    P: [{ word: 'PLATEAU', def: 'Elevated flat-topped highland rising sharply above surrounding terrain.', detail: 'Examples include the Tibetan Plateau and Jos Plateau.', diff: 'Easy' }, { word: 'PENINSULA', def: 'Landform bordered by water on three sides.', detail: 'Examples include Iberia, Arabia, and Florida.', diff: 'Easy' }],
+    Q: [{ word: 'QUARTZITE', def: 'Hard metamorphic rock formed from recrystallized sandstone.', detail: 'Forms erosion-resistant mountain ridges.', diff: 'Hard' }],
+    R: [{ word: 'RAINFALL', def: 'Liquid precipitation condensing from atmospheric water vapor.', detail: 'Driven by convectional, orographic, or frontal uplift.', diff: 'Easy' }],
+    S: [{ word: 'SAVANNA', def: 'Tropical grassland biome with scattered drought-tolerant trees.', detail: 'Experiences distinct wet summer and dry winter seasons.', diff: 'Easy' }],
+    T: [{ word: 'TOPOGRAPHY', def: 'Detailed relief, elevation, and physical surface features of land.', detail: 'Mapped via contour lines on topographic sheets.', diff: 'Easy' }, { word: 'TECTONIC', def: 'Large-scale movement of lithospheric crustal plates.', detail: 'Drives earthquakes, volcanoes, and mountain building.', diff: 'Medium' }],
+    U: [{ word: 'UPWELLING', def: 'Rising of cold nutrient-rich deep ocean water toward the surface.', detail: 'Supports highly productive marine fisheries.', diff: 'Hard' }],
+    V: [{ word: 'VOLCANO', def: 'Crustal rupture venting molten magma, ash, and volcanic gases.', detail: 'Concentrated along subduction zones and mid-ocean ridges.', diff: 'Easy' }],
+    W: [{ word: 'WATERSHED', def: 'Drainage basin channeling all precipitation into a shared river.', detail: 'Separated from adjacent basins by highland divides.', diff: 'Medium' }],
+    X: [{ word: 'XEROPHYTE', def: 'Plant adapted with thick cuticles and deep roots for desert climates.', detail: 'Cacti and agaves conserve moisture efficiently.', diff: 'Hard' }],
+    Y: [{ word: 'YIELD', def: 'Harvestable agricultural or hydrological output of a region.', detail: 'Depends on rainfall reliability and soil fertility.', diff: 'Easy' }],
+    Z: [{ word: 'ZENITH', def: 'Celestial point directly overhead an observer at 90 degrees.', detail: 'Sun reaches zenith only within the tropical latitudes.', diff: 'Medium' }],
+  },
+  Literature: {
+    A: [{ word: 'ALLEGORY', def: 'Narrative conveying hidden moral or political meaning via symbols.', detail: 'Orwell Animal Farm exemplifies political allegory.', diff: 'Medium' }],
+    B: [{ word: 'BALLAD', def: 'Narrative poem or song recounting dramatic folk stories in quatrains.', detail: 'Rooted in oral performance traditions.', diff: 'Easy' }],
+    C: [{ word: 'CONFLICT', def: 'Central struggle between opposing forces driving plot tension.', detail: 'Includes external character conflicts and internal dilemmas.', diff: 'Easy' }],
+    D: [{ word: 'DIALOGUE', def: 'Spoken conversation between characters revealing voice and motive.', detail: 'Advances dramatic action in plays and novels.', diff: 'Easy' }],
+    E: [{ word: 'ELEGY', def: 'Reflective lyric poem mourning loss or lamenting the dead.', detail: 'Shifts from grief toward consolation.', diff: 'Medium' }],
+    F: [{ word: 'FORESHADOWING', def: 'Early textual hints signaling upcoming plot developments.', detail: 'Builds suspense and structural unity.', diff: 'Easy' }],
+    G: [{ word: 'GENRE', def: 'Literary category sharing style, form, or conventions.', detail: 'Includes tragedy, satire, epic poetry, and realism.', diff: 'Easy' }],
+    H: [{ word: 'HYPERBOLE', def: 'Deliberate exaggeration used for dramatic or comic emphasis.', detail: 'Figurative device not meant to be taken literally.', diff: 'Easy' }],
+    I: [{ word: 'IRONY', def: 'Contrast between expectation and outcome or literal and intended meaning.', detail: 'Divided into verbal, situational, and dramatic irony.', diff: 'Easy' }],
+    J: [{ word: 'JUXTAPOSITION', def: 'Placing contrasting images or characters side by side for effect.', detail: 'Highlights thematic tensions and foil relationships.', diff: 'Medium' }],
+    K: [{ word: 'KENNING', def: 'Old English poetic compound metaphor like "whale-road" for sea.', detail: 'Prominent in epic poetry such as Beowulf.', diff: 'Hard' }],
+    L: [{ word: 'LYRIC', def: 'Short musical poem expressing personal emotion and reflection.', detail: 'Includes sonnets, odes, and elegies.', diff: 'Easy' }],
+    M: [{ word: 'METAPHOR', def: 'Direct figurative comparison equating two unlike things.', detail: 'Creates vivid imagery without using "like" or "as".', diff: 'Easy' }],
+    N: [{ word: 'NARRATOR', def: 'Voice telling a story from first, second, or third-person view.', detail: 'May be omniscient, limited, or unreliable.', diff: 'Easy' }],
+    O: [{ word: 'OXYMORON', def: 'Figure of speech pairing two contradictory terms side by side.', detail: 'Classic examples: "bitter sweet" or "deafening silence".', diff: 'Easy' }],
+    P: [{ word: 'PROTAGONIST', def: 'Central leading character around whom a narrative revolves.', detail: 'Drives key choices across the plot arc.', diff: 'Easy' }],
+    Q: [{ word: 'QUATRAIN', def: 'Four-line poetic stanza following a structured rhyme scheme.', detail: 'Building block of Shakespearean sonnets (ABAB CDCD EFEF).', diff: 'Medium' }],
+    R: [{ word: 'RHETORIC', def: 'Art of persuasive speaking and writing using ethos, pathos, logos.', detail: 'Analyzed closely in essays and speeches.', diff: 'Medium' }],
+    S: [{ word: 'SATIRE', def: 'Humorous critique exposing social folly or hypocrisy.', detail: 'Uses irony, parody, and exaggeration for reform.', diff: 'Easy' }, { word: 'SONNET', def: 'Fourteen-line lyric poem written traditionally in iambic pentameter.', detail: 'Features a thematic turn (volta) near line 9 or 13.', diff: 'Medium' }],
+    T: [{ word: 'TRAGEDY', def: 'Serious drama charting a noble protagonist downfall.', detail: 'Evokes pity and fear through hamartia (tragic flaw).', diff: 'Easy' }],
+    U: [{ word: 'UTOPIA', def: 'Imagined ideal society free of injustice or scarcity.', detail: 'Coined by Thomas More; contrasted with dystopia.', diff: 'Medium' }],
+    V: [{ word: 'VERSE', def: 'Writing arranged in metrical lines or stanzas.', detail: 'Distinguished from ordinary prose paragraphs.', diff: 'Easy' }],
+    W: [{ word: 'WIT', def: 'Quick intellectual humor and clever verbal expression.', detail: 'Hallmark of Restoration comedy and epigrams.', diff: 'Easy' }],
+    X: [{ word: 'XENIA', def: 'Ancient Greek sacred code of hospitality in epic poetry.', detail: 'Central theme throughout Homer Odyssey.', diff: 'Hard' }],
+    Y: [{ word: 'YARN', def: 'Long winding folk tale told colloquially.', detail: 'Blends exaggerated adventure with oral humor.', diff: 'Easy' }],
+    Z: [{ word: 'ZEUGMA', def: 'Rhetorical figure linking one verb to two differing objects.', detail: 'For example: "She broke his car and his heart."', diff: 'Hard' }],
   },
 };
 
+const FALLBACK_SUBJECT_WORDS_BY_LETTER: Record<string, Record<string, { word: string; def: string }[]>> = {
+  General: {
+    A: [{ word: 'ATOM', def: 'The smallest unit of ordinary matter that forms a chemical element.' }, { word: 'ALGEBRA', def: 'Branch of mathematics dealing with symbols and the rules for manipulating them.' }],
+    B: [{ word: 'BINARY', def: 'Base-2 numeral system using only two symbols: 0 and 1.' }, { word: 'BIOSPHERE', def: 'Worldwide sum of all ecosystems and living organisms on Earth.' }],
+    C: [{ word: 'CATALYST', def: 'Substance that increases the rate of a chemical reaction without being consumed.' }, { word: 'CLIMATE', def: 'Long-term weather pattern in a specific area averaged over decades.' }],
+    D: [{ word: 'DENSITY', def: 'Mass of a substance per unit of volume.' }, { word: 'DEMOCRACY', def: 'System of government in which state power is vested in the people.' }],
+    E: [{ word: 'ENERGY', def: 'Quantitative property transferred to a body or physical system to perform work.' }, { word: 'EQUATION', def: 'Mathematical statement asserting the equality of two expressions.' }],
+    F: [{ word: 'FRICTION', def: 'Force resisting the relative motion of solid surfaces or fluid layers.' }, { word: 'FREQUENCY', def: 'Number of occurrences of a repeating wave or event per unit of time.' }],
+    G: [{ word: 'GRAVITY', def: 'Fundamental physical interaction that causes mutual attraction between all masses.' }, { word: 'GALAXY', def: 'Gravitationally bound system of stars, stellar remnants, gas, and dark matter.' }],
+    H: [{ word: 'HYPOTHESIS', def: 'Proposed testable explanation for a phenomenon in the scientific method.' }, { word: 'HORIZON', def: 'Apparent line that separates the Earth surface from the sky.' }],
+    I: [{ word: 'INERTIA', def: 'Resistance of any physical object to a change in its velocity.' }, { word: 'ISOTOPE', def: 'Variants of a chemical element with the same protons but different neutrons.' }],
+    J: [{ word: 'JOULE', def: 'Derived SI unit of energy, work, or amount of heat.' }, { word: 'JURISDICTION', def: 'Official authority to make legal decisions and judgments.' }],
+    K: [{ word: 'KINETIC', def: 'Relating to or resulting from motion of a body.' }, { word: 'KELVIN', def: 'Base SI unit of thermodynamic temperature.' }],
+    L: [{ word: 'LASER', def: 'Device that emits coherent light through optical amplification.' }, { word: 'LATITUDE', def: 'Geographic coordinate that specifies the north-south position on Earth.' }],
+    M: [{ word: 'MOMENTUM', def: 'Product of the mass and velocity of an object in Newtonian mechanics.' }, { word: 'MOLECULE', def: 'Group of two or more atoms held together by attractive chemical forces.' }],
+    N: [{ word: 'NEUTRON', def: 'Subatomic particle with no net electrostatic charge found in atomic nuclei.' }, { word: 'NEBULA', def: 'Giant interstellar cloud of dust, hydrogen, helium, and ionized gases.' }],
+    O: [{ word: 'ORBIT', def: 'Curved gravitationally bound trajectory of an object in space.' }, { word: 'OXYGEN', def: 'Reactive nonmetal chemical element with symbol O and atomic number 8.' }],
+    P: [{ word: 'PHOTON', def: 'Elementary particle that is a quantum of the electromagnetic field.' }, { word: 'POLYGON', def: 'Plane figure described by a finite number of straight line segments.' }],
+    Q: [{ word: 'QUANTUM', def: 'Minimum amount of any physical entity involved in an interaction.' }, { word: 'QUASAR', def: 'Extremely luminous active galactic nucleus powered by a supermassive black hole.' }],
+    R: [{ word: 'RADIATION', def: 'Emission or transmission of energy in the form of waves or particles.' }, { word: 'RATIO', def: 'Quantitative relation indicating how many times one number contains another.' }],
+    S: [{ word: 'SPECTRUM', def: 'Condition or range of values across a continuum, such as electromagnetic waves.' }, { word: 'SYMMETRY', def: 'Invariance under transformations such as reflection, rotation, or scaling.' }],
+    T: [{ word: 'THEOREM', def: 'Statement that has been proven on the basis of previously established axioms.' }, { word: 'TECTONIC', def: 'Relating to the structure of the Earth crust and large-scale lithospheric plates.' }],
+    U: [{ word: 'UNIVERSE', def: 'All of space and time and their contents, including planets, stars, and galaxies.' }, { word: 'URANIUM', def: 'Heavy radioactive element used in nuclear fission energy.' }],
+    V: [{ word: 'VELOCITY', def: 'Directional speed of an object in motion as a vector quantity.' }, { word: 'VOLTAGE', def: 'Electric potential difference between two points in a circuit.' }],
+    W: [{ word: 'WAVELENGTH', def: 'Spatial period of a periodic wave—the distance over which the wave shape repeats.' }, { word: 'WATERSHED', def: 'Land area channeling rainfall and snowmelt into creeks and rivers.' }],
+    X: [{ word: 'XENON', def: 'Chemical element (noble gas) with symbol Xe and atomic number 54.' }, { word: 'XYLEM', def: 'Plant vascular tissue transporting water upward from roots.' }],
+    Y: [{ word: 'YIELD', def: 'Amount of product obtained in a chemical reaction or financial return.' }, { word: 'YEAST', def: 'Single-celled eukaryotic fungus used in fermentation.' }],
+    Z: [{ word: 'ZENITH', def: 'Imaginary point on the celestial sphere directly above a particular location.' }, { word: 'ZYGOTE', def: 'Diploid cell resulting from fusion of two haploid gametes.' }],
+  },
+};
+
+const SHORT_ACADEMIC_WORDS = new Set([
+  'ATP', 'DNA', 'RNA', 'ION', 'OHM', 'PH', 'SIN', 'COS', 'TAN', 'LOG',
+  'CPU', 'GPU', 'RAM', 'ROM', 'API', 'SQL', 'BIT', 'ARC', 'SUM', 'SET',
+  'ODE', 'GAS', 'MOL', 'LAB', 'MAP', 'ERA', 'WAR', 'LAW', 'TAX', 'GDP',
+  'ART', 'ACT', 'AGE', 'AIR', 'ICE', 'SUN', 'RAY', 'MIX', 'OIL', 'ORE',
+  'SEA', 'BAY', 'NET', 'WEB', 'BUS', 'KEY', 'DOT', 'PI', 'MU', 'NU',
+  'XI', 'AX', 'OX', 'ON', 'IN', 'OF', 'TO', 'BY', 'OR',
+]);
+
+const KNOWN_GIBBERISH_PATTERNS = [
+  /QWERT/i, /ASDF/i, /ZXCV/i, /HJKL/i, /UIOP/i, /MNBV/i,
+  /(.)\1{2,}/,          // 3+ identical consecutive letters (e.g. XAAA, ZZZZ)
+  /^([A-Z]{2})\1+$/,    // Exact doubled syllable like BLABLA, HAHA, FIFI
+  /[AEIOUY]{4,}/,       // 4+ consecutive vowels
+  /[^AEIOUY]{5,}/,      // 5+ consecutive consonants
+];
+
+function isPlausibleAcademicWord(cleanWord: string): boolean {
+  if (cleanWord.length <= 3) {
+    return SHORT_ACADEMIC_WORDS.has(cleanWord);
+  }
+  if (!/[AEIOUY]/.test(cleanWord)) return false;
+  if (KNOWN_GIBBERISH_PATTERNS.some((rx) => rx.test(cleanWord))) return false;
+  // Reject words overwhelmingly dominated by a single repeated letter (e.g. ABABAA, XAKAAA)
+  const counts: Record<string, number> = {};
+  for (const ch of cleanWord) counts[ch] = (counts[ch] || 0) + 1;
+  const maxFreq = Math.max(...Object.values(counts));
+  if (cleanWord.length >= 4 && maxFreq / cleanWord.length > 0.6) return false;
+  return true;
+}
+
+function resolveCanonicalChainSubject(subject: string): string | null {
+  const s = String(subject || '').trim().toLowerCase();
+  if (s.includes('bio')) return 'Biology';
+  if (s.includes('phys')) return 'Physics';
+  if (s.includes('chem')) return 'Chemistry';
+  if (s.includes('math') || s.includes('calc') || s.includes('alg')) return 'Mathematics';
+  if (s.includes('comp') || s.includes('code') || s.includes('cs') || s.includes('tech')) return 'Computer Science';
+  if (s.includes('hist')) return 'History';
+  if (s.includes('geo')) return 'Geography';
+  if (s.includes('lit') || s.includes('eng')) return 'Literature';
+  return null;
+}
+
+function findCuratedWordMatch(
+  cleanWord: string,
+  subject: string,
+  modeVariant?: 'subject' | 'classic'
+): { entry: CuratedChainEntry; matchedSubject: string } | null {
+  const firstChar = cleanWord.charAt(0);
+  const canonical = resolveCanonicalChainSubject(subject);
+  const searchOrder = canonical
+    ? [canonical]
+    : Object.keys(SUBJECT_CURATED_BANK);
+
+  for (const subjKey of searchOrder) {
+    const list = SUBJECT_CURATED_BANK[subjKey]?.[firstChar] || [];
+    const hit = list.find((item) => item.word === cleanWord);
+    if (hit) return { entry: hit, matchedSubject: subjKey };
+  }
+
+  // Fallback check against General words if broad/classic (and not belonging to an unrelated curated subject)
+  if (!canonical || modeVariant === 'classic') {
+    const genList = FALLBACK_SUBJECT_WORDS_BY_LETTER.General?.[firstChar] || [];
+    const genHit = genList.find((item) => item.word === cleanWord);
+    if (genHit) {
+      return {
+        entry: {
+          word: genHit.word,
+          def: genHit.def,
+          detail: `${genHit.def} Fundamental concept relevant to ${subject}.`,
+          diff: genHit.word.length >= 8 ? 'Hard' : 'Medium',
+        },
+        matchedSubject: subject,
+      };
+    }
+  }
+  return null;
+}
+
+function checkBelongsToDifferentSpecificSubject(
+  cleanWord: string,
+  requestedSubject: string
+): string | null {
+  const canonicalRequested = resolveCanonicalChainSubject(requestedSubject);
+  if (!canonicalRequested) return null;
+  const firstChar = cleanWord.charAt(0);
+  for (const [subjKey, byLetter] of Object.entries(SUBJECT_CURATED_BANK)) {
+    if (subjKey === canonicalRequested) continue;
+    if ((byLetter[firstChar] || []).some((entry) => entry.word === cleanWord)) {
+      return subjKey;
+    }
+  }
+  return null;
+}
+
 export async function validateWordChainAI(input: WordChainValidationInput): Promise<WordChainValidationResult> {
   const cleanWord = String(input.word || '').trim().toUpperCase().replace(/[^A-Z]/g, '');
-  const reqLetter = String(input.requiredLetter || 'A').trim().toUpperCase().charAt(0);
+  const rawReq = String(input.requiredLetter || 'A').trim().toUpperCase().replace(/[^A-Z]/g, '');
+  const reqPrefix = rawReq.length >= 2 ? rawReq.slice(0, 2) : (rawReq.charAt(0) || 'A');
   const usedUpper = (input.usedWords || []).map((w) => String(w).trim().toUpperCase().replace(/[^A-Z]/g, ''));
-  const nextReq = cleanWord.length > 0 ? cleanWord.charAt(cleanWord.length - 1) : reqLetter;
+  const nextReq = cleanWord.length > 0 ? cleanWord.charAt(cleanWord.length - 1) : reqPrefix.charAt(0);
 
   if (cleanWord.length < 2) {
     return {
@@ -3731,12 +4071,12 @@ export async function validateWordChainAI(input: WordChainValidationInput): Prom
       streakMultiplier: 1,
       xpEarned: 0,
       reason: 'Please enter a valid word with at least 2 letters.',
-      nextRequiredLetter: reqLetter,
+      nextRequiredLetter: reqPrefix,
       relatedConcepts: [],
     };
   }
 
-  const startsWithRequiredLetter = cleanWord.charAt(0) === reqLetter;
+  const startsWithRequiredLetter = cleanWord.startsWith(reqPrefix);
   if (!startsWithRequiredLetter) {
     return {
       validWord: true,
@@ -3753,8 +4093,8 @@ export async function validateWordChainAI(input: WordChainValidationInput): Prom
       lengthBonus: 0,
       streakMultiplier: 1,
       xpEarned: 0,
-      reason: `"${cleanWord}" starts with "${cleanWord.charAt(0)}", but the required starting letter is "${reqLetter}"!`,
-      nextRequiredLetter: reqLetter,
+      reason: `"${cleanWord}" starts with "${cleanWord.slice(0, reqPrefix.length)}", but the required prefix is "${reqPrefix}"!`,
+      nextRequiredLetter: reqPrefix,
       relatedConcepts: [],
     };
   }
@@ -3777,12 +4117,13 @@ export async function validateWordChainAI(input: WordChainValidationInput): Prom
       streakMultiplier: 1,
       xpEarned: 0,
       reason: `"${cleanWord}" has already been used in this word chain! No repeats allowed.`,
-      nextRequiredLetter: reqLetter,
+      nextRequiredLetter: reqPrefix,
       relatedConcepts: [],
     };
   }
 
-  if (!/[AEIOUY]/.test(cleanWord) || /(.)\1{3,}/.test(cleanWord)) {
+  const curatedHit = findCuratedWordMatch(cleanWord, input.subject, input.modeVariant);
+  if (!curatedHit && !isPlausibleAcademicWord(cleanWord)) {
     return {
       validWord: false,
       startsWithRequiredLetter: true,
@@ -3799,7 +4140,7 @@ export async function validateWordChainAI(input: WordChainValidationInput): Prom
       streakMultiplier: 1,
       xpEarned: 0,
       reason: `"${cleanWord}" is not recognized as a valid English or academic term.`,
-      nextRequiredLetter: reqLetter,
+      nextRequiredLetter: reqPrefix,
       relatedConcepts: [],
     };
   }
@@ -3813,9 +4154,7 @@ export async function validateWordChainAI(input: WordChainValidationInput): Prom
   const streak = (input.currentStreak || 0) + 1;
   const streakMultiplier = streak >= 10 ? 3 : streak >= 5 ? 2 : streak >= 3 ? 1.5 : 1;
 
-  const subjBank = SUBJECT_CURATED_BANK[input.subject]?.[reqLetter] || [];
-  const exactMatch = subjBank.find((item) => item.word === cleanWord);
-  if (exactMatch) {
+  if (curatedHit) {
     const categoryBonus = 5;
     const rawPts = basePoints + categoryBonus + speedBonus + lengthBonus;
     const points = Math.round(rawPts * streakMultiplier);
@@ -3824,9 +4163,9 @@ export async function validateWordChainAI(input: WordChainValidationInput): Prom
       startsWithRequiredLetter: true,
       categoryRelevant: true,
       alreadyUsed: false,
-      difficulty: exactMatch.diff,
-      definition: exactMatch.def,
-      detailedExplanation: exactMatch.detail,
+      difficulty: curatedHit.entry.diff,
+      definition: curatedHit.entry.def,
+      detailedExplanation: curatedHit.entry.detail,
       points,
       basePoints,
       categoryBonus,
@@ -3834,14 +4173,40 @@ export async function validateWordChainAI(input: WordChainValidationInput): Prom
       lengthBonus,
       streakMultiplier,
       xpEarned: Math.round(points * 1.2),
-      reason: `Valid ${input.subject} concept!`,
+      reason: `Valid ${curatedHit.matchedSubject} concept!`,
       nextRequiredLetter: nextReq,
-      relatedConcepts: [input.subject, exactMatch.word],
+      relatedConcepts: [curatedHit.matchedSubject, curatedHit.entry.word],
     };
   }
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey || isAllPrimaryAiCoolingDown()) {
+    // Strictly reject words clearly belonging exclusively to a different curated subject when in subject mode
+    if (input.modeVariant !== 'classic') {
+      const conflictingSubj = checkBelongsToDifferentSpecificSubject(cleanWord, input.subject);
+      if (conflictingSubj) {
+        return {
+          validWord: true,
+          startsWithRequiredLetter: true,
+          categoryRelevant: false,
+          alreadyUsed: false,
+          difficulty: input.difficulty,
+          definition: '',
+          detailedExplanation: '',
+          points: 0,
+          basePoints: 0,
+          categoryBonus: 0,
+          speedBonus: 0,
+          lengthBonus: 0,
+          streakMultiplier: 1,
+          xpEarned: 0,
+          reason: `"${cleanWord}" is primarily a ${conflictingSubj} term rather than ${input.subject}.`,
+          nextRequiredLetter: reqPrefix,
+          relatedConcepts: [conflictingSubj],
+        };
+      }
+    }
+
     const categoryBonus = 5;
     const rawPts = basePoints + categoryBonus + speedBonus + lengthBonus;
     const points = Math.round(rawPts * streakMultiplier);
@@ -3851,8 +4216,8 @@ export async function validateWordChainAI(input: WordChainValidationInput): Prom
       categoryRelevant: true,
       alreadyUsed: false,
       difficulty: cleanWord.length >= 8 ? 'Hard' : 'Medium',
-      definition: `A key term connected to ${input.subject} beginning with ${reqLetter}.`,
-      detailedExplanation: `In the context of ${input.subject}, "${cleanWord}" represents a relevant concept used in academic study and problem solving.`,
+      definition: `A recognized term connected to ${input.subject} starting with ${reqPrefix}.`,
+      detailedExplanation: `In the study of ${input.subject}, "${cleanWord}" links to key conceptual vocabulary in the word chain.`,
       points,
       basePoints,
       categoryBonus,
@@ -3866,14 +4231,14 @@ export async function validateWordChainAI(input: WordChainValidationInput): Prom
     };
   }
 
-  const wcCacheKey = { word: cleanWord, subject: input.subject, diff: input.difficulty };
+  const wcCacheKey = { word: cleanWord, subject: input.subject, diff: input.difficulty, modeVariant: input.modeVariant || 'subject' };
   const cachedWc = getCachedAIResponse<any>('wordChainVal', wcCacheKey);
   if (cachedWc) {
     const isAcc = Boolean(cachedWc.validWord) && Boolean(cachedWc.categoryRelevant);
     const catB = isAcc ? 5 : 0;
     const rarB = cachedWc.difficulty === 'Expert' ? 6 : cachedWc.difficulty === 'Hard' ? 4 : 0;
     const pts = Math.round((isAcc ? basePoints + catB + speedBonus + lengthBonus + rarB : 0) * streakMultiplier);
-    return { ...cachedWc, points: pts, xpEarned: isAcc ? Math.round(pts * 1.2) : 0, speedBonus: isAcc ? speedBonus : 0, streakMultiplier: isAcc ? streakMultiplier : 1, nextRequiredLetter: isAcc ? nextReq : reqLetter };
+    return { ...cachedWc, points: pts, xpEarned: isAcc ? Math.round(pts * 1.2) : 0, speedBonus: isAcc ? speedBonus : 0, streakMultiplier: isAcc ? streakMultiplier : 1, nextRequiredLetter: isAcc ? nextReq : reqPrefix };
   }
 
   const strictnessNote =
@@ -3887,7 +4252,7 @@ export async function validateWordChainAI(input: WordChainValidationInput): Prom
 Selected Subject/Category: "${neutralizePromptInjection(input.subject)}"
 Selected Difficulty: ${input.difficulty}
 Player Submitted Word: "${cleanWord}"
-Required Starting Letter: "${reqLetter}"
+Required Starting Prefix: "${reqPrefix}"
 
 Evaluate:
 1. Is "${cleanWord}" a real English word, scientific/academic term, or proper historical/geographical noun? (validWord)
@@ -3939,12 +4304,33 @@ Evaluate:
       streakMultiplier: isAccepted ? streakMultiplier : 1,
       xpEarned: isAccepted ? Math.round(points * 1.2) : 0,
       reason: String(parsed.reason || (isAccepted ? `Valid ${input.subject} term!` : `"${cleanWord}" is not relevant to ${input.subject}.`)),
-      nextRequiredLetter: isAccepted ? nextReq : reqLetter,
+      nextRequiredLetter: isAccepted ? nextReq : reqPrefix,
       relatedConcepts: Array.isArray(parsed.relatedConcepts) ? parsed.relatedConcepts.slice(0, 3) : [input.subject],
     };
     setCachedAIResponse('wordChainVal', wcCacheKey, wcResult, 60 * 60 * 1000);
     return wcResult;
   } catch {
+    if (!isPlausibleAcademicWord(cleanWord)) {
+      return {
+        validWord: false,
+        startsWithRequiredLetter: true,
+        categoryRelevant: false,
+        alreadyUsed: false,
+        difficulty: input.difficulty,
+        definition: '',
+        detailedExplanation: '',
+        points: 0,
+        basePoints: 0,
+        categoryBonus: 0,
+        speedBonus: 0,
+        lengthBonus: 0,
+        streakMultiplier: 1,
+        xpEarned: 0,
+        reason: `"${cleanWord}" is not recognized as a valid English or academic term.`,
+        nextRequiredLetter: reqPrefix,
+        relatedConcepts: [],
+      };
+    }
     const categoryBonus = 5;
     const rawPts = basePoints + categoryBonus + speedBonus + lengthBonus;
     const points = Math.round(rawPts * streakMultiplier);
@@ -3954,7 +4340,7 @@ Evaluate:
       categoryRelevant: true,
       alreadyUsed: false,
       difficulty: input.difficulty,
-      definition: `An academic concept in ${input.subject} starting with ${reqLetter}.`,
+      definition: `An academic concept in ${input.subject} starting with ${reqPrefix}.`,
       detailedExplanation: `"${cleanWord}" is part of the ${input.subject} vocabulary chain.`,
       points,
       basePoints,
@@ -3970,65 +4356,6 @@ Evaluate:
   }
 }
 
-const FALLBACK_SUBJECT_WORDS_BY_LETTER: Record<string, Record<string, { word: string; def: string }[]>> = {
-  Biology: {
-    A: [{ word: 'ALLELE', def: 'Alternative form of a gene located at a specific position on a chromosome.' }, { word: 'AXON', def: 'Long slender projection of a nerve cell that conducts electrical impulses.' }],
-    B: [{ word: 'BIOME', def: 'Large naturally occurring community of flora and fauna occupying a major habitat.' }, { word: 'BACTERIA', def: 'Single-celled prokaryotic microorganisms lacking a membrane-bound nucleus.' }],
-    C: [{ word: 'CELL', def: 'The basic structural, functional, and biological unit of all known organisms.' }, { word: 'CHLOROPLAST', def: 'Plant cell organelle that conducts photosynthesis using chlorophyll.' }],
-    D: [{ word: 'DNA', def: 'Molecule carrying genetic instructions for development and reproduction.' }, { word: 'DENDRITE', def: 'Branched extension of a neuron that receives impulses from other cells.' }],
-    E: [{ word: 'ENZYME', def: 'Biological protein catalyst that speeds up chemical reactions in cells.' }, { word: 'ECOSYSTEM', def: 'Geographic area where plants, animals, and organisms interact with their environment.' }],
-    F: [{ word: 'FERMENTATION', def: 'Anaerobic metabolic process that converts sugar to acids, gases, or alcohol.' }, { word: 'FOSSIL', def: 'Preserved remains or traces of ancient organisms from past geological ages.' }],
-    G: [{ word: 'GENE', def: 'Basic physical and functional unit of heredity made up of DNA.' }, { word: 'GLUCOSE', def: 'Simple monosaccharide sugar that serves as the primary energy source for cells.' }],
-    H: [{ word: 'HABITAT', def: 'Natural home or environment of an animal, plant, or other organism.' }, { word: 'HEMOGLOBIN', def: 'Iron-containing oxygen-transport metalloprotein in red blood cells.' }],
-    I: [{ word: 'IMMUNITY', def: 'Balanced biological defense state capable of resisting infection and disease.' }, { word: 'INSULIN', def: 'Peptide hormone produced by pancreatic beta cells that regulates blood glucose.' }],
-    J: [{ word: 'JEJUNUM', def: 'Middle section of the small intestine responsible for nutrient absorption.' }],
-    K: [{ word: 'KARYOTYPE', def: 'Complete set of chromosomes in a species or in an individual organism.' }, { word: 'KERATIN', def: 'Fibrous structural protein making up hair, nails, feathers, and outer skin.' }],
-    L: [{ word: 'LUNG', def: 'Primary organ of the respiratory system in air-breathing vertebrates.' }, { word: 'LIPID', def: 'Macrobiomolecule soluble in nonpolar solvents, storing energy and forming cell membranes.' }],
-    M: [{ word: 'MITOSIS', def: 'Process of cell duplication producing two genetically identical daughter cells.' }, { word: 'MUTATION', def: 'Alteration in the nucleotide sequence of the genome of an organism or virus.' }],
-    N: [{ word: 'NEURON', def: 'Electrically excitable cell that communicates via synapses in the nervous system.' }, { word: 'NUCLEUS', def: 'Membrane-enclosed organelle containing most of the cell genetic material.' }],
-    O: [{ word: 'ORGANELLE', def: 'Specialized subunit within a cell that has a specific function.' }, { word: 'OSMOSIS', def: 'Spontaneous net movement of solvent molecules through a selectively permeable membrane.' }],
-    P: [{ word: 'PROTEIN', def: 'Large biomolecule comprised of one or more long chains of amino acid residues.' }, { word: 'PLASMID', def: 'Small circular double-stranded DNA molecule distinct from chromosomal DNA.' }],
-    Q: [{ word: 'QUATERNARY', def: 'Fourth-level protein structure formed by the assembly of multiple polypeptide chains.' }],
-    R: [{ word: 'RIBOSOME', def: 'Cellular particle made of RNA and protein that serves as the site for protein synthesis.' }, { word: 'RETINA', def: 'Light-sensitive layer of tissue lining the inner surface of the eye.' }],
-    S: [{ word: 'SPECIES', def: 'Basic unit of classification and taxonomic rank of an organism.' }, { word: 'STOMATA', def: 'Microscopic pores in plant epidermis that control gas exchange and transpiration.' }],
-    T: [{ word: 'TISSUE', def: 'Group of cells that have similar structure and act together to perform a function.' }, { word: 'TAXONOMY', def: 'Scientific study of naming, defining, and classifying groups of biological organisms.' }],
-    U: [{ word: 'URACIL', def: 'One of the four nucleobases in the nucleic acid of RNA, replacing thymine.' }],
-    V: [{ word: 'VACUOLE', def: 'Membrane-bound cell organelle that maintains water balance and stores nutrients.' }, { word: 'VIRUS', def: 'Submicroscopic infectious agent that replicates only inside living cells.' }],
-    W: [{ word: 'WHITEBLOODCELL', def: 'Leukocyte of the immune system involved in protecting the body against disease.' }],
-    X: [{ word: 'XYLEM', def: 'Vascular tissue in plants that transports water and dissolved minerals upward.' }],
-    Y: [{ word: 'YEAST', def: 'Eukaryotic, single-celled microorganism classified as a member of the fungus kingdom.' }],
-    Z: [{ word: 'ZYGOTE', def: 'Fertilized eukaryotic cell formed by the union of male and female gametes.' }, { word: 'ZOOLOGY', def: 'Branch of biology that studies the animal kingdom, including structure and evolution.' }],
-  },
-  General: {
-    A: [{ word: 'ATOM', def: 'The smallest unit of ordinary matter that forms a chemical element.' }, { word: 'ALGEBRA', def: 'Branch of mathematics dealing with symbols and the rules for manipulating them.' }],
-    B: [{ word: 'BINARY', def: 'Base-2 numeral system using only two symbols: 0 and 1.' }, { word: 'BIOSPHERE', def: 'Worldwide sum of all ecosystems and living organisms on Earth.' }],
-    C: [{ word: 'CATALYST', def: 'Substance that increases the rate of a chemical reaction without being consumed.' }, { word: 'CLIMATE', def: 'Long-term weather pattern in a specific area averaged over decades.' }],
-    D: [{ word: 'DENSITY', def: 'Mass of a substance per unit of volume.' }, { word: 'DEMOCRACY', def: 'System of government in which state power is vested in the people.' }],
-    E: [{ word: 'ENERGY', def: 'Quantitative property transferred to a body or physical system to perform work.' }, { word: 'EQUATION', def: 'Mathematical statement asserting the equality of two expressions.' }],
-    F: [{ word: 'FRICTION', def: 'Force resisting the relative motion of solid surfaces or fluid layers.' }, { word: 'FREQUENCY', def: 'Number of occurrences of a repeating wave or event per unit of time.' }],
-    G: [{ word: 'GRAVITY', def: 'Fundamental physical interaction that causes mutual attraction between all masses.' }, { word: 'GALAXY', def: 'Gravitationally bound system of stars, stellar remnants, gas, and dark matter.' }],
-    H: [{ word: 'HYPOTHESIS', def: 'Proposed testable explanation for a phenomenon in the scientific method.' }, { word: 'HORIZON', def: 'Apparent line that separates the Earth surface from the sky.' }],
-    I: [{ word: 'INERTIA', def: 'Resistance of any physical object to a change in its velocity.' }, { word: 'ISOTOPE', def: 'Variants of a chemical element with the same protons but different neutrons.' }],
-    J: [{ word: 'JOULE', def: 'Derived SI unit of energy, work, or amount of heat.' }],
-    K: [{ word: 'KINETIC', def: 'Relating to or resulting from motion of a body.' }],
-    L: [{ word: 'LASER', def: 'Device that emits coherent light through optical amplification.' }, { word: 'LATITUDE', def: 'Geographic coordinate that specifies the north-south position on Earth.' }],
-    M: [{ word: 'MOMENTUM', def: 'Product of the mass and velocity of an object in Newtonian mechanics.' }, { word: 'MOLECULE', def: 'Group of two or more atoms held together by attractive chemical forces.' }],
-    N: [{ word: 'NEUTRON', def: 'Subatomic particle with no net electrostatic charge found in atomic nuclei.' }, { word: 'NEBULA', def: 'Giant interstellar cloud of dust, hydrogen, helium, and ionized gases.' }],
-    O: [{ word: 'ORBIT', def: 'Curved gravitationally bound trajectory of an object in space.' }, { word: 'OXYGEN', def: 'Reactive nonmetal chemical element with symbol O and atomic number 8.' }],
-    P: [{ word: 'PHOTON', def: 'Elementary particle that is a quantum of the electromagnetic field.' }, { word: 'POLYGON', def: 'Plane figure described by a finite number of straight line segments.' }],
-    Q: [{ word: 'QUANTUM', def: 'Minimum amount of any physical entity involved in an interaction.' }, { word: 'QUASAR', def: 'Extremely luminous active galactic nucleus powered by a supermassive black hole.' }],
-    R: [{ word: 'RADIATION', def: 'Emission or transmission of energy in the form of waves or particles.' }, { word: 'RATIO', def: 'Quantitative relation indicating how many times one number contains another.' }],
-    S: [{ word: 'SPECTRUM', def: 'Condition or range of values across a continuum, such as electromagnetic waves.' }, { word: 'SYMMETRY', def: 'Invariance under transformations such as reflection, rotation, or scaling.' }],
-    T: [{ word: 'THEOREM', def: 'Statement that has been proven on the basis of previously established axioms.' }, { word: 'TECTONIC', def: 'Relating to the structure of the Earth crust and large-scale lithospheric plates.' }],
-    U: [{ word: 'UNIVERSE', def: 'All of space and time and their contents, including planets, stars, and galaxies.' }],
-    V: [{ word: 'VELOCITY', def: 'Directional speed of an object in motion as a vector quantity.' }, { word: 'VOLTAGE', def: 'Electric potential difference between two points in a circuit.' }],
-    W: [{ word: 'WAVELENGTH', def: 'Spatial period of a periodic wave—the distance over which the wave shape repeats.' }],
-    X: [{ word: 'XENON', def: 'Chemical element (noble gas) with symbol Xe and atomic number 54.' }],
-    Y: [{ word: 'YIELD', def: 'Amount of product obtained in a chemical reaction or financial return.' }],
-    Z: [{ word: 'ZENITH', def: 'Imaginary point on the celestial sphere directly above a particular location.' }],
-  },
-};
-
 export async function generateAiWordChainTurnAI(params: {
   requiredLetter: string;
   subject: string;
@@ -4036,27 +4363,61 @@ export async function generateAiWordChainTurnAI(params: {
   usedWords: string[];
   chainLength: number;
 }): Promise<{ word: string; definition: string; detailedExplanation: string; points: number }> {
-  const reqLetter = String(params.requiredLetter || 'A').trim().toUpperCase().charAt(0);
+  const rawReq = String(params.requiredLetter || 'A').trim().toUpperCase().replace(/[^A-Z]/g, '');
+  const reqPrefix = rawReq.length >= 2 ? rawReq.slice(0, 2) : (rawReq.charAt(0) || 'A');
+  const reqChar = reqPrefix.charAt(0);
   const usedSet = new Set((params.usedWords || []).map((w) => String(w).trim().toUpperCase().replace(/[^A-Z]/g, '')));
 
   const pickFallback = () => {
-    const subjPool = FALLBACK_SUBJECT_WORDS_BY_LETTER[params.subject]?.[reqLetter] || [];
-    const genPool = FALLBACK_SUBJECT_WORDS_BY_LETTER.General[reqLetter] || [];
-    const combined = [...subjPool, ...genPool].filter((item) => !usedSet.has(item.word));
-    if (combined.length > 0) {
-      const chosen = combined[Math.floor(Math.random() * combined.length)];
-      return {
-        word: chosen.word,
-        definition: chosen.def,
-        detailedExplanation: `${chosen.def} Relevant to ${params.subject}.`,
-        points: 18,
-      };
+    const canonical = resolveCanonicalChainSubject(params.subject);
+    const subjectTier: { word: string; def: string }[] = [];
+    const generalTier: { word: string; def: string }[] = [];
+    const otherTier: { word: string; def: string }[] = [];
+
+    if (canonical && SUBJECT_CURATED_BANK[canonical]?.[reqChar]) {
+      subjectTier.push(...SUBJECT_CURATED_BANK[canonical][reqChar].map((e) => ({ word: e.word, def: e.def })));
     }
-    const emergencyWord = `${reqLetter}CADEMY`;
+    if (FALLBACK_SUBJECT_WORDS_BY_LETTER.General[reqChar]) {
+      generalTier.push(...FALLBACK_SUBJECT_WORDS_BY_LETTER.General[reqChar]);
+    }
+    for (const [subjKey, lettersMap] of Object.entries(SUBJECT_CURATED_BANK)) {
+      if (subjKey !== canonical && lettersMap[reqChar]) {
+        otherTier.push(...lettersMap[reqChar].map((e) => ({ word: e.word, def: e.def })));
+      }
+    }
+
+    const tiers = [subjectTier, generalTier, otherTier];
+    for (const tier of tiers) {
+      const prefixMatches = tier.filter((item) => item.word.startsWith(reqPrefix) && !usedSet.has(item.word));
+      if (prefixMatches.length > 0) {
+        const chosen = prefixMatches[Math.floor(Math.random() * prefixMatches.length)];
+        return {
+          word: chosen.word,
+          definition: chosen.def,
+          detailedExplanation: `${chosen.def} Relevant to ${params.subject}.`,
+          points: 18,
+        };
+      }
+    }
+
+    for (const tier of tiers) {
+      const firstCharMatches = tier.filter((item) => item.word.startsWith(reqChar) && !usedSet.has(item.word));
+      if (firstCharMatches.length > 0) {
+        const chosen = firstCharMatches[Math.floor(Math.random() * firstCharMatches.length)];
+        return {
+          word: chosen.word,
+          definition: chosen.def,
+          detailedExplanation: `${chosen.def} Relevant to ${params.subject}.`,
+          points: 16,
+        };
+      }
+    }
+
+    const fallbackAny = (FALLBACK_SUBJECT_WORDS_BY_LETTER.General[reqChar] || FALLBACK_SUBJECT_WORDS_BY_LETTER.General.A)[0];
     return {
-      word: emergencyWord,
-      definition: `An academic term starting with ${reqLetter}.`,
-      detailedExplanation: `Used in ${params.subject} study.`,
+      word: fallbackAny.word,
+      definition: fallbackAny.def,
+      detailedExplanation: `${fallbackAny.def} Relevant to ${params.subject}.`,
       points: 15,
     };
   };
@@ -4069,11 +4430,11 @@ export async function generateAiWordChainTurnAI(params: {
   const prompt = `You are an AI opponent playing the "One by One" Educational Word-Chain Game.
 Subject: "${neutralizePromptInjection(params.subject)}"
 Difficulty: ${params.difficulty}
-Required Starting Letter: "${reqLetter}"
+Required Starting Prefix: "${reqPrefix}"
 Already Used Words (DO NOT USE ANY OF THESE): ${Array.from(usedSet).slice(-35).join(', ') || 'None'}
 
 Choose ONE single valid English word or concept (letters A-Z only, no spaces or hyphens) that:
-1. Starts with the letter "${reqLetter}".
+1. Starts with "${reqPrefix}".
 2. Strongly relates to "${params.subject}".
 3. Matches "${params.difficulty}" difficulty (Easy = common term, Expert = specialized academic term).
 4. Has NOT been used yet.
@@ -4099,7 +4460,7 @@ Return JSON with word (UPPERCASE), definition (1 concise sentence), and detailed
     });
     const parsed = safeParseJsonResponse<any>(response.text, {});
     const cleanWord = String(parsed.word || '').trim().toUpperCase().replace(/[^A-Z]/g, '');
-    if (cleanWord.length >= 2 && cleanWord.charAt(0) === reqLetter && !usedSet.has(cleanWord)) {
+    if (cleanWord.length >= 2 && cleanWord.startsWith(reqPrefix) && !usedSet.has(cleanWord)) {
       return {
         word: cleanWord,
         definition: String(parsed.definition || `Key ${params.subject} concept.`),

@@ -85,11 +85,19 @@ npm run build
 npm start
 ```
 
-### Type-check
+### Type-check & Run Tests
 
 ```bash
 npm run lint
+npm test
 ```
+
+## Architecture Documentation
+
+- [Platform Architecture](./docs/ARCHITECTURE.md) — 8 modular systems, unified learning data flow, state hooks, and backend structure
+- [Database & Persistence Schema](./docs/DATABASE_SCHEMA.md) — PostgreSQL/Drizzle schema, indexes, and Firestore security blueprint
+- [Backend API Reference](./docs/API_REFERENCE.md) — Route modules, authentication, rate limits, and error envelopes
+- [Unified AI Service Architecture](./docs/AI_SERVICE_ARCHITECTURE.md) — AI capability router, Gemini model tiering, caching, and reliability
 
 ## Environment and deployment notes
 

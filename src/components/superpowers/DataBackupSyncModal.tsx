@@ -70,13 +70,22 @@ export const DataBackupSyncModal: React.FC<DataBackupSyncModalProps> = ({
         }
 
         if (parsed.stats) {
-          localStorage.setItem('quizme_assessment_stats_v3_revamped', JSON.stringify(parsed.stats));
+          localStorage.setItem('quizme_assessment_stats_v3_revamped', typeof parsed.stats === 'string' ? parsed.stats : JSON.stringify(parsed.stats));
         }
         if (parsed.history) {
           localStorage.setItem('quizme_assessment_history_v1', typeof parsed.history === 'string' ? parsed.history : JSON.stringify(parsed.history));
         }
         if (parsed.savedPapers) {
           localStorage.setItem('quizme_saved_past_papers_v1', typeof parsed.savedPapers === 'string' ? parsed.savedPapers : JSON.stringify(parsed.savedPapers));
+        }
+        if (parsed.completedSessions) {
+          localStorage.setItem('quizme_completed_past_sessions_v1', typeof parsed.completedSessions === 'string' ? parsed.completedSessions : JSON.stringify(parsed.completedSessions));
+        }
+        if (parsed.flaggedQuestions) {
+          localStorage.setItem('quizme_flagged_past_questions_v1', typeof parsed.flaggedQuestions === 'string' ? parsed.flaggedQuestions : JSON.stringify(parsed.flaggedQuestions));
+        }
+        if (parsed.flashcards) {
+          localStorage.setItem('quizme_user_flashcard_decks_v1', typeof parsed.flashcards === 'string' ? parsed.flashcards : JSON.stringify(parsed.flashcards));
         }
 
         setImportStatus('Backup restored successfully! Refreshing view...');
@@ -89,6 +98,7 @@ export const DataBackupSyncModal: React.FC<DataBackupSyncModalProps> = ({
       }
     };
     reader.readAsText(file);
+    e.target.value = '';
   };
 
   return (

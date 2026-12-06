@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
   X,
   Sparkles,
@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { BadgeDefinition, BADGE_TIER_CONFIG } from '../types/badges';
 import { soundFx } from '../utils/audio';
+import { useTheme } from '../context/ThemeContext';
 
 interface BadgeCelebrationModalProps {
   badge: BadgeDefinition | null;
@@ -58,10 +59,18 @@ export const BadgeCelebrationModal: React.FC<BadgeCelebrationModalProps> = ({
 }) => {
   const [particles, setParticles] = useState<ConfettiParticle[]>([]);
   const [copied, setCopied] = useState(false);
+  const osReducedMotion = useReducedMotion();
+  const { reducedMotion } = useTheme();
+  const disableMotion = Boolean(osReducedMotion || reducedMotion);
 
   useEffect(() => {
     if (isOpen && badge) {
       soundFx.playBadgeUnlock();
+
+      if (disableMotion) {
+        setParticles([]);
+        return;
+      }
 
       // Generate 45 celebratory confetti particles
       const newParticles: ConfettiParticle[] = Array.from({ length: 45 }, (_, i) => {
@@ -89,7 +98,7 @@ export const BadgeCelebrationModal: React.FC<BadgeCelebrationModalProps> = ({
     } else {
       setParticles([]);
     }
-  }, [isOpen, badge]);
+  }, [isOpen, badge, disableMotion]);
 
   if (!isOpen || !badge) return null;
 
@@ -133,50 +142,56 @@ export const BadgeCelebrationModal: React.FC<BadgeCelebrationModalProps> = ({
     <AnimatePresence>
       <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
         {/* Confetti Explosion Layer */}
-        <div className="absolute inset-0 pointer-events-none flex items-center justify-center overflow-hidden">
-          {particles.map((p) => (
-            <motion.div
-              key={p.id}
-              initial={{
-                x: 0,
-                y: 0,
-                scale: 0,
-                opacity: 1,
-                rotate: 0,
-              }}
-              animate={{
-                x: p.targetX,
-                y: p.targetY,
-                scale: [0, p.scale, p.scale * 0.8, 0],
-                opacity: [1, 1, 0.8, 0],
-                rotate: p.targetRotation,
-              }}
-              transition={{
-                duration: p.duration,
-                delay: p.delay,
-                ease: [0.15, 0.9, 0.35, 1],
-              }}
-              className="absolute"
-              style={{
-                width: p.shape === 'rect' ? '12px' : '9px',
-                height: p.shape === 'rect' ? '6px' : '9px',
-                backgroundColor: p.color,
-                borderRadius: p.shape === 'circle' ? '9999px' : p.shape === 'star' ? '2px' : '1px',
-              }}
-            />
-          ))}
-        </div>
+        {!disableMotion && (
+          <div className="absolute inset-0 pointer-events-none flex items-center justify-center overflow-hidden">
+            {particles.map((p) => (
+              <motion.div
+                key={p.id}
+                initial={{
+                  x: 0,
+                  y: 0,
+                  scale: 0,
+                  opacity: 1,
+                  rotate: 0,
+                }}
+                animate={{
+                  x: p.targetX,
+                  y: p.targetY,
+                  scale: [0, p.scale, p.scale * 0.8, 0],
+                  opacity: [1, 1, 0.8, 0],
+                  rotate: p.targetRotation,
+                }}
+                transition={{
+                  duration: p.duration,
+                  delay: p.delay,
+                  ease: [0.15, 0.9, 0.35, 1],
+                }}
+                className="absolute"
+                style={{
+                  width: p.shape === 'rect' ? '12px' : '9px',
+                  height: p.shape === 'rect' ? '6px' : '9px',
+                  backgroundColor: p.color,
+                  borderRadius: p.shape === 'circle' ? '9999px' : p.shape === 'star' ? '2px' : '1px',
+                }}
+              />
+            ))}
+          </div>
+        )}
 
         {/* Main Card Modal */}
         <motion.div
-          initial={{ opacity: 0, scale: 0.7, y: 30 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.8, y: 20 }}
-          transition={{
-            type: 'spring',
-            stiffness: 300,
-            damping: 22,
-          }}
+          initial={disableMotion ? { opacity: 0 } : { opacity: 0, scale: 0.7, y: 30 }}
+          animate={disableMotion ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }}
+          exit={disableMotion ? { opacity: 0 } : { opacity: 0, scale: 0.8, y: 20 }}
+          transition={
+            disableMotion
+              ? { duration: 0.15 }
+              : {
+                  type: 'spring',
+                  stiffness: 300,
+                  damping: 22,
+                }
+          }
           className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden text-center p-6 sm:p-8 space-y-6"
         >
           {/* Top Close Button */}
@@ -194,12 +209,12 @@ export const BadgeCelebrationModal: React.FC<BadgeCelebrationModalProps> = ({
           {/* Top Unlocked Ribbon */}
           <div className="flex justify-center">
             <motion.div
-              initial={{ scale: 0, y: -10 }}
-              animate={{ scale: 1, y: 0 }}
-              transition={{ delay: 0.1, type: 'spring', stiffness: 400 }}
+              initial={disableMotion ? { opacity: 0 } : { scale: 0, y: -10 }}
+              animate={disableMotion ? { opacity: 1 } : { scale: 1, y: 0 }}
+              transition={disableMotion ? { duration: 0.12 } : { delay: 0.1, type: 'spring', stiffness: 400 }}
               className="inline-flex items-center gap-1.5 px-4 py-1 rounded-full text-xs font-black uppercase tracking-widest text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/70 border border-indigo-200 dark:border-indigo-800 shadow-xs"
             >
-              <Sparkles className="w-3.5 h-3.5 text-indigo-500 animate-spin" />
+              <Sparkles className={`w-3.5 h-3.5 text-indigo-500 ${disableMotion ? '' : 'animate-spin'}`} />
               <span>Achievement Unlocked!</span>
             </motion.div>
           </div>
@@ -207,34 +222,54 @@ export const BadgeCelebrationModal: React.FC<BadgeCelebrationModalProps> = ({
           {/* Center Glowing Emblem Container */}
           <div className="relative flex items-center justify-center py-4">
             {/* Pulsing Rotating Backdrop Rays */}
-            <motion.div
-              animate={{ rotate: 360 }}
-              transition={{ repeat: Infinity, duration: 18, ease: 'linear' }}
-              className="absolute w-44 h-44 rounded-full opacity-60 pointer-events-none"
-              style={{
-                background: `radial-gradient(circle, ${tierConfig.glowColor} 0%, transparent 70%)`,
-              }}
-            />
+            {disableMotion ? (
+              <div
+                className="absolute w-44 h-44 rounded-full opacity-45 pointer-events-none"
+                style={{
+                  background: `radial-gradient(circle, ${tierConfig.glowColor} 0%, transparent 70%)`,
+                }}
+              />
+            ) : (
+              <motion.div
+                animate={{ rotate: 360 }}
+                transition={{ repeat: Infinity, duration: 18, ease: 'linear' }}
+                className="absolute w-44 h-44 rounded-full opacity-60 pointer-events-none"
+                style={{
+                  background: `radial-gradient(circle, ${tierConfig.glowColor} 0%, transparent 70%)`,
+                }}
+              />
+            )}
 
             {/* Glowing Ring */}
-            <motion.div
-              initial={{ scale: 0.5, opacity: 0 }}
-              animate={{ scale: [1, 1.08, 1], opacity: [0.7, 1, 0.7] }}
-              transition={{ repeat: Infinity, duration: 3, ease: 'easeInOut' }}
-              className="absolute w-32 h-32 rounded-3xl blur-xl"
-              style={{ background: tierConfig.glowColor }}
-            />
+            {disableMotion ? (
+              <div
+                className="absolute w-32 h-32 rounded-3xl blur-xl opacity-70"
+                style={{ background: tierConfig.glowColor }}
+              />
+            ) : (
+              <motion.div
+                initial={{ scale: 0.5, opacity: 0 }}
+                animate={{ scale: [1, 1.08, 1], opacity: [0.7, 1, 0.7] }}
+                transition={{ repeat: Infinity, duration: 3, ease: 'easeInOut' }}
+                className="absolute w-32 h-32 rounded-3xl blur-xl"
+                style={{ background: tierConfig.glowColor }}
+              />
+            )}
 
             {/* Main Badge Medallion */}
             <motion.div
-              initial={{ scale: 0, rotate: -25 }}
-              animate={{ scale: 1, rotate: 0 }}
-              transition={{
-                delay: 0.15,
-                type: 'spring',
-                stiffness: 260,
-                damping: 16,
-              }}
+              initial={disableMotion ? { opacity: 0 } : { scale: 0, rotate: -25 }}
+              animate={disableMotion ? { opacity: 1 } : { scale: 1, rotate: 0 }}
+              transition={
+                disableMotion
+                  ? { duration: 0.15 }
+                  : {
+                      delay: 0.15,
+                      type: 'spring',
+                      stiffness: 260,
+                      damping: 16,
+                    }
+              }
               className={`relative z-10 w-28 h-28 rounded-3xl bg-gradient-to-br ${tierConfig.gradient} flex flex-col items-center justify-center shadow-xl border-4 border-white/40 dark:border-slate-800/60`}
             >
               <div className="relative z-10 flex flex-col items-center justify-center">

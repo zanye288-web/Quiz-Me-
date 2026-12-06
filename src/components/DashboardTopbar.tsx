@@ -40,6 +40,8 @@ import {
   BellOff,
   Check,
   Trash2,
+  Headphones,
+  Languages,
 } from 'lucide-react';
 import {
   subscribeBackgroundSync,
@@ -50,10 +52,16 @@ import { DashboardTab } from './DashboardSidebar';
 import { QuizResponse, UserStats, PersonaType } from '../types/quiz';
 import type { AcademicProfile } from '../types/academicProfile';
 import { GraduationCap } from 'lucide-react';
-import { useTheme, GRAPHICS_MODE_CATALOG, UI_THEME_CATALOG, UI_STYLE_CATALOG } from '../context/ThemeContext';
+import {
+  useTheme,
+  GRAPHICS_MODE_CATALOG,
+  UI_STYLE_CATALOG,
+} from '../context/ThemeContext';
+import { VISUAL_WORLDS } from '../utils/visualWorlds';
 import { useAuth } from '../context/AuthContext';
 import { usePomodoro } from '../context/PomodoroContext';
 import { useFoundation } from '../context/FoundationContext';
+import { useAccessibility } from '../context/AccessibilityContext';
 import { audioEngine, soundFx } from '../utils/audioEngine';
 import { isPerformanceModeActive, setPerformanceModeActive } from '../utils/deviceOptimization';
 import { UserAvatar } from './UserAvatar';
@@ -111,6 +119,9 @@ interface DashboardTopbarProps {
   onOpenLevelRoadmap?: () => void;
   onOpenUploadQuiz?: () => void;
   onOpenSupabaseModal?: () => void;
+  onOpenStarterTutorial?: () => void;
+  onOpenVoiceStudio?: () => void;
+  onOpenAccessibility?: () => void;
   activeQuiz: QuizResponse | null;
   stats: UserStats;
   soundEnabled: boolean;
@@ -132,6 +143,9 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
   onOpenProfileModal,
   onOpenLevelRoadmap,
   onOpenUploadQuiz,
+  onOpenStarterTutorial,
+  onOpenVoiceStudio,
+  onOpenAccessibility,
   activeQuiz,
   stats,
   soundEnabled,
@@ -152,22 +166,26 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
     setRtxEnabled,
     fpsCounterEnabled,
     setFpsCounterEnabled,
-    uiTheme,
     setUiTheme,
     uiStyle,
     setUiStyle,
+    currentDesignSystemMeta,
+    activeWorld,
+    activeWorldMeta,
+    setActiveWorld,
+    effectivePalette,
     reducedMotion,
     animationStyle,
   } = useTheme();
   const osReducedMotion = useReducedMotion();
+  const { t, preferences, localeMeta } = useAccessibility();
   const canAnimate = shouldAnimateUI({
-    reducedMotion,
+    reducedMotion: reducedMotion || preferences.reducedMotionOverride,
     animationStyle,
     graphicsMode,
     osReducedMotion,
   });
   const { isFoundationMode, toggleFoundationMode } = useFoundation();
-  const [isGfxMenuOpen, setIsGfxMenuOpen] = React.useState(false);
   const [isThemeMenuOpen, setIsThemeMenuOpen] = React.useState(false);
   const themeMenuRef = React.useRef<HTMLDivElement>(null);
 
@@ -182,7 +200,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
     }
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [isThemeMenuOpen]);
-  const { user, userProfile, isFirebaseConnected, logout, switchAccount } = useAuth();
+  const { user, userProfile, isFirebaseConnected, isGuestMode, signInWithGoogle, exitGuestMode, logout, switchAccount } = useAuth();
   const { mascotCoins, mascotCharacter, mascotTheme, mascotAccessory } = useMascotPreferences();
   const {
     isOpen: isPomodoroOpen,
@@ -356,113 +374,118 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
     switch (activeTab) {
       case 'home':
         return {
-          title: 'My Learning Hub',
-          subtitle: 'Personalized mastery progress, adaptive daily missions, AI companion & study goals',
+          title: 'Learning Hub',
+          subtitle: 'Mastery progress, daily missions & study goals',
         };
       case 'studio':
         return {
-          title: 'Quiz Maker & Quick-Play Arena',
-          subtitle: 'Pick a topic, choose your difficulty & play an interactive quiz in seconds',
+          title: 'Quiz Studio',
+          subtitle: 'Create and launch an interactive quiz in seconds',
         };
       case 'exam':
         return {
-          title: 'Official Exam Mode · 19 Global Boards (WAEC, JAMB, GCSE, A-Level, SAT, JEE, Gaokao & More)',
-          subtitle: 'Timed standardized exam simulator with authentic grading scales and AI paper generator',
+          title: 'Official Exam Simulator',
+          subtitle: 'Timed standardized mock papers across 19 global boards',
         };
       case 'past_papers':
         return {
-          title: 'PastPapersAcademy Hub · 19 Countries & Exam Boards',
-          subtitle: 'Categorized slot directory for QP, MS, ER, GT, CBT & Textbooks across Africa, UK, Europe, Americas & Asia',
+          title: 'Past Papers Hub',
+          subtitle: 'Browse past questions, mark schemes & exam reports',
         };
       case 'searcher':
         return {
           title: 'Global Quiz Searcher',
-          subtitle: 'Play AI-verified community quizzes, climb the creator leaderboard & challenge peers',
+          subtitle: 'Discover verified community quizzes and creator decks',
         };
       case 'games':
         return {
-          title: 'Quiz Arcade · Word-Chain, Math & Spelling Bee',
-          subtitle: 'Turn-based One by One Word-Chain, Speed Math Quiz & Academic Spelling Bee',
+          title: 'Quiz Arcade',
+          subtitle: 'Word-Chain, Speed Math & Spelling Bee drills',
         };
       case 'notes':
         return {
-          title: 'AI Notes Generator & Study Guides',
-          subtitle: 'Generate custom study notes, WAEC/JAMB/Checkpoint cram sheets & practice checks',
+          title: 'Study Workspace',
+          subtitle: 'Notes, document reader, whiteboards & study guides',
         };
       case 'flashcards':
         return {
-          title: 'Flashcard Speed Drill',
-          subtitle: 'Flip active-recall quiz cards to lock in definitions and formulas',
+          title: 'Flashcard Drill',
+          subtitle: 'Active-recall cards for definitions and formulas',
         };
       case 'gamma':
         return {
-          title: 'Gamma AI+ Presentation Maker & Interactive Studio',
-          subtitle: 'Build interactive slide decks with live quizzes, polls, simulators & export to PPTX, PDF, HTML5 & DOC',
+          title: 'Presentation Studio',
+          subtitle: 'Interactive slide decks with polls and live checks',
         };
       case 'curricula':
         return {
           title: 'Quiz Deck Library',
-          subtitle: 'Ready-to-play subject quiz decks across STEM, History, Literature & Trivia',
+          subtitle: 'Subject quiz decks across STEM, History & Humanities',
         };
       case 'community':
         return {
           title: 'Community Quiz Decks',
-          subtitle: 'Play, like, and comment on quizzes created by students and teachers',
+          subtitle: 'Play and review quizzes shared by learners and educators',
         };
       case 'live':
         return {
-          title: 'Live Multiplayer Quiz Battles',
-          subtitle: 'Host or join a real-time multiplayer quiz arena with a 6-digit PIN',
+          title: 'Live Quiz Room',
+          subtitle: 'Host or join real-time multiplayer quiz sessions',
         };
       case 'music':
         return {
-          title: 'Quiz Show & Study Beats',
-          subtitle: 'Full-length royalty-free NCS & classical study tracks with credit attribution',
+          title: 'Focus Synth & Soundscapes',
+          subtitle: 'Procedural ambient audio designed for deep focus',
         };
       case 'authoring':
         return {
-          title: 'Custom Quiz Creator Studio',
-          subtitle: 'Write your own multiple-choice, fill-in-the-blank & open quiz questions',
+          title: 'Quiz Creator Studio',
+          subtitle: 'Build custom questions with mark schemes and live preview',
         };
       case 'suggestions':
         return {
-          title: 'Quiz Topic Ideas & Voting',
-          subtitle: 'Vote on new quiz packs or launch a trending community quiz topic',
+          title: 'Topic Ideas & Feedback',
+          subtitle: 'Request topics and vote on upcoming packs',
         };
       case 'achievements':
         return {
-          title: 'Trophy Case & Quiz Badges',
-          subtitle: 'Unlock 1,000+ quiz mastery badges, streak medals, and championship titles',
+          title: 'Achievements & Badges',
+          subtitle: 'Track unlocked mastery medals and milestones',
         };
       case 'analytics':
         return {
-          title: 'Player Stats & Accuracy',
-          subtitle: 'Track your quiz accuracy, subject mastery radar, XP rank, and daily streak',
+          title: 'Personal Statistics',
+          subtitle: 'Accuracy trends, subject mastery & study streaks',
         };
       case 'history':
         return {
-          title: 'Past Quizzes & 5-Star Certificates',
-          subtitle: 'Review completed quizzes, answer breakdowns, and downloadable 5-star certificates',
+          title: 'Quiz History',
+          subtitle: 'Review completed quizzes, answers & certificates',
         };
       case 'settings':
         return {
-          title: 'Quiz Settings & Keybinds',
-          subtitle: 'Customize 5 UI styles (3D, Modern, Legacy, Playful, Default), keybinds & audio',
+          title: 'Preferences & Settings',
+          subtitle: 'Appearance, accessibility, audio & workspace options',
         };
       case 'runner':
         return {
-          title: activeQuiz?.quiz_title || 'Live Quiz Stage',
-          subtitle: `Question Arena • ${activeQuiz?.questions?.length || 0} Questions • ${activeQuiz?.difficulty || 'Intermediate'}`,
+          title: activeQuiz?.quiz_title || 'Live Quiz',
+          subtitle: `${activeQuiz?.questions?.length || 0} Questions · ${activeQuiz?.difficulty || 'Intermediate'}`,
         };
       case 'complete':
         return {
-          title: 'Quiz Podium & Final Scoreboard',
-          subtitle: 'Your final score, XP earned, 5-star rating, and question-by-question review',
+          title: 'Quiz Summary',
+          subtitle: 'Score breakdown, XP earned & question review',
+        };
+      case 'question_bank':
+        return {
+          title: 'Question Bank',
+          subtitle: 'Verified question repository and variation engine',
         };
       default:
         return {
-          title: 'Quiz Me!',
-          subtitle: 'Interactive Quiz & Trivia Arena',
+          title: 'QuizMe!',
+          subtitle: 'Interactive Study & Assessment Workspace',
         };
     }
   };
@@ -478,13 +501,12 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
     onToggleSound();
   };
 
-  const primaryNavItems: Array<{ id: DashboardTab; label: string }> = [
-    { id: 'home', label: 'Hub' },
-    { id: 'studio', label: 'Studio' },
-    { id: 'past_papers', label: 'Past Papers' },
-    { id: 'exam', label: 'Exam' },
-    { id: 'gamma', label: 'Slides' },
-    { id: 'notes', label: 'Notes' },
+  const primaryNavItems: Array<{ id: DashboardTab; label: string; compactLabel?: string }> = [
+    { id: 'home', label: t('nav.home.short') },
+    { id: 'studio', label: t('nav.studio.short') },
+    { id: 'past_papers', label: t('nav.past_papers'), compactLabel: t('nav.past_papers.short') },
+    { id: 'exam', label: t('nav.exam.short') },
+    { id: 'notes', label: t('nav.notes.short') },
   ];
 
   const lvlProg = getLevelProgress(stats.xp || 0, stats.streak || 1);
@@ -492,22 +514,36 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
   const effortStatus = getDailyEffortVerificationStatus();
 
   return (
-    <header className="sticky top-0 z-20 w-full bg-white/85 dark:bg-slate-950/85 backdrop-blur-xl border-b border-indigo-200/60 dark:border-indigo-900/50 transition-colors">
-      <div className="w-full max-w-[1600px] mx-auto px-2 sm:px-4 lg:px-5 h-14 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-2.5 lg:gap-3 min-w-0">
-        {/* ZONE 1: Drawer Toggle & Luminous Brand Wordmark */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+    <header
+      className={`ds-topbar sticky top-0 z-20 w-full backdrop-blur-md border-b transition-colors ${
+        currentDesignSystemMeta.navMode === 'floating_pill' ? 'ds-topbar-pill-frame' : ''
+      }`}
+      style={{
+        backgroundColor: 'color-mix(in srgb, var(--qm-nav) 94%, transparent)',
+        borderColor: 'var(--qm-border)',
+        color: 'var(--qm-text)',
+      }}
+    >
+      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-3 sm:gap-4 min-w-0">
+        {/* ZONE 1: Drawer Toggle & Brand Wordmark */}
+        <div className="flex items-center gap-2.5 shrink-0">
           <button
             type="button"
             onClick={() => {
               soundFx.playClick();
               onToggleMobileSidebar();
             }}
-            className="flex items-center justify-center gap-1.5 min-w-[40px] min-h-[40px] px-2 sm:px-2.5 py-1.5 rounded-xl border border-indigo-200/80 dark:border-indigo-800/70 bg-gradient-to-b from-white to-indigo-50/60 dark:from-slate-900 dark:to-indigo-950/40 text-slate-700 dark:text-slate-200 hover:border-indigo-400 transition-colors cursor-pointer text-xs font-bold whitespace-nowrap shrink-0 shadow-xs"
+            className="flex items-center justify-center gap-1.5 h-9 min-w-[36px] px-2.5 rounded-xl border transition-colors cursor-pointer text-xs font-semibold whitespace-nowrap shrink-0 hover:brightness-95"
+            style={{
+              backgroundColor: 'var(--qm-card)',
+              borderColor: 'var(--qm-border)',
+              color: 'var(--qm-text)',
+            }}
             aria-label="Open All Modes & Game Menu"
-            title="Open All Learning Modes, Trophies & Tools"
+            title="All Study Modes & Tools"
           >
-            <Menu className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-            <span className="hidden sm:inline">Modes</span>
+            <Menu className="w-4 h-4 shrink-0" style={{ color: 'var(--qm-primary-text)' }} />
+            <span className="hidden sm:inline">{t('nav.modes')}</span>
           </button>
 
           <button
@@ -516,9 +552,15 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
               soundFx.playClick();
               onSelectTab('home');
             }}
-            className="flex items-center gap-2 group cursor-pointer whitespace-nowrap shrink-0"
+            className="h-9 flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
           >
-            <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-violet-600 via-indigo-600 to-cyan-500 flex items-center justify-center text-white shadow-md shadow-indigo-500/25 border border-white/25 group-hover:scale-110 group-hover:-rotate-6 transition-transform duration-200">
+            <span
+              className="w-8 h-8 rounded-xl flex items-center justify-center border border-black/15 dark:border-white/15 shadow-xs"
+              style={{
+                backgroundColor: effectivePalette.button,
+                color: 'var(--qm-button-ink)',
+              }}
+            >
               <svg viewBox="0 0 32 32" fill="none" className="w-4 h-4" aria-hidden="true">
                 <path
                   d="M18.5 3L7 17.5H15.5L13.5 29L25 14.5H16.5L18.5 3Z"
@@ -527,52 +569,61 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                   strokeWidth="1.5"
                   strokeLinejoin="round"
                 />
-                <circle cx="24.5" cy="7.5" r="2.2" fill="#FDE047" className="animate-sparkle-twinkle" />
               </svg>
             </span>
-            <span className="text-sm sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">
+            <span
+              className="text-sm sm:text-base font-extrabold tracking-tight"
+              style={{ color: 'var(--qm-text)' }}
+            >
               QuizMe!
             </span>
           </button>
         </div>
 
-        {/* ZONE 2: Vibrant Single-Line Segmented Navigation */}
+        {/* ZONE 2: Single-Line Segmented Navigation (exact h-9 total height) */}
         <nav
           aria-label="Primary Quiz Navigation"
-          className="hidden md:flex items-center gap-1 p-1 rounded-xl bg-indigo-50/75 dark:bg-slate-900/90 border border-indigo-200/70 dark:border-slate-800 shrink-0"
+          className="hidden md:flex items-center gap-1 p-[3px] h-9 rounded-xl border shrink-0"
+          style={{
+            backgroundColor: 'var(--qm-surface)',
+            borderColor: 'var(--qm-border)',
+          }}
         >
-          {primaryNavItems.map((item, idx) => {
+          {primaryNavItems.map((item) => {
             const isActive = activeTab === item.id;
-            const responsiveVis =
-              idx >= 5
-                ? 'hidden 2xl:inline-flex'
-                : idx === 4
-                ? 'hidden xl:inline-flex'
-                : 'inline-flex';
             return (
               <button
                 key={item.id}
                 type="button"
+                aria-current={isActive ? 'page' : undefined}
                 onClick={() => {
                   soundFx.playEvent('ui.tab');
                   onSelectTab(item.id);
                 }}
-                className={`relative px-2 lg:px-2.5 xl:px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 z-0 ${responsiveVis} ${
+                className={`relative inline-flex h-7 items-center px-2.5 lg:px-3.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 z-0 transition-colors ${
                   isActive
-                    ? 'text-white'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-indigo-700 dark:hover:text-white hover:bg-white/80 dark:hover:bg-slate-800/80 border border-transparent'
+                    ? preferences.avoidColorAloneIndicators
+                      ? 'underline decoration-2 underline-offset-4'
+                      : ''
+                    : 'hover:bg-black/[0.04] dark:hover:bg-white/[0.06] border border-transparent'
                 }`}
+                style={
+                  isActive
+                    ? { color: 'var(--qm-button-ink)' }
+                    : { color: 'var(--qm-text-secondary)' }
+                }
               >
                 {isActive && (
                   <motion.span
                     layoutId={canAnimate ? 'topbar-desktop-nav-pill' : undefined}
                     transition={getSpringTransition(animationStyle)}
-                    className="absolute inset-0 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-sm shadow-indigo-500/25 border border-indigo-500/50 -z-10"
+                    className="absolute inset-0 rounded-lg shadow-2xs -z-10"
+                    style={{ backgroundColor: 'var(--qm-button)' }}
                   />
                 )}
-                {item.id === 'past_papers' ? (
+                {item.compactLabel ? (
                   <>
-                    <span className="xl:hidden">Papers</span>
+                    <span className="xl:hidden">{item.compactLabel}</span>
                     <span className="hidden xl:inline">{item.label}</span>
                   </>
                 ) : (
@@ -583,60 +634,31 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
           })}
         </nav>
 
-        {/* ZONE 3: Player HUD & Essential Controls */}
-        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-          {/* Active Academic Level & Curriculum Quick Control */}
-          {onOpenAcademicProfileModal && (
-            <button
-              type="button"
-              onClick={() => {
-                soundFx.playClick();
-                onOpenAcademicProfileModal();
-              }}
-              className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-indigo-200 dark:border-indigo-800/80 bg-indigo-50/70 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 hover:border-indigo-400 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              title={
-                academicProfile?.isConfigured
-                  ? `Calibrated Level: ${academicProfile.subLevelLabel} · ${academicProfile.curriculum} (${academicProfile.country}) — Click to change`
-                  : 'Select your Academic Level, Country & Curriculum'
-              }
-            >
-              <GraduationCap className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
-              <span className="max-w-[115px] truncate">
-                {academicProfile?.isConfigured ? academicProfile.subLevelLabel : 'Set Academic Level'}
-              </span>
-            </button>
-          )}
-
-          {/* Streak + Level XP Summary */}
+        {/* ZONE 3: Streamlined Status, Search, Display & Profile */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* Streak + Level Summary */}
           <button
             type="button"
             onClick={() => {
               soundFx.playClick();
               onSelectTab('ascension');
             }}
-            className="flex items-center gap-1.5 sm:gap-2 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-amber-400/70 dark:hover:border-amber-500/60 transition-colors cursor-pointer whitespace-nowrap shrink-0 min-h-[32px] sm:min-h-[34px] tabular-nums group"
-            title={`Project Ascension · Lv.${lvlProg.level} ${lvlProg.rank.title} · ${stats.xp.toLocaleString()} XP`}
+            className="hidden sm:flex items-center gap-1.5 h-9 px-2.5 rounded-xl border transition-colors cursor-pointer whitespace-nowrap shrink-0 tabular-nums hover:brightness-95"
+            style={{
+              backgroundColor: 'var(--qm-card)',
+              borderColor: 'var(--qm-border)',
+              color: 'var(--qm-text)',
+            }}
+            title={`Lv.${lvlProg.level} ${lvlProg.rank.title} · ${stats.xp.toLocaleString()} XP · ${effortStatus.verifiedCorrectToday}/${effortStatus.requiredCorrect} verified today`}
           >
-            <span className="flex items-center gap-0.5 sm:gap-1 text-[11px] sm:text-xs font-semibold text-amber-600 dark:text-amber-400">
-              <Flame className={`w-3 h-3 sm:w-3.5 sm:h-3.5 ${stats.streak > 0 ? 'animate-streak-flame fill-amber-400/30' : ''}`} />
+            <span className="flex items-center gap-1 text-xs font-semibold text-amber-600 dark:text-amber-400">
+              <Flame className="w-3.5 h-3.5" />
               <span>{stats.streak}d</span>
             </span>
-            <span className="w-px h-3 bg-slate-200 dark:bg-slate-700" />
-            <span className="text-[11px] sm:text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+            <span className="w-px h-3.5" style={{ backgroundColor: 'var(--qm-border)' }} />
+            <span className="text-xs font-semibold" style={{ color: 'var(--qm-primary-text)' }}>
               Lv.{lvlProg.level}
             </span>
-            <span
-              className={`hidden 2xl:inline-flex items-center gap-1 text-[11px] font-mono font-semibold ${
-                effortStatus.unlocked
-                  ? 'text-emerald-600 dark:text-emerald-400'
-                  : 'text-slate-500 dark:text-slate-400'
-              }`}
-              title={`Daily Verified Mastery: ${effortStatus.verifiedCorrectToday}/${effortStatus.requiredCorrect} verified correct today`}
-            >
-              <ShieldCheck className="w-3 h-3" />
-              <span>{effortStatus.verifiedCorrectToday}</span>
-            </span>
-            <RegionalClock />
           </button>
 
           {/* Connectivity & Background Sync Status (shown only when offline, syncing, pending, or just synced) */}
@@ -648,7 +670,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                   void flushPendingSync({ force: true, reason: 'manual_click' });
                 }
               }}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              className={`flex items-center gap-1.5 h-9 px-2.5 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                 !isOnline
                   ? 'border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
                   : syncStatus?.isSyncing
@@ -659,30 +681,30 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
               }`}
               title={
                 !isOnline
-                  ? 'Offline mode — quiz logs and XP updates will auto-sync when reconnected'
+                  ? 'Offline mode — progress will sync when reconnected'
                   : syncStatus?.isSyncing
-                  ? 'Syncing pending quiz logs and XP updates to Firestore & Supabase'
+                  ? 'Syncing updates'
                   : showJustSynced
-                  ? 'All offline progress synced to Firestore & Supabase'
-                  : 'Click to sync pending updates now'
+                  ? 'All progress synced'
+                  : 'Sync pending updates'
               }
             >
               {!isOnline ? (
                 <>
                   <WifiOff className="w-3.5 h-3.5 shrink-0" />
                   <span className="hidden sm:inline tabular-nums">
-                    Offline{(syncStatus?.pendingCount ?? 0) > 0 ? ` · ${syncStatus?.pendingCount}` : ''}
+                    {t('topbar.offline')}{(syncStatus?.pendingCount ?? 0) > 0 ? ` · ${syncStatus?.pendingCount}` : ''}
                   </span>
                 </>
               ) : syncStatus?.isSyncing ? (
                 <>
                   <RefreshCw className="w-3.5 h-3.5 shrink-0 animate-spin" />
-                  <span className="hidden sm:inline">Syncing</span>
+                  <span className="hidden sm:inline">{t('topbar.syncing')}</span>
                 </>
               ) : showJustSynced ? (
                 <>
                   <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                  <span className="hidden sm:inline">Synced</span>
+                  <span className="hidden sm:inline">{t('topbar.synced')}</span>
                 </>
               ) : (
                 <>
@@ -701,165 +723,167 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                 soundFx.playEvent('ui.search');
                 onOpenCommandPalette();
               }}
-              className="min-w-[40px] min-h-[40px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center p-1.5 sm:p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer shrink-0"
-              title="Quick Search & Jump (Cmd + K)"
-              aria-label="Open Command Palette"
+              className="w-9 h-9 flex items-center justify-center rounded-xl border transition-colors cursor-pointer shrink-0 hover:brightness-95"
+              style={{
+                backgroundColor: 'var(--qm-card)',
+                borderColor: 'var(--qm-border)',
+                color: 'var(--qm-text)',
+              }}
+              title={`${t('topbar.search')} (Cmd + K)`}
+              aria-label={t('topbar.search')}
             >
               <Search className="w-4 h-4" />
             </button>
           )}
 
-          {/* Foundation Tier Mode Toggle */}
-          <button
-            type="button"
-            onClick={toggleFoundationMode}
-            className={`hidden 2xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-              isFoundationMode
-                ? 'bg-amber-500 text-white border-amber-600'
-                : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-amber-400'
-            }`}
-            title="Foundation Mode: Shows prerequisite axioms and step-by-step scaffolding"
-            aria-label="Toggle Foundation Mode"
-          >
-            <Compass className="w-3.5 h-3.5" />
-            <span>Foundation</span>
-          </button>
-
-          {/* Supabase Engine Inspector */}
-          {onOpenSupabaseModal && (
-            <button
-              type="button"
-              onClick={() => {
-                soundFx.playClick();
-                onOpenSupabaseModal();
-              }}
-              className="hidden 2xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-400 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              title="Supabase Sync Status & Schema"
-              aria-label="Open Supabase Database Panel"
-            >
-              <Database className="w-3.5 h-3.5 text-indigo-500" />
-              <span>Sync DB</span>
-            </button>
-          )}
-
-          {/* Low-End Device Eco / Performance Mode Toggle */}
-          <button
-            type="button"
-            onClick={() => {
-              soundFx.playClick();
-              const next = !isPerfMode;
-              setIsPerfMode(next);
-              setPerformanceModeActive(next);
-            }}
-            className={`hidden 2xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-              isPerfMode
-                ? 'bg-emerald-600 text-white border-emerald-700'
-                : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-slate-300'
-            }`}
-            title={
-              isPerfMode
-                ? 'Performance Mode Active (Click to disable)'
-                : 'Enable Low-End Device Performance Mode'
-            }
-            aria-label="Toggle Performance Mode"
-          >
-            <Zap className={`w-3.5 h-3.5 ${isPerfMode ? 'text-white' : 'text-amber-500'}`} />
-            <span>{isPerfMode ? 'Eco On' : 'Eco'}</span>
-          </button>
-
-          {/* UI Themes Studio Popover + Light/Dark Toggle */}
-          <div ref={themeMenuRef} className="relative flex items-center gap-1 sm:gap-1.5 shrink-0">
+          {/* Unified Visual World, Display & Accessibility Switcher */}
+          <div ref={themeMenuRef} className="relative flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => {
                 soundFx.playClick();
                 setIsThemeMenuOpen((prev) => !prev);
               }}
-              className="hidden sm:flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-indigo-400 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
-              title="Switch UI Theme & Geometry"
-              aria-label="Open UI Themes Menu"
+              className="hidden sm:flex items-center gap-1.5 h-9 px-2.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 hover:brightness-95"
+              style={{
+                backgroundColor: 'var(--qm-card)',
+                borderColor: 'var(--qm-border)',
+                color: 'var(--qm-text)',
+              }}
+              title={`Display & Worlds: ${activeWorldMeta.name} (${currentDesignSystemMeta.name})`}
+              aria-label="Open Visual Worlds & Accessibility Menu"
             >
-              <Palette className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-              <span className="hidden 2xl:inline">Themes</span>
+              <span className="flex items-center gap-0.5 shrink-0" aria-hidden="true">
+                <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: effectivePalette.primary }} />
+                <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: effectivePalette.secondary }} />
+              </span>
+              <span className="hidden 2xl:inline max-w-[105px] truncate">{activeWorldMeta.name}</span>
+              <Palette className="w-3.5 h-3.5 2xl:hidden shrink-0" style={{ color: effectivePalette.primary }} />
             </button>
 
             <button
               type="button"
               id="theme-mode-toggle"
               onClick={handleThemeClick}
-              className="min-w-[40px] min-h-[40px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center p-1.5 sm:p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-indigo-400 transition-colors cursor-pointer"
-              title={resolvedTheme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-              aria-label="Toggle Light and Dark Mode"
+              className="w-9 h-9 flex items-center justify-center rounded-xl border transition-colors cursor-pointer shrink-0 hover:brightness-95"
+              style={{
+                backgroundColor: 'var(--qm-card)',
+                borderColor: 'var(--qm-border)',
+                color: 'var(--qm-text)',
+              }}
+              title={resolvedTheme === 'dark' ? t('topbar.themeLight') : t('topbar.themeDark')}
+              aria-label={resolvedTheme === 'dark' ? t('topbar.themeLight') : t('topbar.themeDark')}
             >
               {resolvedTheme === 'dark' ? (
                 <Sun className="w-4 h-4 text-amber-400" />
               ) : (
-                <Moon className="w-4 h-4 text-indigo-600" />
+                <Moon className="w-4 h-4" style={{ color: effectivePalette.primary }} />
               )}
             </button>
 
             {isThemeMenuOpen && (
-              <div className="fixed sm:absolute right-2 sm:right-0 left-2 sm:left-auto top-16 sm:top-full sm:mt-2 w-auto sm:w-96 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-4 z-50 space-y-3.5 shadow-xl animate-in fade-in duration-150">
-                <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2.5">
+              <div
+                className="fixed sm:absolute right-2 sm:right-0 left-2 sm:left-auto top-16 sm:top-full sm:mt-2 w-auto sm:w-[27rem] max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl border p-4 z-50 space-y-3.5 shadow-2xl animate-in fade-in duration-150"
+                style={{
+                  backgroundColor: 'var(--qm-card)',
+                  borderColor: 'var(--qm-border)',
+                  color: 'var(--qm-text)',
+                }}
+              >
+                <div className="flex items-center justify-between border-b pb-2.5" style={{ borderColor: 'var(--qm-border)' }}>
                   <div>
-                    <div className="text-xs font-bold text-slate-900 dark:text-white">
-                      Visual Theme &amp; Geometry
+                    <div className="text-xs font-bold">
+                      Visual Worlds &amp; Display
                     </div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Customize palette and card style
+                    <div className="text-[11px] opacity-75">
+                      Theme, surface chemistry &amp; accessibility
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={handleThemeClick}
-                    className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer"
+                    style={{
+                      backgroundColor: 'var(--qm-surface)',
+                      borderColor: 'var(--qm-border)',
+                      color: 'var(--qm-text)',
+                    }}
                   >
                     {resolvedTheme === 'dark' ? 'Light Mode' : 'Dark Mode'}
                   </button>
                 </div>
 
-                {/* Curated UI Themes */}
-                <div className="grid grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-1">
-                  {UI_THEME_CATALOG.map((themeItem) => {
-                    const isSelected = uiTheme === themeItem.id;
+                {onOpenAccessibility && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFx.playClick();
+                      setIsThemeMenuOpen(false);
+                      onOpenAccessibility();
+                    }}
+                    className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer hover:brightness-95"
+                    style={{
+                      backgroundColor: 'var(--qm-surface)',
+                      borderColor: 'var(--qm-border)',
+                      color: 'var(--qm-text)',
+                    }}
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <Languages className="w-3.5 h-3.5 shrink-0" style={{ color: effectivePalette.primary }} />
+                      <span className="truncate">{t('topbar.accessibility')} ({localeMeta.nativeName})</span>
+                    </span>
+                    <span className="text-[11px] font-mono opacity-75 shrink-0">Alt+A</span>
+                  </button>
+                )}
+
+                {/* 11 Visual Worlds Quick Picker */}
+                <div className="grid grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1">
+                  {VISUAL_WORLDS.map((w) => {
+                    const isSelected = activeWorld === w.id;
+                    const wPal = resolvedTheme === 'dark' ? w.dark : w.light;
                     return (
                       <button
-                        key={themeItem.id}
+                        key={w.id}
                         type="button"
                         onClick={() => {
-                          soundFx.playPop();
-                          setUiTheme(themeItem.id);
+                          soundFx.playThemeToggle();
+                          setActiveWorld(w.id, { animate: true, applyWorldDefaults: true });
                         }}
-                        className={`flex flex-col items-start p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
-                          isSelected
-                            ? 'border-indigo-600 dark:border-indigo-400 bg-indigo-50/70 dark:bg-indigo-950/50'
-                            : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-slate-50/60 dark:bg-slate-900/50'
-                        }`}
+                        className="flex flex-col items-start p-2.5 rounded-xl border text-left transition-all cursor-pointer"
+                        style={{
+                          backgroundColor: isSelected ? `color-mix(in srgb, ${wPal.primary} 12%, ${wPal.card})` : wPal.surface,
+                          borderColor: isSelected ? wPal.primary : wPal.border,
+                          borderWidth: isSelected ? '2px' : '1px',
+                          color: wPal.text,
+                        }}
                       >
-                        <div className="w-full flex items-center justify-between mb-1">
-                          <span className="text-sm">{themeItem.emoji}</span>
-                          <span
-                            className={`w-6 h-2 rounded-full bg-gradient-to-r ${themeItem.swatchGradient}`}
-                          />
+                        <div className="w-full flex items-center justify-between gap-1.5 mb-1">
+                          <span className="text-[10px] font-mono font-bold opacity-70">{w.code}</span>
+                          <span className="flex items-center gap-0.5 shrink-0">
+                            {[wPal.primary, wPal.secondary, wPal.tertiary, wPal.accent].map((hex, i) => (
+                              <span
+                                key={i}
+                                className="w-2.5 h-2.5 rounded-full border border-black/15"
+                                style={{ backgroundColor: hex }}
+                              />
+                            ))}
+                          </span>
                         </div>
-                        <span className="text-xs font-semibold text-slate-900 dark:text-white leading-tight">
-                          {themeItem.name}
+                        <span className="text-xs font-extrabold leading-tight truncate w-full">
+                          {w.name}
                         </span>
-                        <span className="text-[10px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
-                          {themeItem.badge}
+                        <span className="text-[10px] opacity-75 line-clamp-1 mt-0.5">
+                          {w.category}
                         </span>
                       </button>
                     );
                   })}
                 </div>
 
-                {/* Geometry Styles */}
-                <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-1.5">
-                  <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                    Surface &amp; Button Style
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {UI_STYLE_CATALOG.map((st) => (
+                {/* Quick Footer Actions */}
+                <div className="pt-2 border-t flex items-center justify-between gap-2" style={{ borderColor: 'var(--qm-border)' }}>
+                  <div className="flex flex-wrap gap-1">
+                    {UI_STYLE_CATALOG.slice(0, 4).map((st) => (
                       <button
                         key={st.id}
                         type="button"
@@ -867,16 +891,32 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                           soundFx.playSelect();
                           setUiStyle(st.id);
                         }}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                        className="px-2 py-1 rounded-lg text-[10px] font-bold border transition-colors cursor-pointer"
+                        style={
                           uiStyle === st.id
-                            ? 'bg-indigo-600 text-white border-indigo-600'
-                            : 'bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                        }`}
+                            ? { backgroundColor: 'var(--qm-button)', color: 'var(--qm-button-ink)', borderColor: 'var(--qm-button)' }
+                            : { backgroundColor: 'var(--qm-surface)', color: 'var(--qm-text)', borderColor: 'var(--qm-border)' }
+                        }
                       >
                         {st.name}
                       </button>
                     ))}
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFx.playClick();
+                      setIsThemeMenuOpen(false);
+                      onOpenSettings();
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0"
+                    style={{
+                      backgroundColor: 'var(--qm-button)',
+                      color: 'var(--qm-button-ink)',
+                    }}
+                  >
+                    Full Studio →
+                  </button>
                 </div>
               </div>
             )}
@@ -890,30 +930,51 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                 soundFx.playClick();
                 setIsNotifOpen((prev) => !prev);
               }}
-              className="relative min-w-[40px] min-h-[40px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center p-1.5 sm:p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-indigo-400 transition-colors cursor-pointer"
+              className="relative w-9 h-9 flex items-center justify-center rounded-xl border transition-colors cursor-pointer shrink-0 hover:brightness-95"
+              style={{
+                backgroundColor: 'var(--qm-card)',
+                borderColor: 'var(--qm-border)',
+                color: 'var(--qm-text)',
+              }}
               title="Learning Notifications & Preferences"
               aria-label="Open Notification Center"
             >
               {retentionSnapshot.notificationPrefs?.enabled ? (
                 <Bell className="w-4 h-4" />
               ) : (
-                <BellOff className="w-4 h-4 text-slate-400" />
+                <BellOff className="w-4 h-4 opacity-50" />
               )}
               {unreadNotifCount > 0 && retentionSnapshot.notificationPrefs?.enabled && (
-                <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-indigo-600 text-white text-[10px] font-bold tabular-nums flex items-center justify-center animate-badge-halo">
+                <span
+                  className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full text-[10px] font-bold tabular-nums flex items-center justify-center"
+                  style={{
+                    backgroundColor: 'var(--qm-button)',
+                    color: 'var(--qm-button-ink)',
+                  }}
+                >
                   {unreadNotifCount > 9 ? '9+' : unreadNotifCount}
                 </span>
               )}
             </button>
 
             {isNotifOpen && (
-              <div className="fixed sm:absolute right-2 sm:right-0 left-2 sm:left-auto top-16 sm:top-full sm:mt-2 w-auto sm:w-96 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 shadow-xl z-50">
-                <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+              <div
+                className="fixed sm:absolute right-2 sm:right-0 left-2 sm:left-auto top-16 sm:top-full sm:mt-2 w-auto sm:w-96 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl border shadow-xl z-50"
+                style={{
+                  backgroundColor: 'var(--qm-card)',
+                  borderColor: 'var(--qm-border)',
+                  color: 'var(--qm-text)',
+                }}
+              >
+                <div
+                  className="px-4 py-3 border-b flex items-center justify-between gap-2"
+                  style={{ borderColor: 'var(--qm-border)' }}
+                >
                   <div>
-                    <div className="text-xs font-bold text-slate-900 dark:text-white">
+                    <div className="text-xs font-bold">
                       Learning Reminders &amp; Milestones
                     </div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                    <div className="text-[11px]" style={{ color: 'var(--qm-text-muted)' }}>
                       {retentionSnapshot.notificationPrefs?.enabled
                         ? `${retentionSnapshot.notificationPrefs.frequency.replace('_', ' ')} · Quiet ${retentionSnapshot.notificationPrefs.quietHoursStart}:00–${retentionSnapshot.notificationPrefs.quietHoursEnd}:00`
                         : 'Notifications paused'}
@@ -923,11 +984,12 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowNotifSettings((prev) => !prev)}
-                      className={`px-2 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
+                      className="px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer border transition-colors"
+                      style={
                         showNotifSettings
-                          ? 'bg-indigo-600 text-white'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
-                      }`}
+                          ? { backgroundColor: 'var(--qm-button)', color: 'var(--qm-button-ink)', borderColor: 'var(--qm-button)' }
+                          : { backgroundColor: 'var(--qm-surface)', color: 'var(--qm-text)', borderColor: 'var(--qm-border)' }
+                      }
                     >
                       {showNotifSettings ? 'Inbox' : 'Settings'}
                     </button>
@@ -943,7 +1005,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                     )}
 
                     <label className="flex items-center justify-between gap-2 cursor-pointer">
-                      <span className="font-semibold text-slate-800 dark:text-slate-200">Enable Notifications</span>
+                      <span className="font-semibold">Enable Notifications</span>
                       <input
                         type="checkbox"
                         checked={retentionSnapshot.notificationPrefs?.enabled ?? true}
@@ -955,24 +1017,28 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                     </label>
 
                     <div className="space-y-1">
-                      <div className="font-semibold text-slate-700 dark:text-slate-300">Frequency</div>
+                      <div className="font-semibold" style={{ color: 'var(--qm-text-secondary)' }}>Frequency</div>
                       <div className="grid grid-cols-3 gap-1.5">
-                        {(['minimal', 'balanced', 'daily_digest'] as NotificationFrequency[]).map((freq) => (
-                          <button
-                            key={freq}
-                            type="button"
-                            onClick={() =>
-                              updateNotificationPrefs((prev) => ({ ...prev, frequency: freq }))
-                            }
-                            className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer ${
-                              retentionSnapshot.notificationPrefs?.frequency === freq
-                                ? 'bg-indigo-600 text-white border-indigo-600'
-                                : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                            }`}
-                          >
-                            {freq === 'daily_digest' ? 'Daily Digest' : freq.charAt(0).toUpperCase() + freq.slice(1)}
-                          </button>
-                        ))}
+                        {(['minimal', 'balanced', 'daily_digest'] as NotificationFrequency[]).map((freq) => {
+                          const isSelectedFreq = retentionSnapshot.notificationPrefs?.frequency === freq;
+                          return (
+                            <button
+                              key={freq}
+                              type="button"
+                              onClick={() =>
+                                updateNotificationPrefs((prev) => ({ ...prev, frequency: freq }))
+                              }
+                              className="px-2 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer"
+                              style={
+                                isSelectedFreq
+                                  ? { backgroundColor: 'var(--qm-button)', color: 'var(--qm-button-ink)', borderColor: 'var(--qm-button)' }
+                                  : { backgroundColor: 'var(--qm-surface)', color: 'var(--qm-text)', borderColor: 'var(--qm-border)' }
+                              }
+                            >
+                              {freq === 'daily_digest' ? 'Daily Digest' : freq.charAt(0).toUpperCase() + freq.slice(1)}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
 
@@ -1116,35 +1182,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
             )}
           </div>
 
-          {/* Sound Toggle */}
-          <button
-            type="button"
-            id="sound-fx-toggle"
-            onClick={handleSoundClick}
-            className="hidden lg:inline-flex items-center justify-center min-w-[36px] min-h-[36px] p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-indigo-400 transition-colors cursor-pointer shrink-0"
-            title={soundEnabled ? 'Sound FX On' : 'Sound FX Muted'}
-            aria-label="Toggle Sound Effects"
-          >
-            {soundEnabled ? (
-              <Volume2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-            ) : (
-              <VolumeX className="w-4 h-4 text-slate-400" />
-            )}
-          </button>
-
-          {/* Preferences Button */}
-          <button
-            type="button"
-            onClick={() => {
-              soundFx.playClick();
-              onOpenSettings();
-            }}
-            className="hidden lg:inline-flex items-center justify-center min-w-[36px] min-h-[36px] p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-indigo-400 transition-colors cursor-pointer shrink-0"
-            title="UI Preferences & Keybinds"
-            aria-label="Open Settings"
-          >
-            <Sliders className="w-4 h-4" />
-          </button>
+          {/* Sound FX Toggle moved neatly inside Profile & Workspace dropdown */}
 
           {/* Resume Active Quiz Pill */}
           {activeQuiz && activeTab !== 'runner' && (
@@ -1154,212 +1192,468 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                 soundFx.playClick();
                 onSelectTab('runner');
               }}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 border border-emerald-700 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 border border-emerald-700 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <span>Resume Quiz</span>
             </button>
           )}
 
-          {user && (
-            <div ref={profileMenuRef} className="relative shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  soundFx.playClick();
-                  setIsProfileMenuOpen((prev) => !prev);
-                }}
-                className="flex items-center gap-2 p-1 sm:pr-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-400 transition-colors cursor-pointer"
-                title="Player Profile & Quick Menu"
-              >
-                <UserAvatar
-                  displayName={userProfile?.displayName || user.displayName}
-                  photoURL={
-                    userProfile?.avatarType === 'icon' || userProfile?.avatarType === 'mascot'
-                      ? null
-                      : userProfile?.photoURL || user.photoURL
-                  }
-                  avatarType={userProfile?.avatarType}
-                  avatarIcon={userProfile?.avatarIcon}
-                  avatarBg={userProfile?.avatarBg}
-                  mascotCharacter={(userProfile?.mascotCharacter as MascotCharacter) || mascotCharacter}
-                  mascotTheme={(userProfile?.mascotTheme as MascotColorTheme) || mascotTheme}
-                  equippedAccessory={(userProfile?.equippedAccessory as MascotAccessory) || mascotAccessory}
-                  size="xs"
-                />
-                <div className="hidden xl:flex flex-col items-start leading-tight">
-                  <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 max-w-[105px] truncate">
-                    {userProfile?.displayName || user.displayName || 'Scholar'}
-                  </span>
-                  {masteryProfile.equippedTitle && (
-                    <span className="text-[10px] font-medium text-indigo-600 dark:text-indigo-400 truncate max-w-[105px]">
-                      {masteryProfile.equippedTitle}
-                    </span>
-                  )}
-                </div>
-              </button>
-
-              {isProfileMenuOpen && (
-                <div className="fixed sm:absolute right-2 sm:right-0 top-16 sm:top-full sm:mt-2 w-[min(17rem,calc(100vw-1rem))] sm:w-64 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 shadow-xl p-2 z-50 space-y-1">
-                  <div className="px-3 py-2 border-b border-slate-200 dark:border-slate-800">
-                    <div className="text-sm font-bold text-slate-900 dark:text-white truncate">
-                      {userProfile?.displayName || user.displayName || 'Scholar'}
-                    </div>
-                    <div className="flex items-center gap-1.5 mt-0.5 text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                      <span>{persona}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{stats.xp.toLocaleString()} XP</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{mascotCoins} Coins</span>
+          {(() => {
+            const renderMenuItems = (guestModeView: boolean) => (
+              <>
+                {onPersonaChange && (
+                  <div className="px-3 py-1.5 flex items-center justify-between text-xs">
+                    <span style={{ color: 'var(--qm-text-muted)' }}>Perspective</span>
+                    <div
+                      className="flex items-center gap-1 p-0.5 rounded-lg border"
+                      style={{ backgroundColor: 'var(--qm-surface)', borderColor: 'var(--qm-border)' }}
+                    >
+                      {(['Student', 'Teacher'] as PersonaType[]).map((p) => (
+                        <button
+                          key={p}
+                          type="button"
+                          onClick={() => {
+                            soundFx.playClick();
+                            onPersonaChange(p);
+                          }}
+                          className="px-2 py-0.5 rounded-md text-[11px] font-semibold cursor-pointer transition-colors"
+                          style={
+                            persona === p
+                              ? { backgroundColor: 'var(--qm-button)', color: 'var(--qm-button-ink)' }
+                              : { color: 'var(--qm-text-secondary)' }
+                          }
+                        >
+                          {p}
+                        </button>
+                      ))}
                     </div>
                   </div>
+                )}
 
-                  {onPersonaChange && (
-                    <div className="px-3 py-1.5 flex items-center justify-between text-xs">
-                      <span className="text-slate-500 dark:text-slate-400">Perspective</span>
-                      <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-900 p-0.5 rounded-lg border border-slate-200 dark:border-slate-800">
-                        {(['Student', 'Teacher'] as PersonaType[]).map((p) => (
-                          <button
-                            key={p}
-                            type="button"
-                            onClick={() => {
-                              soundFx.playClick();
-                              onPersonaChange(p);
-                            }}
-                            className={`px-2 py-0.5 rounded-md text-[11px] font-semibold cursor-pointer ${
-                              persona === p
-                                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs'
-                                : 'text-slate-500 dark:text-slate-400'
-                            }`}
-                          >
-                            {p}
-                          </button>
-                        ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.playClick();
+                    setIsProfileMenuOpen(false);
+                    onOpenProfileModal?.();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+                >
+                  <UserIcon className="w-3.5 h-3.5 text-slate-500" />
+                  <span>Scholar Profile &amp; Mascot</span>
+                </button>
+
+                {onOpenAcademicProfileModal && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFx.playClick();
+                      setIsProfileMenuOpen(false);
+                      onOpenAcademicProfileModal();
+                    }}
+                    className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-medium hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <GraduationCap className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--qm-primary-text)' }} />
+                      <span className="truncate">
+                        {academicProfile?.isConfigured ? academicProfile.subLevelLabel : 'Academic Level & Board'}
+                      </span>
+                    </span>
+                    <span className="text-[11px] shrink-0" style={{ color: 'var(--qm-text-muted)' }}>Edit</span>
+                  </button>
+                )}
+
+                {onOpenAccessibility && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFx.playClick();
+                      setIsProfileMenuOpen(false);
+                      onOpenAccessibility();
+                    }}
+                    className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-medium hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Languages className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--qm-primary-text)' }} />
+                      <span>Accessibility &amp; Language</span>
+                    </span>
+                    <span className="text-[10px] font-mono font-semibold opacity-70 uppercase">{localeMeta.code}</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  id="sound-fx-toggle"
+                  onClick={handleSoundClick}
+                  className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-medium hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+                >
+                  <span className="flex items-center gap-2.5">
+                    {soundEnabled ? (
+                      <Volume2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                    ) : (
+                      <VolumeX className="w-3.5 h-3.5 opacity-55 shrink-0" />
+                    )}
+                    <span>Sound Effects</span>
+                  </span>
+                  <span className={`text-[11px] font-semibold ${soundEnabled ? 'text-emerald-600 dark:text-emerald-400' : 'opacity-60'}`}>
+                    {soundEnabled ? 'On' : 'Muted'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => toggleFoundationMode()}
+                  className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-medium hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Compass className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                    <span>Foundation Scaffolding</span>
+                  </span>
+                  <span className={`text-[11px] font-semibold ${isFoundationMode ? 'text-amber-600 dark:text-amber-400' : 'opacity-60'}`}>
+                    {isFoundationMode ? 'On' : 'Off'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.playClick();
+                    const next = !isPerfMode;
+                    setIsPerfMode(next);
+                    setPerformanceModeActive(next);
+                  }}
+                  className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-medium hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Zap className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                    <span>Low-End Eco Mode</span>
+                  </span>
+                  <span className={`text-[11px] font-semibold ${isPerfMode ? 'text-emerald-600 dark:text-emerald-400' : 'opacity-60'}`}>
+                    {isPerfMode ? 'On' : 'Off'}
+                  </span>
+                </button>
+
+                {!guestModeView && onOpenSupabaseModal && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFx.playClick();
+                      setIsProfileMenuOpen(false);
+                      onOpenSupabaseModal();
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+                  >
+                    <Database className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--qm-primary-text)' }} />
+                    <span>Database Sync &amp; Status</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.playClick();
+                    setIsProfileMenuOpen(false);
+                    onOpenSettings();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+                >
+                  <Sliders className="w-3.5 h-3.5 opacity-65" />
+                  <span>All Preferences &amp; Keybinds</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.playClick();
+                    setIsProfileMenuOpen(false);
+                    togglePomodoro();
+                  }}
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Timer className="w-3.5 h-3.5 text-slate-500" />
+                    <span>Pomodoro Focus Timer</span>
+                  </span>
+                  {isPomodoroRunning && (
+                    <span className="font-mono text-[11px] tabular-nums text-amber-600 dark:text-amber-400">
+                      {formatPomodoroTime(pomodoroTimeLeft)}
+                    </span>
+                  )}
+                </button>
+
+                {onOpenUploadQuiz && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFx.playClick();
+                      setIsProfileMenuOpen(false);
+                      onOpenUploadQuiz();
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+                  >
+                    <Upload className="w-3.5 h-3.5 text-slate-500" />
+                    <span>Import Quiz Dossier</span>
+                  </button>
+                )}
+
+                {onOpenVoiceStudio && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFx.playClick();
+                      setIsProfileMenuOpen(false);
+                      onOpenVoiceStudio();
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors cursor-pointer"
+                  >
+                    <Headphones className="w-3.5 h-3.5 text-emerald-500" />
+                    <span>AI Voices Studio</span>
+                  </button>
+                )}
+
+                {onOpenStarterTutorial && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFx.playClick();
+                      setIsProfileMenuOpen(false);
+                      onOpenStarterTutorial();
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition-colors cursor-pointer"
+                  >
+                    <Compass className="w-3.5 h-3.5 text-indigo-500" />
+                    <span>Tutorial &amp; Customizer</span>
+                  </button>
+                )}
+
+                {onOpenShortcuts && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFx.playClick();
+                      setIsProfileMenuOpen(false);
+                      onOpenShortcuts();
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+                  >
+                    <HelpCircle className="w-3.5 h-3.5 text-slate-400" />
+                    <span>Keyboard Shortcuts (?)</span>
+                  </button>
+                )}
+              </>
+            );
+
+            if (user) {
+              return (
+                <div ref={profileMenuRef} className="relative shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFx.playClick();
+                      setIsProfileMenuOpen((prev) => !prev);
+                    }}
+                    className="h-9 flex items-center gap-2 px-1.5 sm:pr-2.5 rounded-xl border transition-colors cursor-pointer hover:brightness-95"
+                    style={{
+                      backgroundColor: 'var(--qm-card)',
+                      borderColor: 'var(--qm-border)',
+                      color: 'var(--qm-text)',
+                    }}
+                    title="Player Profile & Workspace Menu"
+                  >
+                    <UserAvatar
+                      displayName={userProfile?.displayName || user.displayName}
+                      photoURL={
+                        userProfile?.avatarType === 'icon' || userProfile?.avatarType === 'mascot'
+                          ? null
+                          : userProfile?.photoURL || user.photoURL
+                      }
+                      avatarType={userProfile?.avatarType}
+                      avatarIcon={userProfile?.avatarIcon}
+                      avatarBg={userProfile?.avatarBg}
+                      mascotCharacter={(userProfile?.mascotCharacter as MascotCharacter) || mascotCharacter}
+                      mascotTheme={(userProfile?.mascotTheme as MascotColorTheme) || mascotTheme}
+                      equippedAccessory={(userProfile?.equippedAccessory as MascotAccessory) || mascotAccessory}
+                      size="xs"
+                    />
+                    <div className="hidden xl:flex flex-col items-start leading-tight">
+                      <span className="text-xs font-semibold max-w-[105px] truncate">
+                        {userProfile?.displayName || user.displayName || 'Scholar'}
+                      </span>
+                      {masteryProfile.equippedTitle && (
+                        <span className="text-[10px] font-medium truncate max-w-[105px]" style={{ color: 'var(--qm-primary-text)' }}>
+                          {masteryProfile.equippedTitle}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+
+                  {isProfileMenuOpen && (
+                    <div
+                      className="fixed sm:absolute right-2 sm:right-0 top-16 sm:top-full sm:mt-2 w-[min(17rem,calc(100vw-1rem))] sm:w-64 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl border shadow-xl p-2 z-50 space-y-1"
+                      style={{
+                        backgroundColor: 'var(--qm-card)',
+                        borderColor: 'var(--qm-border)',
+                        color: 'var(--qm-text)',
+                      }}
+                    >
+                      <div className="px-3 py-2 border-b" style={{ borderColor: 'var(--qm-border)' }}>
+                        <div className="text-sm font-bold truncate">
+                          {userProfile?.displayName || user.displayName || 'Scholar'}
+                        </div>
+                        <div className="flex items-center gap-1.5 mt-0.5 text-[11px] font-mono tabular-nums" style={{ color: 'var(--qm-text-muted)' }}>
+                          <span>{persona}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>Lv.{lvlProg.level}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{stats.xp.toLocaleString()} XP</span>
+                        </div>
+                      </div>
+
+                      {renderMenuItems(false)}
+
+                      <div className="pt-1 border-t space-y-1" style={{ borderColor: 'var(--qm-border)' }}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundFx.playClick();
+                            setIsProfileMenuOpen(false);
+                            switchAccount();
+                          }}
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+                        >
+                          <Users className="w-3.5 h-3.5 text-slate-400" />
+                          <span>Switch Account</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundFx.playClick();
+                            setIsProfileMenuOpen(false);
+                            logout();
+                          }}
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                        >
+                          <LogOut className="w-3.5 h-3.5" />
+                          <span>Sign Out</span>
+                        </button>
                       </div>
                     </div>
                   )}
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundFx.playClick();
-                      setIsProfileMenuOpen(false);
-                      onOpenProfileModal?.();
-                    }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900 transition-colors cursor-pointer"
-                  >
-                    <UserIcon className="w-3.5 h-3.5 text-slate-500" />
-                    <span>Scholar Profile &amp; Mascot</span>
-                  </button>
-
-                  {onOpenAcademicProfileModal && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        soundFx.playClick();
-                        setIsProfileMenuOpen(false);
-                        onOpenAcademicProfileModal();
-                      }}
-                      className="xl:hidden w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900 transition-colors cursor-pointer"
-                    >
-                      <GraduationCap className="w-3.5 h-3.5 text-slate-500" />
-                      <span>Academic Level &amp; Board</span>
-                    </button>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundFx.playClick();
-                      setIsProfileMenuOpen(false);
-                      onOpenSettings();
-                    }}
-                    className="xl:hidden w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900 transition-colors cursor-pointer"
-                  >
-                    <Sliders className="w-3.5 h-3.5 text-slate-500" />
-                    <span>Preferences &amp; Sound</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundFx.playClick();
-                      setIsProfileMenuOpen(false);
-                      togglePomodoro();
-                    }}
-                    className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900 transition-colors cursor-pointer"
-                  >
-                    <span className="flex items-center gap-2.5">
-                      <Timer className="w-3.5 h-3.5 text-slate-500" />
-                      <span>Pomodoro Focus Timer</span>
-                    </span>
-                    {isPomodoroRunning && (
-                      <span className="font-mono text-[11px] tabular-nums text-amber-600 dark:text-amber-400">
-                        {formatPomodoroTime(pomodoroTimeLeft)}
-                      </span>
-                    )}
-                  </button>
-
-                  {onOpenUploadQuiz && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        soundFx.playClick();
-                        setIsProfileMenuOpen(false);
-                        onOpenUploadQuiz();
-                      }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900 transition-colors cursor-pointer"
-                    >
-                      <Upload className="w-3.5 h-3.5 text-slate-500" />
-                      <span>Import Quiz Dossier</span>
-                    </button>
-                  )}
-
-                  {onOpenShortcuts && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        soundFx.playClick();
-                        setIsProfileMenuOpen(false);
-                        onOpenShortcuts();
-                      }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900 transition-colors cursor-pointer"
-                    >
-                      <HelpCircle className="w-3.5 h-3.5 text-slate-400" />
-                      <span>Keyboard Shortcuts (?)</span>
-                    </button>
-                  )}
-
-                  <div className="pt-1 border-t border-slate-200 dark:border-slate-800 space-y-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        soundFx.playClick();
-                        setIsProfileMenuOpen(false);
-                        switchAccount();
-                      }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-900 transition-colors cursor-pointer"
-                    >
-                      <Users className="w-3.5 h-3.5 text-slate-400" />
-                      <span>Switch Account</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        soundFx.playClick();
-                        setIsProfileMenuOpen(false);
-                        logout();
-                      }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                    >
-                      <LogOut className="w-3.5 h-3.5" />
-                      <span>Sign Out</span>
-                    </button>
-                  </div>
                 </div>
-              )}
-            </div>
-          )}
+              );
+            }
+
+            if (isGuestMode) {
+              return (
+                <div ref={profileMenuRef} className="relative flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFx.playClick();
+                      void signInWithGoogle().catch(() => {
+                        exitGuestMode();
+                      });
+                    }}
+                    className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-xs font-semibold shadow-2xs transition-all hover:brightness-110 cursor-pointer whitespace-nowrap"
+                    style={{
+                      backgroundColor: 'var(--qm-button)',
+                      color: 'var(--qm-button-ink)',
+                    }}
+                    title="Sign in with Google to sync progress to the cloud"
+                  >
+                    <LogIn className="w-3.5 h-3.5 shrink-0" />
+                    <span>Sign In</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFx.playClick();
+                      setIsProfileMenuOpen((prev) => !prev);
+                    }}
+                    className="h-9 flex items-center gap-1.5 px-1.5 sm:pr-2.5 rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-300/80 dark:border-amber-800/80 hover:border-amber-500 transition-colors cursor-pointer"
+                    title="Guest Mode · Click for menu"
+                  >
+                    <UserAvatar
+                      displayName="Guest"
+                      avatarType="mascot"
+                      mascotCharacter={mascotCharacter}
+                      mascotTheme={mascotTheme}
+                      equippedAccessory={mascotAccessory}
+                      size="xs"
+                    />
+                    <span className="hidden md:inline text-xs font-semibold text-amber-900 dark:text-amber-200 whitespace-nowrap">
+                      Guest
+                    </span>
+                  </button>
+
+                  {isProfileMenuOpen && (
+                    <div
+                      className="fixed sm:absolute right-2 sm:right-0 top-16 sm:top-full sm:mt-2 w-[min(17rem,calc(100vw-1rem))] sm:w-64 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl border shadow-xl p-2 z-50 space-y-1"
+                      style={{
+                        backgroundColor: 'var(--qm-card)',
+                        borderColor: 'var(--qm-border)',
+                        color: 'var(--qm-text)',
+                      }}
+                    >
+                      <div className="px-3 py-2 border-b space-y-1" style={{ borderColor: 'var(--qm-border)' }}>
+                        <div className="text-sm font-bold">Guest Preview</div>
+                        <p className="text-[11px] leading-snug" style={{ color: 'var(--qm-text-muted)' }}>
+                          Saved locally. Sign in anytime to sync XP &amp; history.
+                        </p>
+                        <div className="flex items-center gap-1.5 pt-0.5 text-[11px] font-mono tabular-nums" style={{ color: 'var(--qm-primary-text)' }}>
+                          <span>{persona}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>Lv.{lvlProg.level}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{stats.xp.toLocaleString()} XP</span>
+                        </div>
+                      </div>
+
+                      {renderMenuItems(true)}
+
+                      <div className="pt-1 border-t space-y-1" style={{ borderColor: 'var(--qm-border)' }}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundFx.playClick();
+                            setIsProfileMenuOpen(false);
+                            void signInWithGoogle().catch(() => {
+                              exitGuestMode();
+                            });
+                          }}
+                          className="w-full h-9 flex items-center justify-center gap-2 px-3 rounded-xl text-xs font-semibold transition-all hover:brightness-110 cursor-pointer"
+                          style={{
+                            backgroundColor: 'var(--qm-button)',
+                            color: 'var(--qm-button-ink)',
+                          }}
+                        >
+                          <LogIn className="w-3.5 h-3.5" />
+                          <span>Sign In with Google</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundFx.playClick();
+                            setIsProfileMenuOpen(false);
+                            exitGuestMode();
+                          }}
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+                        >
+                          <LogOut className="w-3.5 h-3.5" />
+                          <span>Return to Welcome Screen</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            }
+
+            return null;
+          })()}
         </div>
       </div>
     </header>

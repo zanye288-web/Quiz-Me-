@@ -41,7 +41,16 @@ export const FoundationExplorerModal: React.FC<FoundationExplorerModalProps> = (
   const [selectedCheckAnswer, setSelectedCheckAnswer] = useState<string | null>(null);
   const [checkChecked, setCheckChecked] = useState<boolean>(false);
   const [checkScore, setCheckScore] = useState<number>(0);
+  const [checkCompleted, setCheckCompleted] = useState<boolean>(false);
   const [showDiagnosticQuiz, setShowDiagnosticQuiz] = useState<boolean>(false);
+
+  const handleRestartDiagnostic = () => {
+    setActiveCheckIndex(0);
+    setSelectedCheckAnswer(null);
+    setCheckChecked(false);
+    setCheckScore(0);
+    setCheckCompleted(false);
+  };
 
   if (!isOpen) return null;
 
@@ -174,32 +183,48 @@ export const FoundationExplorerModal: React.FC<FoundationExplorerModalProps> = (
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 {/* Axioms List */}
                 <div className="space-y-2 max-h-[460px] overflow-y-auto pr-1">
-                  {filteredAxioms.map((ax) => {
-                    const isSelected = selectedAxiom.id === ax.id;
-                    return (
+                  {filteredAxioms.length === 0 ? (
+                    <div className="p-6 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-dashed border-slate-300 dark:border-slate-700 text-center space-y-2 text-xs">
+                      <div className="font-bold text-slate-900 dark:text-white">No matching axioms found</div>
                       <button
-                        key={ax.id}
                         type="button"
                         onClick={() => {
-                          soundFx.playClick();
-                          setSelectedAxiom(ax);
+                          setSearchQuery('');
+                          setActiveDomain('all');
                         }}
-                        className={`w-full p-3 rounded-2xl border text-left transition-all cursor-pointer ${
-                          isSelected
-                            ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-500 ring-2 ring-amber-500/20'
-                            : 'bg-white dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-800 hover:border-amber-400'
-                        }`}
+                        className="px-3 py-1.5 rounded-xl bg-amber-500 text-white font-bold cursor-pointer"
                       >
-                        <div className="flex items-center justify-between">
-                          <span className="font-bold text-sm text-slate-900 dark:text-white">{ax.title}</span>
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 uppercase">
-                            {ax.domain}
-                          </span>
-                        </div>
-                        <p className="text-xs text-slate-500 line-clamp-1 mt-1">{ax.oneSentenceRule}</p>
+                        Clear Search &amp; Filters
                       </button>
-                    );
-                  })}
+                    </div>
+                  ) : (
+                    filteredAxioms.map((ax) => {
+                      const isSelected = selectedAxiom.id === ax.id;
+                      return (
+                        <button
+                          key={ax.id}
+                          type="button"
+                          onClick={() => {
+                            soundFx.playClick();
+                            setSelectedAxiom(ax);
+                          }}
+                          className={`w-full p-3 rounded-2xl border text-left transition-all cursor-pointer ${
+                            isSelected
+                              ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-500 ring-2 ring-amber-500/20'
+                              : 'bg-white dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-800 hover:border-amber-400'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold text-sm text-slate-900 dark:text-white">{ax.title}</span>
+                            <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 uppercase">
+                              {ax.domain}
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-500 line-clamp-1 mt-1">{ax.oneSentenceRule}</p>
+                        </button>
+                      );
+                    })
+                  )}
                 </div>
 
                 {/* Selected Axiom Scaffolding Stage */}
@@ -258,6 +283,50 @@ export const FoundationExplorerModal: React.FC<FoundationExplorerModalProps> = (
                     </div>
                   </div>
                 </div>
+              </div>
+            </div>
+          ) : checkCompleted ? (
+            /* Diagnostic Final Score Summary */
+            <div className="max-w-xl mx-auto p-6 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 text-center space-y-4">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 mx-auto flex items-center justify-center">
+                <CheckCircle2 className="w-7 h-7" />
+              </div>
+              <h3 className="text-lg font-black text-slate-900 dark:text-white">
+                Prerequisite Check Complete
+              </h3>
+              <div className="text-3xl font-black font-mono text-amber-600 dark:text-amber-400 tabular-nums">
+                {checkScore} / {FOUNDATION_DIAGNOSTIC_QUESTIONS.length} ({Math.round((checkScore / FOUNDATION_DIAGNOSTIC_QUESTIONS.length) * 100)}%)
+              </div>
+              <p className="text-xs text-slate-600 dark:text-slate-400 max-w-md mx-auto">
+                {checkScore === FOUNDATION_DIAGNOSTIC_QUESTIONS.length
+                  ? 'Outstanding first-principles fluency! Your foundational axioms are solid.'
+                  : checkScore >= 2
+                  ? 'Good foundational grasp. Review any missed concepts in the Axiom Explorer to lock them in.'
+                  : 'Foundational refresher recommended. Toggle Foundation Mode ACTIVE above for step-by-step scaffolding during quizzes.'}
+              </p>
+              <div className="flex flex-wrap justify-center gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.playSelect();
+                    handleRestartDiagnostic();
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Retake Check</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.playClick();
+                    handleRestartDiagnostic();
+                    setShowDiagnosticQuiz(false);
+                  }}
+                  className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold text-xs cursor-pointer"
+                >
+                  Back to Axiom Explorer
+                </button>
               </div>
             </div>
           ) : (
@@ -348,10 +417,8 @@ export const FoundationExplorerModal: React.FC<FoundationExplorerModalProps> = (
                         setSelectedCheckAnswer(null);
                         setCheckChecked(false);
                       } else {
-                        setShowDiagnosticQuiz(false);
-                        setActiveCheckIndex(0);
-                        setSelectedCheckAnswer(null);
-                        setCheckChecked(false);
+                        soundFx.playComplete();
+                        setCheckCompleted(true);
                       }
                     }}
                     className="flex items-center gap-1.5 px-5 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold text-xs cursor-pointer"
@@ -359,7 +426,7 @@ export const FoundationExplorerModal: React.FC<FoundationExplorerModalProps> = (
                     <span>
                       {activeCheckIndex < FOUNDATION_DIAGNOSTIC_QUESTIONS.length - 1
                         ? 'Next Prerequisite Question'
-                        : 'Complete Check & Return to Explorer'}
+                        : 'Finish & View Score'}
                     </span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>

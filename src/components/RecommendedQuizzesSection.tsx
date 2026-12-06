@@ -393,7 +393,6 @@ export const RecommendedQuizzesSection: React.FC<RecommendedQuizzesSectionProps>
           <MascotAvatar
             mood={mascotMood}
             size="md"
-            showSpeechBubble={false}
             className="shrink-0"
           />
           <div className="space-y-1">
@@ -754,6 +753,7 @@ export const RecommendedQuizzesSection: React.FC<RecommendedQuizzesSectionProps>
       {/* Slide-Over Track Detail Drawer for Deep-Dive Takeaways */}
       {selectedTrackForDetail && (
         <QuizTrackDetailDrawer
+          isOpen={true}
           track={selectedTrackForDetail}
           persona={persona}
           onClose={() => setSelectedTrackForDetail(null)}
@@ -761,7 +761,6 @@ export const RecommendedQuizzesSection: React.FC<RecommendedQuizzesSectionProps>
             setSelectedTrackForDetail(null);
             onStartQuiz(quiz);
           }}
-          onCustomizeTopic={onCustomizeTopic}
         />
       )}
     </div>

@@ -22,6 +22,7 @@ import {
   TakeawayNote,
 } from '../utils/adaptiveLearningEngine';
 import { soundFx } from '../utils/audio';
+import { MathText } from './ui/MathText';
 
 interface SessionReflectionHooksProps {
   quiz: QuizResponse;
@@ -263,7 +264,7 @@ export const SessionReflectionHooks: React.FC<SessionReflectionHooksProps> = ({
                     )}
                   </div>
                   <p className="text-slate-700 dark:text-slate-300 font-medium line-clamp-2">
-                    {m.question.question}
+                    <MathText text={m.question.question} />
                   </p>
                 </div>
               ))}
@@ -336,12 +337,12 @@ export const SessionReflectionHooks: React.FC<SessionReflectionHooksProps> = ({
                         : 'Missed Concept'}
                     </span>
                     <span className="font-medium text-emerald-700 dark:text-emerald-400 truncate">
-                      Answer: {m.question.correct_answer}
+                      Answer: <MathText text={m.question.correct_answer} />
                     </span>
                   </div>
 
                   <p className="text-xs font-bold text-slate-900 dark:text-white leading-snug">
-                    {m.question.question}
+                    <MathText text={m.question.question} />
                   </p>
 
                   <textarea
@@ -484,7 +485,7 @@ export const SessionReflectionHooks: React.FC<SessionReflectionHooksProps> = ({
                       </span>
                     </div>
                     <p className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white leading-snug">
-                      “{note.oneLineTakeaway}”
+                      &ldquo;<MathText text={note.oneLineTakeaway} />&rdquo;
                     </p>
                     {note.ownWordsExplanations && note.ownWordsExplanations.length > 0 && (
                       <div className="pt-1 space-y-1">
@@ -496,7 +497,7 @@ export const SessionReflectionHooks: React.FC<SessionReflectionHooksProps> = ({
                             <span className="font-black text-amber-800 dark:text-amber-300">
                               In My Own Words:
                             </span>{' '}
-                            {ow.userExplanation}
+                            <MathText text={ow.userExplanation} />
                           </div>
                         ))}
                       </div>

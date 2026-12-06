@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, Suspense, lazy } from 'react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { DashboardSidebar, DashboardTab } from './components/DashboardSidebar';
 import { DashboardTopbar } from './components/DashboardTopbar';
 import { IngestStudio } from './components/IngestStudio';
@@ -8,77 +8,52 @@ import { AskTutorDrawer } from './components/AskTutorDrawer';
 import { LoginGate } from './components/LoginGate';
 import { QuizzieCompanionWidget } from './components/QuizzieCompanionWidget';
 import {
-  calculateQuizMascotCoinsEarned,
   addMascotCoinsGlobal,
   getSavedMascotPreferences,
   syncMascotFaviconAndDesktopIcon,
 } from './components/MascotAvatar';
-import { STARTER_TUTORIAL_STORAGE_KEY } from './components/StarterTutorialModal';
+import { shouldAutoShowTutorial } from './utils/tutorialPrefs';
 import { ParticleBackgroundCanvas } from './components/ParticleBackgroundCanvas';
 import { RtxLightingOverlay } from './components/RtxLightingOverlay';
+import { ThemeEnvironmentLayer } from './components/ThemeEnvironmentLayer';
+import { ThemeTransitionOverlay } from './components/ThemeTransitionOverlay';
 import {
   LEVEL_SYSTEM_VERSION,
   LEVEL_RESET_STORAGE_KEY,
   calculateLevelFromXp,
   createFreshResetStats,
 } from './utils/levelingSystem';
-import { verifyAndCalculateQuizRewards } from './utils/xpIntegrity';
 import { useTheme } from './context/ThemeContext';
-import { Home, GraduationCap, Sparkles, BookOpen, Layers, BarChart3, Menu, Share2, Play, X, FileText } from 'lucide-react';
+import { Home, GraduationCap, Sparkles, BookOpen, Menu, Share2, Play, X, FileText } from 'lucide-react';
 import { PersonaType, QuizResponse, Question, UserStats, AssessmentConfig, ExamFormatId } from './types/quiz';
-import type { AcademicProfile, DifficultyTier } from './types/academicProfile';
-import type { StudentRetentionState } from './types/retention';
-import type { QuizHistoryRecord } from './components/HistoryView';
+import type { AcademicProfile } from './types/academicProfile';
 import type { ToolboxTab } from './components/superpowers/ExamToolboxModal';
 import type { LiveSessionData } from './types/liveSession';
 import {
   getSavedAcademicProfile,
   saveAcademicProfile,
-  recordQuizOutcomesToPersonalProfile,
 } from './utils/personalLearningIntelligence';
 import { BadgeDefinition, BADGE_CATALOG } from './types/badges';
-import { audioEngine, soundFx } from './utils/audioEngine';
-import { speechEngine } from './utils/speech';
+import { soundFx } from './utils/audioEngine';
 import { useAuth } from './context/AuthContext';
-import { apiFetch } from './lib/apiClient';
-import {
-  subscribeQuizHistory,
-  deleteQuizHistoryFromFirestore,
-  clearAllQuizHistoryFromFirestore,
-  subscribeQuizzes,
-  saveQuizToFirestore,
-  deleteQuizFromFirestore,
-  getQuizFromFirestore,
-  resetAllSignedInUsersLevelsInFirestore,
-  saveRetentionStateToFirestore,
-  fetchRetentionStateFromFirestore,
-  SavedQuizDocument,
-} from './services/firestore';
-import {
-  loadRetentionState,
-  saveRetentionState,
-  subscribeRetentionState,
-  mergeCloudAndLocalRetentionState,
-  ensureTodayMissions,
-  ensureWeeklyChallenges,
-  updateTopicMasteryFromSession,
-  recordFlexibleStreakActivity,
-  progressDailyMissions,
-  progressWeeklyChallenges,
-  evaluateSmartNotifications,
-  pushMilestoneOrGoalNotification,
-  logRetentionEvent,
-  getLocalDateKey,
-  TopicOutcomeInput,
-} from './services/retentionEngine';
+import { resetAllSignedInUsersLevelsInFirestore, savedQuizDocToQuizResponse } from './services/firestore';
 import { LearningHomeDashboard } from './components/LearningHomeDashboard';
-import { detectSharedQuizInUrl, clearSharedQuizParamsFromUrl } from './utils/shareUtils';
 import { FloatingExamToolkitDock } from './components/superpowers/FloatingExamToolkitDock';
 import { MistakeNotebookView, saveMistakeToNotebook } from './components/MistakeNotebookView';
 import { FoundationProvider } from './context/FoundationContext';
 import { recordProgressionEvent } from './services/ascensionEngine';
 import { subscribeRealtimeProgression } from './services/supabaseService';
 import { isPerformanceModeActive, applyPerformanceModeClass } from './utils/deviceOptimization';
+import { useLearningFlow } from './hooks/useLearningFlow';
+import { useQuizSession } from './hooks/useQuizSession';
+import { useGlobalShortcuts } from './hooks/useGlobalShortcuts';
+import {
+  applyFullSavedSettingsSnapshot,
+  buildFullSavedSettingsSnapshot,
+  emitSettingsMutated,
+  PERSONA_STORAGE_KEY,
+  saveLocalSettingsSnapshot,
+} from './utils/settingsSync';
 
 // Code-split heavy views and on-demand modals so initial bundle stays lean and fast
 const CurriculumCatalog = lazy(() => import('./components/CurriculumCatalog').then((m) => ({ default: m.CurriculumCatalog })));
@@ -88,6 +63,7 @@ const HistoryView = lazy(() => import('./components/HistoryView').then((m) => ({
 const QuestionAuthoringStudio = lazy(() => import('./components/QuestionAuthoringStudio').then((m) => ({ default: m.QuestionAuthoringStudio })));
 const RawJsonModal = lazy(() => import('./components/RawJsonModal').then((m) => ({ default: m.RawJsonModal })));
 const SettingsModal = lazy(() => import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal })));
+const VoiceSettingsModal = lazy(() => import('./components/VoiceSettingsModal').then((m) => ({ default: m.VoiceSettingsModal })));
 const SettingsView = lazy(() => import('./components/SettingsView').then((m) => ({ default: m.SettingsView })));
 const BadgeCelebrationModal = lazy(() => import('./components/BadgeCelebrationModal').then((m) => ({ default: m.BadgeCelebrationModal })));
 const CommandPalette = lazy(() => import('./components/CommandPalette').then((m) => ({ default: m.CommandPalette })));
@@ -139,6 +115,12 @@ const SupabaseSyncModal = lazy(() => import('./components/SupabaseSyncModal').th
 const AscensionDashboardView = lazy(() => import('./components/ascension/AscensionDashboardView').then((m) => ({ default: m.AscensionDashboardView })));
 const GoogleWorkspaceHub = lazy(() => import('./components/GoogleWorkspaceHub').then((m) => ({ default: m.GoogleWorkspaceHub })));
 const FunArcadeHub = lazy(() => import('./components/FunArcadeHub').then((m) => ({ default: m.FunArcadeHub })));
+const QuestionBankAdminView = lazy(() => import('./components/QuestionBankAdminView').then((m) => ({ default: m.QuestionBankAdminView })));
+const SystemOperationsDashboard = lazy(() => import('./components/infra/SystemOperationsDashboard').then((m) => ({ default: m.SystemOperationsDashboard })));
+const AILearningAssistantHub = lazy(() => import('./components/assistant/AILearningAssistantHub').then((m) => ({ default: m.AILearningAssistantHub })));
+const DataAndIntegrationsHubView = lazy(() => import('./components/integrations/DataAndIntegrationsHubView').then((m) => ({ default: m.DataAndIntegrationsHubView })));
+const LearningMuseumAndChallengesView = lazy(() => import('./components/engagement/LearningMuseumAndChallengesView').then((m) => ({ default: m.LearningMuseumAndChallengesView })));
+const CreatorPublishingHubView = lazy(() => import('./components/publishing/CreatorPublishingHubView').then((m) => ({ default: m.CreatorPublishingHubView })));
 
 const LazyViewFallback: React.FC = () => (
   <div className="min-h-[45vh] w-full flex flex-col items-center justify-center gap-3 text-slate-500 dark:text-slate-400">
@@ -150,30 +132,26 @@ import {
   startBackgroundSyncService,
   stopBackgroundSyncService,
   notifyAuthReadyForSync,
-  enqueueQuizCompletionSync,
   enqueueXpUpdateSync,
   getPendingSyncItems,
-  removePendingQuizHistorySync,
   XpUpdateSyncItem,
-  QuizCompletionSyncItem,
 } from './services/backgroundSyncService';
-import { deleteRelationalHistory, clearRelationalHistory } from './services/relationalDb';
-import { syncHistoryToOffline } from './utils/offlineDataSync';
 import { motion, useReducedMotion } from 'motion/react';
 import { getViewTransitionProps, getSpringTransition, shouldAnimateUI } from './utils/motionPresets';
 
 const STATS_STORAGE_KEY = 'quizme_assessment_stats_v3_revamped';
 const CONFIG_STORAGE_KEY = 'quizme_assessment_config_v1';
-const HISTORY_STORAGE_KEY = 'quizme_assessment_history_v1';
 
 export default function App() {
   const {
     user,
     userProfile,
     isAuthLoading,
+    isGuestMode,
     syncStatsToCloud,
     syncAssessmentConfigToCloud,
     syncAcademicProfileToCloud,
+    updateUserProfileInCloud,
   } = useAuth();
   const {
     ambientOrbsEnabled,
@@ -183,6 +161,9 @@ export default function App() {
     graphicsMode,
     reducedMotion,
     animationStyle,
+    currentDesignSystemMeta,
+    applyCloudThemeSettings,
+    exportThemeCloudPayload,
   } = useTheme();
   const osReducedMotion = useReducedMotion();
   const [isPerfMode, setIsPerfMode] = useState<boolean>(() => isPerformanceModeActive());
@@ -227,128 +208,33 @@ export default function App() {
 
   // Navigation & Workspace View State
   const [activeTab, setActiveTab] = useState<DashboardTab>('home');
+  const [persona, setPersona] = useState<PersonaType>(() => {
+    try {
+      const savedPersona = typeof window !== 'undefined' ? localStorage.getItem(PERSONA_STORAGE_KEY) : null;
+      return (savedPersona as PersonaType) || 'Student';
+    } catch {
+      return 'Student';
+    }
+  });
   const [notesInitialTopic, setNotesInitialTopic] = useState<string>('');
   const [notesInitialExamFormat, setNotesInitialExamFormat] = useState<ExamFormatId | undefined>(undefined);
-  const [isGeneratingTargetedQuiz, setIsGeneratingTargetedQuiz] = useState<boolean>(false);
-  const [targetedQuizNotice, setTargetedQuizNotice] = useState<string | null>(null);
-  const [retentionState, setRetentionState] = useState<StudentRetentionState>(() => {
-    const base = loadRetentionState(academicProfile);
-    const synced = ensureWeeklyChallenges(ensureTodayMissions(base, academicProfile), academicProfile);
-    return synced;
+  const {
+    retentionState,
+    retentionStateRef,
+    updateAndSyncRetentionState,
+    isGeneratingTargetedQuiz,
+    targetedQuizNotice,
+    setTargetedQuizNotice,
+    launchTargetedCalibratedQuiz,
+  } = useLearningFlow({
+    userId: user?.uid,
+    persona,
+    academicProfile,
   });
-  const retentionStateRef = React.useRef<StudentRetentionState>(retentionState);
-  useEffect(() => {
-    retentionStateRef.current = retentionState;
-  }, [retentionState]);
-
-  const updateAndSyncRetentionState = useCallback(
-    (next: StudentRetentionState) => {
-      const saved = saveRetentionState(next);
-      retentionStateRef.current = saved;
-      setRetentionState(saved);
-      if (user?.uid && typeof navigator !== 'undefined' && navigator.onLine) {
-        saveRetentionStateToFirestore(user.uid, saved).catch(() => {});
-      }
-    },
-    [user?.uid]
-  );
-
-  // Initialize daily/weekly missions, session telemetry, notifications, and live listener
-  useEffect(() => {
-    let curr = loadRetentionState(academicProfile);
-    curr = ensureTodayMissions(curr, academicProfile);
-    curr = ensureWeeklyChallenges(curr, academicProfile);
-    curr = logRetentionEvent(curr, { type: 'session_active', feature: 'app_session' });
-    curr = evaluateSmartNotifications(curr);
-    saveRetentionState(curr);
-    setRetentionState(curr);
-
-    const unsub = subscribeRetentionState((updated) => {
-      retentionStateRef.current = updated;
-      setRetentionState(updated);
-    });
-    return unsub;
-  }, [academicProfile]);
-
-  // Merge cloud retention state when signed-in user changes
-  useEffect(() => {
-    if (!user?.uid) return;
-    let cancelled = false;
-    (async () => {
-      const cloud = await fetchRetentionStateFromFirestore(user.uid);
-      if (cancelled) return;
-      const local = loadRetentionState(academicProfile);
-      const merged = cloud ? mergeCloudAndLocalRetentionState(local, cloud) : local;
-      const ready = evaluateSmartNotifications(
-        ensureWeeklyChallenges(ensureTodayMissions(merged, academicProfile), academicProfile)
-      );
-      saveRetentionState(ready);
-      setRetentionState(ready);
-      if (typeof navigator !== 'undefined' && navigator.onLine) {
-        saveRetentionStateToFirestore(user.uid, ready).catch(() => {});
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [user?.uid, academicProfile]);
-
-  // Progress missions/challenges automatically when mistakes are reviewed or notes studied
-  useEffect(() => {
-    const handleMistakeReviewed = (e: Event) => {
-      const detail = (e as CustomEvent).detail || {};
-      const base = ensureWeeklyChallenges(ensureTodayMissions(retentionStateRef.current, academicProfile), academicProfile);
-      const mRes = progressDailyMissions(base, {
-        actionType: 'mistake_review',
-        subject: detail.subject,
-        topic: detail.topic,
-        verifiedEffort: true,
-      });
-      const wcRes = progressWeeklyChallenges(mRes.updatedState, {
-        actionType: 'mistake_review',
-        subject: detail.subject,
-        verifiedEffort: true,
-      });
-      const logged = logRetentionEvent(wcRes.updatedState, {
-        type: 'mistake_reviewed',
-        feature: 'mistake_notebook',
-      });
-      updateAndSyncRetentionState(logged);
-    };
-
-    const handleNotesStudied = (e: Event) => {
-      const detail = (e as CustomEvent).detail || {};
-      const base = ensureWeeklyChallenges(ensureTodayMissions(retentionStateRef.current, academicProfile), academicProfile);
-      const mRes = progressDailyMissions(base, {
-        actionType: 'notes',
-        subject: detail.subject,
-        topic: detail.topic,
-        verifiedEffort: true,
-      });
-      const wcRes = progressWeeklyChallenges(mRes.updatedState, {
-        actionType: 'notes',
-        subject: detail.subject,
-        verifiedEffort: true,
-      });
-      const logged = logRetentionEvent(wcRes.updatedState, {
-        type: 'session_active',
-        feature: 'intelligent_notes',
-      });
-      updateAndSyncRetentionState(logged);
-    };
-
-    window.addEventListener('quizme-mistake-reviewed', handleMistakeReviewed);
-    window.addEventListener('quizme-notes-studied', handleNotesStudied);
-    return () => {
-      window.removeEventListener('quizme-mistake-reviewed', handleMistakeReviewed);
-      window.removeEventListener('quizme-notes-studied', handleNotesStudied);
-    };
-  }, [academicProfile, updateAndSyncRetentionState]);
 
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
   const [isFocusMode, setIsFocusMode] = useState<boolean>(false);
-  const [customQuizzes, setCustomQuizzes] = useState<SavedQuizDocument[]>([]);
   const [activeLiveSession, setActiveLiveSession] = useState<{
     roomCode: string;
     initialData: LiveSessionData;
@@ -362,18 +248,45 @@ export default function App() {
   const [isOptionalOnboarding, setIsOptionalOnboarding] = useState<boolean>(false);
   const [hasPromptedProfile, setHasPromptedProfile] = useState<boolean>(false);
   const [isFoundationExplorerOpen, setIsFoundationExplorerOpen] = useState<boolean>(false);
-  const [isStarterTutorialOpen, setIsStarterTutorialOpen] = useState<boolean>(() => {
-    if (typeof window !== 'undefined') {
-      return localStorage.getItem(STARTER_TUTORIAL_STORAGE_KEY) !== 'true';
+  const [isStarterTutorialOpen, setIsStarterTutorialOpen] = useState<boolean>(() =>
+    shouldAutoShowTutorial()
+  );
+
+  const wasActiveSessionRef = React.useRef<boolean>(Boolean(user || isGuestMode));
+  useEffect(() => {
+    const isActiveSession = Boolean(user || isGuestMode);
+    if (isActiveSession && !wasActiveSessionRef.current && shouldAutoShowTutorial()) {
+      setIsStarterTutorialOpen(true);
     }
-    return false;
-  });
+    wasActiveSessionRef.current = isActiveSession;
+  }, [user, isGuestMode]);
 
   // Sync personalized mascot favicon & desktop app icon on load
   useEffect(() => {
     const prefs = getSavedMascotPreferences();
     syncMascotFaviconAndDesktopIcon(prefs.character, prefs.theme, prefs.accessory);
   }, []);
+
+  const hydratedThemeUidRef = React.useRef<string | null>(null);
+  const suppressAutoSaveRef = React.useRef<boolean>(false);
+  useEffect(() => {
+    if (user?.uid && userProfile?.savedSettings && hydratedThemeUidRef.current !== user.uid) {
+      suppressAutoSaveRef.current = true;
+      applyFullSavedSettingsSnapshot(userProfile.savedSettings, applyCloudThemeSettings, {
+        onPersonaLoaded: (nextPersona) => setPersona(nextPersona as PersonaType),
+        onAssessmentConfigLoaded: (cfg) =>
+          setAssessmentConfig((prev) => ({ ...prev, ...cfg })),
+        onSoundEnabledLoaded: (enabled) => setSoundEnabled(enabled),
+      });
+      hydratedThemeUidRef.current = user.uid;
+      const t = window.setTimeout(() => {
+        suppressAutoSaveRef.current = false;
+      }, 600);
+      return () => window.clearTimeout(t);
+    } else if (!user?.uid) {
+      hydratedThemeUidRef.current = null;
+    }
+  }, [user?.uid, userProfile?.savedSettings, applyCloudThemeSettings]);
 
   // Mandatory Academic Level onboarding on first login if unconfigured + cloud hydration
   useEffect(() => {
@@ -397,22 +310,6 @@ export default function App() {
       }
     }
   }, [user, userProfile, hasPromptedProfile, academicProfile?.isConfigured]);
-
-  // Active Assessment Context
-  const [persona, setPersona] = useState<PersonaType>('Student');
-  const [activeQuiz, setActiveQuiz] = useState<QuizResponse | null>(null);
-  const [quizResults, setQuizResults] = useState<{
-    score: number;
-    total: number;
-    xpEarned: number;
-    gemsEarned: number;
-    timeSpentSeconds?: number;
-    flaggedIds?: number[];
-    fixedQuestionIds?: number[];
-    summaryTags?: string[];
-    integrityNotice?: string;
-    answers: Array<{ questionId: number; isCorrect: boolean; userAnswer: string }>;
-  } | null>(null);
 
   // Evaluation & Assessment Configuration
   const [assessmentConfig, setAssessmentConfig] = useState<AssessmentConfig>(() => {
@@ -469,21 +366,6 @@ export default function App() {
     latestStatsRef.current = stats;
   }, [stats]);
 
-  // Assessment History Logs
-  const [historyRecords, setHistoryRecords] = useState<QuizHistoryRecord[]>(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem(HISTORY_STORAGE_KEY);
-      if (saved) {
-        try {
-          return JSON.parse(saved);
-        } catch {
-          // fallback
-        }
-      }
-    }
-    return [];
-  });
-
   // Audio configuration
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => soundFx.enabled);
 
@@ -493,7 +375,7 @@ export default function App() {
   const [isJsonModalOpen, setIsJsonModalOpen] = useState<boolean>(false);
   const [jsonModalQuiz, setJsonModalQuiz] = useState<QuizResponse | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
-  const [celebratingBadge, setCelebratingBadge] = useState<BadgeDefinition | null>(null);
+  const [isVoiceStudioOpen, setIsVoiceStudioOpen] = useState<boolean>(false);
 
   // QoL Feature Modals
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState<boolean>(false);
@@ -525,175 +407,144 @@ export default function App() {
   const [isMnemonicsOpen, setIsMnemonicsOpen] = useState<boolean>(false);
   const [isSupabaseModalOpen, setIsSupabaseModalOpen] = useState<boolean>(false);
 
-  // Global Keyboard Shortcuts (Cmd+K / Ctrl+K, ?)
-  useEffect(() => {
-    const handleGlobalKeyDown = (e: KeyboardEvent) => {
-      // Toggle Command Palette on Cmd+K or Ctrl+K
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        soundFx.playClick();
-        setIsCommandPaletteOpen((prev) => !prev);
-        return;
-      }
+  const {
+    activeQuiz,
+    setActiveQuiz,
+    quizResults,
+    historyRecords,
+    setHistoryRecords,
+    customQuizzes,
+    celebratingBadge,
+    setCelebratingBadge,
+    handleStartQuiz,
+    handleFinishQuiz,
+    handleRestartQuiz,
+    handleNewQuiz,
+    handleQuizUploaded,
+    handleReviewHistoryRecord,
+    handleRetakeHistoryRecord,
+    handleDeleteHistoryRecord,
+    handleClearAllHistory,
+    handleSaveQuizToLibrary,
+    handlePublishActiveQuizToCommunity,
+    handleDeleteCustomQuiz,
+  } = useQuizSession({
+    user,
+    userProfileLevel: userProfile?.level,
+    userProfileDisplayName: userProfile?.displayName,
+    persona,
+    stats,
+    latestStatsRef,
+    setStats,
+    assessmentConfig,
+    setAssessmentConfig,
+    academicProfile,
+    retentionStateRef,
+    updateAndSyncRetentionState,
+    setActiveTab,
+    setIsFocusMode,
+    setIsMobileSidebarOpen,
+    setIsUploadModalOpen,
+    setUploadedQuizForAuthoring,
+    setReceivedSharedQuiz,
+  });
 
-      // Check if user is typing in an input / textarea / contenteditable
-      const target = e.target as HTMLElement;
-      const isInput =
-        target.tagName === 'INPUT' ||
-        target.tagName === 'TEXTAREA' ||
-        target.isContentEditable;
+  const handleToggleSound = () => {
+    const nextVal = !soundEnabled;
+    setSoundEnabled(nextVal);
+    soundFx.enabled = nextVal;
+    if (nextVal) soundFx.playClick();
+  };
 
-      if (!isInput) {
-        // Toggle Shortcuts Cheatsheet on '?'
-        if (e.key === '?' || (e.shiftKey && e.key === '/')) {
-          e.preventDefault();
-          soundFx.playClick();
-          setIsShortcutsModalOpen((prev) => !prev);
-          return;
-        }
-
-        // Quick open Calculator (Alt+C)
-        if (e.altKey && e.key.toLowerCase() === 'c') {
-          e.preventDefault();
-          soundFx.playClick();
-          setToolboxInitialTab('calculator');
-          setIsExamToolboxOpen(true);
-          return;
-        }
-
-        // Quick open Formula Booklet (Alt+F)
-        if (e.altKey && e.key.toLowerCase() === 'f') {
-          e.preventDefault();
-          soundFx.playClick();
-          setToolboxInitialTab('formulas');
-          setIsExamToolboxOpen(true);
-          return;
-        }
-
-        // Quick open Working Scratchpad (Alt+S)
-        if (e.altKey && e.key.toLowerCase() === 's') {
-          e.preventDefault();
-          soundFx.playClick();
-          setToolboxInitialTab('scratchpad');
-          setIsExamToolboxOpen(true);
-          return;
-        }
-
-        // Quick open Diagnostic Topic Heatmap (Alt+H)
-        if (e.altKey && e.key.toLowerCase() === 'h') {
-          e.preventDefault();
-          soundFx.playClick();
-          setIsHeatmapOpen((prev) => !prev);
-          return;
-        }
-
-        // Quick open Audio Revision Podcast (Alt+P)
-        if (e.altKey && e.key.toLowerCase() === 'p') {
-          e.preventDefault();
-          soundFx.playClick();
-          setIsPodcastOpen((prev) => !prev);
-          return;
-        }
-
-        // Quick open OMR Bubble Sheet (Alt+O)
-        if (e.altKey && e.key.toLowerCase() === 'o') {
-          e.preventDefault();
-          soundFx.playClick();
-          setToolboxInitialTab('omr_sheet');
-          setIsExamToolboxOpen(true);
-          return;
-        }
-
-        // Quick open STEM Laboratory (Alt+L)
-        if (e.altKey && e.key.toLowerCase() === 'l') {
-          e.preventDefault();
-          soundFx.playClick();
-          setIsStemModalOpen((prev) => !prev);
-          return;
-        }
-
-        // Quick open Humanities & Literature Suite (Alt+E)
-        if (e.altKey && e.key.toLowerCase() === 'e') {
-          e.preventDefault();
-          soundFx.playClick();
-          setIsHumanitiesModalOpen((prev) => !prev);
-          return;
-        }
-
-        // Quick open Mathematics Sandbox (Alt+M)
-        if (e.altKey && e.key.toLowerCase() === 'm') {
-          e.preventDefault();
-          soundFx.playClick();
-          setIsMathSandboxOpen((prev) => !prev);
-          return;
-        }
-
-        // Quick open JAMB CBT & Exam Dockets (Alt+J)
-        if (e.altKey && e.key.toLowerCase() === 'j') {
-          e.preventDefault();
-          soundFx.playClick();
-          setIsExamSimOpen((prev) => !prev);
-          return;
-        }
-
-        // Quick open Candidate Wellness Coach (Alt+W)
-        if (e.altKey && e.key.toLowerCase() === 'w') {
-          e.preventDefault();
-          soundFx.playClick();
-          setIsWellnessOpen((prev) => !prev);
-          return;
-        }
-
-        // Quick open Mnemonics Memory Vault (Alt+V)
-        if (e.altKey && e.key.toLowerCase() === 'v') {
-          e.preventDefault();
-          soundFx.playClick();
-          setIsMnemonicsOpen((prev) => !prev);
-          return;
-        }
-
-        // Toggle Sound Mute on 'm' or 'M'
-        if (e.key.toLowerCase() === 'm' && !e.metaKey && !e.ctrlKey && !e.altKey) {
-          e.preventDefault();
-          handleToggleSound();
-          return;
-        }
-
-        // Quick open 1-on-1 AI Tutor on 't' or 'T'
-        if (e.key.toLowerCase() === 't' && !e.metaKey && !e.ctrlKey) {
-          e.preventDefault();
-          soundFx.playClick();
-          setIsTutorOpen((prev) => !prev);
-          return;
-        }
-
-        // Quick jump to AI Study Notes on 'n' or 'N'
-        if (e.key.toLowerCase() === 'n' && !e.metaKey && !e.ctrlKey) {
-          e.preventDefault();
-          soundFx.playClick();
-          setActiveTab('notes');
-          return;
-        }
-      }
-    };
-
-    window.addEventListener('keydown', handleGlobalKeyDown);
-    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
-  }, []);
+  // Global Keyboard Shortcuts (Cmd+K / Ctrl+K, ?, Alt+*)
+  useGlobalShortcuts({
+    onToggleCommandPalette: () => setIsCommandPaletteOpen((prev) => !prev),
+    onToggleShortcutsModal: () => setIsShortcutsModalOpen((prev) => !prev),
+    onOpenExamToolbox: (tab) => {
+      setToolboxInitialTab(tab);
+      setIsExamToolboxOpen(true);
+    },
+    onToggleHeatmap: () => setIsHeatmapOpen((prev) => !prev),
+    onTogglePodcast: () => setIsPodcastOpen((prev) => !prev),
+    onToggleStemModal: () => setIsStemModalOpen((prev) => !prev),
+    onToggleHumanitiesModal: () => setIsHumanitiesModalOpen((prev) => !prev),
+    onToggleMathSandbox: () => setIsMathSandboxOpen((prev) => !prev),
+    onToggleExamSim: () => setIsExamSimOpen((prev) => !prev),
+    onToggleWellness: () => setIsWellnessOpen((prev) => !prev),
+    onToggleMnemonics: () => setIsMnemonicsOpen((prev) => !prev),
+    onToggleSound: handleToggleSound,
+    onToggleTutor: () => setIsTutorOpen((prev) => !prev),
+    onSelectTab: setActiveTab,
+  });
 
   // Persistence effects
   useEffect(() => {
     localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(stats));
   }, [stats]);
 
+  const didMountConfigRef = React.useRef<boolean>(false);
   useEffect(() => {
     localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(assessmentConfig));
+    if (!didMountConfigRef.current) {
+      didMountConfigRef.current = true;
+      return;
+    }
+    if (!suppressAutoSaveRef.current) {
+      emitSettingsMutated('assessment_config');
+    }
   }, [assessmentConfig]);
 
+  const didMountPersonaRef = React.useRef<boolean>(false);
   useEffect(() => {
-    localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(historyRecords));
-    void syncHistoryToOffline(historyRecords);
-  }, [historyRecords]);
+    try {
+      localStorage.setItem(PERSONA_STORAGE_KEY, persona);
+    } catch {}
+    if (!didMountPersonaRef.current) {
+      didMountPersonaRef.current = true;
+      return;
+    }
+    if (!suppressAutoSaveRef.current) {
+      emitSettingsMutated('persona');
+    }
+  }, [persona]);
+
+  // Auto-save unified user settings & recent activity log locally + to Firestore (debounced)
+  const latestThemeExporterRef = React.useRef(exportThemeCloudPayload);
+  latestThemeExporterRef.current = exportThemeCloudPayload;
+  const latestPersonaRef = React.useRef(persona);
+  latestPersonaRef.current = persona;
+  const latestAssessmentConfigRef = React.useRef(assessmentConfig);
+  latestAssessmentConfigRef.current = assessmentConfig;
+
+  useEffect(() => {
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleAutoSave = () => {
+      if (suppressAutoSaveRef.current) return;
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        if (suppressAutoSaveRef.current) return;
+        const snapshot = buildFullSavedSettingsSnapshot(latestThemeExporterRef.current(), {
+          persona: latestPersonaRef.current,
+          assessmentConfig: latestAssessmentConfigRef.current,
+        });
+        saveLocalSettingsSnapshot(snapshot);
+        if (user?.uid) {
+          updateUserProfileInCloud({
+            savedSettings: snapshot,
+            assessmentConfig: latestAssessmentConfigRef.current,
+          }).catch(() => {});
+        }
+      }, 1200);
+    };
+
+    window.addEventListener('quizme-settings-mutated', scheduleAutoSave);
+    window.addEventListener('quizme-activity-logged', scheduleAutoSave);
+    return () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      window.removeEventListener('quizme-settings-mutated', scheduleAutoSave);
+      window.removeEventListener('quizme-activity-logged', scheduleAutoSave);
+    };
+  }, [user?.uid, updateUserProfileInCloud]);
 
   // Sync state from cloud userProfile when authenticated & enforce V3 Level Reset
   useEffect(() => {
@@ -736,39 +587,11 @@ export default function App() {
     }
   }, [userProfile, user]);
 
-  // Subscribe to real quiz history from Firestore (preserving pending offline records)
+  // Supabase Real-Time Cross-Session Progression Synchronization (signed-in accounts only)
   useEffect(() => {
-    if (!user) return;
-    const unsubscribe = subscribeQuizHistory(user.uid, (records) => {
-      const pendingRecords = getPendingSyncItems()
-        .filter((item): item is QuizCompletionSyncItem => item.type === 'quiz_completion' && item.userId === user.uid)
-        .map((item) => item.record);
-      const remoteIds = new Set(records.map((r) => r.id));
-      const unsyncedOnly = pendingRecords.filter((r) => !remoteIds.has(r.id));
-      setHistoryRecords([...unsyncedOnly, ...records]);
-    });
-    return () => unsubscribe();
-  }, [user]);
-
-  // Subscribe to community & cloud quizzes from Firestore
-  useEffect(() => {
-    const unsubscribe = subscribeQuizzes((quizzes) => {
-      setCustomQuizzes(quizzes || []);
-    });
-    return () => {
-      if (typeof unsubscribe === 'function') {
-        unsubscribe();
-      }
-    };
-  }, []);
-
-  // Supabase Real-Time Cross-Session Progression Synchronization
-  useEffect(() => {
-    const activeUid = user?.uid || (typeof window !== 'undefined' ? localStorage.getItem('quizme_active_uid') || 'anonymous_scholar' : 'anonymous_scholar');
-    if (user?.uid) {
-      localStorage.setItem('quizme_active_uid', user.uid);
-    }
-    const unsubscribe = subscribeRealtimeProgression(activeUid, (remoteProg) => {
+    if (!user?.uid) return;
+    localStorage.setItem('quizme_active_uid', user.uid);
+    const unsubscribe = subscribeRealtimeProgression(user.uid, (remoteProg) => {
       if (remoteProg.cumulativeXp !== undefined && remoteProg.cumulativeXp > latestStatsRef.current.xp) {
         updateStats({
           xp: remoteProg.cumulativeXp,
@@ -779,43 +602,6 @@ export default function App() {
     });
     return () => unsubscribe();
   }, [user?.uid]);
-
-  // Detect shared quiz in URL (from peer share link)
-  useEffect(() => {
-    async function checkSharedQuiz() {
-      const detected = detectSharedQuizInUrl();
-      if (!detected) return;
-
-      if (detected.type === 'data') {
-        soundFx.playComplete();
-        setReceivedSharedQuiz({ quiz: detected.quiz, source: 'direct' });
-        clearSharedQuizParamsFromUrl();
-      } else if (detected.type === 'cloudId') {
-        try {
-          const doc = await getQuizFromFirestore(detected.quizId);
-          if (doc) {
-            const reconstructed: QuizResponse = {
-              app_name: 'Quiz Me!',
-              persona: doc.persona || 'Student',
-              quiz_title: doc.quiz_title,
-              summary: doc.summary,
-              difficulty: doc.difficulty,
-              questions: doc.questions,
-              study_guide: doc.study_guide,
-              tags: doc.tags,
-            };
-            soundFx.playComplete();
-            setReceivedSharedQuiz({ quiz: reconstructed, source: 'cloud' });
-            clearSharedQuizParamsFromUrl();
-          }
-        } catch (e) {
-          console.warn('Failed to load cloud shared quiz:', e);
-        }
-      }
-    }
-
-    checkSharedQuiz();
-  }, []);
 
   const updateStats = (delta: Partial<UserStats>) => {
     const prev = latestStatsRef.current;
@@ -841,534 +627,7 @@ export default function App() {
     }
   };
 
-  const handleToggleSound = () => {
-    const nextVal = !soundEnabled;
-    setSoundEnabled(nextVal);
-    soundFx.enabled = nextVal;
-    if (nextVal) soundFx.playClick();
-  };
-
-  // Launch Targeted Calibrated Quiz via live /api/generate-quiz (replaces all hardcoded placeholder stubs)
-  const launchTargetedCalibratedQuiz = async (params: {
-    subject: string;
-    topic: string;
-    difficulty?: DifficultyTier;
-    questionCount?: number;
-  }) => {
-    setTargetedQuizNotice(null);
-    setIsGeneratingTargetedQuiz(true);
-    try {
-      const res = await apiFetch('/api/generate-quiz', {
-        method: 'POST',
-        body: JSON.stringify({
-          inputText: `Generate a focused ${params.questionCount || 8}-question assessment on "${params.topic}" in ${params.subject}. Ensure conceptual depth, varied question formats, and accurate mark-scheme explanations.`,
-          subject: params.subject,
-          difficulty: params.difficulty || 'Intermediate',
-          questionCount: params.questionCount || 8,
-          persona,
-          academicProfile: academicProfile || null,
-          enableQualityAssurance: true,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success || !data.quiz) {
-        throw new Error(data.error || 'Could not generate targeted practice quiz right now.');
-      }
-      handleStartQuiz(data.quiz);
-    } catch (err: any) {
-      setTargetedQuizNotice(
-        err?.message || 'Targeted quiz generation is currently unavailable. Check your connection or try Quiz Studio.'
-      );
-    } finally {
-      setIsGeneratingTargetedQuiz(false);
-    }
-  };
-
-  // Launch Assessment
-  const handleStartQuiz = (quiz: QuizResponse) => {
-    let questionsToRun = [...quiz.questions];
-    if (assessmentConfig.shuffleQuestions) {
-      questionsToRun = questionsToRun.sort(() => Math.random() - 0.5);
-    }
-    const updatedQuiz: QuizResponse = {
-      ...quiz,
-      questions: questionsToRun,
-    };
-    if (quiz.language) {
-      speechEngine.setLanguage(quiz.language);
-    }
-
-    // Sync Timed Mode configuration from Quiz Forms Studio
-    if (quiz.timedMode) {
-      if (quiz.timerType === 'per_question') {
-        setAssessmentConfig((prev) => ({
-          ...prev,
-          challengeMode: true,
-          speedRoundMode: true,
-          challengeTimerSeconds: quiz.perQuestionSeconds || 30,
-        }));
-      } else if (quiz.timerType === 'total') {
-        const totalMins = quiz.timeLimitMinutes || 10;
-        setAssessmentConfig((prev) => ({
-          ...prev,
-          timeLimitMinutes: totalMins,
-          maxTimeMinutes: totalMins,
-          timerRangeEnabled: true,
-        }));
-      }
-    }
-
-    try {
-      const startedState = logRetentionEvent(retentionStateRef.current, {
-        type: 'quiz_started',
-        feature: 'quiz_runner',
-      });
-      updateAndSyncRetentionState(startedState);
-    } catch {}
-
-    setActiveQuiz(updatedQuiz);
-    setQuizResults(null);
-    setActiveTab('runner');
-    setIsMobileSidebarOpen(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  // Complete Assessment
-  const handleFinishQuiz = (results: {
-    quiz: QuizResponse;
-    answers: Array<{ questionId: number; isCorrect: boolean; userAnswer: string }>;
-    score: number;
-    total: number;
-    xpEarned: number;
-    gemsEarned: number;
-    timeSpentSeconds: number;
-    flaggedIds: number[];
-  }) => {
-    setIsFocusMode(false);
-    setQuizResults(results);
-    setActiveTab('complete');
-
-    // Record session history
-    const percent = Math.round((results.score / results.total) * 100);
-    const recordId = `record_${Date.now()}`;
-
-    // Update unified Personal Learning Intelligence Profile (slips vs conceptual gaps & prerequisites)
-    try {
-      const outcomes = results.answers.map((ans) => {
-        const q = results.quiz.questions?.find((item) => item.id === ans.questionId);
-        return {
-          topic: q?.topic || results.quiz.quiz_title,
-          subject: q?.subject || results.quiz.subject || results.quiz.tags?.[0] || 'General',
-          question: q?.question || `Question ${ans.questionId}`,
-          userAnswer: ans.userAnswer || '',
-          correctAnswer: q?.correct_answer || '',
-          isCorrect: ans.isCorrect,
-        };
-      });
-      recordQuizOutcomesToPersonalProfile(outcomes);
-    } catch (e) {
-      console.warn('Notice updating personal learning profile:', e);
-    }
-
-    // Auto-save incorrect answers to Mistake Notebook for targeted remediation
-    try {
-      results.answers.forEach((ans) => {
-        if (!ans.isCorrect && ans.userAnswer && ans.userAnswer !== '(Time Expired)') {
-          const matchedQ = results.quiz.questions?.find((q) => q.id === ans.questionId);
-          if (matchedQ) {
-            saveMistakeToNotebook({
-              quizTitle: results.quiz.quiz_title,
-              subject: results.quiz.subject || matchedQ.subject || results.quiz.tags?.[0] || 'General Studies',
-              topic: matchedQ.topic || results.quiz.quiz_title,
-              question: matchedQ.question,
-              userAnswer: ans.userAnswer,
-              correctAnswer: matchedQ.correct_answer,
-              explanation: matchedQ.explanation || 'Verified conceptual answer rationale.',
-              misconceptionReason: `Selected "${ans.userAnswer}" instead of "${matchedQ.correct_answer}".`,
-              options: matchedQ.options,
-            });
-          }
-        }
-      });
-    } catch (e) {
-      console.warn('Notice auto-saving mistakes to notebook:', e);
-    }
-
-    // Check pre-existing badge statuses
-    const preUnlockedIds = new Set(
-      BADGE_CATALOG.filter((b) => b.checkUnlocked(stats)).map((b) => b.id)
-    );
-
-    // Calculate effort-verified, zero-loophole XP & Gems (prevents 0-score, button-mashing, and repeat-quiz farming)
-    const answeredCount = results.answers.filter(
-      (a) => a.userAnswer && a.userAnswer.trim().length > 0 && a.userAnswer !== '(Time Expired)'
-    ).length;
-
-    const retentionRewards = verifyAndCalculateQuizRewards({
-      quiz: results.quiz,
-      score: results.score,
-      total: results.total,
-      answeredCount,
-      timeSpentSeconds: results.timeSpentSeconds,
-      difficulty: results.quiz.difficulty,
-      streak: stats.streak,
-      level: stats.level,
-      speedBonusXp: Math.max(0, results.xpEarned - results.score * 15),
-    });
-
-    const effectiveXpEarned = retentionRewards.totalXpEarned;
-    const effectiveGemsEarned = retentionRewards.gemsEarned;
-
-    const newRecord: QuizHistoryRecord = {
-      id: recordId,
-      quizTitle: results.quiz.quiz_title,
-      date: new Date().toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-      }),
-      score: results.score,
-      total: results.total,
-      percentage: percent,
-      timeSpentSeconds: results.timeSpentSeconds,
-      xpEarned: effectiveXpEarned,
-      difficulty: results.quiz.difficulty,
-      persona,
-      quizData: results.quiz,
-      flaggedCount: results.flaggedIds ? results.flaggedIds.length : 0,
-      answers: results.answers,
-    };
-
-    setHistoryRecords((prev) => [newRecord, ...prev]);
-
-    // Award challenging Mascot Coins ONLY if verified effort and 80%+ quiz mastery
-    const coinReward = retentionRewards.isVerifiedEffort
-      ? calculateQuizMascotCoinsEarned(
-          results.score,
-          results.total,
-          results.quiz.difficulty,
-          stats.streak
-        )
-      : { coins: 0, reason: 'Replay / unverified' };
-    const updatedCoins =
-      coinReward.coins > 0
-        ? addMascotCoinsGlobal(coinReward.coins)
-        : getSavedMascotPreferences().coins;
-
-    setQuizResults({
-      ...results,
-      xpEarned: effectiveXpEarned,
-      gemsEarned: effectiveGemsEarned,
-      summaryTags: retentionRewards.summaryTags,
-      integrityNotice: retentionRewards.integrityNotice,
-    });
-
-    const newTotalXp = stats.xp + effectiveXpEarned;
-    const updatedNewStats: UserStats = {
-      ...stats,
-      totalCorrect: stats.totalCorrect + retentionRewards.newlyCreditedCorrect,
-      totalQuestions:
-        stats.totalQuestions + (retentionRewards.isVerifiedEffort ? results.total : 0),
-      quizzesCompleted:
-        stats.quizzesCompleted + (retentionRewards.isVerifiedEffort && results.score > 0 ? 1 : 0),
-      xp: newTotalXp,
-      gems: stats.gems + effectiveGemsEarned,
-      coins: updatedCoins,
-      level: calculateLevelFromXp(newTotalXp),
-    };
-
-    latestStatsRef.current = updatedNewStats;
-    setStats(updatedNewStats);
-
-    // Audio cue for quiz mastery
-    if (percent === 100) {
-      soundFx.playEvent('quiz.personal_best');
-    }
-
-    // Detect level up
-    if (updatedNewStats.level > stats.level) {
-      soundFx.queueReward('ascension.level_up', `Scholar Rank ${updatedNewStats.level}`);
-    }
-
-    // Detect newly unlocked badge
-    const newlyUnlocked = BADGE_CATALOG.find(
-      (b) => !preUnlockedIds.has(b.id) && b.checkUnlocked(updatedNewStats)
-    );
-
-    if (newlyUnlocked) {
-      soundFx.queueReward('ascension.achievement', newlyUnlocked.title);
-      setTimeout(() => {
-        setCelebratingBadge(newlyUnlocked);
-      }, 700);
-    }
-
-    // Trigger Project Ascension authoritative progression engine
-    let updatedAscensionProfile: ReturnType<typeof recordProgressionEvent>['updatedProfile'] | undefined;
-    try {
-      const progressionResult = recordProgressionEvent({
-        type: 'quiz_completed',
-        quizTitle: results.quiz.quiz_title,
-        subject: results.quiz.tags?.[0] || 'General Studies',
-        topic: results.quiz.questions?.[0]?.topic || results.quiz.quiz_title,
-        score: results.score,
-        total: results.total,
-        accuracy: percent,
-        timeSpentSeconds: results.timeSpentSeconds,
-        difficulty: results.quiz.difficulty || 'Intermediate',
-        answeredCount,
-      });
-      updatedAscensionProfile = progressionResult.updatedProfile;
-    } catch (e) {
-      console.warn('Notice updating Project Ascension engine:', e);
-    }
-
-    // Update Unified Retention Engine (5-Stage Topic Mastery, Flexible Streak, Missions, Challenges & Outcomes)
-    try {
-      const primarySubject = results.quiz.subject || results.quiz.tags?.[0] || 'General Studies';
-      const topicOutcomes: TopicOutcomeInput[] = results.answers.map((ans) => {
-        const matchedQ = results.quiz.questions?.find((item) => item.id === ans.questionId);
-        return {
-          subject: matchedQ?.subject || primarySubject,
-          topic: matchedQ?.topic || results.quiz.quiz_title,
-          difficulty: (results.quiz.difficulty as DifficultyTier) || 'Intermediate',
-          isCorrect: ans.isCorrect,
-        };
-      });
-
-      const masteryRes = updateTopicMasteryFromSession(
-        ensureWeeklyChallenges(ensureTodayMissions(retentionStateRef.current, academicProfile), academicProfile),
-        topicOutcomes
-      );
-
-      const streakRes = recordFlexibleStreakActivity(masteryRes.updatedState);
-      const missionsRes = progressDailyMissions(streakRes.updatedState, {
-        actionType: 'quiz',
-        subject: primarySubject,
-        topic: results.quiz.questions?.[0]?.topic || results.quiz.quiz_title,
-        accuracyPercent: percent,
-        questionsCount: results.total,
-        verifiedEffort: retentionRewards.isVerifiedEffort,
-      });
-      const challengeRes = progressWeeklyChallenges(missionsRes.updatedState, {
-        actionType: 'quiz',
-        subject: primarySubject,
-        accuracyPercent: percent,
-        verifiedEffort: retentionRewards.isVerifiedEffort,
-      });
-
-      const todayKey = getLocalDateKey();
-      let nextRetState = challengeRes.updatedState;
-      if (effectiveXpEarned > 0) {
-        nextRetState = {
-          ...nextRetState,
-          weeklyXpByDate: {
-            ...nextRetState.weeklyXpByDate,
-            [todayKey]: (nextRetState.weeklyXpByDate[todayKey] || 0) + effectiveXpEarned,
-          },
-        };
-      }
-
-      nextRetState = logRetentionEvent(nextRetState, {
-        type: 'quiz_completed',
-        feature: 'quiz_runner',
-        studySeconds: results.timeSpentSeconds,
-        accuracyPercent: percent,
-      });
-
-      for (const imp of masteryRes.improvedTopics) {
-        nextRetState = logRetentionEvent(nextRetState, {
-          type: 'mastery_improved',
-          feature: 'topic_mastery',
-          masteryDelta: 1,
-        });
-        if (masteryRes.newlyMasteredTopics.includes(imp)) {
-          nextRetState = pushMilestoneOrGoalNotification(nextRetState, {
-            dedupKey: `mastered::${imp}`,
-            category: 'milestone',
-            title: 'Stage 5 Topic Mastered!',
-            message: `You achieved Mastered status on ${imp}.`,
-          });
-        }
-      }
-
-      if (streakRes.newMilestone) {
-        nextRetState = pushMilestoneOrGoalNotification(nextRetState, {
-          dedupKey: `streak_milestone::${streakRes.newMilestone}`,
-          category: 'milestone',
-          title: `${streakRes.newMilestone}-Day Consistency Milestone`,
-          message: `You reached a ${streakRes.newMilestone}-day active study milestone.`,
-        });
-      }
-
-      nextRetState = evaluateSmartNotifications(nextRetState);
-      updateAndSyncRetentionState(nextRetState);
-
-      if (nextRetState.streak.currentStreak > updatedNewStats.streak) {
-        updatedNewStats.streak = nextRetState.streak.currentStreak;
-        latestStatsRef.current = updatedNewStats;
-        setStats(updatedNewStats);
-      }
-    } catch (e) {
-      console.warn('Notice updating retention engine:', e);
-    }
-
-    // Push via Background Sync Outbox (immediately syncs to Firestore & Supabase if online, or queues until reconnect)
-    if (user) {
-      const mistakesCount = results.answers.filter((a) => !a.isCorrect).length;
-      enqueueQuizCompletionSync({
-        userId: user.uid,
-        record: newRecord,
-        attemptPayload: {
-          id: recordId,
-          userId: user.uid,
-          quizId: results.quiz.quiz_title,
-          quizTitle: results.quiz.quiz_title,
-          score: results.score,
-          totalQuestions: results.total,
-          accuracy: percent,
-          timeSpentSeconds: results.timeSpentSeconds,
-          xpEarned: effectiveXpEarned,
-          mistakesCount,
-        },
-        autoFlush: false,
-      });
-
-      enqueueXpUpdateSync({
-        userId: user.uid,
-        xpDelta: effectiveXpEarned,
-        newTotalXp,
-        newLevel: updatedNewStats.level,
-        statsSnapshot: updatedNewStats,
-        ascensionProfile: updatedAscensionProfile,
-      });
-    }
-
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  // Restart Active Assessment
-  const handleRestartQuiz = () => {
-    if (activeQuiz) {
-      setActiveTab('runner');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-  };
-
-  // Return to Studio
-  const handleNewQuiz = () => {
-    setIsFocusMode(false);
-    setActiveTab('studio');
-    setQuizResults(null);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  // Handle uploaded quiz from user
-  const handleQuizUploaded = async (quiz: QuizResponse) => {
-    soundFx.playComplete();
-    setIsUploadModalOpen(false);
-
-    // Persist to user's saved quizzes in cloud
-    if (user) {
-      try {
-        const userLevel = userProfile?.level || stats.level || 1;
-        const userAssessmentsCount = customQuizzes.filter((q) => q.creatorId === user.uid).length + 1;
-        await saveQuizToFirestore(quiz, user.uid, user.displayName || 'Scholar', true, persona, user.photoURL, userLevel, userAssessmentsCount);
-      } catch (err) {
-        console.warn('Could not auto-save uploaded quiz to cloud:', err);
-      }
-    }
-
-    setUploadedQuizForAuthoring(quiz);
-    handleStartQuiz(quiz);
-  };
-
-  // Review past record
-  const handleReviewHistoryRecord = (record: QuizHistoryRecord) => {
-    soundFx.playClick();
-    setActiveQuiz(record.quizData);
-    setQuizResults({
-      score: record.score,
-      total: record.total,
-      xpEarned: 0,
-      gemsEarned: 0,
-      timeSpentSeconds: record.timeSpentSeconds,
-      flaggedIds: [],
-      answers: record.answers || [],
-    });
-    setActiveTab('complete');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  // Retake past record
-  const handleRetakeHistoryRecord = (quizData: QuizResponse) => {
-    handleStartQuiz(quizData);
-  };
-
-  // Delete history item
-  const handleDeleteHistoryRecord = (id: string) => {
-    soundFx.playClick();
-    setHistoryRecords((prev) => prev.filter((r) => r.id !== id));
-    if (user) {
-      removePendingQuizHistorySync(user.uid, id);
-      deleteQuizHistoryFromFirestore(user.uid, id).catch((err) => {
-        console.error('Error deleting quiz history from Firestore:', err);
-      });
-      void deleteRelationalHistory(id);
-    }
-  };
-
-  // Clear all history (purges pending sync outbox, Firestore, relational DB, and local/offline caches)
-  const handleClearAllHistory = async () => {
-    soundFx.playClick();
-    if (user) {
-      removePendingQuizHistorySync(user.uid);
-      await clearAllQuizHistoryFromFirestore(user.uid);
-      void clearRelationalHistory();
-    }
-    setHistoryRecords([]);
-    try {
-      localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify([]));
-    } catch {
-      // ignore storage write errors
-    }
-    await syncHistoryToOffline([]);
-  };
-
-  // Custom Quiz library management in Firestore
-  const handleSaveQuizToLibrary = async (quiz: QuizResponse) => {
-    try {
-      const creatorId = user?.uid || 'guest';
-      const creatorName = user?.displayName || 'Scholar Creator';
-      const userLevel = userProfile?.level || stats.level || 1;
-      const userAssessmentsCount = customQuizzes.filter((q) => q.creatorId === creatorId).length + 1;
-      await saveQuizToFirestore(quiz, creatorId, creatorName, true, persona, user?.photoURL, userLevel, userAssessmentsCount);
-    } catch (err) {
-      console.error('Error saving quiz to Firestore library:', err);
-    }
-  };
-
-  const handlePublishActiveQuizToCommunity = async () => {
-    if (!activeQuiz) return;
-    try {
-      const creatorId = user?.uid || `guest_${Date.now()}`;
-      const creatorName = userProfile?.displayName || user?.displayName || (persona === 'Teacher' ? 'Educator Scholar' : 'Student Scholar');
-      const userLevel = userProfile?.level || stats.level || 1;
-      const userAssessmentsCount = customQuizzes.filter((q) => q.creatorId === creatorId).length + 1;
-      await saveQuizToFirestore(activeQuiz, creatorId, creatorName, true, persona, user?.photoURL, userLevel, userAssessmentsCount);
-      soundFx.playStreak();
-      setActiveTab('community');
-    } catch (err) {
-      console.error('Error publishing active quiz to community feed:', err);
-    }
-  };
-
-  const handleDeleteCustomQuiz = async (quizId: string) => {
-    try {
-      await deleteQuizFromFirestore(quizId);
-    } catch (err) {
-      console.error('Error deleting custom quiz from Firestore:', err);
-    }
-  };
+  // Quiz session & learning flow orchestration lives in useQuizSession + useLearningFlow hooks.
 
   // Open Tutor for specific question
   const handleOpenTutor = (q: Question) => {
@@ -1402,8 +661,8 @@ export default function App() {
     );
   }
 
-  // Required authentication gate: user must log in
-  if (!user) {
+  // Authentication or explicit Guest Preview gate
+  if (!user && !isGuestMode) {
     return (
       <>
         {!isPerfMode && <ParticleBackgroundCanvas />}
@@ -1416,9 +675,11 @@ export default function App() {
   return (
     <FoundationProvider>
       <div className="relative h-dvh atelier-canvas-bg text-slate-900 dark:text-slate-100 flex flex-row transition-colors duration-200 antialiased selection:bg-violet-600 selection:text-white overflow-hidden">
-        {/* Interactive Particle Visual Effects & RTX/Glow Lighting Layers */}
+        {/* Interactive Particle Visual Effects, World Environment & RTX/Glow Lighting Layers */}
+        {!isPerfMode && <ThemeEnvironmentLayer />}
         {!isPerfMode && <ParticleBackgroundCanvas />}
         {(!isPerfMode || rtxEnabled || glowEnabled || fpsCounterEnabled) && <RtxLightingOverlay />}
+        <ThemeTransitionOverlay />
 
       {/* Vibrant Aurora Ambient Illumination (Off by default; controlled via Glow / Ambient Orbs in Settings) */}
       {(ambientOrbsEnabled || glowEnabled) && graphicsMode !== 'simple' && !isPerfMode && (
@@ -1479,8 +740,42 @@ export default function App() {
         </div>
       )}
 
+      {/* Persistent Desktop Sidebar for Rail / Document / Cyber Design Systems */}
+      {!isFocusModeActive &&
+        ['rail', 'document', 'structured_rail', 'cyber_hud'].includes(currentDesignSystemMeta.navMode) && (
+          <div className="hidden lg:block shrink-0 h-dvh z-20">
+            <DashboardSidebar
+              activeTab={activeTab}
+              onSelectTab={(tab) => {
+                setIsFocusMode(false);
+                setActiveTab(tab);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              persona={persona}
+              onPersonaChange={(p) => {
+                setPersona(p);
+                if (activeQuiz) {
+                  setActiveQuiz({ ...activeQuiz, persona: p });
+                }
+              }}
+              stats={stats}
+              activeQuiz={activeQuiz}
+              hasCompletedResults={!!quizResults}
+              onOpenSettings={() => setIsSettingsOpen(true)}
+              onOpenProfileModal={() => {
+                setIsOptionalOnboarding(false);
+                setIsProfileModalOpen(true);
+              }}
+              onOpenUploadQuiz={() => setIsUploadModalOpen(true)}
+              isCollapsed={isSidebarCollapsed}
+              onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
+              historyCount={historyRecords.length}
+            />
+          </div>
+        )}
+
       {/* Main Content Workspace */}
-      <div className="flex-1 flex flex-col min-w-0 max-w-full h-dvh min-h-0 overflow-y-auto overflow-x-hidden">
+      <div className="flex-1 flex flex-col min-w-0 w-full max-w-full h-dvh min-h-0 overflow-y-auto overflow-x-hidden">
         {/* Top Bar with Breadcrumbs & Fast Action Controls (Hidden in Focus Mode) */}
         {!isFocusModeActive && (
           <DashboardTopbar
@@ -1501,6 +796,8 @@ export default function App() {
             onOpenUploadQuiz={() => setIsUploadModalOpen(true)}
             onOpenLevelRoadmap={() => setIsLevelRoadmapOpen(true)}
             onOpenSupabaseModal={() => setIsSupabaseModalOpen(true)}
+            onOpenStarterTutorial={() => setIsStarterTutorialOpen(true)}
+            onOpenVoiceStudio={() => setIsVoiceStudioOpen(true)}
             activeQuiz={activeQuiz}
             stats={stats}
             soundEnabled={soundEnabled}
@@ -1518,7 +815,15 @@ export default function App() {
         )}
 
         {/* Dashboard Dynamic Content Views */}
-        <main className={isFocusModeActive ? 'flex-1 w-full min-h-dvh p-0' : activeTab === 'runner' ? 'flex-1 w-full max-w-full pb-28 md:pb-20 overflow-x-hidden' : 'flex-1 w-full max-w-full px-3 sm:px-6 pt-3 sm:pt-4 pb-36 md:pb-20 overflow-x-hidden'}>
+        <main
+          className={
+            isFocusModeActive
+              ? 'flex-1 w-full min-h-dvh p-0'
+              : activeTab === 'runner'
+              ? 'flex-1 w-full max-w-full px-4 sm:px-6 lg:px-8 pt-5 sm:pt-7 pb-28 md:pb-14 overflow-x-hidden'
+              : 'flex-1 w-full max-w-full px-4 sm:px-6 lg:px-8 pt-5 sm:pt-7 pb-28 md:pb-16 overflow-x-hidden'
+          }
+        >
           {targetedQuizNotice && (
             <div className="max-w-7xl mx-auto mb-4 px-4 py-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs font-semibold flex items-center justify-between gap-3">
               <span>{targetedQuizNotice}</span>
@@ -1533,7 +838,15 @@ export default function App() {
           )}
 
           <Suspense fallback={<LazyViewFallback />}>
-          <motion.div key={activeTab} {...viewTransitionProps} className="w-full">
+          <motion.div
+            key={activeTab}
+            {...viewTransitionProps}
+            className={
+              currentDesignSystemMeta.navMode === 'editorial' && !isFocusModeActive && activeTab !== 'runner'
+                ? 'w-full max-w-5xl mx-auto'
+                : 'w-full'
+            }
+          >
           {activeTab === 'home' && (
             <LearningHomeDashboard
               stats={stats}
@@ -1553,7 +866,7 @@ export default function App() {
                 setActiveTab(tab);
               }}
               onLaunchCalibratedQuiz={(params) => {
-                void launchTargetedCalibratedQuiz(params);
+                void launchTargetedCalibratedQuiz(params, handleStartQuiz);
               }}
               onOpenAcademicProfileModal={() => setIsAcademicModalOpen(true)}
               isGeneratingQuiz={isGeneratingTargetedQuiz}
@@ -1678,6 +991,26 @@ export default function App() {
               onStartPracticeQuiz={(topic) => {
                 setActiveTab('studio');
               }}
+              onOpenAIAssistant={() => setActiveTab('assistant')}
+            />
+          )}
+
+          {activeTab === 'assistant' && (
+            <AILearningAssistantHub
+              stats={stats}
+              academicProfile={academicProfile}
+              onLaunchQuizForTopic={(subj, top) => {
+                void launchTargetedCalibratedQuiz(
+                  {
+                    subject: subj,
+                    topic: top,
+                    difficulty: 'Intermediate',
+                    questionCount: 8,
+                  },
+                  handleStartQuiz
+                );
+              }}
+              onOpenStudyWorkspace={() => setActiveTab('notes')}
             />
           )}
 
@@ -1719,7 +1052,7 @@ export default function App() {
           )}
 
           {activeTab === 'leaderboard' && (
-            <div className="max-w-6xl mx-auto px-4 py-6 sm:py-8">
+            <div className="max-w-7xl mx-auto py-1 sm:py-2">
               <GlobalScholarsLeaderboard
                 stats={stats}
                 persona={persona}
@@ -1740,7 +1073,20 @@ export default function App() {
               onOpenFlashcards={(topic) => {
                 setActiveTab('flashcards');
               }}
-              onOpenTutor={handleOpenTutor}
+              onOpenTutor={(concept) =>
+                handleOpenTutor({
+                  id: 0,
+                  type: 'open_explanation',
+                  question: `Explain and tutor me on: ${concept}`,
+                  correct_answer: '',
+                  explanation: '',
+                  topic: concept,
+                  gamified_feedback: {
+                    success_quote: '',
+                    hint: '',
+                  },
+                })
+              }
               onUpdateStats={updateStats}
             />
           )}
@@ -1766,6 +1112,24 @@ export default function App() {
             />
           )}
 
+          {activeTab === 'museum' && (
+            <LearningMuseumAndChallengesView
+              stats={stats}
+              onLaunchChallengePractice={(subj, top, qCount) => {
+                void launchTargetedCalibratedQuiz(
+                  {
+                    subject: subj,
+                    topic: top,
+                    difficulty: 'Intermediate',
+                    questionCount: qCount,
+                  },
+                  handleStartQuiz
+                );
+              }}
+              onOpenAchievementsTab={() => setActiveTab('achievements')}
+            />
+          )}
+
           {activeTab === 'curricula' && (
             <CurriculumCatalog
               persona={persona}
@@ -1780,7 +1144,7 @@ export default function App() {
 
           {activeTab === 'searcher' && (
             <QuizSearcherView
-              persona={persona}
+              currentPersona={persona}
               stats={stats}
               historyRecords={historyRecords}
               customQuizzes={customQuizzes}
@@ -1791,8 +1155,16 @@ export default function App() {
                 setActiveTab('flashcards');
               }}
               onOpenWorksheet={(q) => setWorksheetQuiz(q)}
-              onDeleteCustomQuiz={handleDeleteCustomQuiz}
-              onUpdateStats={updateStats}
+              onPublishVerifiedQuiz={async (quiz, options) => {
+                await handleSaveQuizToLibrary({
+                  ...quiz,
+                  calculatorEnabled: options.calculatorEnabled,
+                  dictionaryEnabled: options.dictionaryEnabled,
+                  aiVerified: options.aiVerified,
+                  aiVerificationScore: options.aiVerificationScore,
+                  aiVerificationSummary: options.aiVerificationSummary,
+                });
+              }}
             />
           )}
 
@@ -1874,9 +1246,11 @@ export default function App() {
                   activeQuiz
                     ? [
                         activeQuiz,
-                        ...customQuizzes.filter((q) => q.quiz_title !== activeQuiz.quiz_title),
+                        ...customQuizzes
+                          .filter((q) => q.quiz_title !== activeQuiz.quiz_title)
+                          .map(savedQuizDocToQuizResponse),
                       ]
-                    : customQuizzes
+                    : customQuizzes.map(savedQuizDocToQuizResponse)
                 }
                 onJoinRoom={(roomCode, data, isHost, participantId) => {
                   setActiveLiveSession({
@@ -1907,18 +1281,33 @@ export default function App() {
             />
           )}
 
+          {activeTab === 'publishing' && (
+            <CreatorPublishingHubView
+              customQuizzes={customQuizzes.map(savedQuizDocToQuizResponse)}
+              onOpenQuizCreator={() => setActiveTab('authoring')}
+              onStartLinkedQuiz={handleStartQuiz}
+            />
+          )}
+
+          {activeTab === 'question_bank' && (
+            <QuestionBankAdminView onLaunchQuiz={handleStartQuiz} />
+          )}
+
           {activeTab === 'intelligence' && (
             <LearningIntelligenceHubView
               stats={stats}
               history={historyRecords}
               onStartTargetedPractice={(topic, subject) => {
                 soundFx.playClick();
-                void launchTargetedCalibratedQuiz({
-                  subject,
-                  topic,
-                  difficulty: 'Intermediate',
-                  questionCount: 8,
-                });
+                void launchTargetedCalibratedQuiz(
+                  {
+                    subject,
+                    topic,
+                    difficulty: 'Intermediate',
+                    questionCount: 8,
+                  },
+                  handleStartQuiz
+                );
               }}
               onOpenNotesForTopic={(topic) => {
                 setNotesInitialTopic(topic);
@@ -1964,12 +1353,15 @@ export default function App() {
                 } else if (item.type === 'mistake_remediation') {
                   setActiveTab('mistakes');
                 } else {
-                  void launchTargetedCalibratedQuiz({
-                    subject: item.subject,
-                    topic: item.topic,
-                    difficulty: 'Intermediate',
-                    questionCount: 8,
-                  });
+                  void launchTargetedCalibratedQuiz(
+                    {
+                      subject: item.subject,
+                      topic: item.topic,
+                      difficulty: 'Intermediate',
+                      questionCount: 8,
+                    },
+                    handleStartQuiz
+                  );
                 }
               }}
             />
@@ -1993,12 +1385,15 @@ export default function App() {
           {activeTab === 'syllabus' && (
             <SyllabusTrackerView
               onStartQuizOnTopic={(subj, top) => {
-                void launchTargetedCalibratedQuiz({
-                  subject: subj,
-                  topic: top,
-                  difficulty: 'Intermediate',
-                  questionCount: 8,
-                });
+                void launchTargetedCalibratedQuiz(
+                  {
+                    subject: subj,
+                    topic: top,
+                    difficulty: 'Intermediate',
+                    questionCount: 8,
+                  },
+                  handleStartQuiz
+                );
               }}
               onOpenNotesOnTopic={(subj, top) => {
                 setNotesInitialTopic(top);
@@ -2044,12 +1439,15 @@ export default function App() {
           {activeTab === 'dependency_graph' && (
             <KnowledgeDependencyGraphView
               onStartQuizOnTopic={(subj, top) => {
-                void launchTargetedCalibratedQuiz({
-                  subject: subj,
-                  topic: top,
-                  difficulty: 'Intermediate',
-                  questionCount: 8,
-                });
+                void launchTargetedCalibratedQuiz(
+                  {
+                    subject: subj,
+                    topic: top,
+                    difficulty: 'Intermediate',
+                    questionCount: 8,
+                  },
+                  handleStartQuiz
+                );
               }}
               onOpenNotesOnTopic={(subj, top) => {
                 setNotesInitialTopic(top);
@@ -2061,13 +1459,17 @@ export default function App() {
           {activeTab === 'classroom' && (
             <ClassroomWorkspaceView
               onLaunchAssignmentQuiz={(title, subj) => {
-                void launchTargetedCalibratedQuiz({
-                  subject: subj,
-                  topic: title,
-                  difficulty: 'Intermediate',
-                  questionCount: 8,
-                });
+                void launchTargetedCalibratedQuiz(
+                  {
+                    subject: subj,
+                    topic: title,
+                    difficulty: 'Intermediate',
+                    questionCount: 8,
+                  },
+                  handleStartQuiz
+                );
               }}
+              onOpenSupabaseSetup={() => setIsSupabaseModalOpen(true)}
             />
           )}
 
@@ -2077,6 +1479,8 @@ export default function App() {
 
           {activeTab === 'timeline' && (
             <LearningTimelineView
+              historyRecords={historyRecords}
+              streak={stats.streak}
               onNavigateTab={(tab) => setActiveTab(tab as any)}
             />
           )}
@@ -2087,15 +1491,18 @@ export default function App() {
               persona={persona}
               historyRecords={historyRecords}
               onStartQuiz={handleStartQuiz}
-              onNavigateToTab={(tab) => setActiveTab(tab)}
-              onUpdateStats={updateStats}
+              onSelectTab={(tab) => setActiveTab(tab)}
+              onRewardXp={(xpBonus, gemsBonus) =>
+                updateStats({
+                  xp: stats.xp + xpBonus,
+                  gems: stats.gems + gemsBonus,
+                })
+              }
             />
           )}
 
           {activeTab === 'music' && (
             <MusicStudioView
-              stats={stats}
-              onUpdateStats={updateStats}
               onOpenSettings={() => setIsSettingsOpen(true)}
             />
           )}
@@ -2143,6 +1550,23 @@ export default function App() {
             />
           )}
 
+          {activeTab === 'integrations' && (
+            <DataAndIntegrationsHubView
+              stats={stats}
+              historyRecords={historyRecords}
+              onOpenGoogleWorkspace={() => setActiveTab('workspace')}
+              onOpenSupabaseSync={() => setIsSupabaseModalOpen(true)}
+              onNavigateToNotes={(topic) => {
+                if (topic) setNotesInitialTopic(topic);
+                setActiveTab('notes');
+              }}
+            />
+          )}
+
+          {activeTab === 'operations' && (
+            <SystemOperationsDashboard />
+          )}
+
           {activeTab === 'settings' && (
             <SettingsView
               assessmentConfig={assessmentConfig}
@@ -2178,6 +1602,7 @@ export default function App() {
               onOpenStarterTutorial={() => setIsStarterTutorialOpen(true)}
               academicProfile={academicProfile}
               onOpenAcademicProfileModal={() => setIsAcademicModalOpen(true)}
+              onOpenIntegrationsCenter={() => setActiveTab('integrations')}
             />
           )}
 
@@ -2213,7 +1638,11 @@ export default function App() {
                   soundFx.playClick();
                   setActiveTab('studio');
                 }}
-                className="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm shadow-md transition-all cursor-pointer"
+                className="w-full py-3 px-4 rounded-xl font-bold text-sm shadow-md transition-all hover:brightness-110 cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--qm-button)',
+                  color: 'var(--qm-button-ink)',
+                }}
               >
                 Go to Assessment Studio
               </button>
@@ -2235,12 +1664,26 @@ export default function App() {
           )}
 
           {activeTab === 'complete' && (!activeQuiz || !quizResults) && (
-            <div className="max-w-md mx-auto my-16 p-8 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 text-center shadow-sm">
-              <div className="w-14 h-14 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mx-auto mb-4 border border-indigo-100 dark:border-indigo-900">
+            <div
+              className="max-w-md mx-auto my-16 p-8 rounded-3xl border text-center shadow-sm"
+              style={{
+                backgroundColor: 'var(--qm-card)',
+                borderColor: 'var(--qm-border)',
+                color: 'var(--qm-text)',
+              }}
+            >
+              <div
+                className="w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-4 border"
+                style={{
+                  backgroundColor: 'color-mix(in srgb, var(--qm-primary) 12%, var(--qm-card))',
+                  borderColor: 'color-mix(in srgb, var(--qm-primary) 30%, var(--qm-border))',
+                  color: 'var(--qm-primary-text)',
+                }}
+              >
                 <Sparkles className="w-7 h-7" />
               </div>
-              <h3 className="text-lg font-black text-slate-900 dark:text-white mb-2">No Completed Results</h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-6">
+              <h3 className="text-lg font-black mb-2" style={{ color: 'var(--qm-text)' }}>No Completed Results</h3>
+              <p className="text-xs mb-6" style={{ color: 'var(--qm-text-muted)' }}>
                 Complete an assessment session to view detailed AI analysis, Bloom taxonomies, and study flashcards.
               </p>
               <button
@@ -2249,7 +1692,11 @@ export default function App() {
                   soundFx.playClick();
                   setActiveTab('studio');
                 }}
-                className="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm shadow-md transition-all cursor-pointer"
+                className="w-full py-3 px-4 rounded-xl font-bold text-sm shadow-md transition-all hover:brightness-110 cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--qm-button)',
+                  color: 'var(--qm-button-ink)',
+                }}
               >
                 Launch an Assessment
               </button>
@@ -2264,14 +1711,18 @@ export default function App() {
       {!isFocusModeActive && activeTab !== 'runner' && (
         <nav
           aria-label="Mobile Navigation"
-          className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-slate-950/95 backdrop-blur-xl border-t border-slate-200 dark:border-slate-800 px-1.5 pt-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] shadow-lg grid grid-cols-6 gap-1"
+          className="md:hidden fixed bottom-0 left-0 right-0 z-30 backdrop-blur-xl border-t px-2 pt-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] shadow-lg grid grid-cols-5 gap-1"
+          style={{
+            backgroundColor: 'color-mix(in srgb, var(--qm-nav) 95%, transparent)',
+            borderColor: 'var(--qm-border)',
+            color: 'var(--qm-text)',
+          }}
         >
           {(
             [
               { id: 'home', label: 'Hub', Icon: Home },
               { id: 'studio', label: 'Studio', Icon: Sparkles },
               { id: 'past_papers', label: 'Papers', Icon: BookOpen },
-              { id: 'exam', label: 'Exams', Icon: GraduationCap },
               { id: 'notes', label: 'Notes', Icon: FileText },
             ] as const
           ).map(({ id, label, Icon }) => {
@@ -2284,24 +1735,23 @@ export default function App() {
                   soundFx.playClick();
                   setActiveTab(id);
                 }}
-                className={`relative flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-[10px] font-semibold transition-colors cursor-pointer whitespace-nowrap min-h-[44px] ${
-                  isActive
-                    ? 'text-indigo-600 dark:text-indigo-400'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                }`}
+                className="nav-item-scale relative flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-[11px] font-semibold cursor-pointer whitespace-nowrap min-h-[44px] transition-colors"
+                style={{
+                  color: isActive ? 'var(--qm-primary-text)' : 'var(--qm-text-muted)',
+                }}
               >
                 {isActive && (
                   <motion.span
                     layoutId={canAnimate ? 'mobile-bottom-nav-pill' : undefined}
                     transition={getSpringTransition(animationStyle)}
-                    className="absolute inset-0 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/70 dark:border-indigo-800/70 -z-10"
+                    className="absolute inset-0 rounded-xl border -z-10"
+                    style={{
+                      backgroundColor: 'color-mix(in srgb, var(--qm-primary) 12%, var(--qm-card))',
+                      borderColor: 'color-mix(in srgb, var(--qm-primary) 32%, var(--qm-border))',
+                    }}
                   />
                 )}
-                <Icon
-                  className={`w-4 h-4 mb-0.5 shrink-0 transition-transform duration-200 ${
-                    isActive ? 'scale-110 -translate-y-0.5' : ''
-                  }`}
-                />
+                <Icon className="w-4 h-4 mb-0.5 shrink-0" />
                 <span>{label}</span>
               </button>
             );
@@ -2313,10 +1763,11 @@ export default function App() {
               soundFx.playClick();
               setIsMobileSidebarOpen(true);
             }}
-            className="flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-[10px] font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition-colors cursor-pointer whitespace-nowrap min-h-[44px] active:scale-95"
+            className="nav-item-scale flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-[11px] font-semibold cursor-pointer whitespace-nowrap min-h-[44px] transition-colors hover:opacity-100"
+            style={{ color: 'var(--qm-text-muted)' }}
           >
             <Menu className="w-4 h-4 mb-0.5 shrink-0" />
-            <span>Modes</span>
+            <span>More</span>
           </button>
         </nav>
       )}
@@ -2353,6 +1804,13 @@ export default function App() {
             assessmentConfig={assessmentConfig}
             onUpdateAssessmentConfig={(cfg) => setAssessmentConfig((prev) => ({ ...prev, ...cfg }))}
             onOpenFullSettings={() => setActiveTab('settings')}
+          />
+        )}
+
+        {isVoiceStudioOpen && (
+          <VoiceSettingsModal
+            isOpen={isVoiceStudioOpen}
+            onClose={() => setIsVoiceStudioOpen(false)}
           />
         )}
 
@@ -2416,7 +1874,7 @@ export default function App() {
           <AcademicProfileModal
             isOpen={isAcademicModalOpen}
             onClose={() => setIsAcademicModalOpen(false)}
-            mandatory={!academicProfile?.isConfigured}
+            mandatory={!academicProfile?.isConfigured && Boolean(user)}
             currentProfile={academicProfile}
             onSaveProfile={(nextProfile) => {
               setAcademicProfile(nextProfile);
@@ -2468,6 +1926,18 @@ export default function App() {
               });
             }}
             onNavigateToTab={(tab) => setActiveTab(tab)}
+            assessmentConfig={assessmentConfig}
+            onUpdateAssessmentConfig={(cfg) => {
+              const merged = { ...assessmentConfig, ...cfg };
+              setAssessmentConfig(merged);
+              if (user) {
+                syncAssessmentConfigToCloud(merged);
+              }
+            }}
+            soundEnabled={soundEnabled}
+            onToggleSound={handleToggleSound}
+            onOpenAcademicProfileModal={() => setIsAcademicModalOpen(true)}
+            onOpenSettings={() => setIsSettingsOpen(true)}
           />
         )}
       </Suspense>
@@ -2571,26 +2041,31 @@ export default function App() {
         />
       )}
 
-      {/* Floating Exam Toolkit Superpowers Dock */}
-      {!isFocusModeActive && (
-        <FloatingExamToolkitDock
-          onOpenToolbox={(tab) => {
-            setToolboxInitialTab(tab);
-            setIsExamToolboxOpen(true);
-          }}
-          onOpenHeatmap={() => setIsHeatmapOpen(true)}
-          onOpenPodcast={() => setIsPodcastOpen(true)}
-          onOpenCheatSheet={() => setIsCheatSheetOpen(true)}
-          onOpenBackup={() => setIsBackupOpen(true)}
-          onOpenStem={() => setIsStemModalOpen(true)}
-          onOpenHumanities={() => setIsHumanitiesModalOpen(true)}
-          onOpenMathSandbox={() => setIsMathSandboxOpen(true)}
-          onOpenExamSim={() => setIsExamSimOpen(true)}
-          onOpenWellness={() => setIsWellnessOpen(true)}
-          onOpenMnemonics={() => setIsMnemonicsOpen(true)}
-          onOpenFoundation={() => setIsFoundationExplorerOpen(true)}
-        />
-      )}
+      {/* Floating Exam Toolkit Superpowers Dock (shown on active assessment/exam/study screens to avoid home/settings clutter) */}
+      {!isFocusModeActive &&
+        ['runner', 'exam', 'past_papers', 'written_examiner', 'oral_exam', 'lab', 'studio', 'notes'].includes(
+          activeTab
+        ) && (
+          <div className={activeTab === 'studio' || activeTab === 'notes' ? 'hidden md:block' : 'block'}>
+            <FloatingExamToolkitDock
+              onOpenToolbox={(tab) => {
+                setToolboxInitialTab(tab);
+                setIsExamToolboxOpen(true);
+              }}
+              onOpenHeatmap={() => setIsHeatmapOpen(true)}
+              onOpenPodcast={() => setIsPodcastOpen(true)}
+              onOpenCheatSheet={() => setIsCheatSheetOpen(true)}
+              onOpenBackup={() => setIsBackupOpen(true)}
+              onOpenStem={() => setIsStemModalOpen(true)}
+              onOpenHumanities={() => setIsHumanitiesModalOpen(true)}
+              onOpenMathSandbox={() => setIsMathSandboxOpen(true)}
+              onOpenExamSim={() => setIsExamSimOpen(true)}
+              onOpenWellness={() => setIsWellnessOpen(true)}
+              onOpenMnemonics={() => setIsMnemonicsOpen(true)}
+              onOpenFoundation={() => setIsFoundationExplorerOpen(true)}
+            />
+          </div>
+        )}
 
       {/* Superpowers Modals (Lazy-loaded on demand) */}
       <Suspense fallback={null}>

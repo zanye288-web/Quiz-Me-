@@ -77,7 +77,9 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
     console.warn('Firestore operating in offline/cached mode:', path);
     return;
   }
-  console.warn('Firestore Notice: ', JSON.stringify(errInfo));
+  const serialized = JSON.stringify(errInfo);
+  console.error('Firestore Error: ', serialized);
+  throw new Error(serialized);
 }
 
 export async function testFirestoreConnection(): Promise<boolean> {
@@ -167,6 +169,28 @@ export interface SavedQuizDocument {
   createdAt?: any;
   updatedAt?: any;
   quiz?: QuizResponse;
+}
+
+export function savedQuizDocToQuizResponse(doc: SavedQuizDocument): QuizResponse {
+  const nested = doc.quiz;
+  return {
+    ...(nested || {}),
+    app_name: nested?.app_name || 'Quiz Me!',
+    persona: doc.persona || nested?.persona || 'Student',
+    quiz_title: doc.quiz_title || nested?.quiz_title || 'Custom Quiz',
+    summary: doc.summary || nested?.summary || 'Custom assessment',
+    difficulty: doc.difficulty || nested?.difficulty || 'Intermediate',
+    questions: Array.isArray(doc.questions) ? doc.questions : (nested?.questions || []),
+    study_guide: doc.study_guide ?? nested?.study_guide ?? undefined,
+    tags: doc.tags || nested?.tags || [],
+    pedagogical_topic: doc.pedagogical_topic || nested?.pedagogical_topic,
+    pedagogical_subtopic: doc.pedagogical_subtopic || nested?.pedagogical_subtopic,
+    calculatorEnabled: doc.calculatorEnabled ?? nested?.calculatorEnabled,
+    dictionaryEnabled: doc.dictionaryEnabled ?? nested?.dictionaryEnabled,
+    aiVerified: doc.aiVerified ?? nested?.aiVerified,
+    aiVerificationScore: doc.aiVerificationScore ?? nested?.aiVerificationScore,
+    aiVerificationSummary: doc.aiVerificationSummary ?? nested?.aiVerificationSummary,
+  };
 }
 
 export interface CreatorLeaderboardEntry {
@@ -743,8 +767,11 @@ export function subscribeFollowedCreators(
 export function subscribeQuizzes(onUpdate: (quizzes: SavedQuizDocument[]) => void) {
   try {
     const quizzesColRef = collection(db, 'quizzes');
+    const targetQuery = auth.currentUser
+      ? quizzesColRef
+      : query(quizzesColRef, where('isPublic', '==', true));
     return onSnapshot(
-      quizzesColRef,
+      targetQuery,
       (snap) => {
         const quizzes: SavedQuizDocument[] = [];
         snap.forEach((docSnap) => {
@@ -998,6 +1025,9 @@ export async function deleteQuizComment(quizId: string, commentId: string): Prom
 
 // 5. Global Leaderboard from Real Firestore Public Profiles (No private PII exposed)
 export async function fetchLeaderboardUsers(currentUserId?: string): Promise<LeaderboardUser[]> {
+  if (!auth.currentUser) {
+    return [];
+  }
   try {
     const publicProfilesColRef = collection(db, 'public_profiles');
     let snap;
@@ -1153,6 +1183,480 @@ export async function fetchRetentionStateFromFirestore(
     return snap.data() as StudentRetentionState;
   } catch (err) {
     handleFirestoreError(err, OperationType.GET, `users/${userId}/adaptive_state/retention_v1`);
+    return null;
+  }
+}
+
+export async function saveStudyWorkspaceToFirestore(
+  userId: string,
+  state: import('../types/studyWorkspace').StudyWorkspaceState
+): Promise<boolean> {
+  if (!userId || !auth.currentUser || auth.currentUser.uid !== userId) return false;
+  try {
+    const ref = doc(db, 'users', userId, 'adaptive_state', 'study_workspace_v1');
+    const cleanState = stripUndefinedDeep({
+      ...state,
+      version: typeof state.version === 'number' ? state.version : 1,
+      // Bound cloud snapshot cleanly to avoid Firestore 1MB document ceiling
+      versions: (state.versions || []).slice(0, 80),
+      materials: (state.materials || []).slice(0, 120).map((m) => ({
+        ...m,
+        diagramPreviewDataUrl: undefined, // reconstructible from diagramElements
+      })),
+      cloudUpdatedAt: serverTimestamp(),
+    });
+    await setDoc(ref, cleanState, { merge: true });
+    return true;
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.WRITE,
+      `users/${userId}/adaptive_state/study_workspace_v1`
+    );
+    return false;
+  }
+}
+
+export async function fetchStudyWorkspaceFromFirestore(
+  userId: string
+): Promise<import('../types/studyWorkspace').StudyWorkspaceState | null> {
+  if (!userId || !auth.currentUser || auth.currentUser.uid !== userId) return null;
+  try {
+    const ref = doc(db, 'users', userId, 'adaptive_state', 'study_workspace_v1');
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return null;
+    return snap.data() as import('../types/studyWorkspace').StudyWorkspaceState;
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.GET,
+      `users/${userId}/adaptive_state/study_workspace_v1`
+    );
+    return null;
+  }
+}
+
+export async function saveAssistantStateToFirestore(
+  userId: string,
+  state: import('../types/aiAssistant').AIAssistantWorkspaceState
+): Promise<boolean> {
+  if (!userId || !auth.currentUser || auth.currentUser.uid !== userId) return false;
+  try {
+    const ref = doc(db, 'users', userId, 'adaptive_state', 'study_assistant_v1');
+    const cleanState = stripUndefinedDeep({
+      ...state,
+      version: typeof state.version === 'number' ? state.version : 1,
+      conversations: (state.conversations || []).slice(0, 15).map((c) => ({
+        ...c,
+        messages: (c.messages || []).slice(-30),
+      })),
+      misconceptions: (state.misconceptions || []).slice(0, 100),
+      safetyReports: (state.safetyReports || []).slice(0, 60),
+      cloudUpdatedAt: serverTimestamp(),
+    });
+    await setDoc(ref, cleanState, { merge: true });
+    return true;
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.WRITE,
+      `users/${userId}/adaptive_state/study_assistant_v1`
+    );
+    return false;
+  }
+}
+
+export async function fetchAssistantStateFromFirestore(
+  userId: string
+): Promise<import('../types/aiAssistant').AIAssistantWorkspaceState | null> {
+  if (!userId || !auth.currentUser || auth.currentUser.uid !== userId) return null;
+  try {
+    const ref = doc(db, 'users', userId, 'adaptive_state', 'study_assistant_v1');
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return null;
+    return snap.data() as import('../types/aiAssistant').AIAssistantWorkspaceState;
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.GET,
+      `users/${userId}/adaptive_state/study_assistant_v1`
+    );
+    return null;
+  }
+}
+
+export async function saveDeepLearningStateToFirestore(
+  userId: string,
+  state: import('../types/deepLearning').DeepLearningWorkspaceState
+): Promise<boolean> {
+  if (!userId || !auth.currentUser || auth.currentUser.uid !== userId) return false;
+  try {
+    const ref = doc(db, 'users', userId, 'adaptive_state', 'deep_learning_v1');
+    const cleanState = stripUndefinedDeep({
+      ...state,
+      version: typeof state.version === 'number' ? state.version : 1,
+      experimentTrials: (state.experimentTrials || []).slice(0, 60),
+      bibliography: (state.bibliography || []).slice(0, 100),
+      audioLessons: (state.audioLessons || []).slice(0, 20),
+      pronunciationHistory: (state.pronunciationHistory || []).slice(0, 50),
+      savedResearchNotes: (state.savedResearchNotes || []).slice(0, 50),
+      cloudUpdatedAt: serverTimestamp(),
+    });
+    await setDoc(ref, cleanState, { merge: true });
+    return true;
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.WRITE,
+      `users/${userId}/adaptive_state/deep_learning_v1`
+    );
+    return false;
+  }
+}
+
+export async function fetchDeepLearningStateFromFirestore(
+  userId: string
+): Promise<import('../types/deepLearning').DeepLearningWorkspaceState | null> {
+  if (!userId || !auth.currentUser || auth.currentUser.uid !== userId) return null;
+  try {
+    const ref = doc(db, 'users', userId, 'adaptive_state', 'deep_learning_v1');
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return null;
+    return snap.data() as import('../types/deepLearning').DeepLearningWorkspaceState;
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.GET,
+      `users/${userId}/adaptive_state/deep_learning_v1`
+    );
+    return null;
+  }
+}
+
+export async function saveAccessibilityStateToFirestore(
+  userId: string,
+  state: import('../types/accessibility').AccessibilitySyncState
+): Promise<boolean> {
+  if (!userId || !auth.currentUser || auth.currentUser.uid !== userId) return false;
+  try {
+    const ref = doc(db, 'users', userId, 'adaptive_state', 'accessibility_v1');
+    const cleanState = stripUndefinedDeep({
+      ...state,
+      cloudUpdatedAt: serverTimestamp(),
+    });
+    await setDoc(ref, cleanState, { merge: true });
+    return true;
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.WRITE,
+      `users/${userId}/adaptive_state/accessibility_v1`
+    );
+    return false;
+  }
+}
+
+export async function fetchAccessibilityStateFromFirestore(
+  userId: string
+): Promise<import('../types/accessibility').AccessibilitySyncState | null> {
+  if (!userId || !auth.currentUser || auth.currentUser.uid !== userId) return null;
+  try {
+    const ref = doc(db, 'users', userId, 'adaptive_state', 'accessibility_v1');
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return null;
+    return snap.data() as import('../types/accessibility').AccessibilitySyncState;
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.GET,
+      `users/${userId}/adaptive_state/accessibility_v1`
+    );
+    return null;
+  }
+}
+
+export async function saveCollabUserStateToFirestore(userId: string, state: any): Promise<boolean> {
+  if (!userId || !auth.currentUser || auth.currentUser.uid !== userId) return false;
+  try {
+    const ref = doc(db, 'users', userId, 'adaptive_state', 'collab_user_v1');
+    await setDoc(ref, stripUndefinedDeep({ ...state, cloudUpdatedAt: serverTimestamp() }), { merge: true });
+    return true;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `users/${userId}/adaptive_state/collab_user_v1`);
+    return false;
+  }
+}
+
+export async function syncCollabGroupSummaryToFirestore(groupIdOrGroup: string | any, summary?: any): Promise<boolean> {
+  try {
+    const groupId = typeof groupIdOrGroup === 'object' ? groupIdOrGroup.id : groupIdOrGroup;
+    const data = typeof groupIdOrGroup === 'object' ? groupIdOrGroup : summary;
+    if (!groupId) return false;
+    const ref = doc(db, 'collab_groups', groupId);
+    await setDoc(ref, stripUndefinedDeep({ ...data, cloudUpdatedAt: serverTimestamp() }), { merge: true });
+    return true;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, 'collab_groups');
+    return false;
+  }
+}
+
+export async function syncCollabNoteToFirestore(groupIdOrNote: string | any, noteIdOrUndefined?: string | any, noteOrUndefined?: any): Promise<boolean> {
+  try {
+    let groupId: string;
+    let noteId: string;
+    let noteData: any;
+
+    if (typeof groupIdOrNote === 'object') {
+      noteData = groupIdOrNote;
+      groupId = noteData.groupId || 'default_group';
+      noteId = noteData.id || `note_${Date.now()}`;
+    } else {
+      groupId = groupIdOrNote;
+      noteId = noteIdOrUndefined;
+      noteData = noteOrUndefined;
+    }
+    if (!groupId || !noteId) return false;
+    const ref = doc(db, 'collab_groups', groupId, 'notes', noteId);
+    await setDoc(ref, stripUndefinedDeep({ ...noteData, cloudUpdatedAt: serverTimestamp() }), { merge: true });
+    return true;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, 'collab_groups_notes');
+    return false;
+  }
+}
+
+export async function saveDataIntegrationsStateToFirestore(
+  userId: string,
+  state: Partial<import('../types/dataIntegrations').Phase8WorkspaceSnapshot>
+): Promise<boolean> {
+  if (!userId || !auth.currentUser || auth.currentUser.uid !== userId) return false;
+  try {
+    const ref = doc(db, 'users', userId, 'adaptive_state', 'data_integrations_v1');
+    const cleanState = stripUndefinedDeep({
+      ...state,
+      version: typeof state.version === 'number' ? state.version : 1,
+      clips: (state.clips || []).slice(0, 60),
+      webhookLogs: (state.webhookLogs || []).slice(0, 40),
+      reports: (state.reports || []).slice(0, 20),
+      automationLogs: (state.automationLogs || []).slice(0, 40),
+      cloudUpdatedAt: serverTimestamp(),
+    });
+    await setDoc(ref, cleanState, { merge: true });
+    return true;
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.WRITE,
+      `users/${userId}/adaptive_state/data_integrations_v1`
+    );
+    return false;
+  }
+}
+
+export async function fetchDataIntegrationsStateFromFirestore(
+  userId: string
+): Promise<import('../types/dataIntegrations').Phase8WorkspaceSnapshot | null> {
+  if (!userId || !auth.currentUser || auth.currentUser.uid !== userId) return null;
+  try {
+    const ref = doc(db, 'users', userId, 'adaptive_state', 'data_integrations_v1');
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return null;
+    return snap.data() as import('../types/dataIntegrations').Phase8WorkspaceSnapshot;
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.GET,
+      `users/${userId}/adaptive_state/data_integrations_v1`
+    );
+    return null;
+  }
+}
+
+export async function saveEngagementStateToFirestore(
+  userId: string,
+  state: import('../types/engagement').EngagementWorkspaceState
+): Promise<boolean> {
+  if (!userId || !auth.currentUser || auth.currentUser.uid !== userId) return false;
+  try {
+    const ref = doc(db, 'users', userId, 'adaptive_state', 'engagement_v1');
+    const cleanState = stripUndefinedDeep({
+      ...state,
+      version: typeof state.version === 'number' ? state.version : 1,
+      museumExhibits: (state.museumExhibits || []).slice(0, 80),
+      processedAttemptIds: (state.processedAttemptIds || []).slice(-120),
+      cloudUpdatedAt: serverTimestamp(),
+    });
+    await setDoc(ref, cleanState, { merge: true });
+    return true;
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.WRITE,
+      `users/${userId}/adaptive_state/engagement_v1`
+    );
+    return false;
+  }
+}
+
+export async function fetchEngagementStateFromFirestore(
+  userId: string
+): Promise<import('../types/engagement').EngagementWorkspaceState | null> {
+  if (!userId || !auth.currentUser || auth.currentUser.uid !== userId) return null;
+  try {
+    const ref = doc(db, 'users', userId, 'adaptive_state', 'engagement_v1');
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return null;
+    return snap.data() as import('../types/engagement').EngagementWorkspaceState;
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.GET,
+      `users/${userId}/adaptive_state/engagement_v1`
+    );
+    return null;
+  }
+}
+
+export async function savePublishingStateToFirestore(
+  userId: string,
+  state: import('../types/publishing').PublishingWorkspaceState
+): Promise<boolean> {
+  if (!userId || !auth.currentUser || auth.currentUser.uid !== userId) return false;
+  try {
+    const ref = doc(db, 'users', userId, 'adaptive_state', 'publishing_v1');
+    const cleanState = stripUndefinedDeep({
+      ...state,
+      version: typeof state.version === 'number' ? state.version : 1,
+      courses: (state.courses || []).slice(0, 40),
+      learningPaths: (state.learningPaths || []).slice(0, 25),
+      mediaLessons: (state.mediaLessons || []).slice(0, 40),
+      collections: (state.collections || []).slice(0, 25),
+      enrollments: (state.enrollments || []).slice(0, 60),
+      institutions: (state.institutions || []).slice(0, 15),
+      marketplace: (state.marketplace || []).slice(0, 40),
+      moderationReports: (state.moderationReports || []).slice(0, 40),
+      cloudUpdatedAt: serverTimestamp(),
+    });
+    await setDoc(ref, cleanState, { merge: true });
+    return true;
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.WRITE,
+      `users/${userId}/adaptive_state/publishing_v1`
+    );
+    return false;
+  }
+}
+
+export async function fetchPublishingStateFromFirestore(
+  userId: string
+): Promise<import('../types/publishing').PublishingWorkspaceState | null> {
+  if (!userId || !auth.currentUser || auth.currentUser.uid !== userId) return null;
+  try {
+    const ref = doc(db, 'users', userId, 'adaptive_state', 'publishing_v1');
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return null;
+    return snap.data() as import('../types/publishing').PublishingWorkspaceState;
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.GET,
+      `users/${userId}/adaptive_state/publishing_v1`
+    );
+    return null;
+  }
+}
+
+export async function saveKnowledgeGraphToFirestore(
+  userId: string,
+  state: import('../types/experimentalLearning').PersonalKnowledgeGraphState
+): Promise<boolean> {
+  if (!userId || !auth.currentUser || auth.currentUser.uid !== userId) return false;
+  try {
+    const ref = doc(db, 'users', userId, 'adaptive_state', 'knowledge_graph_v1');
+    const cleanState = stripUndefinedDeep({
+      ...state,
+      version: typeof state.version === 'number' ? state.version : 1,
+      nodes: (state.nodes || []).slice(0, 120),
+      edges: (state.edges || []).slice(0, 200),
+      acceptedProposalIds: (state.acceptedProposalIds || []).slice(0, 80),
+      cloudUpdatedAt: serverTimestamp(),
+    });
+    await setDoc(ref, cleanState, { merge: true });
+    return true;
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.WRITE,
+      `users/${userId}/adaptive_state/knowledge_graph_v1`
+    );
+    return false;
+  }
+}
+
+export async function fetchKnowledgeGraphFromFirestore(
+  userId: string
+): Promise<import('../types/experimentalLearning').PersonalKnowledgeGraphState | null> {
+  if (!userId || !auth.currentUser || auth.currentUser.uid !== userId) return null;
+  try {
+    const ref = doc(db, 'users', userId, 'adaptive_state', 'knowledge_graph_v1');
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return null;
+    return snap.data() as import('../types/experimentalLearning').PersonalKnowledgeGraphState;
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.GET,
+      `users/${userId}/adaptive_state/knowledge_graph_v1`
+    );
+    return null;
+  }
+}
+
+export async function saveDigitalTwinToFirestore(
+  userId: string,
+  twin: import('../types/experimentalLearning').PersonalDigitalTwin
+): Promise<boolean> {
+  if (!userId || !auth.currentUser || auth.currentUser.uid !== userId) return false;
+  try {
+    const ref = doc(db, 'users', userId, 'adaptive_state', 'digital_twin_v1');
+    const cleanTwin = stripUndefinedDeep({
+      ...twin,
+      version: typeof twin.version === 'number' ? twin.version : 1,
+      highStakesDecisionAllowed: false,
+      overrides: (twin.overrides || []).slice(0, 30),
+      evidenceTrail: (twin.evidenceTrail || []).slice(0, 20),
+      cloudUpdatedAt: serverTimestamp(),
+    });
+    await setDoc(ref, cleanTwin, { merge: true });
+    return true;
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.WRITE,
+      `users/${userId}/adaptive_state/digital_twin_v1`
+    );
+    return false;
+  }
+}
+
+export async function fetchDigitalTwinFromFirestore(
+  userId: string
+): Promise<import('../types/experimentalLearning').PersonalDigitalTwin | null> {
+  if (!userId || !auth.currentUser || auth.currentUser.uid !== userId) return null;
+  try {
+    const ref = doc(db, 'users', userId, 'adaptive_state', 'digital_twin_v1');
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return null;
+    return snap.data() as import('../types/experimentalLearning').PersonalDigitalTwin;
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.GET,
+      `users/${userId}/adaptive_state/digital_twin_v1`
+    );
     return null;
   }
 }

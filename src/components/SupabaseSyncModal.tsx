@@ -24,6 +24,7 @@ import {
   clearCustomSupabaseCredentials,
 } from '../lib/supabase';
 import { testSupabaseConnection } from '../services/supabaseService';
+import { apiFetch } from '../lib/apiClient';
 import { soundFx } from '../utils/audio';
 
 interface SupabaseSyncModalProps {
@@ -56,7 +57,7 @@ export const SupabaseSyncModal: React.FC<SupabaseSyncModalProps> = ({ isOpen, on
     setCustomKey(getActiveSupabaseAnonKey() || '');
 
     setIsLoading(true);
-    fetch('/api/supabase/status')
+    apiFetch('/api/supabase/status')
       .then((res) => res.json())
       .then((data) => {
         setStatus(data.status || {});
@@ -64,7 +65,7 @@ export const SupabaseSyncModal: React.FC<SupabaseSyncModalProps> = ({ isOpen, on
       .catch((e) => console.warn('Supabase status fetch error', e))
       .finally(() => setIsLoading(false));
 
-    fetch('/api/supabase/schema')
+    apiFetch('/api/supabase/schema')
       .then((res) => res.json())
       .then((data) => {
         setSchemaSql(data.schemaSql || '');

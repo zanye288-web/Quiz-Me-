@@ -544,7 +544,7 @@ export const CurriculumCatalog: React.FC<CurriculumCatalogProps> = ({
   const totalResultsCount = filteredPresets.length + filteredCustomQuizzes.length;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+    <div className="max-w-7xl mx-auto py-1 sm:py-2 space-y-6 pb-10">
       {/* Top Banner & Header */}
       <div className="rounded-2xl bg-gradient-to-br from-indigo-600 via-indigo-700 to-slate-900 dark:from-indigo-950 dark:via-slate-900 dark:to-slate-950 border border-indigo-500/20 shadow-sm p-6 sm:p-7 text-white transition-colors">
         <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-5">
@@ -868,7 +868,7 @@ export const CurriculumCatalog: React.FC<CurriculumCatalogProps> = ({
                 <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 pt-0.5 font-medium tabular-nums">
                   <span>{quizData.questions.length} Questions</span>
                   <span className="text-slate-300 dark:text-slate-700">·</span>
-                  <span>{preset.mediaType.toUpperCase()}</span>
+                  <span>{preset.mediaUrl ? 'MEDIA RESOURCE' : preset.category.toUpperCase()}</span>
                 </div>
               </div>
 
@@ -1128,6 +1128,8 @@ export const CurriculumCatalog: React.FC<CurriculumCatalogProps> = ({
       {/* Interactive Flashcard Modal */}
       {studyingQuiz && (
         <FlashcardStudyDeck
+          isOpen={true}
+          persona={persona}
           quiz={studyingQuiz}
           onClose={() => setStudyingQuiz(null)}
         />

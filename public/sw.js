@@ -1,8 +1,8 @@
 // Quiz Me! Progressive Web App Service Worker
 // Offline-first caching engine for app shell, static assets, Mistake Notebook, and Quiz History.
 
-const SHELL_CACHE_NAME = 'quizme-shell-v5';
-const DATA_CACHE_NAME = 'quizme-data-v5';
+const SHELL_CACHE_NAME = 'quizme-shell-v6';
+const DATA_CACHE_NAME = 'quizme-data-v6';
 
 // Core essential app shell assets
 const PRECACHE_ASSETS = [
@@ -61,6 +61,18 @@ self.addEventListener('fetch', (event) => {
 
   // Skip non-http/https protocols (extensions, chrome://, data:)
   if (!url.protocol.startsWith('http')) {
+    return;
+  }
+
+  // Never cache Vite dev modules or versioned pre-bundled deps
+  if (
+    url.pathname.startsWith('/node_modules/') ||
+    url.pathname.startsWith('/@vite/') ||
+    url.pathname.startsWith('/@react-refresh') ||
+    url.pathname.startsWith('/@fs/') ||
+    url.pathname.startsWith('/src/') ||
+    url.searchParams.has('v')
+  ) {
     return;
   }
 

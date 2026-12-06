@@ -19,6 +19,8 @@ import {
 } from 'lucide-react';
 import { soundFx } from '../utils/audio';
 import { apiFetch } from '../lib/apiClient';
+import { MathText } from './ui/MathText';
+import { formatMathToPlainUnicode } from '../utils/mathNotation';
 
 interface SummaryStudyGuideStudioProps {
   onGenerateQuizFromTopic?: (topic: string) => void;
@@ -101,33 +103,34 @@ export const SummaryStudyGuideStudio: React.FC<SummaryStudyGuideStudioProps> = (
 
   const handleDownloadTxt = () => {
     if (!guide) return;
+    const fmt = (s: string) => formatMathToPlainUnicode(s || '');
     const lines: string[] = [
       `====================================================================`,
-      `${guide.title.toUpperCase()}`,
-      `${guide.subtitle}`,
+      `${fmt(guide.title).toUpperCase()}`,
+      `${fmt(guide.subtitle)}`,
       `====================================================================`,
       ``,
       `EXECUTIVE OVERVIEW:`,
-      guide.executiveOverview,
+      fmt(guide.executiveOverview),
       ``,
       `KEY PILLARS & CONCEPTUAL BREAKDOWN:`,
       ...guide.keyPillars.flatMap((p) => [
-        `\n--- ${p.heading} ---`,
-        p.summary,
-        ...p.bulletPoints.map((b) => `  • ${b}`),
-        `  [EXAM TIP]: ${p.examTip}`,
+        `\n--- ${fmt(p.heading)} ---`,
+        fmt(p.summary),
+        ...p.bulletPoints.map((b) => `  • ${fmt(b)}`),
+        `  [EXAM TIP]: ${fmt(p.examTip)}`,
       ]),
       ``,
       `ESSENTIAL RULES & FORMULAS:`,
-      ...guide.formulaOrRuleBox.map((r) => `  * ${r}`),
+      ...guide.formulaOrRuleBox.map((r) => `  * ${fmt(r)}`),
       ``,
       `KEY TERMS GLOSSARY:`,
-      ...guide.keyTermsGlossary.map((g) => `  • ${g.term}: ${g.definition}`),
+      ...guide.keyTermsGlossary.map((g) => `  • ${fmt(g.term)}: ${fmt(g.definition)}`),
       ``,
       `ACTIVE RECALL SELF-CHECK:`,
       ...guide.selfCheckQuestions.flatMap((q, i) => [
-        `  Q${i + 1}: ${q.question}`,
-        `  A${i + 1}: ${q.answer}`,
+        `  Q${i + 1}: ${fmt(q.question)}`,
+        `  A${i + 1}: ${fmt(q.answer)}`,
       ]),
     ];
 
@@ -142,10 +145,11 @@ export const SummaryStudyGuideStudio: React.FC<SummaryStudyGuideStudioProps> = (
 
   const handleCopyMarkdown = () => {
     if (!guide) return;
-    const md = `# ${guide.title}\n_${guide.subtitle}_\n\n## Executive Summary\n${guide.executiveOverview}\n\n${guide.keyPillars
+    const fmt = (s: string) => formatMathToPlainUnicode(s || '');
+    const md = `# ${fmt(guide.title)}\n_${fmt(guide.subtitle)}_\n\n## Executive Summary\n${fmt(guide.executiveOverview)}\n\n${guide.keyPillars
       .map(
         (p) =>
-          `### ${p.heading}\n${p.summary}\n${p.bulletPoints.map((b) => `- ${b}`).join('\n')}\n> **Exam Tip:** ${p.examTip}`
+          `### ${fmt(p.heading)}\n${fmt(p.summary)}\n${p.bulletPoints.map((b) => `- ${fmt(b)}`).join('\n')}\n> **Exam Tip:** ${fmt(p.examTip)}`
       )
       .join('\n\n')}`;
     navigator.clipboard?.writeText(md);
@@ -346,14 +350,14 @@ export const SummaryStudyGuideStudio: React.FC<SummaryStudyGuideStudioProps> = (
 
           {/* Title & Executive Overview */}
           <div className="space-y-3">
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight">{guide.title}</h1>
-            <p className="text-sm opacity-75 font-medium">{guide.subtitle}</p>
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight"><MathText text={guide.title} /></h1>
+            <p className="text-sm opacity-75 font-medium"><MathText text={guide.subtitle} /></p>
             <div className="p-5 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 space-y-1.5">
               <div className="text-xs font-black uppercase tracking-wider text-indigo-500 flex items-center gap-1.5">
                 <Layers className="w-4 h-4" />
                 <span>Executive Synopsis</span>
               </div>
-              <p className="text-sm leading-relaxed">{guide.executiveOverview}</p>
+              <p className="text-sm leading-relaxed"><MathText text={guide.executiveOverview} /></p>
             </div>
           </div>
 
@@ -366,14 +370,14 @@ export const SummaryStudyGuideStudio: React.FC<SummaryStudyGuideStudioProps> = (
               >
                 <div className="space-y-2.5">
                   <h3 className="text-base font-black text-indigo-600 dark:text-indigo-400">
-                    {pillar.heading}
+                    <MathText text={pillar.heading} />
                   </h3>
-                  <p className="text-xs leading-relaxed opacity-85">{pillar.summary}</p>
+                  <p className="text-xs leading-relaxed opacity-85"><MathText text={pillar.summary} /></p>
                   <ul className="space-y-1.5 pt-1">
                     {pillar.bulletPoints.map((bp, bIdx) => (
                       <li key={bIdx} className="text-xs flex items-start gap-2">
                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
-                        <span>{bp}</span>
+                        <span><MathText text={bp} /></span>
                       </li>
                     ))}
                   </ul>
@@ -383,7 +387,7 @@ export const SummaryStudyGuideStudio: React.FC<SummaryStudyGuideStudioProps> = (
                   <span className="font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider block mb-0.5">
                     High-Yield Exam Tip
                   </span>
-                  <span className="opacity-90">{pillar.examTip}</span>
+                  <span className="opacity-90"><MathText text={pillar.examTip} /></span>
                 </div>
               </div>
             ))}
@@ -399,9 +403,9 @@ export const SummaryStudyGuideStudio: React.FC<SummaryStudyGuideStudioProps> = (
                 {guide.formulaOrRuleBox.map((rule, idx) => (
                   <div
                     key={idx}
-                    className="p-3 rounded-xl bg-white/60 dark:bg-slate-900/80 border border-purple-500/20 font-mono text-xs"
+                    className="p-3 rounded-xl bg-white/60 dark:bg-slate-900/80 border border-purple-500/20 text-xs sm:text-sm leading-relaxed"
                   >
-                    {rule}
+                    <MathText text={rule} />
                   </div>
                 ))}
               </div>
@@ -418,9 +422,9 @@ export const SummaryStudyGuideStudio: React.FC<SummaryStudyGuideStudioProps> = (
                     className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800"
                   >
                     <div className="font-black text-xs text-indigo-600 dark:text-indigo-400">
-                      {item.term}
+                      <MathText text={item.term} />
                     </div>
-                    <div className="text-xs opacity-80 mt-0.5 leading-relaxed">{item.definition}</div>
+                    <div className="text-xs opacity-80 mt-0.5 leading-relaxed"><MathText text={item.definition} /></div>
                   </div>
                 ))}
               </div>
@@ -449,7 +453,7 @@ export const SummaryStudyGuideStudio: React.FC<SummaryStudyGuideStudioProps> = (
                       className="w-full p-4 text-left flex items-center justify-between gap-3 bg-slate-50/70 dark:bg-slate-900/60 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
                     >
                       <span className="text-xs sm:text-sm font-bold">
-                        Q{idx + 1}. {sc.question}
+                        Q{idx + 1}. <MathText text={sc.question} />
                       </span>
                       {open ? (
                         <ChevronUp className="w-4 h-4 shrink-0 opacity-60" />
@@ -462,7 +466,7 @@ export const SummaryStudyGuideStudio: React.FC<SummaryStudyGuideStudioProps> = (
                         <strong className="font-black text-emerald-600 dark:text-emerald-400">
                           Verified Model Answer:{' '}
                         </strong>
-                        {sc.answer}
+                        <MathText text={sc.answer} />
                       </div>
                     )}
                   </div>

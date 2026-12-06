@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   X,
   Brain,
@@ -10,6 +10,7 @@ import {
   Check,
   BookOpen,
   Calendar,
+  Trash2,
 } from 'lucide-react';
 import { soundFx } from '../../utils/audio';
 import { MemoryTab, MnemonicItem } from '../../types/extendedSuperpowers';
@@ -21,6 +22,8 @@ interface MnemonicsMemoryVaultModalProps {
   initialTab?: MemoryTab;
 }
 
+const CUSTOM_MNEMONICS_KEY = 'quizme_custom_mnemonics_v1';
+
 export const MnemonicsMemoryVaultModal: React.FC<MnemonicsMemoryVaultModalProps> = ({
   isOpen,
   onClose,
@@ -28,15 +31,31 @@ export const MnemonicsMemoryVaultModal: React.FC<MnemonicsMemoryVaultModalProps>
 }) => {
   const [activeTab, setActiveTab] = useState<MemoryTab>(initialTab);
 
+  useEffect(() => {
+    if (isOpen && initialTab) {
+      setActiveTab(initialTab);
+    }
+  }, [isOpen, initialTab]);
+
   // Mnemonics Vault State
   const [selectedSubject, setSelectedSubject] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [customMnemonics, setCustomMnemonics] = useState<MnemonicItem[]>(() => {
+    try {
+      const raw = localStorage.getItem(CUSTOM_MNEMONICS_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
 
   // Custom Mnemonic State
+  const [customSubject, setCustomSubject] = useState<MnemonicItem['subject']>('Biology');
   const [customLetters, setCustomLetters] = useState<string>('K P C O F G S');
   const [customPhrase, setCustomPhrase] = useState<string>('King Philip Came Over For Good Soup');
   const [customTitle, setCustomTitle] = useState<string>('Linnaean Biological Classification (Kingdom, Phylum, Class, Order, Family, Genus, Species)');
+  const [savedNotice, setSavedNotice] = useState<boolean>(false);
 
   // SM-2 Calculator State
   const [smRepetition, setSmRepetition] = useState<number>(3);
@@ -52,7 +71,8 @@ export const MnemonicsMemoryVaultModal: React.FC<MnemonicsMemoryVaultModalProps>
     setTimeout(() => setCopiedId(null), 2000);
   };
 
-  const filteredMnemonics = MNEMONICS_CATALOG.filter((m) => {
+  const allMnemonics = [...customMnemonics, ...MNEMONICS_CATALOG];
+  const filteredMnemonics = allMnemonics.filter((m) => {
     const matchesSubject = selectedSubject === 'All' || m.subject === selectedSubject;
     const matchesSearch =
       m.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -174,46 +194,83 @@ export const MnemonicsMemoryVaultModal: React.FC<MnemonicsMemoryVaultModalProps>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {filteredMnemonics.map((m) => (
-                  <div
-                    key={m.id}
-                    className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-3"
+              {filteredMnemonics.length === 0 ? (
+                <div className="p-8 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-dashed border-slate-300 dark:border-slate-700 text-center space-y-2.5 text-xs">
+                  <div className="font-bold text-slate-900 dark:text-white">No mnemonics match &ldquo;{searchQuery || selectedSubject}&rdquo;</div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setSelectedSubject('All');
+                    }}
+                    className="px-3.5 py-1.5 rounded-xl bg-purple-600 text-white font-bold cursor-pointer"
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-md bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 font-bold">
-                        {m.subject}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleCopy(`${m.title}\nPhrase: "${m.phrase}"\nMeaning:\n${m.meaning.join('\n')}`, m.id)}
-                        className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-700 cursor-pointer"
+                    Clear Search &amp; Filters
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {filteredMnemonics.map((m) => {
+                    const isCustom = m.id.startsWith('custom_');
+                    return (
+                      <div
+                        key={m.id}
+                        className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-3"
                       >
-                        {copiedId === m.id ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-                      </button>
-                    </div>
-
-                    <div>
-                      <h4 className="font-bold text-sm text-slate-900 dark:text-white">{m.title}</h4>
-                      <p className="font-mono text-xs text-purple-600 dark:text-purple-400 font-bold mt-1">
-                        &ldquo;{m.phrase}&rdquo;
-                      </p>
-                    </div>
-
-                    <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1 text-xs font-mono">
-                      {m.meaning.map((line, idx) => (
-                        <div key={idx} className="text-slate-700 dark:text-slate-300">
-                          {line}
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-md bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 font-bold">
+                            {m.subject} {isCustom ? '· Custom' : ''}
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            {isCustom && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const next = customMnemonics.filter((item) => item.id !== m.id);
+                                  setCustomMnemonics(next);
+                                  try {
+                                    localStorage.setItem(CUSTOM_MNEMONICS_KEY, JSON.stringify(next));
+                                  } catch {}
+                                }}
+                                title="Delete custom mnemonic"
+                                className="p-1.5 rounded-lg border border-rose-200 dark:border-rose-800 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleCopy(`${m.title}\nPhrase: "${m.phrase}"\nMeaning:\n${m.meaning.join('\n')}`, m.id)}
+                              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-700 cursor-pointer"
+                            >
+                              {copiedId === m.id ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                            </button>
+                          </div>
                         </div>
-                      ))}
-                    </div>
 
-                    <div className="text-[11px] text-slate-500 italic">
-                      Exam Relevance: {m.boardRelevance}
-                    </div>
-                  </div>
-                ))}
-              </div>
+                        <div>
+                          <h4 className="font-bold text-sm text-slate-900 dark:text-white">{m.title}</h4>
+                          <p className="font-mono text-xs text-purple-600 dark:text-purple-400 font-bold mt-1">
+                            &ldquo;{m.phrase}&rdquo;
+                          </p>
+                        </div>
+
+                        <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1 text-xs font-mono">
+                          {m.meaning.map((line, idx) => (
+                            <div key={idx} className="text-slate-700 dark:text-slate-300">
+                              {line}
+                            </div>
+                          ))}
+                        </div>
+
+                        <div className="text-[11px] text-slate-500 italic">
+                          Exam Relevance: {m.boardRelevance}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 
@@ -296,17 +353,25 @@ export const MnemonicsMemoryVaultModal: React.FC<MnemonicsMemoryVaultModalProps>
                       min={1}
                       max={20}
                       value={smRepetition}
-                      onChange={(e) => setSmRepetition(parseInt(e.target.value, 10) || 1)}
+                      onChange={(e) => {
+                        const val = parseInt(e.target.value, 10);
+                        setSmRepetition(Number.isNaN(val) ? 1 : Math.min(20, Math.max(1, val)));
+                      }}
                       className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 font-mono"
                     />
                   </div>
                   <div>
-                    <label className="text-slate-500 block mb-1">Current Easiness Factor (EF)</label>
+                    <label className="text-slate-500 block mb-1">Current Easiness Factor (EF &ge; 1.3)</label>
                     <input
                       type="number"
+                      min={1.3}
+                      max={5}
                       step="0.05"
                       value={smEasiness}
-                      onChange={(e) => setSmEasiness(parseFloat(e.target.value) || 2.5)}
+                      onChange={(e) => {
+                        const val = parseFloat(e.target.value);
+                        setSmEasiness(Number.isNaN(val) ? 1.3 : Math.max(1.3, val));
+                      }}
                       className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 font-mono"
                     />
                   </div>
@@ -355,14 +420,28 @@ export const MnemonicsMemoryVaultModal: React.FC<MnemonicsMemoryVaultModalProps>
                   Custom Mnemonic &amp; Acronym Phrase Generator
                 </h3>
 
-                <div>
-                  <label className="text-slate-500 block mb-1">Concept Title / Description</label>
-                  <input
-                    type="text"
-                    value={customTitle}
-                    onChange={(e) => setCustomTitle(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 font-bold"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="sm:col-span-2">
+                    <label className="text-slate-500 block mb-1">Concept Title / Description</label>
+                    <input
+                      type="text"
+                      value={customTitle}
+                      onChange={(e) => setCustomTitle(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-slate-500 block mb-1">Subject</label>
+                    <select
+                      value={customSubject}
+                      onChange={(e) => setCustomSubject(e.target.value as MnemonicItem['subject'])}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 font-bold cursor-pointer"
+                    >
+                      {['Biology', 'Chemistry', 'Physics', 'Mathematics', 'Geography'].map((sub) => (
+                        <option key={sub} value={sub}>{sub}</option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -386,16 +465,38 @@ export const MnemonicsMemoryVaultModal: React.FC<MnemonicsMemoryVaultModalProps>
                   </div>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800/60 flex items-center justify-between">
+                <div className="p-4 rounded-2xl bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800/60 flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <div className="font-bold text-purple-900 dark:text-purple-200">{customTitle}</div>
                     <div className="font-mono text-purple-700 dark:text-purple-300 text-sm font-black mt-1">
                       &ldquo;{customPhrase}&rdquo; ({customLetters})
                     </div>
                   </div>
-                  <span className="text-[10px] font-mono px-2.5 py-1 rounded-xl bg-purple-600 text-white font-bold">
-                    Saved to Deck
-                  </span>
+                  <button
+                    type="button"
+                    disabled={!customTitle.trim() || !customPhrase.trim()}
+                    onClick={() => {
+                      const newItem: MnemonicItem = {
+                        id: `custom_${Date.now()}`,
+                        subject: customSubject,
+                        title: customTitle.trim(),
+                        phrase: customPhrase.trim(),
+                        meaning: [`Acronym cues: ${customLetters.trim() || 'Custom'}`],
+                        boardRelevance: 'Personal Scholar Vault Deck',
+                      };
+                      const next = [newItem, ...customMnemonics];
+                      setCustomMnemonics(next);
+                      try {
+                        localStorage.setItem(CUSTOM_MNEMONICS_KEY, JSON.stringify(next));
+                      } catch {}
+                      soundFx.playComplete();
+                      setSavedNotice(true);
+                      setTimeout(() => setSavedNotice(false), 2500);
+                    }}
+                    className="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white font-bold cursor-pointer shrink-0"
+                  >
+                    {savedNotice ? '✓ Saved to Vault!' : 'Save to Vault'}
+                  </button>
                 </div>
               </div>
             </div>

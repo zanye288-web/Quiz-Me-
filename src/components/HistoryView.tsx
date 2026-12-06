@@ -20,6 +20,7 @@ import { QuizResponse } from '../types/quiz';
 import { soundFx } from '../utils/audio';
 import { OfficialCertificateModal } from './OfficialCertificateModal';
 import { Modal } from './ui/Modal';
+import { MathText } from './ui/MathText';
 
 export interface QuizHistoryRecord {
   id: string;
@@ -128,24 +129,24 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   const remainingPreviewCount = Math.max(0, historyRecords.length - previewRecords.length);
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-6 sm:py-8 space-y-6">
+    <div className="max-w-7xl mx-auto py-1 sm:py-2 space-y-6 pb-10">
       {/* Header Banner */}
-      <div className="rounded-3xl p-6 sm:p-8 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 border border-indigo-900/60 shadow-lg transition-colors">
+      <div className="rounded-3xl p-6 sm:p-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm transition-colors">
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 relative z-10">
           <div className="space-y-2 max-w-2xl">
-            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-200">
-              <History className="w-3.5 h-3.5 text-indigo-300" />
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 dark:text-indigo-200">
+              <History className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-300" />
               <span>Quiz Archives</span>
               {historyRecords.length > 0 && (
-                <span className="ml-1 px-2 py-0.5 rounded-md bg-white/10 text-[11px] font-bold text-indigo-100">
+                <span className="ml-1 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/10 text-[11px] font-bold text-slate-800 dark:text-indigo-100">
                   {historyRecords.length} {historyRecords.length === 1 ? 'record' : 'records'}
                 </span>
               )}
             </div>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight text-balance">
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight text-balance">
               Past Quizzes &amp; Results
             </h2>
-            <p className="text-sm text-indigo-100/90 font-medium">
+            <p className="text-sm text-slate-600 dark:text-indigo-100/90 font-medium">
               Review your previous scores, retake any test to improve your accuracy, or view official certificates.
             </p>
           </div>
@@ -155,7 +156,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
               type="button"
               onClick={handleOpenClearConfirm}
               disabled={isClearingAll}
-              className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-white/10 hover:bg-rose-600 text-white border border-white/15 hover:border-rose-400/50 transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
+              className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-white/10 hover:bg-rose-600 text-slate-800 dark:text-white hover:text-white border border-slate-200 dark:border-white/15 hover:border-rose-500 transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
             >
               <Trash2 className="w-4 h-4" />
               <span>Clear All</span>
@@ -224,7 +225,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
               <div className="space-y-1.5 min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="font-extrabold text-base text-slate-900 dark:text-white break-words">
-                    {record.quizTitle}
+                    <MathText text={record.quizTitle} />
                   </h3>
                   <span
                     className={`text-xs font-black px-2.5 py-0.5 rounded-full shrink-0 ${
@@ -374,7 +375,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                     key={rec.id}
                     className="flex items-center justify-between gap-2 text-xs text-slate-700 dark:text-slate-300"
                   >
-                    <span className="truncate font-semibold">{rec.quizTitle}</span>
+                    <span className="truncate font-semibold"><MathText text={rec.quizTitle} /></span>
                     <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 shrink-0">
                       {rec.percentage}% · {rec.date}
                     </span>

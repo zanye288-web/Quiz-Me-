@@ -7,6 +7,36 @@ import type {
 } from './academicProfile';
 
 export type QuestionType = 'multiple_choice' | 'fill_in_blank' | 'open_explanation' | 'code_media_challenge';
+export type CreatorQuestionFormat =
+  | 'multiple_choice'
+  | 'multi_select'
+  | 'true_false'
+  | 'dropdown'
+  | 'short_answer'
+  | 'fill_in_blank'
+  | 'long_answer'
+  | 'mathematical'
+  | 'code_challenge'
+  | 'diagram_interpretation'
+  | 'matching'
+  | 'ordering'
+  | 'rating_scale'
+  | 'structured';
+
+export interface MatchingPair {
+  id: string;
+  left: string;
+  right: string;
+}
+
+export interface RatingScaleConfig {
+  min: number;
+  max: number;
+  lowLabel?: string;
+  highLabel?: string;
+  targetValue?: number;
+}
+
 export type PersonaType = 'Teacher' | 'Student';
 export type DifficultyType = 'Beginner' | 'Easy' | 'Intermediate' | 'Advanced' | 'Expert' | 'Master';
 export type CognitiveDomain = 'Foundations' | 'Applied Logic' | 'Syntax & Execution' | 'Analytical Reasoning' | 'Edge Cases';
@@ -47,10 +77,12 @@ export interface GamifiedFeedback {
 export interface Question {
   id: number;
   type: QuestionType;
+  authoring_format?: CreatorQuestionFormat;
   question_style?: QuestionStyle;
   question: string;
   options?: string[] | null;
   correct_answer: string;
+  correct_answers?: string[] | null;
   explanation: string;
   option_explanations?: Record<string, string> | null;
   difficulty?: DifficultyType;
@@ -73,6 +105,9 @@ export interface Question {
     word_bank?: string[];
   };
   sub_parts?: QuestionSubPart[] | null;
+  matching_pairs?: MatchingPair[] | null;
+  sequence_items?: string[] | null;
+  rating_scale?: RatingScaleConfig | null;
   verification?: QuestionVerificationReport | null;
   gamified_feedback: GamifiedFeedback;
   pedagogy_note?: string | null;
@@ -81,6 +116,7 @@ export interface Question {
   points?: number;
   bloom_level?: 'Remember' | 'Understand' | 'Apply' | 'Analyze';
   academic_level_label?: string;
+  bankQuestionId?: string;
 }
 
 export interface StudyGuide {

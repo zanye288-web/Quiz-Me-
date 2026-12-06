@@ -24,7 +24,12 @@ service cloud.firestore {
     }
 
     function isValidId(id) {
-      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_.\\-]+$');
+      return id is string &&
+        id.size() > 0 &&
+        id.size() <= 128 &&
+        id != '.' &&
+        !id.matches('.*\\.\\..*') &&
+        id.matches('^[a-zA-Z0-9_.\\-]+$');
     }
 
     function isValidRole(role) {
@@ -36,67 +41,69 @@ service cloud.firestore {
       return !(field in data) || data[field] == null || (data[field] is string && data[field].size() <= maxLen);
     }
 
-    function isValidOptionalList(data, field, maxLen) {
-      return !(field in data) || (data[field] is list && data[field].size() <= maxLen);
+    function isValidOptionalStringList(data, field, maxLen) {
+      return !(field in data) || (
+        data[field] is list &&
+        data[field].size() <= maxLen &&
+        (data[field].size() == 0 || data[field][0] is string)
+      );
     }
 
-    function isValidUserCreate(userId) {
-      let data = request.resource.data;
+    function isValidUserPayload(data, userId) {
       return isValidId(userId) &&
+        data.keys().hasOnly([
+          'userId', 'uid', 'displayName', 'email', 'photoURL', 'role', 'headline', 'school', 'region',
+          'quizMasteryScore', 'bio', 'avatarType', 'avatarIcon', 'avatarBg', 'mascotCharacter',
+          'mascotTheme', 'equippedAccessory', 'unlockedMascots', 'unlockedAccessories', 'learningGoal',
+          'hasCustomizedProfile', 'hasCompletedStarterTutorial', 'assessmentConfig', 'academicProfile',
+          'personalLearningProfile', 'savedSettings', 'streak', 'hearts', 'maxHearts', 'xp', 'gems',
+          'coins', 'level', 'levelSystemVersion', 'quizzesCompleted', 'totalCorrect', 'totalQuestions',
+          'badges', 'lastActiveDate', 'lastSyncEventId', 'createdAt', 'updatedAt'
+        ]) &&
         (!('userId' in data) || data.userId == userId) &&
         (!('uid' in data) || data.uid == userId) &&
         (!('role' in data) || isValidRole(data.role) || isAdmin()) &&
         isValidOptionalString(data, 'displayName', 120) &&
+        isValidOptionalString(data, 'email', 254) &&
         isValidOptionalString(data, 'headline', 200) &&
         isValidOptionalString(data, 'school', 200) &&
         isValidOptionalString(data, 'region', 120) &&
         isValidOptionalString(data, 'bio', 1000) &&
         isValidOptionalString(data, 'learningGoal', 300) &&
         isValidOptionalString(data, 'photoURL', 1000) &&
-        isValidOptionalList(data, 'badges', 200) &&
-        isValidOptionalList(data, 'unlockedMascots', 100) &&
-        isValidOptionalList(data, 'unlockedAccessories', 100) &&
+        isValidOptionalStringList(data, 'badges', 200) &&
+        isValidOptionalStringList(data, 'unlockedMascots', 100) &&
+        isValidOptionalStringList(data, 'unlockedAccessories', 100) &&
         (!('xp' in data) || (data.xp is number && data.xp >= 0 && data.xp <= 10000000)) &&
+        (!('gems' in data) || (data.gems is number && data.gems >= 0 && data.gems <= 1000000)) &&
+        (!('coins' in data) || (data.coins is number && data.coins >= 0 && data.coins <= 1000000)) &&
+        (!('streak' in data) || (data.streak is number && data.streak >= 0 && data.streak <= 10000)) &&
         (!('level' in data) || (data.level is number && data.level >= 1 && data.level <= 500));
     }
 
     function isValidUserUpdate(userId) {
       let data = request.resource.data;
-      return isValidId(userId) &&
-        (!('userId' in data) || data.userId == userId) &&
-        (!('uid' in data) || data.uid == userId) &&
+      return isValidUserPayload(data, userId) &&
         (!('role' in data) ||
           isValidRole(data.role) ||
           (resource != null && 'role' in resource.data && data.role == resource.data.role) ||
           isAdmin()) &&
-        isValidOptionalString(data, 'displayName', 120) &&
-        isValidOptionalString(data, 'headline', 200) &&
-        isValidOptionalString(data, 'school', 200) &&
-        isValidOptionalString(data, 'region', 120) &&
-        isValidOptionalString(data, 'bio', 1000) &&
-        isValidOptionalString(data, 'learningGoal', 300) &&
-        isValidOptionalString(data, 'photoURL', 1000) &&
-        isValidOptionalList(data, 'badges', 200) &&
-        isValidOptionalList(data, 'unlockedMascots', 100) &&
-        isValidOptionalList(data, 'unlockedAccessories', 100) &&
         (!('xp' in data) || (
-          data.xp is number &&
-          data.xp >= 0 &&
-          data.xp <= 10000000 &&
-          (resource == null || !('xp' in resource.data) || data.xp <= resource.data.xp + 5000)
+          resource == null || !('xp' in resource.data) || data.xp <= resource.data.xp + 5000
         )) &&
         (!('streak' in data) || (
-          data.streak is number &&
-          data.streak >= 0 &&
-          data.streak <= 10000 &&
-          (resource == null || !('streak' in resource.data) || data.streak <= resource.data.streak + 7)
-        )) &&
-        (!('level' in data) || (data.level is number && data.level >= 1 && data.level <= 500));
+          resource == null || !('streak' in resource.data) || data.streak <= resource.data.streak + 7
+        ));
     }
 
     function isValidPublicProfile(userId) {
       let data = request.resource.data;
       return isValidId(userId) &&
+        data.keys().hasOnly([
+          'uid', 'userId', 'displayName', 'photoURL', 'role', 'level', 'levelSystemVersion',
+          'xp', 'streak', 'quizzesCompleted', 'totalCorrect', 'totalQuestions', 'school',
+          'region', 'quizMasteryScore', 'badges', 'countryCode', 'examBoardFocus', 'updatedAt'
+        ]) &&
         (!('userId' in data) || data.userId == userId) &&
         (!('uid' in data) || data.uid == userId) &&
         !('email' in data) &&
@@ -104,9 +111,37 @@ service cloud.firestore {
         isValidOptionalString(data, 'school', 200) &&
         isValidOptionalString(data, 'region', 120) &&
         isValidOptionalString(data, 'photoURL', 1000) &&
+        isValidOptionalStringList(data, 'badges', 200) &&
         (!('role' in data) || isValidRole(data.role)) &&
         (!('xp' in data) || (data.xp is number && data.xp >= 0 && data.xp <= 10000000)) &&
         (!('level' in data) || (data.level is number && data.level >= 1 && data.level <= 500));
+    }
+
+    function isValidQuizCreate(quizId) {
+      let data = request.resource.data;
+      return isValidId(quizId) &&
+        data.keys().hasAll(['id', 'creatorId', 'quiz_title', 'questions', 'isPublic']) &&
+        data.keys().hasOnly([
+          'id', 'creatorId', 'creatorName', 'creatorRole', 'creatorAvatar', 'creatorLevel',
+          'creatorAssessmentsCount', 'isTopCreator', 'quiz_title', 'summary', 'difficulty',
+          'persona', 'targetAudience', 'questions', 'study_guide', 'isPublic',
+          'calculatorEnabled', 'dictionaryEnabled', 'aiVerified', 'aiVerificationScore',
+          'aiVerificationSummary', 'tags', 'pedagogical_topic', 'pedagogical_subtopic',
+          'sourceText', 'likesCount', 'commentsCount', 'savesCount', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == quizId &&
+        data.creatorId == request.auth.uid &&
+        data.quiz_title is string &&
+        data.quiz_title.size() > 0 &&
+        data.quiz_title.size() <= 300 &&
+        data.isPublic is bool &&
+        data.questions is list &&
+        data.questions.size() > 0 &&
+        data.questions.size() <= 200 &&
+        isValidOptionalStringList(data, 'tags', 30) &&
+        (!('likesCount' in data) || data.likesCount == 0) &&
+        (!('commentsCount' in data) || data.commentsCount == 0) &&
+        (!('savesCount' in data) || data.savesCount == 0);
     }
 
     function isCounterDeltaValid(field) {
@@ -139,7 +174,7 @@ service cloud.firestore {
     // Private User Profiles & Learning Records (Owner or Admin only)
     match /users/{userId} {
       allow read: if isOwner(userId) || isAdmin();
-      allow create: if (isOwner(userId) && isValidUserCreate(userId)) || isAdmin();
+      allow create: if (isOwner(userId) && isValidUserPayload(request.resource.data, userId)) || isAdmin();
       allow update: if (isOwner(userId) && isValidUserUpdate(userId)) || isAdmin();
       allow delete: if isAdmin();
 
@@ -154,7 +189,7 @@ service cloud.firestore {
           request.resource.data.score is number &&
           request.resource.data.score >= 0 &&
           request.resource.data.total is number &&
-          request.resource.data.total >= 0;
+          request.resource.data.total >= 1;
         allow delete: if isOwner(userId) || isAdmin();
       }
 
@@ -196,6 +231,32 @@ service cloud.firestore {
           (!('version' in request.resource.data) || request.resource.data.version is number);
         allow delete: if isOwner(userId) || isAdmin();
       }
+
+      // User Study Notes Subcollection
+      match /study_notes/{noteId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create, update: if isOwner(userId) &&
+          isValidId(noteId) &&
+          request.resource.data.userId == request.auth.uid &&
+          request.resource.data.title is string &&
+          request.resource.data.title.size() > 1 &&
+          request.resource.data.title.size() <= 250 &&
+          request.resource.data.contentMarkdown is string &&
+          request.resource.data.contentMarkdown.size() <= 40000;
+        allow delete: if isOwner(userId) || isAdmin();
+      }
+
+      // User XP Transactions Audit Subcollection
+      match /xp_transactions/{txId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) &&
+          isValidId(txId) &&
+          request.resource.data.userId == request.auth.uid &&
+          request.resource.data.xpDelta is number &&
+          request.resource.data.xpDelta >= 0 &&
+          request.resource.data.xpDelta <= 5000;
+        allow update, delete: if isAdmin();
+      }
     }
 
     // Separate Minimal Public Profiles for Community & Leaderboard Features (No PII / Email)
@@ -211,19 +272,16 @@ service cloud.firestore {
                     (isAuthenticated() && resource.data.creatorId == request.auth.uid) ||
                     isAdmin();
 
-      allow create: if isAuthenticated() &&
-                      isValidId(quizId) &&
-                      request.resource.data.creatorId == request.auth.uid &&
-                      request.resource.data.quiz_title is string &&
-                      request.resource.data.quiz_title.size() > 0 &&
-                      request.resource.data.quiz_title.size() <= 300 &&
-                      request.resource.data.questions is list &&
-                      request.resource.data.questions.size() <= 200;
+      allow create: if isAuthenticated() && isValidQuizCreate(quizId);
 
-      // Creators or admins can update/delete; authenticated users may only adjust interaction counters by +/-1
+      // Creators or admins can update content; authenticated users may only adjust interaction counters by +/-1
       allow update: if (isAuthenticated() &&
                         resource.data.creatorId == request.auth.uid &&
-                        request.resource.data.creatorId == resource.data.creatorId) ||
+                        request.resource.data.creatorId == resource.data.creatorId &&
+                        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                          'quiz_title', 'summary', 'difficulty', 'questions', 'study_guide',
+                          'isPublic', 'tags', 'calculatorEnabled', 'dictionaryEnabled', 'updatedAt'
+                        ])) ||
                       isAdmin() ||
                       (isAuthenticated() &&
                        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likesCount', 'commentsCount', 'savesCount']) &&
@@ -239,6 +297,7 @@ service cloud.firestore {
         allow create: if isAuthenticated() &&
                         isValidId(commentId) &&
                         request.resource.data.authorId == request.auth.uid &&
+                        request.resource.data.quizId == quizId &&
                         ((request.resource.data.get('content', '') is string && request.resource.data.get('content', '').size() > 0 && request.resource.data.get('content', '').size() <= 1000) ||
                          (request.resource.data.get('text', '') is string && request.resource.data.get('text', '').size() > 0 && request.resource.data.get('text', '').size() <= 1000));
         allow update, delete: if (isAuthenticated() && resource.data.authorId == request.auth.uid) || isAdmin();
@@ -285,11 +344,9 @@ service cloud.firestore {
                       request.resource.data.roomCode == roomCode &&
                       request.resource.data.status in ['lobby', 'countdown', 'in_progress', 'question_review', 'finished'];
       allow update: if isAuthenticated() && (
-                      // Host can manage session status, current question index, and participants
                       (resource.data.hostId == request.auth.uid &&
                        request.resource.data.hostId == resource.data.hostId &&
                        request.resource.data.roomCode == resource.data.roomCode) ||
-                      // Participants can only update the participants map and updatedAt without mutating hostId, quiz, or settings
                       (request.resource.data.hostId == resource.data.hostId &&
                        request.resource.data.roomCode == resource.data.roomCode &&
                        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participants', 'updatedAt'])) ||

@@ -234,7 +234,7 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
 
         // 2. Topic Filter
         if (topicFilter !== 'All') {
-          const derived = quiz.pedagogical_topic || derivePedagogicalTopic(quiz.quiz_title, quiz.tags);
+          const derived = quiz.pedagogical_topic || derivePedagogicalTopic(quiz.tags, quiz.quiz_title);
           if (derived !== topicFilter) {
             return false;
           }
@@ -329,54 +329,54 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 animate-fadeIn pb-16">
+    <div className="max-w-7xl mx-auto py-1 sm:py-2 space-y-6 animate-fadeIn pb-12">
       {/* Header Banner */}
-      <div className="rounded-2xl bg-slate-900 dark:bg-slate-900 border border-slate-800 text-white p-6 sm:p-8 shadow-sm">
+      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white p-6 sm:p-8 shadow-sm">
         <div className="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
           <div className="space-y-2 max-w-2xl">
-            <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-indigo-300">
-              <Users className="w-3.5 h-3.5 text-indigo-400" />
+            <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+              <Users className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
               <span>Community Hub</span>
               <span aria-hidden="true">·</span>
               <span>Shared Assessments</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
               Community Feed
             </h1>
-            <p className="text-sm text-slate-300 leading-relaxed">
+            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
               Explore, study, and bookmark quizzes shared by teachers and fellow students. Show appreciation for your favorite assessments!
             </p>
           </div>
 
           {/* Aggregate Community Metrics */}
-          <div className="flex items-center gap-4 sm:gap-5 flex-wrap bg-white/5 px-4 py-3.5 rounded-2xl border border-white/10">
+          <div className="flex items-center gap-4 sm:gap-5 flex-wrap bg-slate-50 dark:bg-white/5 px-4 py-3.5 rounded-2xl border border-slate-200 dark:border-white/10">
             <div className="text-center px-2">
-              <div className="text-xl sm:text-2xl font-extrabold text-white tabular-nums">{allCommunityQuizzes.length}</div>
-              <div className="text-[11px] font-medium text-slate-400">Shared Quizzes</div>
+              <div className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums">{allCommunityQuizzes.length}</div>
+              <div className="text-[11px] font-medium text-slate-600 dark:text-slate-400">Shared Quizzes</div>
             </div>
-            <div className="w-px h-8 bg-white/15" />
+            <div className="w-px h-8 bg-slate-200 dark:bg-white/15" />
             <div className="text-center px-2">
-              <div className="text-xl sm:text-2xl font-extrabold text-rose-400 flex items-center justify-center gap-1 tabular-nums">
+              <div className="text-xl sm:text-2xl font-extrabold text-rose-600 dark:text-rose-400 flex items-center justify-center gap-1 tabular-nums">
                 <Heart className="w-4 h-4 fill-rose-500 text-rose-500" />
                 <span>{totalLikesCount}</span>
               </div>
-              <div className="text-[11px] font-medium text-slate-400">Community Likes</div>
+              <div className="text-[11px] font-medium text-slate-600 dark:text-slate-400">Community Likes</div>
             </div>
-            <div className="w-px h-8 bg-white/15" />
+            <div className="w-px h-8 bg-slate-200 dark:bg-white/15" />
             <div className="text-center px-2">
-              <div className="text-xl sm:text-2xl font-extrabold text-amber-300 tabular-nums">{teacherCount + studentCount}</div>
-              <div className="text-[11px] font-medium text-slate-400">Contributors</div>
+              <div className="text-xl sm:text-2xl font-extrabold text-amber-700 dark:text-amber-300 tabular-nums">{teacherCount + studentCount}</div>
+              <div className="text-[11px] font-medium text-slate-600 dark:text-slate-400">Contributors</div>
             </div>
           </div>
         </div>
 
         {/* Action to Publish Current Active Quiz */}
         {activeQuiz && onPublishCurrentQuiz && (
-          <div className="relative z-10 mt-6 pt-5 border-t border-white/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-xs text-indigo-200">
-              <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
+          <div className="relative z-10 mt-6 pt-5 border-t border-slate-200 dark:border-white/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs text-slate-700 dark:text-indigo-200">
+              <Sparkles className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
               <span>
-                You have an active quiz: <strong className="text-white">"{activeQuiz.quiz_title}"</strong>.
+                You have an active quiz: <strong className="text-slate-900 dark:text-white">"{activeQuiz.quiz_title}"</strong>.
               </span>
             </div>
             <button
@@ -385,7 +385,7 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
                 soundFx.playClick();
                 onPublishCurrentQuiz();
               }}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-pink-500 hover:bg-pink-600 active:bg-pink-700 text-white font-bold text-xs shadow-md shadow-pink-500/25 transition-all cursor-pointer whitespace-nowrap"
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-pink-600 hover:bg-pink-700 text-white font-bold text-xs shadow-sm transition-all cursor-pointer whitespace-nowrap"
             >
               <UploadCloud className="w-4 h-4" />
               <span>Share to Community Feed</span>
@@ -717,7 +717,7 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
             const likesCount = likesCountMap[quiz.id] !== undefined ? likesCountMap[quiz.id] : quiz.likesCount || 0;
             const commentsCount = quiz.commentsCount || 0;
             const isTeacher = quiz.creatorRole === 'Teacher' || quiz.persona === 'Teacher';
-            const topic = quiz.pedagogical_topic || derivePedagogicalTopic(quiz.quiz_title, quiz.tags);
+            const topic = quiz.pedagogical_topic || derivePedagogicalTopic(quiz.tags, quiz.quiz_title);
             const questionCount = quiz.questions?.length || 0;
             const isOwner = user && quiz.creatorId === user.uid;
             const creatorStatus = evaluateCreatorStatus(quiz, authorAssessmentCounts);

@@ -21,25 +21,25 @@ export const Button: React.FC<ButtonProps> = ({
   ...props
 }) => {
   const baseClasses =
-    'inline-flex items-center justify-center font-bold rounded-xl transition-all duration-200 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer';
+    'inline-flex items-center justify-center font-semibold rounded-xl transition-colors duration-150 select-none whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer';
 
   const sizeClasses = {
-    sm: 'text-xs px-3 py-1.5 gap-1.5',
-    md: 'text-xs sm:text-sm px-4 py-2 gap-2',
-    lg: 'text-sm sm:text-base px-5 py-2.5 gap-2.5',
+    sm: 'text-xs min-h-[36px] sm:min-h-[34px] px-3 gap-1.5',
+    md: 'text-xs sm:text-sm min-h-[44px] sm:min-h-[40px] px-4 gap-2',
+    lg: 'text-sm sm:text-base min-h-[46px] px-5 gap-2.5',
   };
 
   const variantClasses = {
     primary:
-      'bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white shadow-sm hover:shadow transition-colors',
+      'bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white shadow-2xs',
     secondary:
-      'bg-slate-100 hover:bg-slate-200 active:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200',
+      'bg-slate-100 hover:bg-slate-200/80 active:bg-slate-200 dark:bg-slate-800/90 dark:hover:bg-slate-700/90 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700/80',
     outline:
-      'border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300',
+      'border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/70 text-slate-800 dark:text-slate-200',
     ghost:
-      'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white',
+      'hover:bg-slate-100/90 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white',
     danger:
-      'bg-red-600 hover:bg-red-700 active:bg-red-800 text-white shadow-sm',
+      'bg-red-600 hover:bg-red-700 active:bg-red-800 text-white shadow-2xs',
   };
 
   return (

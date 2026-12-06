@@ -59,6 +59,7 @@ import {
 } from '../utils/adaptiveLearningEngine';
 import { apiFetch } from '../lib/apiClient';
 import { useTheme } from '../context/ThemeContext';
+import { MathText } from './ui/MathText';
 
 interface QuizCompleteProps {
   quiz: QuizResponse;
@@ -311,7 +312,7 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
   });
 
   return (
-    <div className="max-w-5xl mx-auto px-3 sm:px-4 py-5 sm:py-8 space-y-6 animate-in fade-in duration-300">
+    <div className="max-w-6xl mx-auto py-1 sm:py-2 space-y-6 pb-10 animate-in fade-in duration-300">
       {/* 100% Perfect Score Celebration Banner */}
       {isPerfectScore && (
         <PerfectScoreCelebration
@@ -322,7 +323,7 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
       )}
 
       {/* Quiz Summary Header Card */}
-      <div className="rounded-3xl p-6 sm:p-8 relative overflow-hidden bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 border border-indigo-900/60 shadow-lg transition-colors">
+      <div className="rounded-3xl p-6 sm:p-8 relative overflow-hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm transition-colors">
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative z-10">
           <div className="flex items-center gap-4 max-w-2xl min-w-0">
             <MascotAvatar
@@ -331,22 +332,22 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
             />
             <div className="space-y-1.5 min-w-0">
               <div className="flex items-center gap-2 flex-wrap text-xs font-semibold">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 font-bold">
-                  <Award className="w-3.5 h-3.5 text-emerald-400" />
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-400/30 font-bold">
+                  <Award className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                   <span>{isPerfectScore ? '100% Perfection' : accuracy >= 80 ? 'High Score' : 'Session Complete'}</span>
                 </span>
                 {(() => {
                   const tier = classifyAudience(quiz);
                   const tierCfg = AUDIENCE_TIER_CONFIG[tier];
                   return (
-                    <span className="text-indigo-200/90 font-medium">
+                    <span className="text-slate-600 dark:text-indigo-200/90 font-medium">
                       · {tierCfg.shortLabel}
                     </span>
                   );
                 })()}
               </div>
 
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight text-balance">
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight text-balance">
                 {isPerfectScore
                   ? 'Phenomenal! Flawless Mastery!'
                   : accuracy >= 80
@@ -355,36 +356,36 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
                   ? 'Good effort! Keep expanding your knowledge!'
                   : 'Great practice session! Review and grow!'}
               </h1>
-              <p className="text-xs sm:text-sm text-indigo-100/90 leading-relaxed truncate font-medium">
-                Quiz: <span className="font-bold text-white">{quiz.quiz_title}</span>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-indigo-100/90 leading-relaxed truncate font-medium">
+                Quiz: <span className="font-bold text-slate-900 dark:text-white"><MathText text={quiz.quiz_title} /></span>
               </p>
             </div>
           </div>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
-            <div className="flex items-center gap-5 bg-slate-950/60 px-5 py-3.5 rounded-2xl border border-white/15">
+            <div className="flex items-center gap-5 bg-slate-50 dark:bg-slate-950/60 px-5 py-3.5 rounded-2xl border border-slate-200 dark:border-white/15">
               <motion.div
                 key={`header-score-${metricsAnimationKey}`}
                 {...getStatEntranceProps(0)}
                 className="text-center"
               >
-                <div className="text-3xl font-black text-white tabular-nums">
+                <div className="text-3xl font-black text-slate-900 dark:text-white tabular-nums">
                   {results.score}/{results.total}
                 </div>
-                <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-200">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-indigo-200">
                   Score
                 </div>
               </motion.div>
-              <div className="h-8 w-px bg-white/15" />
+              <div className="h-8 w-px bg-slate-200 dark:bg-white/15" />
               <motion.div
                 key={`header-accuracy-${metricsAnimationKey}`}
                 {...getStatEntranceProps(1)}
                 className="text-center"
               >
-                <div className="text-3xl font-black text-emerald-400 tabular-nums">
+                <div className="text-3xl font-black text-emerald-600 dark:text-emerald-400 tabular-nums">
                   {accuracy}%
                 </div>
-                <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-200">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-indigo-200">
                   Accuracy
                 </div>
               </motion.div>
@@ -911,7 +912,7 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
                             )}
                           </div>
                           <h4 className="font-bold text-sm text-slate-900 dark:text-white leading-snug">
-                            {q.question}
+                            <MathText text={q.question} />
                           </h4>
                         </div>
                       </div>
@@ -948,7 +949,7 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
                         <div>
                           <span className="font-bold text-slate-500 dark:text-slate-400">Target Answer: </span>
                           <span className="font-extrabold text-emerald-800 dark:text-emerald-300 bg-emerald-100/80 dark:bg-emerald-950/60 px-2 py-0.5 rounded">
-                            {q.correct_answer}
+                            <MathText text={q.correct_answer} />
                           </span>
                         </div>
 
@@ -962,7 +963,7 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
                                   : 'text-rose-800 dark:text-rose-300 bg-rose-100 dark:bg-rose-950/40'
                               }`}
                             >
-                              {ans.userAnswer || '(no answer recorded)'}
+                              {ans.userAnswer ? <MathText text={ans.userAnswer} /> : '(no answer recorded)'}
                             </span>
                           </div>
                         )}
@@ -974,7 +975,7 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
                                 Why Your Choice Was Incorrect:
                               </span>
                               <p className="text-xs leading-relaxed">
-                                {getDetailedAnswerExplanation(q, ans.userAnswer, false).whyChosenWasIncorrect}
+                                <MathText text={getDetailedAnswerExplanation(q, ans.userAnswer, false).whyChosenWasIncorrect} />
                               </p>
                             </div>
                           )}
@@ -983,7 +984,7 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
                               Why the Correct Answer Is Right:
                             </span>
                             <p className="text-slate-700 dark:text-slate-300 leading-relaxed bg-white dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
-                              {q.explanation}
+                              <MathText text={q.explanation} />
                             </p>
                           </div>
                         </div>
@@ -993,7 +994,7 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
                             <span className="font-extrabold text-[10px] uppercase tracking-wider block">
                               Pedagogical Assessment Note:
                             </span>
-                            <p className="text-[11px] leading-relaxed">{q.pedagogy_note}</p>
+                            <p className="text-[11px] leading-relaxed"><MathText text={q.pedagogy_note} /></p>
                           </div>
                         )}
 
@@ -1124,7 +1125,7 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
                     <span className="w-5 h-5 rounded-full bg-indigo-600 text-white font-extrabold text-[10px] flex items-center justify-center shrink-0 mt-0.5">
                       {pIdx + 1}
                     </span>
-                    <p className="font-medium leading-relaxed">{point}</p>
+                    <p className="font-medium leading-relaxed"><MathText text={point} /></p>
                   </div>
                 ))}
               </div>
@@ -1143,9 +1144,9 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
                     className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs space-y-1"
                   >
                     <h5 className="font-extrabold text-emerald-700 dark:text-emerald-400 text-sm">
-                      {vocab.term}
+                      <MathText text={vocab.term} />
                     </h5>
-                    <p className="text-slate-600 dark:text-slate-300 leading-relaxed">{vocab.definition}</p>
+                    <p className="text-slate-600 dark:text-slate-300 leading-relaxed"><MathText text={vocab.definition} /></p>
                   </div>
                 ))}
               </div>
@@ -1158,7 +1159,7 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
                   Target Remediation Action:
                 </span>
                 <p className="font-semibold leading-relaxed">
-                  {quiz.study_guide.recommended_review}
+                  <MathText text={quiz.study_guide.recommended_review} />
                 </p>
               </div>
             )}
@@ -1184,14 +1185,18 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
               </span>
 
               <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white max-w-lg leading-relaxed">
-                {flashcardFlipped
-                  ? quiz.questions[flashcardIndex].correct_answer
-                  : quiz.questions[flashcardIndex].question}
+                <MathText
+                  text={
+                    flashcardFlipped
+                      ? quiz.questions[flashcardIndex].correct_answer
+                      : quiz.questions[flashcardIndex].question
+                  }
+                />
               </h3>
 
               {flashcardFlipped && (
                 <p className="text-xs text-slate-600 dark:text-slate-400 max-w-md mt-2 leading-relaxed">
-                  {quiz.questions[flashcardIndex].explanation}
+                  <MathText text={quiz.questions[flashcardIndex].explanation} />
                 </p>
               )}
             </div>
@@ -1332,10 +1337,10 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
       {showCertificateModal && (
         <OfficialCertificateModal
           quiz={quiz}
-          stats={stats}
           score={results.score}
           total={results.total}
-          timeSpentSeconds={results.timeSpentSeconds || 0}
+          percentage={results.total > 0 ? Math.round((results.score / results.total) * 100) : 0}
+          persona={persona}
           onClose={() => setShowCertificateModal(false)}
         />
       )}
@@ -1343,6 +1348,8 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
       {/* Full 3D Interactive Flashcard Study Deck */}
       {showFullDeckModal && (
         <FlashcardStudyDeck
+          isOpen={true}
+          persona={persona}
           quiz={quiz}
           onClose={() => setShowFullDeckModal(false)}
         />

@@ -15,6 +15,7 @@ import {
   Trophy,
   Users,
   Sparkles,
+  Play,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -140,7 +141,7 @@ const PREVIEW_TRACKS: Record<
 const STARTER_MASCOTS = MASCOT_CATALOG.filter((m) => m.rarity === 'Starter');
 
 export const LoginGate: React.FC = () => {
-  const { signInWithGoogle, isAuthLoading, isSwitchingAccount } = useAuth();
+  const { signInWithGoogle, enterGuestMode, isAuthLoading, isSwitchingAccount } = useAuth();
   const { resolvedTheme, toggleTheme, cardDecorationsEnabled, shuffleCardDecorations } = useTheme();
   const { mascotCharacter, setMascotCharacter } = useMascotPreferences();
 
@@ -279,7 +280,13 @@ export const LoginGate: React.FC = () => {
     mascotSpotlightClasses[activeMascot.defaultTheme] || mascotSpotlightClasses.indigo;
 
   return (
-    <div className="relative min-h-dvh w-full flex flex-col justify-between atelier-canvas-bg text-slate-900 dark:text-slate-100 transition-colors selection:bg-indigo-600 selection:text-white overflow-x-hidden">
+    <div
+      className="relative min-h-dvh w-full flex flex-col justify-between atelier-canvas-bg transition-colors selection:bg-indigo-600 selection:text-white overflow-x-hidden"
+      style={{
+        backgroundColor: 'var(--qm-bg)',
+        color: 'var(--qm-text)',
+      }}
+    >
       {/* Expressive Atmospheric Multi-Hue Backdrop */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden -z-10">
         <div className="absolute -top-[16%] -left-[6%] w-[54vw] h-[54vw] rounded-full bg-indigo-500/18 dark:bg-indigo-500/24 blur-3xl" />
@@ -287,63 +294,97 @@ export const LoginGate: React.FC = () => {
         <div className="absolute -bottom-[14%] left-[25%] w-[48vw] h-[48vw] rounded-full bg-cyan-500/14 dark:bg-cyan-500/16 blur-3xl" />
       </div>
 
-      {/* Frosted Chromatic Header */}
-      <header className="sticky top-0 z-20 w-full backdrop-blur-xl bg-white/75 dark:bg-slate-950/75 border-b border-indigo-200/60 dark:border-indigo-900/50">
-        <div className="w-full max-w-7xl mx-auto px-3 sm:px-8 py-3 flex items-center justify-between gap-2 sm:gap-6">
+      {/* Frosted Chromatic Header — exact height & padding match with DashboardTopbar */}
+      <header
+        className="sticky top-0 z-20 w-full backdrop-blur-xl border-b shadow-xs"
+        style={{
+          backgroundColor: 'color-mix(in srgb, var(--qm-nav) 92%, transparent)',
+          borderColor: 'var(--qm-border)',
+          color: 'var(--qm-text)',
+        }}
+      >
+        <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-6">
           <div className="shrink-0">
             <AppLogo size="sm" mood={mascotMood} showSubtitle subtitleText="Study Studio & Arena" />
           </div>
 
-          <nav className="hidden md:flex items-center gap-7 text-sm font-semibold text-slate-600 dark:text-slate-300">
+          <nav className="hidden md:flex items-center gap-7 text-sm font-bold" style={{ color: 'var(--qm-text-secondary)' }}>
             <a
               href="#warmup-arena"
-              className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors whitespace-nowrap shrink-0"
+              className="hover:opacity-100 opacity-85 transition-opacity whitespace-nowrap shrink-0"
             >
               Warmup Arena
             </a>
             <a
               href="#companion-roster"
-              className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors whitespace-nowrap shrink-0"
+              className="hover:opacity-100 opacity-85 transition-opacity whitespace-nowrap shrink-0"
             >
               Companions
             </a>
             <a
               href="#study-modes"
-              className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors whitespace-nowrap shrink-0"
+              className="hover:opacity-100 opacity-85 transition-opacity whitespace-nowrap shrink-0"
             >
               Study Studio
             </a>
             <a
               href="#exam-boards"
-              className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors whitespace-nowrap shrink-0"
+              className="hover:opacity-100 opacity-85 transition-opacity whitespace-nowrap shrink-0"
             >
               Exam Boards
             </a>
           </nav>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => {
                 soundFx.playClick();
                 toggleTheme();
               }}
-              className="flex items-center justify-center w-10 h-10 rounded-xl border border-indigo-200/80 dark:border-indigo-800/80 bg-white/90 dark:bg-slate-900/90 text-slate-700 dark:text-slate-200 hover:border-indigo-400 hover:bg-indigo-50 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0 shadow-xs"
+              className="flex items-center justify-center w-9 h-9 rounded-xl border transition-colors cursor-pointer shrink-0 shadow-xs hover:brightness-95"
+              style={{
+                backgroundColor: 'var(--qm-card)',
+                borderColor: 'var(--qm-border)',
+                color: 'var(--qm-text)',
+              }}
               title="Toggle Light and Dark Mode"
               aria-label="Toggle Light and Dark Mode"
             >
               {resolvedTheme === 'dark' ? (
                 <Sun className="w-4 h-4 text-amber-400" />
               ) : (
-                <Moon className="w-4 h-4 text-indigo-600" />
+                <Moon className="w-4 h-4" style={{ color: 'var(--qm-primary-text)' }} />
               )}
+            </button>
+
+            <button
+              type="button"
+              id="header-guest-preview-btn"
+              onClick={() => {
+                soundFx.playClick();
+                enterGuestMode();
+              }}
+              disabled={isAnyLoading}
+              className="h-9 px-3 sm:px-3.5 rounded-xl border text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-60 hover:brightness-95"
+              style={{
+                backgroundColor: 'var(--qm-card)',
+                borderColor: 'var(--qm-border)',
+                color: 'var(--qm-text)',
+              }}
+            >
+              Try as Guest
             </button>
 
             <button
               type="button"
               onClick={handleGoogleSignIn}
               disabled={isAnyLoading}
-              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 hover:brightness-110 text-white text-xs font-bold border-b-2 border-indigo-900 shadow-md shadow-indigo-500/25 transition-all cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-60"
+              className="h-9 px-4 rounded-xl hover:brightness-110 text-xs font-bold shadow-md transition-all cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-60"
+              style={{
+                backgroundColor: 'var(--qm-button)',
+                color: 'var(--qm-button-ink)',
+              }}
             >
               Sign In
             </button>
@@ -352,51 +393,51 @@ export const LoginGate: React.FC = () => {
       </header>
 
       {/* Main Content Container */}
-      <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-8 py-4 sm:py-6 space-y-6">
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-8 sm:space-y-10">
         {/* Primary 2-Column Interactive Stage & Google Portal */}
         <section
           id="warmup-arena"
-          className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-stretch"
+          className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch"
         >
           {/* Left Column (7 Cols): Playable 4-Round Interactive Warmup Arena */}
           <div
             data-card-tint="indigo"
-            className="lg:col-span-7 comic-panel flex flex-col justify-between rounded-3xl p-5 sm:p-6 text-white relative overflow-hidden bg-gradient-to-br from-[#140e3f] via-[#261a70] to-[#0f2447] border border-indigo-400/35 shadow-2xl shadow-indigo-950/25"
+            className="lg:col-span-7 flex flex-col justify-between rounded-3xl p-6 sm:p-8 relative overflow-hidden bg-white/95 dark:bg-gradient-to-br dark:from-[#140e3f] dark:via-[#261a70] dark:to-[#0f2447] text-slate-900 dark:text-white border border-indigo-200 dark:border-indigo-400/35 shadow-xl shadow-indigo-950/10 dark:shadow-2xl dark:shadow-indigo-950/25"
           >
             {/* Internal Nebula Color Glows */}
-            <div className="pointer-events-none absolute -top-24 -right-20 w-72 h-72 rounded-full bg-fuchsia-500/25 blur-3xl" />
-            <div className="pointer-events-none absolute -bottom-24 -left-16 w-72 h-72 rounded-full bg-cyan-400/20 blur-3xl" />
+            <div className="pointer-events-none absolute -top-24 -right-20 w-72 h-72 rounded-full bg-fuchsia-400/15 dark:bg-fuchsia-500/25 blur-3xl" />
+            <div className="pointer-events-none absolute -bottom-24 -left-16 w-72 h-72 rounded-full bg-cyan-400/15 dark:bg-cyan-400/20 blur-3xl" />
 
             <div className="relative space-y-3">
               {/* Quiet Editorial Metadata */}
-              <div className="flex items-center justify-between gap-3 text-xs font-semibold text-indigo-200 flex-wrap">
-                <div className="flex items-center gap-2 text-cyan-200">
+              <div className="flex items-center justify-between gap-3 text-xs font-semibold text-slate-600 dark:text-indigo-200 flex-wrap">
+                <div className="flex items-center gap-2 text-indigo-700 dark:text-cyan-200">
                   <span>Quiz Studio</span>
                   <span aria-hidden="true">·</span>
                   <span>Live Multiplayer</span>
                   <span aria-hidden="true">·</span>
                   <span>26 Exam Boards</span>
                 </div>
-                <div className="font-mono tabular-nums text-amber-300 font-bold">
+                <div className="font-mono tabular-nums text-amber-700 dark:text-amber-300 font-bold">
                   Warmup Score {warmupScore}/{WARMUP_QUESTIONS.length}
                   {warmupStreak > 1 ? ` · ${warmupStreak} Streak` : ''}
                 </div>
               </div>
 
-              <h1 className="text-2xl sm:text-4xl xl:text-[2.75rem] font-extrabold tracking-tight leading-[1.08] text-balance max-w-2xl">
+              <h1 className="text-2xl sm:text-4xl xl:text-[2.75rem] font-extrabold tracking-tight leading-[1.08] text-balance max-w-2xl text-slate-950 dark:text-white">
                 Turn every study session into a{' '}
-                <span className="bg-gradient-to-r from-amber-300 via-pink-300 to-cyan-300 bg-clip-text text-transparent">
+                <span className="bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 dark:from-amber-300 dark:via-pink-300 dark:to-cyan-300 bg-clip-text text-transparent">
                   sharp, winnable challenge.
                 </span>
               </h1>
 
-              <p className="text-sm sm:text-base text-indigo-100/90 leading-relaxed max-w-xl">
+              <p className="text-sm sm:text-base text-slate-700 dark:text-indigo-100/90 leading-relaxed max-w-xl">
                 Convert notes, PDFs, or syllabus topics into adaptive quizzes, spaced flashcards, and live multiplayer matches calibrated to your curriculum.
               </p>
             </div>
 
             {/* Interactive Playable Arena Deck */}
-            <div className="relative mt-4 p-4 sm:p-5 rounded-2xl bg-slate-950/65 backdrop-blur-md border border-indigo-300/25 shadow-xl space-y-3.5">
+            <div className="relative mt-4 p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-950/75 backdrop-blur-md border border-slate-200 dark:border-indigo-300/25 shadow-md dark:shadow-xl space-y-3.5">
               {/* 4-Round Luminous Progress Gauge */}
               <div className="flex items-center gap-1.5">
                 {WARMUP_QUESTIONS.map((q, idx) => (
@@ -404,27 +445,27 @@ export const LoginGate: React.FC = () => {
                     key={q.id}
                     className={`h-1.5 flex-1 rounded-full transition-all duration-300 ${
                       idx < questionIdx
-                        ? 'bg-emerald-400'
+                        ? 'bg-emerald-500 dark:bg-emerald-400'
                         : idx === questionIdx
-                        ? 'bg-gradient-to-r from-amber-300 via-pink-400 to-cyan-300'
-                        : 'bg-white/15'
+                        ? 'bg-gradient-to-r from-indigo-600 via-violet-500 to-fuchsia-500 dark:from-amber-300 dark:via-pink-400 dark:to-cyan-300'
+                        : 'bg-slate-200 dark:bg-white/15'
                     }`}
                   />
                 ))}
               </div>
 
-              <div className="flex items-center justify-between gap-3 text-xs font-semibold text-indigo-200">
+              <div className="flex items-center justify-between gap-3 text-xs font-semibold text-slate-600 dark:text-indigo-200">
                 <div className="flex items-center gap-2">
-                  <span className="text-amber-300 font-bold">{currentQuestion.subject}</span>
+                  <span className="text-amber-700 dark:text-amber-300 font-bold">{currentQuestion.subject}</span>
                   <span aria-hidden="true">·</span>
-                  <span className="text-cyan-200">{currentQuestion.difficulty}</span>
+                  <span className="text-teal-700 dark:text-cyan-200">{currentQuestion.difficulty}</span>
                 </div>
-                <span className="font-mono tabular-nums text-white/90">
+                <span className="font-mono tabular-nums text-slate-700 dark:text-white/90">
                   Round {questionIdx + 1} of {WARMUP_QUESTIONS.length}
                 </span>
               </div>
 
-              <p className="text-base sm:text-lg font-bold text-white leading-snug">
+              <p className="text-base sm:text-lg font-bold text-slate-950 dark:text-white leading-snug">
                 {currentQuestion.prompt}
               </p>
 
@@ -438,11 +479,11 @@ export const LoginGate: React.FC = () => {
                   if (hasAnswered) {
                     if (isCorrect) {
                       tileClass =
-                        'bg-gradient-to-br from-emerald-400 to-emerald-500 border-emerald-700 text-slate-950 font-bold shadow-lg shadow-emerald-950/30';
+                        'bg-gradient-to-br from-emerald-400 to-emerald-500 border-emerald-700 text-slate-950 font-bold shadow-lg shadow-emerald-950/20';
                     } else if (isChosen) {
                       tileClass = 'bg-gradient-to-br from-rose-500 to-rose-700 border-rose-900 text-white';
                     } else {
-                      tileClass = 'bg-white/5 border-white/10 text-white/40';
+                      tileClass = 'bg-slate-100 dark:bg-white/5 border-slate-300 dark:border-white/10 text-slate-500 dark:text-white/40';
                     }
                   }
 
@@ -455,7 +496,11 @@ export const LoginGate: React.FC = () => {
                       className={`min-h-[54px] px-4 py-3 rounded-xl border border-b-4 active:border-b active:translate-y-0.5 text-left text-xs sm:text-sm font-bold flex items-center gap-3 transition-all cursor-pointer disabled:cursor-default disabled:active:translate-y-0 disabled:active:border-b-4 ${tileClass}`}
                     >
                       <span
-                        className="w-7 h-7 rounded-lg bg-black/20 flex items-center justify-center text-xs shrink-0"
+                        className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs shrink-0 ${
+                          hasAnswered && !isCorrect && !isChosen
+                            ? 'bg-slate-200 dark:bg-white/10'
+                            : 'bg-black/15 dark:bg-black/20'
+                        }`}
                         aria-hidden="true"
                       >
                         {tileShapes[idx]}
@@ -473,8 +518,8 @@ export const LoginGate: React.FC = () => {
               </div>
 
               {selectedOption ? (
-                <div className="pt-3 border-t border-white/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <p className="text-xs text-indigo-100 leading-relaxed">
+                <div className="pt-3 border-t border-slate-200 dark:border-white/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <p className="text-xs font-medium text-slate-700 dark:text-indigo-100 leading-relaxed">
                     {selectedOption === currentQuestion.correctAnswer
                       ? `Correct — ${currentQuestion.explanation}`
                       : `Answer: ${currentQuestion.correctAnswer}. ${currentQuestion.explanation}`}
@@ -498,9 +543,9 @@ export const LoginGate: React.FC = () => {
                   </button>
                 </div>
               ) : (
-                <div className="pt-1 flex items-center justify-between text-xs text-indigo-200/80">
+                <div className="pt-1 flex items-center justify-between text-xs text-slate-600 dark:text-indigo-200/80">
                   <span>Pick a tile above to test the live quiz engine</span>
-                  <span className="font-mono font-bold tabular-nums text-amber-300">+50 XP preview</span>
+                  <span className="font-mono font-bold tabular-nums text-amber-700 dark:text-amber-300">+50 XP preview</span>
                 </div>
               )}
             </div>
@@ -509,18 +554,23 @@ export const LoginGate: React.FC = () => {
           {/* Right Column (5 Cols): Interactive Companion + Google Sign-In Portal */}
           <div
             data-card-tint="violet"
-            className="lg:col-span-5 comic-panel flex flex-col justify-between rounded-3xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-5 sm:p-6"
+            className="lg:col-span-5 comic-panel flex flex-col justify-between rounded-3xl border backdrop-blur-md p-6 sm:p-8 shadow-xl"
+            style={{
+              backgroundColor: 'var(--qm-card)',
+              borderColor: 'var(--qm-border)',
+              color: 'var(--qm-text)',
+            }}
           >
             <div className="space-y-4">
               {/* Switch Account Notice */}
               {isSwitchingAccount && (
-                <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/80 flex items-start gap-3">
-                  <Compass className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800/80 flex items-start gap-3">
+                  <Compass className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
                   <div className="text-xs space-y-0.5">
-                    <p className="font-bold text-amber-950 dark:text-amber-200">
+                    <p className="font-extrabold text-amber-950 dark:text-amber-200">
                       Switching Account
                     </p>
-                    <p className="text-amber-800 dark:text-amber-300">
+                    <p className="font-semibold text-amber-900 dark:text-amber-300">
                       Choose the Google profile you want to load below.
                     </p>
                   </div>
@@ -531,7 +581,7 @@ export const LoginGate: React.FC = () => {
               <div
                 className={`p-4 rounded-2xl bg-gradient-to-br border flex items-center gap-4 transition-all ${activeSpotlight}`}
               >
-                <div className="shrink-0 relative flex items-center justify-center p-2 rounded-2xl bg-white/80 dark:bg-slate-950/70 shadow-md">
+                <div className="shrink-0 relative flex items-center justify-center p-2 rounded-2xl bg-white dark:bg-slate-950/70 shadow-md border border-slate-200 dark:border-slate-800">
                   <MascotAvatar
                     character={activeMascot.id}
                     theme={activeMascot.defaultTheme}
@@ -549,7 +599,7 @@ export const LoginGate: React.FC = () => {
                   <div className="text-xs font-extrabold text-indigo-700 dark:text-indigo-300">
                     {activeMascot.title} · {activeMascot.tagline}
                   </div>
-                  <p className="text-sm font-semibold text-slate-800 dark:text-slate-100 leading-snug">
+                  <p className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-snug">
                     “
                     {selectedOption
                       ? selectedOption === currentQuestion.correctAnswer
@@ -563,11 +613,11 @@ export const LoginGate: React.FC = () => {
 
               {/* Starter Companion Switcher */}
               <div id="companion-roster" className="space-y-2">
-                <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                  <span className="font-bold text-slate-800 dark:text-slate-200">
+                <div className="flex items-center justify-between text-xs text-slate-700 dark:text-slate-300">
+                  <span className="font-extrabold text-slate-900 dark:text-slate-200">
                     Choose your starter companion
                   </span>
-                  <span className="tabular-nums font-semibold text-indigo-600 dark:text-indigo-400">
+                  <span className="tabular-nums font-bold text-indigo-700 dark:text-indigo-400">
                     {selectedMascotIdx + 1} of {STARTER_MASCOTS.length}
                   </span>
                 </div>
@@ -585,8 +635,8 @@ export const LoginGate: React.FC = () => {
                         }}
                         className={`py-2 px-1.5 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center gap-1 ${
                           isActive
-                            ? 'border-indigo-500 dark:border-indigo-400 bg-gradient-to-b from-indigo-50 to-violet-50 dark:from-indigo-950/70 dark:to-violet-950/60 text-indigo-700 dark:text-indigo-200 shadow-sm -translate-y-0.5'
-                            : 'border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 text-slate-600 dark:text-slate-400 hover:border-indigo-300 dark:hover:border-indigo-700'
+                            ? 'border-indigo-600 dark:border-indigo-400 bg-indigo-50 dark:bg-indigo-950/70 text-indigo-900 dark:text-indigo-200 font-extrabold shadow-sm -translate-y-0.5'
+                            : 'border-slate-300 dark:border-slate-800 bg-slate-100 dark:bg-slate-800/50 text-slate-800 dark:text-slate-400 hover:border-indigo-400'
                         }`}
                         title={m.title}
                       >
@@ -607,9 +657,15 @@ export const LoginGate: React.FC = () => {
                 </div>
               </div>
 
-              {/* Segmented Feature Focus Preview */}
+            {/* Segmented Feature Focus Preview */}
               <div className="space-y-3">
-                <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/90 border border-slate-200/70 dark:border-slate-700/70">
+                <div
+                  className="grid grid-cols-3 gap-1 p-1 rounded-xl border"
+                  style={{
+                    backgroundColor: 'var(--qm-surface)',
+                    borderColor: 'var(--qm-border)',
+                  }}
+                >
                   {(Object.keys(PREVIEW_TRACKS) as PreviewTrackId[]).map((trackKey) => {
                     const isSelected = activeTrack === trackKey;
                     return (
@@ -620,11 +676,17 @@ export const LoginGate: React.FC = () => {
                           soundFx.playClick();
                           setActiveTrack(trackKey);
                         }}
-                        className={`py-2 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap truncate ${
+                        className="py-2 px-2 rounded-lg text-xs font-extrabold transition-all cursor-pointer whitespace-nowrap truncate"
+                        style={
                           isSelected
-                            ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm'
-                            : 'text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-white'
-                        }`}
+                            ? {
+                                backgroundColor: 'var(--qm-button)',
+                                color: 'var(--qm-button-ink)',
+                              }
+                            : {
+                                color: 'var(--qm-text-secondary)',
+                              }
+                        }
                       >
                         {PREVIEW_TRACKS[trackKey].label}
                       </button>
@@ -633,10 +695,10 @@ export const LoginGate: React.FC = () => {
                 </div>
 
                 <div className="space-y-2 pt-1">
-                  <p className="text-sm font-bold text-slate-900 dark:text-white">
+                  <p className="text-sm font-extrabold" style={{ color: 'var(--qm-text)' }}>
                     {activeTrackContent.headline}
                   </p>
-                  <ul className="space-y-1.5 text-xs text-slate-600 dark:text-slate-300">
+                  <ul className="space-y-1.5 text-xs font-semibold" style={{ color: 'var(--qm-text-secondary)' }}>
                     {activeTrackContent.points.map((point) => (
                       <li key={point} className="leading-relaxed">
                         {point}
@@ -648,7 +710,7 @@ export const LoginGate: React.FC = () => {
             </div>
 
             {/* Bottom Sign-In Action Block */}
-            <div className="pt-5 mt-5 border-t border-slate-200/80 dark:border-slate-800 space-y-3.5">
+            <div className="pt-5 mt-5 border-t space-y-3.5" style={{ borderColor: 'var(--qm-border)' }}>
               {errorMessage && (
                 <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 space-y-2.5 text-rose-700 dark:text-rose-300 text-xs">
                   <div className="flex items-start gap-2.5">
@@ -674,7 +736,11 @@ export const LoginGate: React.FC = () => {
                 id="google-login-btn"
                 onClick={handleGoogleSignIn}
                 disabled={isAnyLoading}
-                className="w-full min-h-[54px] flex items-center justify-center gap-3 px-5 py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-600 hover:brightness-110 text-white font-extrabold text-sm border-b-4 border-indigo-900 active:border-b-0 active:translate-y-0.5 shadow-lg shadow-indigo-600/30 transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed group"
+                className="w-full min-h-[54px] flex items-center justify-center gap-3 px-5 py-3.5 rounded-2xl hover:brightness-110 font-extrabold text-sm shadow-lg transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed group"
+                style={{
+                  backgroundColor: 'var(--qm-button)',
+                  color: 'var(--qm-button-ink)',
+                }}
               >
                 {isAnyLoading ? (
                   <div className="flex items-center gap-2.5">
@@ -709,36 +775,64 @@ export const LoginGate: React.FC = () => {
                 )}
               </button>
 
-              <div className="flex items-center justify-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+              <button
+                type="button"
+                id="guest-preview-btn"
+                onClick={() => {
+                  soundFx.playClick();
+                  enterGuestMode();
+                }}
+                disabled={isAnyLoading}
+                className="w-full min-h-[46px] flex items-center justify-center gap-2.5 px-5 py-2.5 rounded-2xl border-2 font-bold text-xs sm:text-sm transition-all cursor-pointer disabled:opacity-60 hover:brightness-95"
+                style={{
+                  backgroundColor: 'color-mix(in srgb, var(--qm-primary) 10%, var(--qm-card))',
+                  borderColor: 'color-mix(in srgb, var(--qm-primary) 35%, var(--qm-border))',
+                  color: 'var(--qm-primary-text)',
+                }}
+              >
+                <Play className="w-4 h-4 fill-current shrink-0" />
+                <span>Try Without Signing In (Guest Preview)</span>
+                <ArrowRight className="w-4 h-4 ml-auto opacity-80" />
+              </button>
+
+              <div className="flex items-center justify-center gap-1.5 text-[11px] font-medium text-center" style={{ color: 'var(--qm-text-muted)' }}>
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                <span>Syncs XP, streaks, topic mastery, and flashcards via Firebase</span>
+                <span>Sign in to sync across devices via Firebase, or test immediately with local storage</span>
               </div>
             </div>
           </div>
         </section>
 
         {/* Asymmetric Chromatic Bento Showcase: Capabilities & Live Exam Board Explorer */}
-        <section id="study-modes" className="grid grid-cols-1 md:grid-cols-12 gap-5">
+        <section id="study-modes" className="grid grid-cols-1 md:grid-cols-12 gap-6 items-stretch">
           {/* 01. Multi-Modal Quiz Studio */}
           <div
             data-card-tint="indigo"
-            className="md:col-span-5 comic-panel rounded-3xl bg-gradient-to-br from-indigo-50/85 via-white to-white dark:from-indigo-950/55 dark:via-slate-900 dark:to-slate-900 p-6 flex flex-col justify-between gap-4"
+            className="md:col-span-5 comic-panel h-full rounded-3xl border p-6 sm:p-7 flex flex-col justify-between gap-5 shadow-sm"
+            style={{
+              backgroundColor: 'var(--qm-card)',
+              borderColor: 'var(--qm-border)',
+              color: 'var(--qm-text)',
+            }}
           >
             <div className="space-y-3">
-              <div className="flex items-center justify-between text-xs font-extrabold text-indigo-700 dark:text-indigo-300">
+              <div className="flex items-center justify-between text-xs font-extrabold" style={{ color: 'var(--qm-primary-text)' }}>
                 <span>01. Multi-Modal Quiz Studio</span>
-                <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 text-white flex items-center justify-center shadow-sm">
+                <span
+                  className="w-8 h-8 rounded-xl flex items-center justify-center shadow-sm"
+                  style={{ backgroundColor: 'var(--qm-button)', color: 'var(--qm-button-ink)' }}
+                >
                   <Zap className="w-4 h-4" />
                 </span>
               </div>
-              <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
+              <h2 className="text-xl font-extrabold" style={{ color: 'var(--qm-text)' }}>
                 Generate calibrated practice from any material
               </h2>
-              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                Upload PDFs, lecture notes, images, or voice recordings to create 12 question styles matched to Early Years through Postgraduate seminar standards.
+              <p className="text-sm font-medium leading-relaxed" style={{ color: 'var(--qm-text-secondary)' }}>
+                Upload PDFs, lecture notes, images, or voice recordings to create 14 question types matched to Early Years through Postgraduate seminar standards.
               </p>
             </div>
-            <div className="pt-3 border-t border-indigo-200/60 dark:border-indigo-900/50 flex items-center gap-3 text-xs font-semibold text-indigo-700 dark:text-indigo-300">
+            <div className="pt-3 border-t flex items-center gap-3 text-xs font-extrabold" style={{ borderColor: 'var(--qm-border)', color: 'var(--qm-primary-text)' }}>
               <span>MCQ &amp; Written</span>
               <span aria-hidden="true">·</span>
               <span>Math Key QA</span>
@@ -751,7 +845,12 @@ export const LoginGate: React.FC = () => {
           <div
             id="exam-boards"
             data-card-tint="cyan"
-            className="md:col-span-7 comic-panel rounded-3xl bg-gradient-to-br from-cyan-50/85 via-white to-white dark:from-cyan-950/45 dark:via-slate-900 dark:to-slate-900 p-6 flex flex-col justify-between gap-4"
+            className="md:col-span-7 comic-panel rounded-3xl border p-6 sm:p-7 flex flex-col justify-between gap-5 shadow-sm"
+            style={{
+              backgroundColor: 'var(--qm-card)',
+              borderColor: 'var(--qm-border)',
+              color: 'var(--qm-text)',
+            }}
           >
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs font-extrabold text-cyan-700 dark:text-cyan-300">
@@ -760,7 +859,7 @@ export const LoginGate: React.FC = () => {
                   <BookOpen className="w-4 h-4" />
                 </span>
               </div>
-              <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
+              <h2 className="text-xl font-extrabold" style={{ color: 'var(--qm-text)' }}>
                 Explore authentic scoring rubrics across major boards
               </h2>
             </div>
@@ -776,11 +875,20 @@ export const LoginGate: React.FC = () => {
                       soundFx.playClick();
                       setSelectedBoardId(board.id);
                     }}
-                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer whitespace-nowrap ${
+                    className="h-8 px-3.5 rounded-xl text-xs font-bold border transition-all cursor-pointer whitespace-nowrap"
+                    style={
                       isSelected
-                        ? 'bg-gradient-to-r from-cyan-600 to-indigo-600 border-indigo-600 text-white shadow-sm'
-                        : 'bg-white/90 dark:bg-slate-800/80 border-cyan-200/80 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-cyan-500'
-                    }`}
+                        ? {
+                            backgroundColor: 'var(--qm-button)',
+                            borderColor: 'var(--qm-button)',
+                            color: 'var(--qm-button-ink)',
+                          }
+                        : {
+                            backgroundColor: 'var(--qm-surface)',
+                            borderColor: 'var(--qm-border)',
+                            color: 'var(--qm-text)',
+                          }
+                    }
                   >
                     {board.name}
                   </button>
@@ -788,11 +896,11 @@ export const LoginGate: React.FC = () => {
               })}
             </div>
 
-            <div className="pt-3 border-t border-cyan-200/60 dark:border-cyan-900/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-              <div className="font-bold text-slate-900 dark:text-white">
+            <div className="pt-3 border-t flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs" style={{ borderColor: 'var(--qm-border)' }}>
+              <div className="font-extrabold" style={{ color: 'var(--qm-text)' }}>
                 {selectedBoard.name} · {selectedBoard.region}
               </div>
-              <div className="text-cyan-800 dark:text-cyan-300 font-mono font-semibold tabular-nums">
+              <div className="font-mono font-bold tabular-nums" style={{ color: 'var(--qm-primary-text)' }}>
                 {selectedBoard.scale}
               </div>
             </div>
@@ -801,7 +909,12 @@ export const LoginGate: React.FC = () => {
           {/* 03. Progression & Mastery */}
           <div
             data-card-tint="amber"
-            className="md:col-span-4 comic-panel rounded-3xl bg-gradient-to-br from-amber-50/85 via-white to-white dark:from-amber-950/45 dark:via-slate-900 dark:to-slate-900 p-5 space-y-2.5"
+            className="md:col-span-4 comic-panel h-full rounded-3xl border p-5 space-y-2.5 shadow-sm"
+            style={{
+              backgroundColor: 'var(--qm-card)',
+              borderColor: 'var(--qm-border)',
+              color: 'var(--qm-text)',
+            }}
           >
             <div className="flex items-center justify-between text-xs font-extrabold text-amber-700 dark:text-amber-300">
               <span>03. Verified Mastery Progression</span>
@@ -809,10 +922,10 @@ export const LoginGate: React.FC = () => {
                 <Trophy className="w-4 h-4" />
               </span>
             </div>
-            <p className="text-sm font-extrabold text-slate-900 dark:text-white">
+            <p className="text-sm font-extrabold" style={{ color: 'var(--qm-text)' }}>
               Five mastery tiers from Exposed to Mastered
             </p>
-            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            <p className="text-xs font-medium leading-relaxed" style={{ color: 'var(--qm-text-secondary)' }}>
               Demonstrate accuracy across Beginner through Expert questions before earning topic mastery and SM-2 spaced review intervals.
             </p>
           </div>
@@ -820,7 +933,12 @@ export const LoginGate: React.FC = () => {
           {/* 04. Multiplayer */}
           <div
             data-card-tint="emerald"
-            className="md:col-span-4 comic-panel rounded-3xl bg-gradient-to-br from-emerald-50/85 via-white to-white dark:from-emerald-950/45 dark:via-slate-900 dark:to-slate-900 p-5 space-y-2.5"
+            className="md:col-span-4 comic-panel h-full rounded-3xl border p-5 space-y-2.5 shadow-sm"
+            style={{
+              backgroundColor: 'var(--qm-card)',
+              borderColor: 'var(--qm-border)',
+              color: 'var(--qm-text)',
+            }}
           >
             <div className="flex items-center justify-between text-xs font-extrabold text-emerald-700 dark:text-emerald-300">
               <span>04. Real-Time Study Battles</span>
@@ -828,10 +946,10 @@ export const LoginGate: React.FC = () => {
                 <Users className="w-4 h-4" />
               </span>
             </div>
-            <p className="text-sm font-extrabold text-slate-900 dark:text-white">
+            <p className="text-sm font-extrabold" style={{ color: 'var(--qm-text)' }}>
               Live classrooms, Word-Chain &amp; Math Bee
             </p>
-            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            <p className="text-xs font-medium leading-relaxed" style={{ color: 'var(--qm-text-secondary)' }}>
               Join friends via room PIN with server-calculated answer scoring, streak multipliers, and clean shared leaderboards.
             </p>
           </div>
@@ -839,7 +957,12 @@ export const LoginGate: React.FC = () => {
           {/* 05. Personal Tutor */}
           <div
             data-card-tint="rose"
-            className="md:col-span-4 comic-panel rounded-3xl bg-gradient-to-br from-rose-50/85 via-white to-white dark:from-rose-950/45 dark:via-slate-900 dark:to-slate-900 p-5 space-y-2.5"
+            className="md:col-span-4 comic-panel h-full rounded-3xl border p-5 space-y-2.5 shadow-sm"
+            style={{
+              backgroundColor: 'var(--qm-card)',
+              borderColor: 'var(--qm-border)',
+              color: 'var(--qm-text)',
+            }}
           >
             <div className="flex items-center justify-between text-xs font-extrabold text-rose-700 dark:text-rose-300">
               <span>05. Adaptive AI Tutor</span>
@@ -847,10 +970,10 @@ export const LoginGate: React.FC = () => {
                 <Sparkles className="w-4 h-4" />
               </span>
             </div>
-            <p className="text-sm font-extrabold text-slate-900 dark:text-white">
+            <p className="text-sm font-extrabold" style={{ color: 'var(--qm-text)' }}>
               Six explanation styles that fit how you learn
             </p>
-            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            <p className="text-xs font-medium leading-relaxed" style={{ color: 'var(--qm-text-secondary)' }}>
               Switch between Step-by-Step, Socratic hints, visual analogies, or Exam Mark Scheme breakdowns backed by your study history.
             </p>
           </div>
@@ -858,7 +981,13 @@ export const LoginGate: React.FC = () => {
       </main>
 
       {/* Chromatic Footer */}
-      <footer className="w-full max-w-7xl mx-auto px-4 sm:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400 border-t border-indigo-200/50 dark:border-indigo-900/40">
+      <footer
+        className="w-full max-w-7xl mx-auto px-3 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs border-t"
+        style={{
+          borderColor: 'var(--qm-border)',
+          color: 'var(--qm-text-muted)',
+        }}
+      >
         <span>Quiz Me! &copy; {new Date().getFullYear()} · Interactive Learning &amp; Assessment Platform</span>
         {cardDecorationsEnabled && (
           <button
@@ -867,7 +996,8 @@ export const LoginGate: React.FC = () => {
               soundFx.playClick();
               shuffleCardDecorations();
             }}
-            className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:text-violet-600 hover:underline cursor-pointer whitespace-nowrap"
+            className="text-xs font-bold hover:underline cursor-pointer whitespace-nowrap"
+            style={{ color: 'var(--qm-primary-text)' }}
           >
             Remix Card Patterns
           </button>

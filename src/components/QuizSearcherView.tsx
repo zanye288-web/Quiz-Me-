@@ -483,25 +483,25 @@ export const QuizSearcherView: React.FC<QuizSearcherViewProps> = ({
   });
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 pb-12">
+    <div className="max-w-7xl mx-auto py-1 sm:py-2 space-y-6 pb-12">
       {/* Top Header Banner */}
-      <div className="rounded-2xl p-6 sm:p-8 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 border border-slate-800 shadow-xs">
+      <div className="rounded-2xl p-6 sm:p-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-2 max-w-2xl">
-            <div className="flex items-center gap-2 flex-wrap text-xs font-semibold text-amber-300">
+            <div className="flex items-center gap-2 flex-wrap text-xs font-semibold text-amber-700 dark:text-amber-300">
               <Search className="w-3.5 h-3.5" />
               <span>Global Quiz Database · Standards Verified</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
               Discover, Verify &amp; Play User-Created Quizzes
             </h1>
-            <p className="text-sm text-slate-300 leading-relaxed">
+            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
               Every published quiz is inspected before going live. Like, comment with safety protection, follow top creators, and launch quizzes with built-in Scientific Calculator &amp; Academic Dictionary tools.
             </p>
           </div>
 
           {/* Sub-navigation Tabs */}
-          <div className="flex flex-wrap items-center gap-1.5 bg-slate-950/60 p-1 rounded-xl border border-slate-800 self-start">
+          <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 dark:bg-slate-950/60 p-1 rounded-xl border border-slate-200 dark:border-slate-800 self-start">
             <button
               type="button"
               onClick={() => {
@@ -510,8 +510,8 @@ export const QuizSearcherView: React.FC<QuizSearcherViewProps> = ({
               }}
               className={`min-h-10 px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
                 activeSubTab === 'search'
-                  ? 'bg-amber-400 text-slate-950 shadow-xs'
-                  : 'text-slate-300 hover:text-white'
+                  ? 'bg-indigo-600 dark:bg-amber-400 text-white dark:text-slate-950 shadow-xs'
+                  : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
               }`}
             >
               <Search className="w-3.5 h-3.5" />
@@ -526,8 +526,8 @@ export const QuizSearcherView: React.FC<QuizSearcherViewProps> = ({
               }}
               className={`min-h-10 px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
                 activeSubTab === 'leaderboard'
-                  ? 'bg-amber-400 text-slate-950 shadow-xs'
-                  : 'text-slate-300 hover:text-white'
+                  ? 'bg-indigo-600 dark:bg-amber-400 text-white dark:text-slate-950 shadow-xs'
+                  : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
               }`}
             >
               <Trophy className="w-3.5 h-3.5" />
@@ -543,7 +543,7 @@ export const QuizSearcherView: React.FC<QuizSearcherViewProps> = ({
               className={`min-h-10 px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${
                 activeSubTab === 'publish'
                   ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'text-slate-300 hover:text-white'
+                  : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
               }`}
             >
               <ShieldCheck className="w-3.5 h-3.5" />
@@ -1205,6 +1205,7 @@ export const QuizSearcherView: React.FC<QuizSearcherViewProps> = ({
 
       {sharingQuiz && (
         <ShareQuizModal
+          isOpen={true}
           quiz={sharingQuiz.quiz}
           cloudQuizId={sharingQuiz.cloudId}
           onClose={() => setSharingQuiz(null)}

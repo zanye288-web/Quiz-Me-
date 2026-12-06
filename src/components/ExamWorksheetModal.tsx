@@ -16,6 +16,12 @@ import {
 } from 'lucide-react';
 import { soundFx } from '../utils/audio';
 import { apiFetch } from '../lib/apiClient';
+import { MathText } from './ui/MathText';
+import {
+  escapeHtml,
+  formatMathToPlainUnicode,
+  formatMathToRichHtml,
+} from '../utils/mathNotation';
 
 interface ExamWorksheetModalProps {
   quiz: QuizResponse;
@@ -127,10 +133,11 @@ export const ExamWorksheetModal: React.FC<ExamWorksheetModalProps> = ({
 
   const handleDownloadTxt = () => {
     soundFx.playClick();
+    const fmt = (s: string) => formatMathToPlainUnicode(s || '');
     const lines: string[] = [];
     lines.push('============================================================================');
     lines.push(institutionName.toUpperCase());
-    lines.push(`OFFICIAL EXAMINATION PAPER: ${quiz.quiz_title.toUpperCase()}`);
+    lines.push(`OFFICIAL EXAMINATION PAPER: ${fmt(quiz.quiz_title).toUpperCase()}`);
     lines.push(`PAPER CODE: ${organizedExam?.examCode || 'QM-EXAM-2025'} | TIME ALLOWED: ${timeLimitMinutes} MINS | TOTAL MARKS: ${totalPossibleMarks}`);
     lines.push('============================================================================\n');
 
@@ -141,7 +148,7 @@ export const ExamWorksheetModal: React.FC<ExamWorksheetModalProps> = ({
       (organizedExam?.candidateInstructions || [
         'Answer ALL questions in the spaces provided.',
         'Show all working clearly to earn method marks [M1] and accuracy marks [A1].',
-      ]).forEach((inst, i) => lines.push(`  ${i + 1}. ${inst}`));
+      ]).forEach((inst, i) => lines.push(`  ${i + 1}. ${fmt(inst)}`));
       lines.push('\n----------------------------------------------------------------------------');
       lines.push('SECTION 1: EXAMINATION QUESTIONS');
       lines.push('----------------------------------------------------------------------------\n');
@@ -150,7 +157,7 @@ export const ExamWorksheetModal: React.FC<ExamWorksheetModalProps> = ({
         const marks = getItemMarks(idx, q);
         const orgItem = organizedExam?.organizedItems?.[idx];
         lines.push(`Question ${idx + 1} [${marks} ${marks === 1 ? 'mark' : 'marks'}] (${orgItem?.section || q.domain || 'Core Assessment'}):`);
-        lines.push(`${orgItem?.formattedPrompt || q.question}\n`);
+        lines.push(`${fmt(orgItem?.formattedPrompt || q.question)}\n`);
         if (q.code_snippet) {
           lines.push('--- Code / Reference Block ---');
           lines.push(q.code_snippet);
@@ -159,7 +166,7 @@ export const ExamWorksheetModal: React.FC<ExamWorksheetModalProps> = ({
         if (q.options && q.options.length > 0) {
           q.options.forEach((opt, oIdx) => {
             const letter = String.fromCharCode(65 + oIdx);
-            lines.push(`   [ ${letter} ] ${opt}`);
+            lines.push(`   [ ${letter} ] ${fmt(opt)}`);
           });
           lines.push('');
         } else {
@@ -176,10 +183,10 @@ export const ExamWorksheetModal: React.FC<ExamWorksheetModalProps> = ({
       quiz.questions.forEach((q: Question, idx: number) => {
         const marks = getItemMarks(idx, q);
         const breakdown = getItemMarkScheme(idx, q);
-        lines.push(`Q${idx + 1} (${marks} ${marks === 1 ? 'mark' : 'marks'}) — Verified Answer: ${q.correct_answer}`);
-        breakdown.forEach((b) => lines.push(`   • ${b}`));
+        lines.push(`Q${idx + 1} (${marks} ${marks === 1 ? 'mark' : 'marks'}) — Verified Answer: ${fmt(q.correct_answer)}`);
+        breakdown.forEach((b) => lines.push(`   • ${fmt(b)}`));
         if (includeExplanations && q.explanation) {
-          lines.push(`   Examiner Rationale: ${q.explanation}`);
+          lines.push(`   Examiner Rationale: ${fmt(q.explanation)}`);
         }
         lines.push('');
       });
@@ -196,9 +203,11 @@ export const ExamWorksheetModal: React.FC<ExamWorksheetModalProps> = ({
 
   const handleDownloadDocx = () => {
     soundFx.playClick();
+    const fmtRich = (s: string) =>
+      formatMathToRichHtml(s || '', { useKatex: false, stackedFractions: true });
     const htmlContent = `
       <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
-      <head><meta charset="utf-8"><title>${quiz.quiz_title} - Exam & Mark Scheme</title>
+      <head><meta charset="utf-8"><title>${escapeHtml(formatMathToPlainUnicode(quiz.quiz_title))} - Exam & Mark Scheme</title>
       <style>
         body { font-family: 'Calibri', 'Arial', sans-serif; color: #111827; line-height: 1.5; padding: 24px; }
         h1 { font-size: 20pt; margin-bottom: 4px; color: #1e1b4b; }
@@ -207,13 +216,16 @@ export const ExamWorksheetModal: React.FC<ExamWorksheetModalProps> = ({
         .question-box { margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid #e5e7eb; }
         .marks { font-weight: bold; color: #4338ca; float: right; }
         .mark-scheme { background-color: #f0fdf4; border: 1px solid #86efac; padding: 10px; margin-top: 8px; }
+        .qm-frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; font-size: 0.86em; line-height: 1.05; margin: 0 2px; }
+        .qm-frac-num { border-bottom: 1px solid currentColor; padding: 0 3px; text-align: center; }
+        .qm-frac-den { padding: 0 3px; text-align: center; }
       </style>
       </head>
       <body>
         <div style="text-align:center; border-bottom: 3px double #111827; padding-bottom: 12px; margin-bottom: 20px;">
-          <div style="font-size: 10pt; font-weight: bold; letter-spacing: 2px;">${institutionName.toUpperCase()}</div>
-          <h1>${quiz.quiz_title}</h1>
-          <div class="meta">Paper Code: ${organizedExam?.examCode || 'QM-2025'} | Time Allowed: ${timeLimitMinutes} Minutes | Total Marks: ${totalPossibleMarks}</div>
+          <div style="font-size: 10pt; font-weight: bold; letter-spacing: 2px;">${escapeHtml(institutionName.toUpperCase())}</div>
+          <h1>${fmtRich(organizedExam?.paperTitle || quiz.quiz_title)}</h1>
+          <div class="meta">Paper Code: ${escapeHtml(organizedExam?.examCode || 'QM-2025')} | Time Allowed: ${timeLimitMinutes} Minutes | Total Marks: ${totalPossibleMarks}</div>
         </div>
         ${
           worksheetType === 'student' || worksheetType === 'both'
@@ -223,12 +235,14 @@ export const ExamWorksheetModal: React.FC<ExamWorksheetModalProps> = ({
           ${quiz.questions
             .map((q, idx) => {
               const marks = getItemMarks(idx, q);
+              const orgItem = organizedExam?.organizedItems?.[idx];
               return `
                 <div class="question-box">
-                  <p><strong>Question ${idx + 1} (${marks} ${marks === 1 ? 'mark' : 'marks'}):</strong> ${q.question}</p>
+                  <p><strong>Question ${idx + 1} (${marks} ${marks === 1 ? 'mark' : 'marks'}):</strong> ${fmtRich(orgItem?.formattedPrompt || q.question)}</p>
+                  ${q.code_snippet ? `<pre style="background:#f8fafc;border:1px solid #cbd5e1;padding:8px;font-family:monospace;font-size:9.5pt;">${escapeHtml(q.code_snippet)}</pre>` : ''}
                   ${
                     q.options && q.options.length > 0
-                      ? `<ul>${q.options.map((opt, i) => `<li><strong>${String.fromCharCode(65 + i)}.</strong> ${opt}</li>`).join('')}</ul>`
+                      ? `<ul>${q.options.map((opt, i) => `<li><strong>${String.fromCharCode(65 + i)}.</strong> ${fmtRich(opt)}</li>`).join('')}</ul>`
                       : `<p><em>Answer / Working:</em><br/>________________________________________________________________________<br/>________________________________________________________________________</p>`
                   }
                 </div>
@@ -247,11 +261,12 @@ export const ExamWorksheetModal: React.FC<ExamWorksheetModalProps> = ({
             .map((q, idx) => {
               const marks = getItemMarks(idx, q);
               const breakdown = getItemMarkScheme(idx, q);
+              const orgItem = organizedExam?.organizedItems?.[idx];
               return `
                 <div class="mark-scheme">
-                  <p><strong>Q${idx + 1} [${marks} ${marks === 1 ? 'mark' : 'marks'}] — Verified Answer:</strong> ${q.correct_answer}</p>
-                  <ul>${breakdown.map((b) => `<li>${b}</li>`).join('')}</ul>
-                  ${includeExplanations && q.explanation ? `<p><em>Examiner Rationale:</em> ${q.explanation}</p>` : ''}
+                  <p><strong>Q${idx + 1} [${marks} ${marks === 1 ? 'mark' : 'marks'}] — Verified Answer:</strong> ${fmtRich(q.correct_answer)}</p>
+                  <ul>${breakdown.map((b) => `<li>${fmtRich(b)}</li>`).join('')}</ul>
+                  ${includeExplanations && (orgItem?.examinerNotes || q.explanation) ? `<p><em>Examiner Rationale:</em> ${fmtRich(orgItem?.examinerNotes || q.explanation || '')}</p>` : ''}
                 </div>
               `;
             })
@@ -400,7 +415,7 @@ export const ExamWorksheetModal: React.FC<ExamWorksheetModalProps> = ({
               </div>
 
               <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-                {organizedExam?.paperTitle || quiz.quiz_title}
+                <MathText text={organizedExam?.paperTitle || quiz.quiz_title} />
               </h1>
 
               <div className="flex flex-wrap items-center gap-3 text-xs font-bold text-slate-600 dark:text-slate-300">
@@ -462,7 +477,7 @@ export const ExamWorksheetModal: React.FC<ExamWorksheetModalProps> = ({
                             {orgItem?.section || q.domain || 'Section A'} • Command: {orgItem?.commandWord || 'Analyze'}
                           </div>
                           <div className="font-bold text-sm sm:text-base text-slate-900 dark:text-white">
-                            {orgItem?.formattedPrompt || q.question}
+                            <MathText text={orgItem?.formattedPrompt || q.question} />
                           </div>
                         </div>
                       </div>
@@ -490,7 +505,7 @@ export const ExamWorksheetModal: React.FC<ExamWorksheetModalProps> = ({
                               <span className="w-5 h-5 rounded-md border border-slate-300 dark:border-slate-600 flex items-center justify-center font-mono font-bold text-[10px] shrink-0 bg-white dark:bg-slate-700">
                                 {letter}
                               </span>
-                              <span className="flex-1">{opt}</span>
+                              <span className="flex-1"><MathText text={opt} /></span>
                             </div>
                           );
                         })}
@@ -512,7 +527,7 @@ export const ExamWorksheetModal: React.FC<ExamWorksheetModalProps> = ({
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-black text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
                             <ClipboardCheck className="w-4 h-4" />
-                            <span>OFFICIAL MARK SCHEME — Target Answer: {q.correct_answer}</span>
+                            <span>OFFICIAL MARK SCHEME — Target Answer: <MathText text={q.correct_answer} /></span>
                           </span>
                           <span className="font-mono font-bold text-[11px] text-emerald-700 dark:text-emerald-400">
                             Max: {marks} {marks === 1 ? 'pt' : 'pts'}
@@ -523,7 +538,7 @@ export const ExamWorksheetModal: React.FC<ExamWorksheetModalProps> = ({
                           {scheme.map((criterion, cIdx) => (
                             <li key={cIdx} className="flex items-start gap-1.5 text-slate-700 dark:text-slate-200">
                               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                              <span>{criterion}</span>
+                              <span><MathText text={criterion} /></span>
                             </li>
                           ))}
                         </ul>
@@ -531,7 +546,7 @@ export const ExamWorksheetModal: React.FC<ExamWorksheetModalProps> = ({
                         {includeExplanations && (orgItem?.examinerNotes || q.explanation) && (
                           <div className="pt-1.5 border-t border-emerald-200/60 dark:border-emerald-800/50 text-[11px] text-slate-600 dark:text-slate-300">
                             <strong className="font-bold">Examiner Guidance: </strong>
-                            {orgItem?.examinerNotes || q.explanation}
+                            <MathText text={orgItem?.examinerNotes || q.explanation} />
                           </div>
                         )}
                       </div>

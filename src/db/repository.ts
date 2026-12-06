@@ -9,6 +9,9 @@ import {
   quizComments,
   favorites,
   followedCreators,
+  topicMasteryRecords,
+  studyNotes,
+  xpTransactions,
 } from './schema.ts';
 
 // 1. User Profile Repository Functions
@@ -87,10 +90,16 @@ export async function updateUserProfile(uid: string, updates: Partial<typeof use
       );
     }
 
+    // Never allow client updates to overwrite immutable uid or grant admin privilege
+    const { uid: _ignoreUid, id: _ignoreId, ...safeUpdates } = updates as any;
+    if (safeUpdates.role && !['Student', 'Teacher', 'Professional'].includes(safeUpdates.role)) {
+      delete safeUpdates.role;
+    }
+
     const updated = await db
       .update(users)
       .set({
-        ...updates,
+        ...safeUpdates,
         updatedAt: new Date(),
       })
       .where(eq(users.uid, uid))
@@ -103,7 +112,8 @@ export async function updateUserProfile(uid: string, updates: Partial<typeof use
   }
 }
 
-export async function getLeaderboardUsers() {
+export async function getLeaderboardUsers(limit = 50) {
+  const safeLimit = Math.max(1, Math.min(100, Number(limit) || 50));
   try {
     return await db
       .select({
@@ -124,17 +134,25 @@ export async function getLeaderboardUsers() {
       })
       .from(users)
       .orderBy(desc(users.xp))
-      .limit(50);
+      .limit(safeLimit);
   } catch (error) {
     console.error('Database getLeaderboardUsers failed:', error);
     throw new Error('Database query failed. Please try again later.', { cause: error });
   }
 }
 
-// 2. Quizzes Repository Functions
-export async function getQuizzes() {
+// 2. Quizzes Repository Functions (Bounded & Paginated)
+export async function getQuizzes(limit = 50, offset = 0) {
+  const safeLimit = Math.max(1, Math.min(100, Number(limit) || 50));
+  const safeOffset = Math.max(0, Number(offset) || 0);
   try {
-    return await db.select().from(quizzes).orderBy(desc(quizzes.createdAt)).limit(100);
+    return await db
+      .select()
+      .from(quizzes)
+      .where(eq(quizzes.isPublic, true))
+      .orderBy(desc(quizzes.createdAt))
+      .limit(safeLimit)
+      .offset(safeOffset);
   } catch (error) {
     console.error('Database getQuizzes failed:', error);
     throw new Error('Database query failed. Please try again later.', { cause: error });
@@ -153,8 +171,13 @@ export async function getQuizById(id: string) {
 
 export async function createQuiz(quizData: typeof quizzes.$inferInsert) {
   try {
-    const inserted = await db.insert(quizzes).values(quizData).returning();
-    return inserted[0];
+    const inserted = await db
+      .insert(quizzes)
+      .values(quizData)
+      .onConflictDoNothing({ target: quizzes.id })
+      .returning();
+    if (inserted.length > 0) return inserted[0];
+    return await getQuizById(quizData.id);
   } catch (error) {
     console.error('Database createQuiz failed:', error);
     throw new Error('Database insert failed. Please try again later.', { cause: error });
@@ -163,7 +186,6 @@ export async function createQuiz(quizData: typeof quizzes.$inferInsert) {
 
 export async function deleteQuiz(quizId: string, creatorUid: string) {
   try {
-    // Check ownership
     const existing = await getQuizById(quizId);
     if (!existing) return false;
     if (existing.creatorUid !== creatorUid) {
@@ -174,7 +196,9 @@ export async function deleteQuiz(quizId: string, creatorUid: string) {
     return true;
   } catch (error) {
     console.error('Database deleteQuiz failed:', error);
-    throw new Error('Database delete failed. Please try again later.', { cause: error });
+    throw error instanceof Error && error.message.startsWith('Forbidden')
+      ? error
+      : new Error('Database delete failed. Please try again later.', { cause: error });
   }
 }
 
@@ -188,7 +212,6 @@ export async function toggleQuizLike(quizId: string, userId: string) {
 
     let isLikedNow = false;
     if (existing.length > 0) {
-      // Remove like
       await db
         .delete(quizLikes)
         .where(and(eq(quizLikes.quizId, quizId), eq(quizLikes.userId, userId)));
@@ -200,8 +223,7 @@ export async function toggleQuizLike(quizId: string, userId: string) {
         .where(eq(quizzes.id, quizId));
       isLikedNow = false;
     } else {
-      // Add like
-      await db.insert(quizLikes).values({ quizId, userId });
+      await db.insert(quizLikes).values({ quizId, userId }).onConflictDoNothing();
       await db
         .update(quizzes)
         .set({
@@ -248,7 +270,10 @@ export async function toggleQuizSave(quizId: string, userId: string, quizTitle?:
         .where(eq(quizzes.id, quizId));
       isSavedNow = false;
     } else {
-      await db.insert(quizSaves).values({ quizId, userId, quizTitle: quizTitle || null });
+      await db
+        .insert(quizSaves)
+        .values({ quizId, userId, quizTitle: quizTitle || null })
+        .onConflictDoNothing();
       await db
         .update(quizzes)
         .set({
@@ -274,14 +299,18 @@ export async function getUserSavedQuizIds(userId: string) {
   }
 }
 
-// 5. Quiz Comments Repository Functions
-export async function getQuizComments(quizId: string) {
+// 5. Quiz Comments Repository Functions (Paginated)
+export async function getQuizComments(quizId: string, limit = 50, offset = 0) {
+  const safeLimit = Math.max(1, Math.min(100, Number(limit) || 50));
+  const safeOffset = Math.max(0, Number(offset) || 0);
   try {
     return await db
       .select()
       .from(quizComments)
       .where(eq(quizComments.quizId, quizId))
-      .orderBy(desc(quizComments.createdAt));
+      .orderBy(desc(quizComments.createdAt))
+      .limit(safeLimit)
+      .offset(safeOffset);
   } catch (error) {
     console.error('Database getQuizComments failed:', error);
     throw new Error('Database query failed. Please try again later.', { cause: error });
@@ -323,29 +352,46 @@ export async function deleteQuizComment(commentId: string, authorId: string) {
     return true;
   } catch (error) {
     console.error('Database deleteQuizComment failed:', error);
-    throw new Error('Database comment delete failed. Please try again later.', { cause: error });
+    throw error instanceof Error && error.message.startsWith('Forbidden')
+      ? error
+      : new Error('Database comment delete failed. Please try again later.', { cause: error });
   }
 }
 
-// 6. Quiz History Repository Functions
+// 6. Quiz History Repository Functions (Idempotent & Paginated)
 export async function saveQuizHistory(historyData: typeof quizHistory.$inferInsert) {
   try {
-    const inserted = await db.insert(quizHistory).values(historyData).returning();
-    return inserted[0];
+    const existing = await db
+      .select()
+      .from(quizHistory)
+      .where(and(eq(quizHistory.id, historyData.id), eq(quizHistory.userId, historyData.userId)));
+    if (existing.length > 0) {
+      return existing[0];
+    }
+
+    const inserted = await db
+      .insert(quizHistory)
+      .values(historyData)
+      .onConflictDoNothing({ target: quizHistory.id })
+      .returning();
+    return inserted[0] || historyData;
   } catch (error) {
     console.error('Database saveQuizHistory failed:', error);
     throw new Error('Database history insert failed. Please try again later.', { cause: error });
   }
 }
 
-export async function getUserQuizHistory(userId: string) {
+export async function getUserQuizHistory(userId: string, limit = 50, offset = 0) {
+  const safeLimit = Math.max(1, Math.min(100, Number(limit) || 50));
+  const safeOffset = Math.max(0, Number(offset) || 0);
   try {
     return await db
       .select()
       .from(quizHistory)
       .where(eq(quizHistory.userId, userId))
       .orderBy(desc(quizHistory.createdAt))
-      .limit(100);
+      .limit(safeLimit)
+      .offset(safeOffset);
   } catch (error) {
     console.error('Database getUserQuizHistory failed:', error);
     throw new Error('Database history query failed. Please try again later.', { cause: error });
@@ -374,7 +420,7 @@ export async function clearAllQuizHistory(userId: string) {
   }
 }
 
-// 7. Favorites Repository Functions
+// 7. Favorites & Followed Creators
 export async function toggleFavorite(userId: string, presetId: string) {
   try {
     const existing = await db
@@ -388,7 +434,7 @@ export async function toggleFavorite(userId: string, presetId: string) {
         .where(and(eq(favorites.userId, userId), eq(favorites.presetId, presetId)));
       return false;
     } else {
-      await db.insert(favorites).values({ userId, presetId });
+      await db.insert(favorites).values({ userId, presetId }).onConflictDoNothing();
       return true;
     }
   } catch (error) {
@@ -407,7 +453,6 @@ export async function getUserFavorites(userId: string) {
   }
 }
 
-// 8. Followed Creators Repository Functions
 export async function toggleFollowCreator(followerId: string, creatorId: string, creatorName?: string) {
   try {
     const existing = await db
@@ -430,7 +475,8 @@ export async function toggleFollowCreator(followerId: string, creatorId: string,
     } else {
       await db
         .insert(followedCreators)
-        .values({ followerId, creatorId, creatorName: creatorName || null });
+        .values({ followerId, creatorId, creatorName: creatorName || null })
+        .onConflictDoNothing();
       return true;
     }
   } catch (error) {
@@ -449,5 +495,98 @@ export async function getFollowedCreators(userId: string) {
   } catch (error) {
     console.error('Database getFollowedCreators failed:', error);
     throw new Error('Database query failed. Please try again later.', { cause: error });
+  }
+}
+
+// 8. Normalized Topic Mastery, Study Notes & XP Transactions
+export async function upsertTopicMastery(record: typeof topicMasteryRecords.$inferInsert) {
+  try {
+    const [saved] = await db
+      .insert(topicMasteryRecords)
+      .values(record)
+      .onConflictDoUpdate({
+        target: topicMasteryRecords.id,
+        set: {
+          stage: record.stage,
+          masteryPercent: record.masteryPercent,
+          confidenceScore: record.confidenceScore,
+          questionsAttempted: record.questionsAttempted,
+          correctAnswers: record.correctAnswers,
+          revisionIntervalDays: record.revisionIntervalDays,
+          nextRevisionDueAt: record.nextRevisionDueAt,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return saved;
+  } catch (error) {
+    console.error('Database upsertTopicMastery failed:', error);
+    throw new Error('Database mastery save failed. Please try again later.', { cause: error });
+  }
+}
+
+export async function getUserTopicMastery(userId: string) {
+  try {
+    return await db
+      .select()
+      .from(topicMasteryRecords)
+      .where(eq(topicMasteryRecords.userId, userId))
+      .limit(200);
+  } catch (error) {
+    console.error('Database getUserTopicMastery failed:', error);
+    throw new Error('Database query failed. Please try again later.', { cause: error });
+  }
+}
+
+export async function saveUserStudyNote(note: typeof studyNotes.$inferInsert) {
+  try {
+    const [saved] = await db
+      .insert(studyNotes)
+      .values(note)
+      .onConflictDoUpdate({
+        target: studyNotes.id,
+        set: {
+          title: note.title,
+          contentMarkdown: note.contentMarkdown,
+          keyTakeaways: note.keyTakeaways,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return saved;
+  } catch (error) {
+    console.error('Database saveUserStudyNote failed:', error);
+    throw new Error('Database note save failed. Please try again later.', { cause: error });
+  }
+}
+
+export async function getUserStudyNotes(userId: string, limit = 50, offset = 0) {
+  const safeLimit = Math.max(1, Math.min(100, Number(limit) || 50));
+  const safeOffset = Math.max(0, Number(offset) || 0);
+  try {
+    return await db
+      .select()
+      .from(studyNotes)
+      .where(eq(studyNotes.userId, userId))
+      .orderBy(desc(studyNotes.updatedAt))
+      .limit(safeLimit)
+      .offset(safeOffset);
+  } catch (error) {
+    console.error('Database getUserStudyNotes failed:', error);
+    throw new Error('Database notes query failed. Please try again later.', { cause: error });
+  }
+}
+
+export async function recordXpTransaction(tx: typeof xpTransactions.$inferInsert) {
+  try {
+    const [saved] = await db
+      .insert(xpTransactions)
+      .values(tx)
+      .onConflictDoNothing({ target: xpTransactions.id })
+      .returning();
+    return saved || tx;
+  } catch (error) {
+    console.error('Database recordXpTransaction failed:', error);
+    throw new Error('Database XP transaction failed. Please try again later.', { cause: error });
   }
 }

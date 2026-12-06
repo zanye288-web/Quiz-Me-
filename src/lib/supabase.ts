@@ -26,12 +26,15 @@ export function getActiveSupabaseAnonKey(): string {
   );
 }
 
+export const SUPABASE_CONFIG_CHANGED_EVENT = 'quizme:supabase-config-changed';
+
 export function setCustomSupabaseCredentials(url: string, anonKey: string): boolean {
   if (typeof window !== 'undefined') {
     try {
       localStorage.setItem('quizme_supabase_url', url.trim());
       localStorage.setItem('quizme_supabase_anon_key', anonKey.trim());
       supabaseInstance = null; // force re-instantiation
+      window.dispatchEvent(new CustomEvent(SUPABASE_CONFIG_CHANGED_EVENT));
       return true;
     } catch {
       return false;
@@ -45,6 +48,7 @@ export function clearCustomSupabaseCredentials(): void {
     localStorage.removeItem('quizme_supabase_url');
     localStorage.removeItem('quizme_supabase_anon_key');
     supabaseInstance = null;
+    window.dispatchEvent(new CustomEvent(SUPABASE_CONFIG_CHANGED_EVENT));
   }
 }
 

@@ -507,7 +507,7 @@ export const GoogleWorkspaceHub: React.FC<GoogleWorkspaceHubProps> = ({
   };
 
   return (
-    <div className="w-full max-w-6xl mx-auto space-y-6 pb-12">
+    <div className="w-full max-w-7xl mx-auto py-1 sm:py-2 space-y-6 pb-12">
       {/* Header Banner */}
       <div className="relative overflow-hidden rounded-3xl p-6 sm:p-8 bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-700 text-white shadow-xl border-4 border-black">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">

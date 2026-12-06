@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   X,
   BookOpen,
@@ -27,12 +27,33 @@ interface HumanitiesLiteratureModalProps {
   initialTab?: HumanitiesTab;
 }
 
+const DEFAULT_COMP_ROWS = [
+  { dim: 'Central Tragic Flaw', a: 'Vaulting ambition & hubris', b: 'Fear of weakness & rigid inflexibility' },
+  { dim: 'Cosmic / Cultural Order', a: 'Divine Right of Kings & Great Chain of Being', b: 'Igbo clan traditions, Ani (Earth goddess) & Chi' },
+  { dim: 'Fate vs Free Will', a: 'Equivocal prophecies of the Weird Sisters', b: 'Agbala oracle vs personal wrestling with one’s chi' },
+  { dim: 'Climax & Catastrophe', a: 'Birnam Wood advances; beheaded by Macduff', b: 'Clan refuses war; suicide by hanging at tree' },
+];
+
+export function estimateSyllablesInText(text: string): number {
+  const tokenList: string[] = text.toLowerCase().match(/[a-z]+/g) || [];
+  if (tokenList.length === 0) return 0;
+  return tokenList.reduce<number>((sum, rawWord) => {
+    const w = rawWord.replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, '').replace(/^y/, '');
+    const clusters = w.match(/[aeiouy]{1,2}/g);
+    return sum + Math.max(1, clusters ? clusters.length : 1);
+  }, 0);
+}
+
 export const HumanitiesLiteratureModal: React.FC<HumanitiesLiteratureModalProps> = ({
   isOpen,
   onClose,
   initialTab = 'literary_devices',
 }) => {
   const [activeTab, setActiveTab] = useState<HumanitiesTab>(initialTab);
+
+  useEffect(() => {
+    if (initialTab) setActiveTab(initialTab);
+  }, [initialTab]);
 
   // Literary Devices State
   const [deviceSearch, setDeviceSearch] = useState<string>('');
@@ -68,6 +89,7 @@ export const HumanitiesLiteratureModal: React.FC<HumanitiesLiteratureModalProps>
   // Comparative Matrix State
   const [compTextA, setCompTextA] = useState<string>('Macbeth (Shakespeare)');
   const [compTextB, setCompTextB] = useState<string>('Things Fall Apart (Achebe)');
+  const [compRows, setCompRows] = useState(DEFAULT_COMP_ROWS);
 
   if (!isOpen) return null;
 
@@ -85,13 +107,29 @@ export const HumanitiesLiteratureModal: React.FC<HumanitiesLiteratureModalProps>
       d.definition.toLowerCase().includes(deviceSearch.toLowerCase())
   );
 
-  // Readability metrics
-  const words = sampleText.trim() ? sampleText.trim().split(/\s+/).length : 0;
+  // Accurate Flesch Reading Ease metrics clamped to [0, 100]
+  const wordTokens = sampleText.trim() ? sampleText.trim().split(/\s+/) : [];
+  const words = wordTokens.length;
   const sentences = sampleText.trim() ? (sampleText.match(/[.!?]+/g) || []).length || 1 : 0;
   const chars = sampleText.replace(/\s+/g, '').length;
+  const totalSyllables = estimateSyllablesInText(sampleText);
   const avgWordLen = words > 0 ? (chars / words).toFixed(1) : '0';
   const readingTimeMin = (words / 200).toFixed(1);
-  const readingEase = words > 0 && sentences > 0 ? Math.round(206.835 - 1.015 * (words / sentences) - 84.6 * (chars / words / 3.5)) : 70;
+  const rawReadingEase =
+    words > 0 && sentences > 0
+      ? Math.round(206.835 - 1.015 * (words / sentences) - 84.6 * (totalSyllables / words))
+      : 0;
+  const readingEase = Math.max(0, Math.min(100, rawReadingEase));
+  const readabilityBand =
+    words === 0
+      ? 'Empty Passage'
+      : readingEase >= 70
+      ? 'Accessible / Plain English'
+      : readingEase >= 50
+      ? 'High School / Exam Standard'
+      : readingEase >= 30
+      ? 'Academic / University Level'
+      : 'Dense Scholarly / Technical';
 
   // Citation formatting
   const formattedCitation =
@@ -186,32 +224,47 @@ export const HumanitiesLiteratureModal: React.FC<HumanitiesLiteratureModalProps>
 
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div className="space-y-2 max-h-[460px] overflow-y-auto pr-1">
-                  {filteredDevices.map((d) => {
-                    const isSelected = selectedDevice.term === d.term;
-                    return (
+                  {filteredDevices.length === 0 ? (
+                    <div className="p-6 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 text-center space-y-2 text-xs">
+                      <div className="font-bold text-slate-800 dark:text-slate-200">
+                        No devices found for &ldquo;{deviceSearch}&rdquo;
+                      </div>
                       <button
-                        key={d.term}
                         type="button"
-                        onClick={() => {
-                          soundFx.playClick();
-                          setSelectedDevice(d);
-                        }}
-                        className={`w-full p-3 rounded-2xl border text-left transition-all cursor-pointer ${
-                          isSelected
-                            ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-500 ring-2 ring-amber-500/20'
-                            : 'bg-white dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-800 hover:border-amber-400'
-                        }`}
+                        onClick={() => setDeviceSearch('')}
+                        className="px-3 py-1.5 rounded-xl bg-amber-500 text-white font-semibold cursor-pointer"
                       >
-                        <div className="flex items-center justify-between">
-                          <span className="font-bold text-sm text-slate-900 dark:text-white">{d.term}</span>
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 capitalize">
-                            {d.category.replace('_', ' ')}
-                          </span>
-                        </div>
-                        <p className="text-xs text-slate-500 line-clamp-1 mt-1">{d.definition}</p>
+                        Clear Search
                       </button>
-                    );
-                  })}
+                    </div>
+                  ) : (
+                    filteredDevices.map((d) => {
+                      const isSelected = selectedDevice.term === d.term;
+                      return (
+                        <button
+                          key={d.term}
+                          type="button"
+                          onClick={() => {
+                            soundFx.playClick();
+                            setSelectedDevice(d);
+                          }}
+                          className={`w-full p-3 rounded-2xl border text-left transition-all cursor-pointer ${
+                            isSelected
+                              ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-500 ring-2 ring-amber-500/20'
+                              : 'bg-white dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-800 hover:border-amber-400'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold text-sm text-slate-900 dark:text-white">{d.term}</span>
+                            <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 capitalize">
+                              {d.category.replace('_', ' ')}
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-500 line-clamp-1 mt-1">{d.definition}</p>
+                        </button>
+                      );
+                    })
+                  )}
                 </div>
 
                 {/* Device Detail Stage */}
@@ -417,6 +470,7 @@ export const HumanitiesLiteratureModal: React.FC<HumanitiesLiteratureModalProps>
                   <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                     <div className="text-slate-400 text-[10px] font-mono">Flesch Ease</div>
                     <div className="text-base font-bold font-mono text-teal-600 dark:text-teal-400 mt-1">{readingEase} / 100</div>
+                    <div className="text-[10px] text-slate-500 mt-0.5">{readabilityBand}</div>
                   </div>
                 </div>
               </div>
@@ -550,9 +604,41 @@ export const HumanitiesLiteratureModal: React.FC<HumanitiesLiteratureModalProps>
           {activeTab === 'comparative_matrix' && (
             <div className="space-y-6">
               <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-4">
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                  Comparative Literature Cross-Text Matrix
-                </h3>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                    Comparative Literature Cross-Text Matrix
+                  </h3>
+                  <div className="flex flex-wrap gap-1.5 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCompTextA('Macbeth (Shakespeare)');
+                        setCompTextB('Things Fall Apart (Achebe)');
+                        setCompRows(DEFAULT_COMP_ROWS);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold cursor-pointer"
+                    >
+                      Macbeth vs Things Fall Apart
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCompTextA('1984 (George Orwell)');
+                        setCompTextB('Brave New World (Huxley)');
+                        setCompRows([
+                          { dim: 'Mechanism of Control', a: 'Mass surveillance, Thought Police & scarcity', b: 'Genetic conditioning, soma & hedonic distraction' },
+                          { dim: 'Role of Language / Truth', a: 'Newspeak restricts thought; Ministry of Truth', b: 'Information overload & triviality replace censorship' },
+                          { dim: 'Protagonist Rebellion', a: 'Winston seeks privacy & historical memory', b: 'John the Savage rejects sanitized conformity' },
+                          { dim: 'Resolution', a: 'Psychological brokenness & forced love of Big Brother', b: 'Tragic isolation & despair in the lighthouse' },
+                        ]);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold cursor-pointer"
+                    >
+                      1984 vs Brave New World
+                    </button>
+                  </div>
+                </div>
+
                 <div className="grid grid-cols-2 gap-4 text-xs">
                   <div>
                     <label className="text-slate-500 block mb-1">Text A (e.g. Drama / Novel)</label>
@@ -580,16 +666,32 @@ export const HumanitiesLiteratureModal: React.FC<HumanitiesLiteratureModalProps>
                     <span className="text-amber-700 dark:text-amber-300">{compTextA}</span>
                     <span className="text-teal-700 dark:text-teal-300">{compTextB}</span>
                   </div>
-                  {[
-                    { dim: 'Central Tragic Flaw', a: 'Vaulting ambition & hubris', b: 'Fear of weakness & rigid inflexibility' },
-                    { dim: 'Cosmic / Cultural Order', a: 'Divine Right of Kings & Great Chain of Being', b: 'Igbo clan traditions, Ani (Earth goddess) & Chi' },
-                    { dim: 'Fate vs Free Will', a: 'Equivocal prophecies of the Weird Sisters', b: 'Agbala oracle vs personal wrestling with one’s chi' },
-                    { dim: 'Climax & Catastrophe', a: 'Birnam Wood advances; beheaded by Macduff', b: 'Clan refuses war; suicide by hanging at tree' },
-                  ].map((row, idx) => (
-                    <div key={idx} className="grid grid-cols-3 p-3 border-b border-slate-100 dark:border-slate-800/80">
-                      <span className="font-bold text-slate-700 dark:text-slate-300">{row.dim}</span>
-                      <span className="text-slate-600 dark:text-slate-400 pr-2">{row.a}</span>
-                      <span className="text-slate-600 dark:text-slate-400">{row.b}</span>
+                  {compRows.map((row, idx) => (
+                    <div key={idx} className="grid grid-cols-3 gap-2 p-2.5 border-b border-slate-100 dark:border-slate-800/80 items-start">
+                      <input
+                        type="text"
+                        value={row.dim}
+                        onChange={(e) =>
+                          setCompRows((prev) => prev.map((r, i) => (i === idx ? { ...r, dim: e.target.value } : r)))
+                        }
+                        className="px-2 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 font-bold text-slate-700 dark:text-slate-200"
+                      />
+                      <textarea
+                        rows={2}
+                        value={row.a}
+                        onChange={(e) =>
+                          setCompRows((prev) => prev.map((r, i) => (i === idx ? { ...r, a: e.target.value } : r)))
+                        }
+                        className="px-2 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 text-slate-600 dark:text-slate-300"
+                      />
+                      <textarea
+                        rows={2}
+                        value={row.b}
+                        onChange={(e) =>
+                          setCompRows((prev) => prev.map((r, i) => (i === idx ? { ...r, b: e.target.value } : r)))
+                        }
+                        className="px-2 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 text-slate-600 dark:text-slate-300"
+                      />
                     </div>
                   ))}
                 </div>

@@ -32,6 +32,7 @@ import {
   UPCOMING_EXAM_SCHEDULES,
 } from '../../data/examinationFormulasAndConstants';
 import { soundFx } from '../../utils/audio';
+import { AdvancedCalculatorPanel } from '../AdvancedCalculatorPanel';
 
 export type ToolboxTab =
   | 'formulas'
@@ -90,64 +91,7 @@ export const ExamToolboxModal: React.FC<ExamToolboxModalProps> = ({
     return true;
   });
 
-  // ==================== 2. SCIENTIFIC CALCULATOR STATE ====================
-  const [calcDisplay, setCalcDisplay] = useState('0');
-  const [calcHistory, setCalcHistory] = useState<string[]>([]);
-  const [memoryVal, setMemoryVal] = useState<number>(0);
-  const [angleMode, setAngleMode] = useState<'DEG' | 'RAD'>('DEG');
-
-  const handleCalcInput = (token: string) => {
-    soundFx.playClick();
-    setCalcDisplay((prev) => {
-      if (prev === '0' && !isNaN(Number(token))) return token;
-      if (prev === 'Error') return token;
-      return prev + token;
-    });
-  };
-
-  const handleCalcClear = () => {
-    soundFx.playClick();
-    setCalcDisplay('0');
-  };
-
-  const handleCalcBackspace = () => {
-    soundFx.playClick();
-    setCalcDisplay((prev) => {
-      if (prev.length <= 1 || prev === 'Error') return '0';
-      return prev.slice(0, -1);
-    });
-  };
-
-  const handleCalcEvaluate = () => {
-    try {
-      soundFx.playClick();
-      // Replace friendly tokens with Math expressions safely
-      let expr = calcDisplay
-        .replace(/×/g, '*')
-        .replace(/÷/g, '/')
-        .replace(/π/g, 'Math.PI')
-        .replace(/e(?![a-z])/g, 'Math.E')
-        .replace(/sin\(/g, angleMode === 'DEG' ? 'Math.sin((Math.PI/180)*' : 'Math.sin(')
-        .replace(/cos\(/g, angleMode === 'DEG' ? 'Math.cos((Math.PI/180)*' : 'Math.cos(')
-        .replace(/tan\(/g, angleMode === 'DEG' ? 'Math.tan((Math.PI/180)*' : 'Math.tan(')
-        .replace(/√\(/g, 'Math.sqrt(')
-        .replace(/ln\(/g, 'Math.log(')
-        .replace(/log\(/g, 'Math.log10(')
-        .replace(/\^/g, '**');
-
-      // Safe arithmetic evaluation
-      const res = Function(`'use strict'; return (${expr})`)();
-      if (typeof res === 'number' && !isNaN(res)) {
-        const rounded = Number(res.toFixed(8)).toString();
-        setCalcHistory((prev) => [`${calcDisplay} = ${rounded}`, ...prev.slice(0, 8)]);
-        setCalcDisplay(rounded);
-      } else {
-        setCalcDisplay('Error');
-      }
-    } catch {
-      setCalcDisplay('Error');
-    }
-  };
+  // ==================== 2. SCIENTIFIC & GRAPHING CALCULATOR (AdvancedCalculatorPanel) ====================
 
   // ==================== 3. SCRATCHPAD CANVAS STATE ====================
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -163,11 +107,13 @@ export const ExamToolboxModal: React.FC<ExamToolboxModalProps> = ({
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    // Set resolution matching client size
     const rect = canvas.getBoundingClientRect();
-    canvas.width = rect.width * (window.devicePixelRatio || 1);
-    canvas.height = 420 * (window.devicePixelRatio || 1);
-    ctx.scale(window.devicePixelRatio || 1, window.devicePixelRatio || 1);
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.max(300, rect.width) * dpr;
+    canvas.height = 420 * dpr;
+    ctx.scale(dpr, dpr);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, Math.max(300, rect.width), 420);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
   }, [activeTab]);
@@ -181,7 +127,8 @@ export const ExamToolboxModal: React.FC<ExamToolboxModalProps> = ({
     setHistorySnapshots((prev) => [...prev.slice(-10), snap]);
   };
 
-  const handleCanvasMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
     saveCanvasState();
     setIsDrawing(true);
     const canvas = canvasRef.current;
@@ -193,7 +140,7 @@ export const ExamToolboxModal: React.FC<ExamToolboxModalProps> = ({
     ctx.moveTo(e.clientX - rect.left, e.clientY - rect.top);
   };
 
-  const handleCanvasMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const handleCanvasPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!isDrawing) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -206,7 +153,7 @@ export const ExamToolboxModal: React.FC<ExamToolboxModalProps> = ({
     ctx.stroke();
   };
 
-  const handleCanvasMouseUp = () => {
+  const handleCanvasPointerUp = () => {
     setIsDrawing(false);
   };
 
@@ -227,7 +174,9 @@ export const ExamToolboxModal: React.FC<ExamToolboxModalProps> = ({
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const dpr = window.devicePixelRatio || 1;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width / dpr, canvas.height / dpr);
     setHistorySnapshots([]);
     soundFx.playClick();
   };
@@ -235,8 +184,17 @@ export const ExamToolboxModal: React.FC<ExamToolboxModalProps> = ({
   const handleCanvasDownload = () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    const exportCanvas = document.createElement('canvas');
+    exportCanvas.width = canvas.width;
+    exportCanvas.height = canvas.height;
+    const exCtx = exportCanvas.getContext('2d');
+    if (exCtx) {
+      exCtx.fillStyle = '#ffffff';
+      exCtx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
+      exCtx.drawImage(canvas, 0, 0);
+    }
     const a = document.createElement('a');
-    a.href = canvas.toDataURL('image/png');
+    a.href = exportCanvas.toDataURL('image/png');
     a.download = `exam-working-scratchpad-${Date.now()}.png`;
     a.click();
     soundFx.playClick();
@@ -272,31 +230,29 @@ export const ExamToolboxModal: React.FC<ExamToolboxModalProps> = ({
     (b) => userRawScore >= b.minPercentage && userRawScore <= b.maxPercentage
   ) || activeGradeSystem.boundaries[activeGradeSystem.boundaries.length - 1];
 
-  // ==================== 6. POMODORO TIMER STATE ====================
-  const [pomoMinutes, setPomoMinutes] = useState(25);
-  const [pomoSeconds, setPomoSeconds] = useState(0);
+  // ==================== 6. POMODORO TIMER STATE (Single-counter StrictMode safe) ====================
+  const [pomoRemainingSecs, setPomoRemainingSecs] = useState(25 * 60);
   const [pomoRunning, setPomoRunning] = useState(false);
   const [pomoRoundsCompleted, setPomoRoundsCompleted] = useState(0);
-  const [ambientAudioMode, setAmbientAudioMode] = useState<'off' | 'binaural432' | 'rain' | 'whitenoise'>('off');
+
+  const pomoMinutes = Math.floor(pomoRemainingSecs / 60);
+  const pomoSeconds = pomoRemainingSecs % 60;
 
   useEffect(() => {
     if (!pomoRunning) return;
-    const interval = setInterval(() => {
-      setPomoSeconds((prevSec) => {
-        if (prevSec > 0) return prevSec - 1;
-        setPomoMinutes((prevMin) => {
-          if (prevMin > 0) return prevMin - 1;
-          // Completed
-          soundFx.playComplete();
-          setPomoRoundsCompleted((r) => r + 1);
-          setPomoRunning(false);
-          return 25;
-        });
-        return 59;
-      });
+    const interval = window.setInterval(() => {
+      setPomoRemainingSecs((prev) => Math.max(0, prev - 1));
     }, 1000);
-    return () => clearInterval(interval);
+    return () => window.clearInterval(interval);
   }, [pomoRunning]);
+
+  useEffect(() => {
+    if (!pomoRunning || pomoRemainingSecs > 0) return;
+    soundFx.playComplete();
+    setPomoRunning(false);
+    setPomoRoundsCompleted((r) => r + 1);
+    setPomoRemainingSecs(25 * 60);
+  }, [pomoRunning, pomoRemainingSecs]);
 
   if (!isOpen) return null;
 
@@ -420,150 +376,106 @@ export const ExamToolboxModal: React.FC<ExamToolboxModalProps> = ({
               </div>
 
               {/* Formulas Cards Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                {filteredFormulas.map((item) => (
-                  <div
-                    key={item.id}
-                    className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5 flex flex-col justify-between shadow-2xs hover:border-indigo-400 transition-all"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                          {item.category}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => handleCopyFormula(item.id, item.formulaPlain)}
-                          className="px-2 py-0.5 rounded text-[11px] border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 flex items-center gap-1 cursor-pointer"
-                        >
-                          {copiedFormulaId === item.id ? (
-                            <>
-                              <Check className="w-3 h-3 text-emerald-500" />
-                              <span>Copied</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="w-3 h-3" />
-                              <span>Copy</span>
-                            </>
-                          )}
-                        </button>
-                      </div>
-
-                      <h4 className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white mt-1">
-                        {item.title}
-                      </h4>
-
-                      {/* Formula Box */}
-                      <div className="p-2.5 rounded-lg bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200/60 dark:border-indigo-900/40 font-mono text-xs sm:text-sm text-indigo-900 dark:text-indigo-200 my-2">
-                        {item.formulaPlain}
-                      </div>
-
-                      <p className="text-xs text-slate-600 dark:text-slate-400">
-                        {item.explanation}
-                      </p>
-
-                      {/* Variables list */}
-                      <div className="mt-2 text-[11px] text-slate-500 space-y-0.5">
-                        {item.variables.map((v) => (
-                          <div key={v.symbol} className="truncate">
-                            <strong className="text-slate-700 dark:text-slate-300">{v.symbol}:</strong> {v.meaning} {v.unit ? `(${v.unit})` : ''}
-                          </div>
-                        ))}
-                      </div>
-
-                      {item.commonExaminerTrap && (
-                        <div className="mt-2.5 p-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/40 text-[11px] text-amber-900 dark:text-amber-200">
-                          <strong>⚠️ Chief Examiner Trap:</strong> {item.commonExaminerTrap}
-                        </div>
-                      )}
-                    </div>
+              {filteredFormulas.length === 0 ? (
+                <div className="p-8 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 text-center space-y-2.5 text-xs">
+                  <div className="font-bold text-slate-800 dark:text-slate-200">
+                    No formulas matched &ldquo;{formulaSearch}&rdquo;
                   </div>
-                ))}
-              </div>
+                  <p className="text-slate-500">
+                    Try searching by topic (e.g. &ldquo;quadratic&rdquo;, &ldquo;ohm&rdquo;, &ldquo;gas&rdquo;) or reset filters.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFormulaSearch('');
+                      setFormulaSubject('all');
+                    }}
+                    className="px-3.5 py-1.5 rounded-xl bg-indigo-600 text-white font-semibold cursor-pointer"
+                  >
+                    Clear Search &amp; Filters
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  {filteredFormulas.map((item) => (
+                    <div
+                      key={item.id}
+                      className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5 flex flex-col justify-between shadow-2xs hover:border-indigo-400 transition-all"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                            {item.category}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyFormula(item.id, item.formulaPlain)}
+                            className="px-2 py-0.5 rounded text-[11px] border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 flex items-center gap-1 cursor-pointer"
+                          >
+                            {copiedFormulaId === item.id ? (
+                              <>
+                                <Check className="w-3 h-3 text-emerald-500" />
+                                <span>Copied</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3 h-3" />
+                                <span>Copy</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+
+                        <h4 className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white mt-1">
+                          {item.title}
+                        </h4>
+
+                        {/* Formula Box */}
+                        <div className="p-2.5 rounded-lg bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200/60 dark:border-indigo-900/40 font-mono text-xs sm:text-sm text-indigo-900 dark:text-indigo-200 my-2">
+                          {item.formulaPlain}
+                        </div>
+
+                        <p className="text-xs text-slate-600 dark:text-slate-400">
+                          {item.explanation}
+                        </p>
+
+                        {/* Variables list */}
+                        <div className="mt-2 text-[11px] text-slate-500 space-y-0.5">
+                          {item.variables.map((v) => (
+                            <div key={v.symbol} className="truncate">
+                              <strong className="text-slate-700 dark:text-slate-300">{v.symbol}:</strong> {v.meaning} {v.unit ? `(${v.unit})` : ''}
+                            </div>
+                          ))}
+                        </div>
+
+                        {item.commonExaminerTrap && (
+                          <div className="mt-2.5 p-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/40 text-[11px] text-amber-900 dark:text-amber-200">
+                            <strong>⚠️ Chief Examiner Trap:</strong> {item.commonExaminerTrap}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
           {/* ==================== TAB 2: SCIENTIFIC & GRAPHING CALCULATOR ==================== */}
           {activeTab === 'calculator' && (
-            <div className="max-w-xl mx-auto space-y-4">
-              {/* Display Box */}
-              <div className="p-4 rounded-2xl bg-slate-900 text-white font-mono border border-slate-700 space-y-2 shadow-inner">
-                <div className="flex items-center justify-between text-xs text-slate-400">
-                  <button
-                    type="button"
-                    onClick={() => setAngleMode((prev) => (prev === 'DEG' ? 'RAD' : 'DEG'))}
-                    className="px-2 py-0.5 rounded bg-slate-800 text-indigo-400 font-bold hover:bg-slate-700 cursor-pointer"
-                  >
-                    {angleMode}
-                  </button>
-                  <span className="truncate max-w-[200px]">
-                    {calcHistory[0] || 'Memory: ' + memoryVal}
-                  </span>
-                </div>
-                <div className="text-right text-2xl sm:text-3xl font-bold tracking-wider overflow-x-auto py-1">
-                  {calcDisplay}
-                </div>
-              </div>
-
-              {/* Calculator Keypad */}
-              <div className="grid grid-cols-5 gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-bold [&>button]:min-h-[42px] [&>button]:px-1">
-                {/* Row 1 */}
-                <button type="button" onClick={() => handleCalcInput('sin(')} className="p-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 hover:bg-indigo-50">sin</button>
-                <button type="button" onClick={() => handleCalcInput('cos(')} className="p-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 hover:bg-indigo-50">cos</button>
-                <button type="button" onClick={() => handleCalcInput('tan(')} className="p-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 hover:bg-indigo-50">tan</button>
-                <button type="button" onClick={handleCalcBackspace} className="p-3 rounded-xl bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 hover:bg-amber-200">DEL</button>
-                <button type="button" onClick={handleCalcClear} className="p-3 rounded-xl bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-200 hover:bg-rose-200">AC</button>
-
-                {/* Row 2 */}
-                <button type="button" onClick={() => handleCalcInput('ln(')} className="p-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200">ln</button>
-                <button type="button" onClick={() => handleCalcInput('log(')} className="p-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200">log</button>
-                <button type="button" onClick={() => handleCalcInput('^')} className="p-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200">x^y</button>
-                <button type="button" onClick={() => handleCalcInput('(')} className="p-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200">(</button>
-                <button type="button" onClick={() => handleCalcInput(')')} className="p-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200">)</button>
-
-                {/* Row 3 */}
-                <button type="button" onClick={() => handleCalcInput('√(')} className="p-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200">√</button>
-                <button type="button" onClick={() => handleCalcInput('7')} className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-sm">7</button>
-                <button type="button" onClick={() => handleCalcInput('8')} className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-sm">8</button>
-                <button type="button" onClick={() => handleCalcInput('9')} className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-sm">9</button>
-                <button type="button" onClick={() => handleCalcInput('÷')} className="p-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-base">÷</button>
-
-                {/* Row 4 */}
-                <button type="button" onClick={() => handleCalcInput('π')} className="p-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200">π</button>
-                <button type="button" onClick={() => handleCalcInput('4')} className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-sm">4</button>
-                <button type="button" onClick={() => handleCalcInput('5')} className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-sm">5</button>
-                <button type="button" onClick={() => handleCalcInput('6')} className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-sm">6</button>
-                <button type="button" onClick={() => handleCalcInput('×')} className="p-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-base">×</button>
-
-                {/* Row 5 */}
-                <button type="button" onClick={() => handleCalcInput('e')} className="p-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200">e</button>
-                <button type="button" onClick={() => handleCalcInput('1')} className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-sm">1</button>
-                <button type="button" onClick={() => handleCalcInput('2')} className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-sm">2</button>
-                <button type="button" onClick={() => handleCalcInput('3')} className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-sm">3</button>
-                <button type="button" onClick={() => handleCalcInput('-')} className="p-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-base">-</button>
-
-                {/* Row 6 */}
-                <button type="button" onClick={() => { setMemoryVal(Number(calcDisplay) || 0); soundFx.playClick(); }} className="p-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">M+</button>
-                <button type="button" onClick={() => handleCalcInput('0')} className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-sm">0</button>
-                <button type="button" onClick={() => handleCalcInput('.')} className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-sm">.</button>
-                <button type="button" onClick={handleCalcEvaluate} className="p-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-base font-bold shadow-md">=</button>
-                <button type="button" onClick={() => handleCalcInput('+')} className="p-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-base">+</button>
-              </div>
-
-              {onInsertCalculation && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onInsertCalculation(calcDisplay);
-                    onClose();
-                  }}
-                  className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
-                >
-                  <Check className="w-4 h-4" />
-                  <span>Insert Calculated Value into Active Answer</span>
-                </button>
-              )}
+            <div className="max-w-2xl mx-auto">
+              <AdvancedCalculatorPanel
+                embedded
+                skin="solar"
+                onInsertValue={
+                  onInsertCalculation
+                    ? (val) => {
+                        onInsertCalculation(val);
+                        onClose();
+                      }
+                    : undefined
+                }
+              />
             </div>
           )}
 
@@ -617,8 +529,9 @@ export const ExamToolboxModal: React.FC<ExamToolboxModalProps> = ({
                   </button>
                   <button
                     type="button"
+                    disabled={historySnapshots.length === 0}
                     onClick={handleCanvasUndo}
-                    className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold hover:bg-slate-100 cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                   >
                     Undo
                   </button>
@@ -644,11 +557,11 @@ export const ExamToolboxModal: React.FC<ExamToolboxModalProps> = ({
               <div className="border border-slate-200 dark:border-slate-700 rounded-2xl overflow-hidden bg-white shadow-inner cursor-crosshair">
                 <canvas
                   ref={canvasRef}
-                  onMouseDown={handleCanvasMouseDown}
-                  onMouseMove={handleCanvasMouseMove}
-                  onMouseUp={handleCanvasMouseUp}
-                  onMouseLeave={handleCanvasMouseUp}
-                  className="w-full h-[400px] block"
+                  onPointerDown={handleCanvasPointerDown}
+                  onPointerMove={handleCanvasPointerMove}
+                  onPointerUp={handleCanvasPointerUp}
+                  onPointerCancel={handleCanvasPointerUp}
+                  className="w-full h-[400px] block touch-none"
                 />
               </div>
             </div>
@@ -772,8 +685,13 @@ export const ExamToolboxModal: React.FC<ExamToolboxModalProps> = ({
                   >
                     <option value="waec">WAEC (WASSCE) 9-Point Scale (A1–F9)</option>
                     <option value="igcse">Cambridge IGCSE Scale (A*–G)</option>
-                    <option value="sat">College Board Digital SAT (400–1600)</option>
+                    <option value="sat">College Board Digital SAT (400–1600 Band Equivalent)</option>
                   </select>
+                  {selectedGradeBoard === 'sat' && (
+                    <p className="text-[11px] text-amber-600 dark:text-amber-400">
+                      Note: Raw percentage slider estimates equivalent SAT score bands (official SAT scores equate section difficulty from 400–1600).
+                    </p>
+                  )}
                 </div>
 
                 <div className="space-y-1.5">
@@ -978,8 +896,7 @@ export const ExamToolboxModal: React.FC<ExamToolboxModalProps> = ({
                   onClick={() => {
                     soundFx.playClick();
                     setPomoRunning(false);
-                    setPomoMinutes(25);
-                    setPomoSeconds(0);
+                    setPomoRemainingSecs(25 * 60);
                   }}
                   className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
                   title="Reset 25 min"

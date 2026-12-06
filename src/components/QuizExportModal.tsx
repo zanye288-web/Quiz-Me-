@@ -31,6 +31,7 @@ import {
   printCompletedQuizPdf,
 } from '../utils/quizPdfExporter';
 import { QuizSummaryData } from './QuizSummaryCard';
+import { MathText } from './ui/MathText';
 
 interface QuizExportModalProps {
   isOpen: boolean;
@@ -331,16 +332,16 @@ export const QuizExportModal: React.FC<QuizExportModalProps> = ({
             )}
 
             {activeTab === 'markdown' && (
-              <pre className="whitespace-pre-wrap break-words leading-relaxed font-sans text-xs">
+              <pre className="qol-font-export whitespace-pre-wrap break-words leading-relaxed text-xs">
                 {formatQuizMarkdown(quiz, includeAnswers)}
               </pre>
             )}
 
             {activeTab === 'docs' && (
-              <div className="font-sans text-xs space-y-4 max-w-2xl mx-auto bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
+              <div className="qol-font-export text-xs space-y-4 max-w-2xl mx-auto bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
                 <div className="border-b border-slate-200 dark:border-slate-800 pb-3">
                   <h4 className="text-base font-black text-slate-900 dark:text-white">
-                    {quiz.quiz_title}
+                    <MathText text={quiz.quiz_title} />
                   </h4>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
                     Difficulty: {quiz.difficulty} &bull; Questions: {quiz.questions.length} &bull; Persona: {quiz.persona}
@@ -357,13 +358,13 @@ export const QuizExportModal: React.FC<QuizExportModalProps> = ({
                   {quiz.questions.slice(0, 3).map((q, idx) => (
                     <div key={q.id} className="space-y-1">
                       <p className="font-bold text-slate-900 dark:text-slate-100">
-                        {idx + 1}. {q.question}
+                        {idx + 1}. <MathText text={q.question} />
                       </p>
                       {q.options && (
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 pl-4 text-slate-600 dark:text-slate-400">
                           {q.options.map((opt, i) => (
                             <div key={i}>
-                              ({['A', 'B', 'C', 'D'][i] || i + 1}) {opt}
+                              ({['A', 'B', 'C', 'D'][i] || i + 1}) <MathText text={opt} />
                             </div>
                           ))}
                         </div>
@@ -371,7 +372,7 @@ export const QuizExportModal: React.FC<QuizExportModalProps> = ({
                     </div>
                   ))}
                   {quiz.questions.length > 3 && (
-                    <p className="text-center text-slate-400 italic text-[11px] pt-2">
+                    <p className="text-center text-slate-500 dark:text-slate-400 italic text-[11px] pt-2">
                       ...and {quiz.questions.length - 3} more questions included in the document
                     </p>
                   )}
@@ -387,7 +388,7 @@ export const QuizExportModal: React.FC<QuizExportModalProps> = ({
             )}
 
             {activeTab === 'pdf' && (
-              <div className="font-sans text-xs space-y-4 max-w-2xl mx-auto bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
+              <div className="qol-font-export text-xs space-y-4 max-w-2xl mx-auto bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
                 {/* Header preview */}
                 <div className="border-b-2 border-indigo-600 pb-3 flex justify-between items-start">
                   <div>
@@ -424,12 +425,12 @@ export const QuizExportModal: React.FC<QuizExportModalProps> = ({
                     <p className="text-[11px] leading-relaxed text-slate-700 dark:text-slate-300">
                       {summaryData.synopsis}
                     </p>
-                    {summaryData.keyTakeaways.length > 0 && (
+                      {summaryData.keyTakeaways.length > 0 && (
                       <div className="pt-1 border-t border-indigo-100 dark:border-indigo-900/40">
                         <p className="text-[10px] font-bold text-slate-700 dark:text-slate-300 mb-1">Key Takeaways:</p>
                         <ul className="list-disc list-inside space-y-0.5 text-[10px] text-slate-600 dark:text-slate-400">
                           {summaryData.keyTakeaways.map((t, idx) => (
-                            <li key={idx}>{t}</li>
+                            <li key={idx}><MathText text={t} /></li>
                           ))}
                         </ul>
                       </div>
@@ -451,7 +452,7 @@ export const QuizExportModal: React.FC<QuizExportModalProps> = ({
                           <span className="ml-1 text-[9px] px-1.5 py-0.2 rounded font-bold bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300">
                             {area.needLevel}
                           </span>
-                          <p className="text-slate-500 dark:text-slate-400 mt-0.5 leading-tight">{area.explanation}</p>
+                          <p className="text-slate-500 dark:text-slate-400 mt-0.5 leading-tight"><MathText text={area.explanation} /></p>
                         </div>
                       ))}
                     </div>
@@ -467,20 +468,20 @@ export const QuizExportModal: React.FC<QuizExportModalProps> = ({
                   {quiz.questions.slice(0, 2).map((q, idx) => (
                     <div key={q.id} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-1.5">
                       <p className="font-bold text-slate-900 dark:text-slate-100">
-                        {idx + 1}. {q.question}
+                        {idx + 1}. <MathText text={q.question} />
                       </p>
                       {q.options && (
                         <div className="grid grid-cols-2 gap-1 text-[11px] text-slate-600 dark:text-slate-400 pl-2">
                           {q.options.map((opt, optIdx) => (
                             <div key={optIdx}>
-                              ({['A', 'B', 'C', 'D'][optIdx] || optIdx + 1}) {opt}
+                              ({['A', 'B', 'C', 'D'][optIdx] || optIdx + 1}) <MathText text={opt} />
                             </div>
                           ))}
                         </div>
                       )}
                       {includeExplanations && (
                         <div className="text-[10px] text-emerald-700 dark:text-emerald-400 font-semibold bg-emerald-50 dark:bg-emerald-950/40 p-1.5 rounded-lg">
-                          Correct: {q.correct_answer} &bull; {q.explanation}
+                          Correct: <MathText text={q.correct_answer} /> &bull; <MathText text={q.explanation} />
                         </div>
                       )}
                     </div>

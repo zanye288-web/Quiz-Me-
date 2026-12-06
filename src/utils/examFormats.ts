@@ -1081,7 +1081,7 @@ export async function generateLiveExamByFormat(
   options?: {
     subjectTopic?: string;
     questionCount?: number;
-    difficulty?: 'Beginner' | 'Intermediate' | 'Master';
+    difficulty?: DifficultyType;
     customInstructions?: string;
   }
 ): Promise<QuizResponse> {

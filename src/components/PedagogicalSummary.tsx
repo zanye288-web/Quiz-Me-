@@ -18,6 +18,7 @@ import {
 import { QuizResponse, PersonaType } from '../types/quiz';
 import { soundFx } from '../utils/audio';
 import { apiFetch } from '../lib/apiClient';
+import { MathText } from './ui/MathText';
 
 export interface PedagogicalSummaryData {
   headline: string;
@@ -165,7 +166,11 @@ export const PedagogicalSummary: React.FC<PedagogicalSummaryProps> = ({
               )}
             </div>
             <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight mt-0.5">
-              {isLoading ? 'Analyzing your quiz results...' : summaryData?.headline || 'Performance Summary & Recommendations'}
+              {isLoading ? (
+                'Analyzing your quiz results...'
+              ) : (
+                <MathText text={summaryData?.headline || 'Performance Summary & Recommendations'} />
+              )}
             </h3>
           </div>
         </div>
@@ -226,7 +231,7 @@ export const PedagogicalSummary: React.FC<PedagogicalSummaryProps> = ({
                 {/* 1. Concise Pedagogical Overview */}
                 <div className="p-4 rounded-2xl bg-white/80 dark:bg-slate-900/80 border border-indigo-100/80 dark:border-indigo-900/40 backdrop-blur-xs">
                   <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed font-medium">
-                    {summaryData.pedagogicalOverview}
+                    <MathText text={summaryData.pedagogicalOverview} />
                   </p>
                 </div>
 
@@ -242,7 +247,7 @@ export const PedagogicalSummary: React.FC<PedagogicalSummaryProps> = ({
                       {summaryData.strengths.map((item, idx) => (
                         <li key={idx} className="flex items-start gap-2">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0 mt-1.5" />
-                          <span className="leading-snug">{item}</span>
+                          <span className="leading-snug"><MathText text={item} /></span>
                         </li>
                       ))}
                     </ul>
@@ -258,7 +263,7 @@ export const PedagogicalSummary: React.FC<PedagogicalSummaryProps> = ({
                       {summaryData.areasForImprovement.map((item, idx) => (
                         <li key={idx} className="flex items-start gap-2">
                           <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0 mt-1.5" />
-                          <span className="leading-snug">{item}</span>
+                          <span className="leading-snug"><MathText text={item} /></span>
                         </li>
                       ))}
                     </ul>
@@ -275,7 +280,7 @@ export const PedagogicalSummary: React.FC<PedagogicalSummaryProps> = ({
                       Recommended Next Step
                     </span>
                     <p className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 font-semibold leading-relaxed">
-                      {summaryData.actionableRecommendation}
+                      <MathText text={summaryData.actionableRecommendation} />
                     </p>
                   </div>
                 </div>

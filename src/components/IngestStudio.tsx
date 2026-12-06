@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { apiFetch } from '../lib/apiClient';
+import { assembleIntelligentQuizFromBank } from '../services/questionBankClient';
 import {
   Sparkles,
   FileText,
@@ -52,8 +53,9 @@ import { RecommendedQuizzesSection } from './RecommendedQuizzesSection';
 import { QuizHistoryRecord } from './HistoryView';
 import { QuizTrackDetailDrawer, SelectedTrackInfo } from './QuizTrackDetailDrawer';
 import { SUPPORTED_LANGUAGES, SupportedLanguage, getLanguageByCode } from '../data/languages';
-import { MascotAvatar } from './MascotAvatar';
+import { triggerStandardConfetti } from '../utils/confetti';
 import { getLevelProgress, getDailyRetentionCheckIn } from '../utils/levelingSystem';
+import { getWorldHeroArtwork } from '../utils/worldArtwork';
 import {
   verifyDailyTriviaBlitzXp,
   getRewardedTriviaIdsToday,
@@ -138,7 +140,8 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
   },
   historyRecords = [],
 }) => {
-  const { currentAccentConfig, reducedMotion, animationStyle, graphicsMode } = useTheme();
+  const { activeWorldMeta, resolvedTheme, effectivePalette, reducedMotion, animationStyle, graphicsMode } = useTheme();
+  const studioArtwork = getWorldHeroArtwork(activeWorldMeta.id);
   const osReducedMotion = useReducedMotion();
   const motionOpts = { reducedMotion, animationStyle, graphicsMode, osReducedMotion };
   const animateUI = shouldAnimateUI(motionOpts);
@@ -434,48 +437,48 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
     { label: 'Coding & Tech Future', prompt: 'Modern Computer Science, AI Breakthroughs, Cybersecurity, and Software Engineering Fundamentals', icon: '💻', color: 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800' },
   ];
 
-  const ALL_AGES_EXPERIENCE_MODES = [
-    {
-      id: 'family',
-      label: 'Family Trivia',
-      emoji: '🎮',
-      audience: 'All Ages / Family Fun',
-      diff: 'Beginner' as DifficultyType,
-      prompt: 'Fun Family Trivia Night: Amazing animals, space wonders, inventions, pop culture, and surprising world facts!',
-    },
-    {
-      id: 'kids',
-      label: 'Kids Explorer',
-      emoji: '🦖',
-      audience: 'Elementary / Young Learners',
-      diff: 'Beginner' as DifficultyType,
-      prompt: 'Young Explorer Adventure: Dinosaurs, planets, ocean creatures, and cool everyday science explained simply!',
-    },
-    {
-      id: 'riddles',
-      label: 'Brain Riddles',
-      emoji: '🧠',
-      audience: 'All Ages / Puzzle Lovers',
-      diff: 'Intermediate' as DifficultyType,
-      prompt: 'Clever Brain Teasers, Logic Puzzles, Math Tricks, and Fun Riddles that test creative thinking!',
-    },
-    {
-      id: 'school',
-      label: 'School & AP Prep',
-      emoji: '🎓',
-      audience: 'High School / AP & IB',
-      diff: 'Intermediate' as DifficultyType,
-      prompt: 'High-Yield Academic Review: Biology, World History, Physics, and Critical Reading mastery.',
-    },
-    {
-      id: 'pro',
-      label: 'Pro & Career',
-      emoji: '🏆',
-      audience: 'University / Pro Certification',
-      diff: 'Master' as DifficultyType,
-      prompt: 'Advanced Professional Mastery: System Architecture, Clinical Diagnostics, Economics, and First-Principles Problem Solving.',
-    },
+  const ROULETTE_SLICES = [
+    { label: 'Space & Cosmos', emoji: '🚀', color: '#6366f1', prompt: 'Mind-Blowing Space & Black Holes: Supernovas, exoplanets, galaxies, and astronaut life' },
+    { label: 'Brain Paradoxes', emoji: '🧩', color: '#ec4899', prompt: 'Clever Brain Teasers, Lateral Thinking Puzzles, Pattern Logic, and Word Riddles for All Ages' },
+    { label: 'AI & Code', emoji: '💻', color: '#0ea5e9', prompt: 'Modern Computer Science, AI Breakthroughs, Cybersecurity, and Software Engineering Fundamentals' },
+    { label: 'World Wonders', emoji: '🌍', color: '#10b981', prompt: 'Amazing World Wonders, Geography, Cultural Traditions, and Record-Breaking Landmarks' },
+    { label: 'Life Science', emoji: '🧬', color: '#f59e0b', prompt: 'Human Anatomy, Genetics, Cellular Biology, and Neuroscience Quiz' },
+    { label: 'Myth & Lore', emoji: '⚡', color: '#8b5cf6', prompt: 'Greek, Norse, and Egyptian Mythology: Legendary gods, heroes, creatures, and epic tales' },
+    { label: 'Dino Kingdom', emoji: '🦖', color: '#ef4444', prompt: 'Dinosaur Kingdom: T-Rex, Velociraptors, Fossils & Prehistoric Earth' },
+    { label: 'Pop Culture', emoji: '🎮', color: '#14b8a6', prompt: 'Iconic Movies, Video Game History, Animation Classics, and Music Trivia' },
   ];
+
+  const [showRouletteModal, setShowRouletteModal] = useState(false);
+  const [rouletteRotation, setRouletteRotation] = useState(0);
+  const [isSpinningRoulette, setIsSpinningRoulette] = useState(false);
+  const [rouletteWinner, setRouletteWinner] = useState<(typeof ROULETTE_SLICES)[number] | null>(null);
+
+  const handleSpinRoulette = () => {
+    if (isSpinningRoulette) return;
+    setIsSpinningRoulette(true);
+    setRouletteWinner(null);
+    soundFx.playPop();
+
+    const targetIndex = Math.floor(Math.random() * ROULETTE_SLICES.length);
+    const sliceDeg = 360 / ROULETTE_SLICES.length;
+    const targetSliceAngle = targetIndex * sliceDeg + (10 + Math.random() * (sliceDeg - 20));
+    const desiredMod = (360 - targetSliceAngle + 360) % 360;
+    const currentMod = ((rouletteRotation % 360) + 360) % 360;
+    const delta = ((desiredMod - currentMod + 360) % 360) + 5 * 360;
+    setRouletteRotation((prev) => prev + delta);
+
+    // Tactile wheel ticks while decelerating
+    [120, 260, 440, 680, 980, 1360, 1820, 2360].forEach((ms) => {
+      setTimeout(() => soundFx.playSelect(), ms);
+    });
+
+    setTimeout(() => {
+      setIsSpinningRoulette(false);
+      setRouletteWinner(ROULETTE_SLICES[targetIndex]);
+      soundFx.playComplete();
+      triggerStandardConfetti();
+    }, 3050);
+  };
 
   const SURPRISE_TOPICS_POOL = [
     'Weird & Wonderful Science Facts You Never Learned in School',
@@ -497,6 +500,38 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
     setInputText(pick);
     setValidationWarning(null);
     setErrorMessage(null);
+  };
+
+  const handleLaunchSmartBankMix = async () => {
+    if (isLoading) return;
+    soundFx.playClick();
+    setErrorMessage(null);
+    setValidationWarning(null);
+    setIsLoading(true);
+    setGenerationStep('Assembling spaced-repetition quiz from Verified Question Bank...');
+    try {
+      const result = await assembleIntelligentQuizFromBank({
+        subject: selectedSubject !== 'General' ? selectedSubject : undefined,
+        topic: inputText.trim() ? inputText.trim().slice(0, 80) : undefined,
+        difficulty,
+        questionCount: Math.max(3, Math.min(20, questionCount)),
+        persona,
+        progressDifficulty: true,
+        allowAiTopUp: true,
+      });
+      soundFx.playComplete();
+      onStartQuiz({
+        ...result.quiz,
+        calculatorEnabled,
+        dictionaryEnabled,
+      });
+    } catch (err) {
+      soundFx.playIncorrect();
+      setErrorMessage(err instanceof Error ? err.message : 'Unable to assemble Smart Bank quiz.');
+    } finally {
+      setIsLoading(false);
+      setGenerationStep('');
+    }
   };
 
   const handleCustomizeTopic = (prompt: string, diff: DifficultyType, types: QuestionType[]) => {
@@ -761,140 +796,99 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
   const levelProgressPct = lvlInfo.progressPercent;
   const accuracyPct =
     stats.totalQuestions > 0 ? Math.round((stats.totalCorrect / stats.totalQuestions) * 100) : 100;
-  const ringRadius = 26;
-  const ringCircumference = 2 * Math.PI * ringRadius;
-  const ringDashoffset = ringCircumference - (levelProgressPct / 100) * ringCircumference;
 
   const displayedPresets = showAllPresetsInBuilder ? PRESET_TOPICS : PRESET_TOPICS.slice(0, 4);
 
   return (
-    <div className="max-w-[1420px] mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-6">
-      {/* 1. QUIZ STUDIO HERO & QUICK-LAUNCH BAR */}
-      <div className="relative rounded-3xl p-5 sm:p-7 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 border border-indigo-900/60 shadow-lg text-white overflow-hidden">
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+    <div className="max-w-7xl mx-auto py-1 sm:py-2 space-y-8 pb-12">
+      {/* 1. ILLUSTRATED QUIZ STUDIO COMMAND BANNER */}
+      <div className="qm-hero-banner p-6 sm:p-8 text-white transition-colors">
+        <img
+          src={studioArtwork.imageSrc}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full object-cover select-none pointer-events-none"
+          style={{ objectPosition: studioArtwork.objectPosition }}
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background: resolvedTheme === 'dark' ? studioArtwork.scrimDark : studioArtwork.scrimLight,
+          }}
+        />
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-2.5 max-w-2xl">
-            <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-indigo-200">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-white/90">
               <span className="inline-flex items-center gap-1.5 text-amber-300 font-extrabold uppercase tracking-wider text-[11px]">
                 <Zap className="w-3.5 h-3.5" />
-                <span>Quiz Studio</span>
+                <span>Quiz Studio · {activeWorldMeta.name}</span>
               </span>
-              <span className="text-white/30">·</span>
+              <span className="text-white/40">·</span>
               <span className="tabular-nums text-amber-200 font-bold">
                 {stats.streak}d Streak
               </span>
-              <span className="text-white/30">·</span>
+              <span className="text-white/40">·</span>
               <span className="tabular-nums text-emerald-300 font-bold">
                 Lv.{currentLevel} ({stats.xp.toLocaleString()} XP Verified)
               </span>
             </div>
 
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight leading-tight text-white text-balance">
+            <h1 className="qm-display text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight leading-tight text-white text-balance">
               Master any subject with{' '}
               <span className="text-amber-300">
                 1 to 100 smart questions
               </span>{' '}
               in seconds.
             </h1>
-            <p className="text-xs sm:text-sm text-indigo-100/90 font-medium max-w-xl leading-relaxed">
-              Multi-disciplinary AI synthesis across 12 cognitive dimensions, timed math &amp; spelling practice, and effort-verified XP progression.
+            <p className="text-xs sm:text-sm text-white/85 font-medium max-w-xl leading-relaxed">
+              Multi-disciplinary AI synthesis across 12 cognitive dimensions, interactive challenges, and effort-verified XP progression.
             </p>
           </div>
 
-          {/* Segmented Studio Mode Switcher */}
-          <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-slate-950/50 border border-white/15 self-start lg:self-center shrink-0">
-            {[
-              { id: 'builder', emoji: '⚡', label: 'Quiz Maker' },
-              { id: 'exam_shortcut', emoji: '🎓', label: 'Exam Mode' },
-              { id: 'past_papers_shortcut', emoji: '📚', label: 'Past Papers' },
-              { id: 'presentation_shortcut', emoji: '🖥️', label: 'Presentations' },
-              { id: 'notes_shortcut', emoji: '📝', label: 'Study Notes' },
-              { id: 'tracks', emoji: '🎯', label: `Decks (${customQuizzes.length})` },
-            ].map((view) => {
-              const isSelected =
-                (view.id === 'exam_shortcut' && studioSection === 'builder' && activeTab === 'exam') ||
-                (view.id === 'notes_shortcut' && studioSection === 'builder' && activeTab === 'notes_generator') ||
-                (view.id === studioSection && activeTab !== 'exam' && activeTab !== 'notes_generator');
-              return (
-                <button
-                  key={view.id}
-                  type="button"
-                  onClick={() => {
-                    soundFx.playClick();
-                    if (view.id === 'exam_shortcut') {
-                      setStudioSection('builder');
-                      setActiveTab('exam');
-                      onUpdateAssessmentConfig?.({
-                        mode: 'exam',
-                        examFormat: selectedExamFormat,
-                      });
-                    } else if (view.id === 'past_papers_shortcut') {
-                      if (onNavigateTab) {
-                        onNavigateTab('past_papers');
-                      } else {
-                        setStudioSection('builder');
-                        setActiveTab('exam');
-                      }
-                    } else if (view.id === 'presentation_shortcut') {
-                      if (onNavigateTab) {
-                        onNavigateTab('gamma');
-                      }
-                    } else if (view.id === 'notes_shortcut') {
-                      setStudioSection('builder');
-                      setActiveTab('notes_generator');
-                    } else {
-                      setStudioSection(view.id as 'builder' | 'tracks' | 'recommended');
-                      if (view.id === 'builder' && (activeTab === 'exam' || activeTab === 'notes_generator')) {
-                        setActiveTab('text');
-                      }
-                    }
-                  }}
-                  className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                    isSelected
-                      ? 'bg-amber-300 text-slate-950 font-extrabold shadow-xs'
-                      : 'text-white/90 hover:bg-white/10'
-                  }`}
-                >
-                  <span>{view.emoji}</span>
-                  <span>{view.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* 1-Click Instant Play Strip */}
-        <div className="relative z-10 mt-5 pt-4 border-t border-white/15 flex flex-wrap items-center gap-2">
-          <span className="text-xs font-bold uppercase tracking-wider text-amber-300 mr-1 flex items-center gap-1">
-            <Zap className="w-3.5 h-3.5 fill-amber-300 text-amber-300" />
-            <span>Quick Launch:</span>
-          </span>
-          {QUICK_STARTER_TOPICS.slice(0, 5).map((topic) => (
+          {/* Focused Studio Action Cluster */}
+          <div className="flex flex-wrap items-center gap-2.5 self-start lg:self-center shrink-0">
             <button
-              key={topic.label}
+              type="button"
+              onClick={() => {
+                soundFx.playPop();
+                setRouletteWinner(null);
+                setShowRouletteModal(true);
+              }}
+              className="h-11 px-4 rounded-xl bg-amber-300 hover:bg-amber-200 text-slate-950 text-xs sm:text-sm font-extrabold transition-colors cursor-pointer flex items-center gap-2 shadow-md whitespace-nowrap"
+            >
+              <span>🎡</span>
+              <span>Topic Roulette</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleSurpriseMe}
+              className="h-11 px-4 rounded-xl bg-white/15 hover:bg-white/25 backdrop-blur-md text-white border border-white/30 text-xs sm:text-sm font-bold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+            >
+              <span>🎲</span>
+              <span>Surprise Me</span>
+            </button>
+            <button
+              type="button"
+              disabled={isLoading}
+              onClick={() => void handleLaunchSmartBankMix()}
+              className="h-11 px-4 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs sm:text-sm font-extrabold transition-colors cursor-pointer flex items-center gap-1.5 shadow-md whitespace-nowrap disabled:opacity-50"
+              title="Reuses verified questions with SM-2 spaced repetition & underused priority"
+            >
+              <span>🧠</span>
+              <span>Smart Mix</span>
+            </button>
+            <button
               type="button"
               onClick={() => {
                 soundFx.playClick();
-                setActiveTab('text');
-                setInputText(topic.prompt);
-                setValidationWarning(null);
-                setErrorMessage(null);
-                handleGenerateQuiz(topic.prompt);
+                setStudioSection(studioSection === 'tracks' ? 'builder' : 'tracks');
               }}
-              className="px-3 py-1.5 rounded-xl bg-white/95 hover:bg-amber-200 text-slate-900 text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 shadow-2xs whitespace-nowrap"
-              title={`Launch instant quiz on ${topic.label}`}
+              className="h-11 px-3.5 rounded-xl bg-black/35 hover:bg-black/50 backdrop-blur-md text-white/95 border border-white/20 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
             >
-              <span>{topic.icon}</span>
-              <span>{topic.label}</span>
+              {studioSection === 'tracks' ? '← Builder' : `Saved Decks (${customQuizzes.length})`}
             </button>
-          ))}
-          <button
-            type="button"
-            onClick={handleSurpriseMe}
-            className="ml-auto px-3.5 py-1.5 rounded-xl bg-amber-300 hover:bg-amber-200 text-slate-950 text-xs font-extrabold transition-colors cursor-pointer flex items-center gap-1.5 shadow-2xs whitespace-nowrap"
-          >
-            <span>🎲</span>
-            <span>Surprise Me</span>
-          </button>
+          </div>
         </div>
       </div>
 
@@ -1035,10 +1029,21 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
           {/* ZONE A: CENTER-STAGE SPOTLIGHT QUIZ LAUNCHER OMNIBOX */}
           <div
             id="creation-card-main"
-            className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs transition-colors"
+            className="rounded-3xl border overflow-hidden shadow-xs transition-colors"
+            style={{
+              backgroundColor: 'var(--qm-card)',
+              borderColor: 'var(--qm-border)',
+              color: 'var(--qm-text)',
+            }}
           >
             {/* Source Mode Switcher Bar */}
-            <div className="flex flex-wrap items-center justify-between border-b border-slate-200 dark:border-slate-800 px-4 py-3 gap-2 bg-slate-50/70 dark:bg-slate-950/60">
+            <div
+              className="flex flex-wrap items-center justify-between border-b px-5 py-3.5 gap-2"
+              style={{
+                backgroundColor: 'var(--qm-surface)',
+                borderColor: 'var(--qm-border)',
+              }}
+            >
               <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
                 {[
                   { id: 'text', emoji: '✨', label: 'Any Topic' },
@@ -1065,11 +1070,10 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                           });
                         }
                       }}
-                      className={`relative px-3 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
-                        isActive
-                          ? 'text-white'
-                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800'
+                      className={`relative px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+                        isActive ? 'text-white' : 'hover:brightness-95'
                       }`}
+                      style={!isActive ? { color: 'var(--qm-text-secondary)' } : undefined}
                     >
                       {isActive && (
                         <motion.span
@@ -1091,44 +1095,24 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                 })}
               </div>
 
-              <div className="flex items-center gap-1.5 ml-auto">
-                { ALL_AGES_EXPERIENCE_MODES.slice(0, 3).map((m) => {
-                  const isPicked = targetAudience === m.audience && difficulty === m.diff;
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => {
-                        soundFx.playSelect();
-                        setTargetAudience(m.audience);
-                        setDifficulty(m.diff);
-                        setActiveTab('text');
-                        if (!inputText.trim()) setInputText(m.prompt);
-                      }}
-                      className={`hidden md:inline-flex px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap border ${
-                        isPicked
-                          ? 'bg-indigo-600 border-indigo-600 text-white shadow-2xs'
-                          : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-indigo-300'
-                      }`}
-                    >
-                      {m.label}
-                    </button>
-                  );
-                })}
-                {onOpenUploadQuiz && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundFx.playClick();
-                      onOpenUploadQuiz();
-                    }}
-                    className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-600 dark:text-slate-300 hover:border-indigo-400 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                    title="Import a saved Quiz JSON or text file"
-                  >
-                    📂 Import
-                  </button>
-                )}
-              </div>
+              {onOpenUploadQuiz && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.playClick();
+                    onOpenUploadQuiz();
+                  }}
+                  className="ml-auto px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 hover:brightness-95"
+                  style={{
+                    backgroundColor: 'var(--qm-card)',
+                    borderColor: 'var(--qm-border)',
+                    color: 'var(--qm-text-secondary)',
+                  }}
+                  title="Import a saved Quiz JSON or text file"
+                >
+                  📂 Import
+                </button>
+              )}
             </div>
 
             {/* Spotlight Body */}
@@ -1220,21 +1204,21 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
               {activeTab === 'exam' && (
                 <div className="space-y-4">
                   {/* Exam Mode Header & Strict vs Guided Toggle */}
-                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 p-4 rounded-2xl bg-slate-900 text-white border border-slate-800">
+                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-800">
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
-                        <span className="text-amber-300 uppercase tracking-wider text-[11px] font-extrabold">
+                        <span className="text-amber-700 dark:text-amber-300 uppercase tracking-wider text-[11px] font-extrabold">
                           Official Exam Mode
                         </span>
-                        <span className="text-white/30">·</span>
-                        <span className="text-emerald-300">
+                        <span className="text-slate-300 dark:text-white/30">·</span>
+                        <span className="text-emerald-700 dark:text-emerald-300">
                           {activeExamSpec.badgeEmoji} {activeExamSpec.shortName} · {activeExamSpec.gradingScaleLabel}
                         </span>
                       </div>
-                      <h3 className="text-base sm:text-lg font-black tracking-tight">
+                      <h3 className="text-base sm:text-lg font-black tracking-tight text-slate-900 dark:text-white">
                         Choose Your Examination Board Format
                       </h3>
-                      <p className="text-xs text-indigo-200/90">
+                      <p className="text-xs text-slate-600 dark:text-indigo-200/90">
                         Configures authentic question styles, command words, paper structure, timers, and official grading scales.
                       </p>
                     </div>
@@ -1248,13 +1232,13 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                             soundFx.playClick();
                             onNavigateTab('past_papers');
                           }}
-                          className="px-3.5 py-2 rounded-xl bg-amber-300 hover:bg-amber-200 text-slate-950 text-xs font-extrabold cursor-pointer flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                          className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 dark:bg-amber-300 dark:hover:bg-amber-200 text-slate-950 text-xs font-extrabold cursor-pointer flex items-center gap-1.5 transition-colors whitespace-nowrap"
                         >
                           <span>📚</span>
                           <span>Past Papers &amp; Books</span>
                         </button>
                       )}
-                      <div className="flex flex-wrap items-center gap-1.5 bg-slate-950/70 p-1.5 rounded-xl border border-white/15">
+                      <div className="flex flex-wrap items-center gap-1.5 bg-white dark:bg-slate-950/70 p-1.5 rounded-xl border border-slate-200 dark:border-white/15">
                         <button
                           type="button"
                           onClick={() => {
@@ -1267,7 +1251,7 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                           className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer ${
                             assessmentConfig.feedbackTiming === 'deferred'
                               ? 'bg-rose-600 text-white shadow-2xs'
-                              : 'text-slate-300 hover:text-white'
+                              : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                           }`}
                           title="Withholds answers and mark scheme until you submit the entire exam paper"
                         >
@@ -1499,7 +1483,7 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                       id="generate-quiz-btn"
                       disabled={isLoading}
                       onClick={() => handleGenerateQuiz()}
-                      className="arcade-btn glint-hover lg:w-64 py-3.5 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-extrabold text-sm sm:text-base shadow-sm transition-colors flex items-center justify-center gap-3 cursor-pointer group disabled:opacity-50 shrink-0"
+                      className="qm-tactile-btn arcade-btn glint-hover lg:w-64 py-3.5 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-extrabold text-sm sm:text-base shadow-sm transition-all flex items-center justify-center gap-3 cursor-pointer group disabled:opacity-50 shrink-0"
                     >
                       {isLoading ? (
                         <div className="flex items-center gap-2.5 text-white">
@@ -1879,15 +1863,22 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
           )}
         </div>
 
-        {/* Compact 1-Row Interactive Assessment Rules Bar */}
-        <div className="px-4 sm:px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            {/* Quick Question Count Pills + Custom 1-100 Input */}
+        {/* Clean 2-Row Assessment Configuration Bar */}
+        <div
+          className="px-5 sm:px-6 py-4 border-t space-y-3"
+          style={{
+            backgroundColor: 'var(--qm-surface)',
+            borderColor: 'var(--qm-border)',
+          }}
+        >
+          {/* Row 1: Primary Parameters — Questions, Difficulty, Subject */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {/* Questions */}
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 mr-0.5">
-                Questions:
+              <span className="text-[11px] font-bold mr-1" style={{ color: 'var(--qm-text-muted)' }}>
+                Questions
               </span>
-              {[5, 10, 15, 25, 50, 75, 100].map((num) => (
+              {[5, 10, 15, 25, 50].map((num) => (
                 <button
                   key={num}
                   type="button"
@@ -1895,11 +1886,20 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                     soundFx.playSelect();
                     setQuestionCount(num);
                   }}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-extrabold border transition-all cursor-pointer tabular-nums ${
+                  className="px-2.5 py-1 rounded-lg text-xs font-extrabold border transition-all cursor-pointer tabular-nums"
+                  style={
                     questionCount === num
-                      ? 'bg-indigo-600 border-indigo-700 text-white shadow-2xs'
-                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:border-indigo-400'
-                  }`}
+                      ? {
+                          backgroundColor: 'var(--qm-button)',
+                          borderColor: 'var(--qm-button)',
+                          color: 'var(--qm-button-ink)',
+                        }
+                      : {
+                          backgroundColor: 'var(--qm-card)',
+                          borderColor: 'var(--qm-border)',
+                          color: 'var(--qm-text)',
+                        }
+                  }
                 >
                   {num}
                 </button>
@@ -1917,66 +1917,27 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                 }}
                 title="Custom question count (1 to 100)"
                 aria-label="Custom question count (1 to 100)"
-                className="w-14 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-extrabold text-center text-indigo-700 dark:text-indigo-300 tabular-nums focus:outline-none focus:border-indigo-500"
+                className="w-14 px-2 py-1 rounded-lg border text-xs font-extrabold text-center tabular-nums focus:outline-none"
+                style={{
+                  backgroundColor: 'var(--qm-card)',
+                  borderColor: 'var(--qm-border)',
+                  color: 'var(--qm-primary-text)',
+                }}
               />
             </div>
 
-            {/* Quick AI Intelligence Scope Selector */}
-            <div className="flex items-center gap-1">
-              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 mr-0.5">
-                AI Scope:
-              </span>
-              <select
-                value={intelligenceScope}
-                onChange={(e) => {
-                  soundFx.playSelect();
-                  setIntelligenceScope(e.target.value);
-                }}
-                aria-label="AI Intelligence and Curriculum Scope"
-                className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-extrabold text-indigo-700 dark:text-indigo-300 focus:outline-none focus:border-indigo-500 cursor-pointer"
-              >
-                <option value="omniscient_synthesis">🧠 Omniscient Synthesis (Full Scope)</option>
-                <option value="live_web_research">🔎 Live Web Research + URL Reader</option>
-                <option value="deep_first_principles">🔬 Deep First Principles &amp; Why/How</option>
-                <option value="exam_olympiad_rigor">🏆 Board Exam &amp; Olympiad Rigor</option>
-                <option value="source_faithful">📌 Strict Source-Locked Extraction</option>
-                <option value="cross_disciplinary">🌐 Cross-Disciplinary Systems</option>
-              </select>
-            </div>
-
-            {/* Subject Specialization Selector */}
-            <div className="flex items-center gap-1">
-              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 mr-0.5">
-                Subject:
-              </span>
-              <select
-                value={selectedSubject}
-                onChange={(e) => {
-                  soundFx.playSelect();
-                  setSelectedSubject(e.target.value);
-                }}
-                aria-label="Subject Domain Specialization"
-                className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-extrabold text-emerald-700 dark:text-emerald-300 focus:outline-none focus:border-emerald-500 cursor-pointer"
-              >
-                {SUBJECT_SPECIALIZATIONS.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* 5 Relative Difficulty Tiers (Bounded Inside Active Academic Level) */}
+            {/* Difficulty Tiers */}
             <div className="flex flex-wrap items-center gap-1">
               <span
-                className="text-[11px] font-bold text-slate-500 dark:text-slate-400 mr-0.5"
+                className="text-[11px] font-bold mr-1"
+                style={{ color: 'var(--qm-text-muted)' }}
                 title={
                   academicProfile?.isConfigured
                     ? `Relative to ${academicProfile.subLevelLabel} (${academicProfile.curriculum})`
                     : 'Relative to active academic level'
                 }
               >
-                Difficulty:
+                Difficulty
               </span>
               {DIFFICULTY_TIER_CATALOG.map((tier) => (
                 <button
@@ -1987,11 +1948,18 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                     setDifficulty(tier.id);
                   }}
                   title={tier.calibrationNote}
-                  className={`px-2 py-1 rounded-lg text-xs font-extrabold border transition-all cursor-pointer ${
-                    difficulty === tier.id
-                      ? 'bg-violet-600 border-violet-700 text-white shadow-2xs'
-                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:border-violet-400'
+                  className={`px-2.5 py-1 rounded-lg text-xs font-extrabold border transition-all cursor-pointer ${
+                    difficulty === tier.id ? 'bg-violet-600 border-violet-700 text-white shadow-2xs' : ''
                   }`}
+                  style={
+                    difficulty !== tier.id
+                      ? {
+                          backgroundColor: 'var(--qm-card)',
+                          borderColor: 'var(--qm-border)',
+                          color: 'var(--qm-text)',
+                        }
+                      : undefined
+                  }
                 >
                   {tier.label}
                 </button>
@@ -2003,7 +1971,12 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                     soundFx.playClick();
                     onOpenAcademicProfileModal();
                   }}
-                  className="ml-1 px-2 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-[11px] font-black text-indigo-700 dark:text-indigo-300 hover:border-indigo-400 cursor-pointer"
+                  className="ml-1 px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer hover:brightness-95"
+                  style={{
+                    backgroundColor: 'color-mix(in srgb, var(--qm-primary) 10%, var(--qm-card))',
+                    borderColor: 'color-mix(in srgb, var(--qm-primary) 30%, var(--qm-border))',
+                    color: 'var(--qm-primary-text)',
+                  }}
                   title="Change Academic Level & Curriculum Calibration"
                 >
                   🎓 {academicProfile?.isConfigured ? academicProfile.subLevelLabel : 'Set Level'}
@@ -2011,59 +1984,113 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
               )}
             </div>
 
-            {/* Quick Timer Toggle Pills */}
-            <div className="hidden xl:flex items-center gap-1">
-              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 mr-0.5">
-                Pace:
+            {/* Subject Specialization Selector */}
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] font-bold" style={{ color: 'var(--qm-text-muted)' }}>
+                Subject
               </span>
-              {[
-                { id: 'untimed', label: '∞ Relaxed', min: 0, max: 0 },
-                { id: 'blitz_1_3', label: '⚡ 1–3m', min: 1, max: 3 },
-                { id: 'standard_3_10', label: '🎯 3–10m', min: 3, max: 10 },
-              ].map((tr) => {
-                const isActive =
-                  tr.id === 'untimed'
-                    ? !assessmentConfig.timerRangeEnabled && assessmentConfig.timeLimitMinutes === 0
-                    : assessmentConfig.timerRangeEnabled &&
-                      assessmentConfig.minTimeMinutes === tr.min &&
-                      assessmentConfig.maxTimeMinutes === tr.max;
-                return (
-                  <button
-                    key={tr.id}
-                    type="button"
-                    onClick={() => {
-                      soundFx.playSelect();
-                      if (!onUpdateAssessmentConfig) return;
-                      if (tr.id === 'untimed') {
-                        onUpdateAssessmentConfig({
-                          timerRangeEnabled: false,
-                          timeLimitMinutes: 0,
-                          timerRangePreset: 'untimed',
-                        });
-                      } else {
-                        onUpdateAssessmentConfig({
-                          timerRangeEnabled: true,
-                          minTimeMinutes: tr.min,
-                          maxTimeMinutes: tr.max,
-                          timeLimitMinutes: tr.max,
-                          timerRangePreset: tr.id as any,
-                        });
-                      }
-                    }}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-extrabold border transition-all cursor-pointer ${
-                      isActive
-                        ? 'bg-emerald-600 text-white border-emerald-700 shadow-2xs'
-                        : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-400'
-                    }`}
-                  >
-                    {tr.label}
-                  </button>
-                );
-              })}
+              <select
+                value={selectedSubject}
+                onChange={(e) => {
+                  soundFx.playSelect();
+                  setSelectedSubject(e.target.value);
+                }}
+                aria-label="Subject Domain Specialization"
+                className="px-2.5 py-1 rounded-lg border text-xs font-extrabold focus:outline-none cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--qm-card)',
+                  borderColor: 'var(--qm-border)',
+                  color: 'var(--qm-text)',
+                }}
+              >
+                {SUBJECT_SPECIALIZATIONS.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
             </div>
+          </div>
 
-            {/* Quick Exam Mode & Format Selector Pills in Rules Bar */}
-            <div className="flex flex-wrap items-center gap-1.5">
+          {/* Row 2: AI Depth, Pacing, Exam Toggle, Language & More Rules */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t" style={{ borderColor: 'var(--qm-border)' }}>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={intelligenceScope}
+                onChange={(e) => {
+                  soundFx.playSelect();
+                  setIntelligenceScope(e.target.value);
+                }}
+                aria-label="AI Intelligence and Curriculum Scope"
+                className="px-2.5 py-1.5 rounded-lg border text-xs font-bold focus:outline-none cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--qm-card)',
+                  borderColor: 'var(--qm-border)',
+                  color: 'var(--qm-text)',
+                }}
+              >
+                <option value="omniscient_synthesis">🧠 Omniscient Synthesis</option>
+                <option value="live_web_research">🔎 Live Web Research</option>
+                <option value="deep_first_principles">🔬 Deep First Principles</option>
+                <option value="exam_olympiad_rigor">🏆 Board Exam &amp; Olympiad</option>
+                <option value="source_faithful">📌 Strict Source-Locked</option>
+                <option value="cross_disciplinary">🌐 Cross-Disciplinary</option>
+              </select>
+
+              <div className="hidden sm:flex items-center gap-1">
+                {[
+                  { id: 'untimed', label: '∞ Relaxed', min: 0, max: 0 },
+                  { id: 'blitz_1_3', label: '⚡ 1–3m', min: 1, max: 3 },
+                  { id: 'standard_3_10', label: '🎯 3–10m', min: 3, max: 10 },
+                ].map((tr) => {
+                  const isActive =
+                    tr.id === 'untimed'
+                      ? !assessmentConfig.timerRangeEnabled && assessmentConfig.timeLimitMinutes === 0
+                      : assessmentConfig.timerRangeEnabled &&
+                        assessmentConfig.minTimeMinutes === tr.min &&
+                        assessmentConfig.maxTimeMinutes === tr.max;
+                  return (
+                    <button
+                      key={tr.id}
+                      type="button"
+                      onClick={() => {
+                        soundFx.playSelect();
+                        if (!onUpdateAssessmentConfig) return;
+                        if (tr.id === 'untimed') {
+                          onUpdateAssessmentConfig({
+                            timerRangeEnabled: false,
+                            timeLimitMinutes: 0,
+                            timerRangePreset: 'untimed',
+                          });
+                        } else {
+                          onUpdateAssessmentConfig({
+                            timerRangeEnabled: true,
+                            minTimeMinutes: tr.min,
+                            maxTimeMinutes: tr.max,
+                            timeLimitMinutes: tr.max,
+                            timerRangePreset: tr.id as any,
+                          });
+                        }
+                      }}
+                      className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
+                        isActive ? 'bg-emerald-600 text-white border-emerald-700 shadow-2xs' : ''
+                      }`}
+                      style={
+                        !isActive
+                          ? {
+                              backgroundColor: 'var(--qm-card)',
+                              borderColor: 'var(--qm-border)',
+                              color: 'var(--qm-text-secondary)',
+                            }
+                          : undefined
+                      }
+                    >
+                      {tr.label}
+                    </button>
+                  );
+                })}
+              </div>
+
               <button
                 type="button"
                 onClick={() => {
@@ -2077,120 +2104,24 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                     setActiveTab('exam');
                   }
                 }}
-                className={`px-2.5 py-1 rounded-lg text-xs font-extrabold border transition-all cursor-pointer ${
-                  assessmentConfig.mode === 'exam'
-                    ? 'bg-rose-600 text-white border-rose-700 shadow-2xs'
-                    : 'bg-white dark:bg-slate-800 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800 hover:border-rose-400'
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-extrabold border transition-all cursor-pointer ${
+                  assessmentConfig.mode === 'exam' ? 'bg-rose-600 text-white border-rose-700 shadow-2xs' : ''
                 }`}
-                title="Switch between Practice Mode and Standardized Exam Mode (Checkpoint, WAEC, JAMB, IGCSE, SAT)"
+                style={
+                  assessmentConfig.mode !== 'exam'
+                    ? {
+                        backgroundColor: 'var(--qm-card)',
+                        borderColor: 'var(--qm-border)',
+                        color: 'var(--qm-text)',
+                      }
+                    : undefined
+                }
+                title="Switch between Practice Mode and Standardized Exam Mode"
               >
                 🎓 {assessmentConfig.mode === 'exam' ? `Exam: ${activeExamSpec.shortName}` : 'Exam Mode'}
               </button>
-
-              {(['checkpoint', 'waec', 'jamb', 'igcse'] as ExamFormatId[]).map((fmtId) => {
-                const spec = getExamFormatSpec(fmtId);
-                const isSelectedFmt =
-                  assessmentConfig.mode === 'exam' && selectedExamFormat === fmtId;
-                return (
-                  <button
-                    key={fmtId}
-                    type="button"
-                    onClick={() => {
-                      handleSelectExamFormat(fmtId);
-                      setActiveTab('exam');
-                    }}
-                    className={`px-2 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
-                      isSelectedFmt
-                        ? 'bg-amber-300 text-slate-950 border-amber-400 shadow-2xs font-extrabold'
-                        : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
-                    }`}
-                    title={`Launch or configure ${spec.fullName}`}
-                  >
-                    {spec.badgeEmoji} {spec.shortName.split(' ')[0]}
-                  </button>
-                );
-              })}
             </div>
 
-            {/* Interleaved Mix & Optional Speed Round Toggles */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => {
-                  soundFx.playSelect();
-                  if (onUpdateAssessmentConfig) {
-                    onUpdateAssessmentConfig({
-                      interleavedMode: !assessmentConfig.interleavedMode,
-                      adaptiveDifficulty: true,
-                    });
-                  }
-                }}
-                className={`px-2.5 py-1 rounded-lg text-xs font-extrabold border transition-all cursor-pointer ${
-                  assessmentConfig.interleavedMode
-                    ? 'bg-teal-600 text-white border-teal-700 shadow-2xs'
-                    : 'bg-white dark:bg-slate-800 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-800 hover:border-teal-400'
-                }`}
-                title="Mixes questions from different topics and adapts difficulty to keep accuracy around 70-80%"
-              >
-                🧬 {assessmentConfig.interleavedMode ? 'Interleaved Mix: ON' : 'Interleave Topics'}
-              </button>
-
-              <button
-                type="button"
-                disabled={isLoading}
-                onClick={async () => {
-                  soundFx.playSelect();
-                  setErrorMessage(null);
-                  setIsLoading(true);
-                  setGenerationStep('Synthesizing interleaved multi-topic session...');
-                  try {
-                    if (onUpdateAssessmentConfig) {
-                      onUpdateAssessmentConfig({
-                        interleavedMode: true,
-                        adaptiveDifficulty: true,
-                      });
-                    }
-                    const quiz = await generateLiveInterleavedMixQuiz(persona);
-                    soundFx.playComplete();
-                    onStartQuiz(quiz);
-                  } catch (err: any) {
-                    soundFx.playIncorrect();
-                    setErrorMessage(err?.message || 'Unable to generate Multi-Topic Mix right now.');
-                  } finally {
-                    setIsLoading(false);
-                    setGenerationStep('');
-                  }
-                }}
-                className="px-2.5 py-1 rounded-lg text-xs font-extrabold border border-amber-400 bg-amber-300 hover:bg-amber-200 disabled:opacity-60 text-slate-950 transition-colors cursor-pointer shadow-2xs"
-                title="Generate a live Interleaved Multi-Topic Mix session with 70-80% Adaptive Difficulty"
-              >
-                {isLoading ? '⏳ Generating Mix...' : '🚀 Play Multi-Topic Mix'}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  soundFx.playClick();
-                  if (onUpdateAssessmentConfig) {
-                    const nextSpeed = !assessmentConfig.speedRoundMode;
-                    onUpdateAssessmentConfig({
-                      speedRoundMode: nextSpeed,
-                      challengeMode: nextSpeed,
-                    });
-                  }
-                }}
-                className={`px-2.5 py-1 rounded-lg text-xs font-extrabold border transition-all cursor-pointer ${
-                  assessmentConfig.speedRoundMode || assessmentConfig.challengeMode
-                    ? 'bg-orange-500 text-white border-orange-600 shadow-2xs'
-                    : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-orange-400'
-                }`}
-                title="Optional Speed Round timer — kept separate so it never affects your mastery levels"
-              >
-                ⚡ {assessmentConfig.speedRoundMode || assessmentConfig.challengeMode ? 'Speed Round: ON' : 'Optional Speed Round'}
-              </button>
-            </div>
-
-            {/* Language Picker + Customize Drawer Button */}
             <div className="flex items-center gap-2 ml-auto">
               <div className="relative">
                 <button
@@ -2199,23 +2130,39 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                     soundFx.playClick();
                     setIsLangPickerOpen(!isLangPickerOpen);
                   }}
-                  className="py-1 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 flex items-center gap-1.5 hover:border-indigo-400 transition-colors cursor-pointer text-xs font-bold"
+                  className="py-1.5 px-2.5 rounded-lg border flex items-center gap-1.5 transition-colors cursor-pointer text-xs font-bold hover:brightness-95"
+                  style={{
+                    backgroundColor: 'var(--qm-card)',
+                    borderColor: 'var(--qm-border)',
+                    color: 'var(--qm-text)',
+                  }}
                 >
                   <span>{selectedLanguage.flag}</span>
                   <span className="max-w-[85px] truncate">{selectedLanguage.name}</span>
-                  <ChevronDown className="w-3 h-3 text-slate-400" />
+                  <ChevronDown className="w-3 h-3 opacity-60" />
                 </button>
 
                 {isLangPickerOpen && (
-                  <div className="absolute bottom-full right-0 mb-1 w-56 p-2 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl z-50 max-h-60 flex flex-col">
+                  <div
+                    className="absolute bottom-full right-0 mb-1 w-56 p-2 rounded-2xl border shadow-2xl z-50 max-h-60 flex flex-col"
+                    style={{
+                      backgroundColor: 'var(--qm-card)',
+                      borderColor: 'var(--qm-border)',
+                      color: 'var(--qm-text)',
+                    }}
+                  >
                     <div className="relative mb-1.5">
-                      <Search className="w-3 h-3 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <Search className="w-3 h-3 absolute left-2.5 top-1/2 -translate-y-1/2 opacity-50" />
                       <input
                         type="text"
                         placeholder="Search language..."
                         value={langSearch}
                         onChange={(e) => setLangSearch(e.target.value)}
-                        className="w-full pl-7 pr-2 py-1.5 text-xs rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white border-0 focus:ring-1 focus:ring-indigo-500 outline-none"
+                        className="w-full pl-7 pr-2 py-1.5 text-xs rounded-lg border-0 outline-none"
+                        style={{
+                          backgroundColor: 'var(--qm-surface)',
+                          color: 'var(--qm-text)',
+                        }}
                         autoFocus
                       />
                     </div>
@@ -2240,17 +2187,22 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                               setIsLangPickerOpen(false);
                               setLangSearch('');
                             }}
-                            className={`w-full p-2 rounded-lg flex items-center justify-between text-left text-xs transition-colors cursor-pointer ${
+                            className="w-full p-2 rounded-lg flex items-center justify-between text-left text-xs transition-colors cursor-pointer"
+                            style={
                               isSelected
-                                ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold'
-                                : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
-                            }`}
+                                ? {
+                                    backgroundColor: 'color-mix(in srgb, var(--qm-primary) 15%, var(--qm-surface))',
+                                    color: 'var(--qm-primary-text)',
+                                    fontWeight: 700,
+                                  }
+                                : { color: 'var(--qm-text)' }
+                            }
                           >
                             <div className="flex items-center gap-2 truncate">
                               <span>{lang.flag}</span>
                               <span className="truncate">{lang.name}</span>
                             </div>
-                            {isSelected && <Check className="w-3 h-3 text-indigo-600 dark:text-indigo-400 shrink-0" />}
+                            {isSelected && <Check className="w-3 h-3 shrink-0" />}
                           </button>
                         );
                       })}
@@ -2265,7 +2217,20 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                   soundFx.playClick();
                   setShowAdvancedPrompter(!showAdvancedPrompter);
                 }}
-                className="px-3 py-1 rounded-lg border border-indigo-200 dark:border-indigo-800 bg-indigo-50/80 dark:bg-indigo-950/60 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 text-xs font-extrabold flex items-center gap-1.5 transition-all cursor-pointer"
+                className="px-3 py-1.5 rounded-lg border text-xs font-extrabold flex items-center gap-1.5 transition-all cursor-pointer hover:brightness-95"
+                style={
+                  showAdvancedPrompter
+                    ? {
+                        backgroundColor: 'var(--qm-button)',
+                        borderColor: 'var(--qm-button)',
+                        color: 'var(--qm-button-ink)',
+                      }
+                    : {
+                        backgroundColor: 'var(--qm-card)',
+                        borderColor: 'var(--qm-border)',
+                        color: 'var(--qm-primary-text)',
+                      }
+                }
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />
                 <span>{showAdvancedPrompter ? 'Hide Rules' : 'More Rules'}</span>
@@ -2275,10 +2240,91 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
           </div>
 
           <div>
-
             {/* Expanded Prompter & Formats Drawer */}
             {showAdvancedPrompter && (
-              <div className="mt-4 pt-4 border-t border-indigo-200/60 dark:border-indigo-900/50 space-y-4">
+              <div className="mt-4 pt-4 border-t space-y-4" style={{ borderColor: 'var(--qm-border)' }}>
+                {/* Special Session Modes (Interleaving, Multi-Topic Mix, Optional Speed Round) */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFx.playSelect();
+                      if (onUpdateAssessmentConfig) {
+                        onUpdateAssessmentConfig({
+                          interleavedMode: !assessmentConfig.interleavedMode,
+                          adaptiveDifficulty: true,
+                        });
+                      }
+                    }}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                      assessmentConfig.interleavedMode ? 'bg-teal-600 text-white border-teal-700' : ''
+                    }`}
+                    style={
+                      !assessmentConfig.interleavedMode
+                        ? { backgroundColor: 'var(--qm-card)', borderColor: 'var(--qm-border)', color: 'var(--qm-text)' }
+                        : undefined
+                    }
+                  >
+                    🧬 {assessmentConfig.interleavedMode ? 'Interleaved Mix: ON' : 'Interleave Topics'}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isLoading}
+                    onClick={async () => {
+                      soundFx.playSelect();
+                      setErrorMessage(null);
+                      setIsLoading(true);
+                      setGenerationStep('Synthesizing interleaved multi-topic session...');
+                      try {
+                        if (onUpdateAssessmentConfig) {
+                          onUpdateAssessmentConfig({
+                            interleavedMode: true,
+                            adaptiveDifficulty: true,
+                          });
+                        }
+                        const quiz = await generateLiveInterleavedMixQuiz(persona);
+                        soundFx.playComplete();
+                        onStartQuiz(quiz);
+                      } catch (err: any) {
+                        soundFx.playIncorrect();
+                        setErrorMessage(err?.message || 'Unable to generate Multi-Topic Mix right now.');
+                      } finally {
+                        setIsLoading(false);
+                        setGenerationStep('');
+                      }
+                    }}
+                    className="px-3 py-1.5 rounded-xl text-xs font-extrabold border border-amber-400 bg-amber-300 hover:bg-amber-200 disabled:opacity-60 text-slate-950 transition-colors cursor-pointer"
+                  >
+                    {isLoading ? '⏳ Generating Mix...' : '🚀 Play Multi-Topic Mix'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFx.playClick();
+                      if (onUpdateAssessmentConfig) {
+                        const nextSpeed = !assessmentConfig.speedRoundMode;
+                        onUpdateAssessmentConfig({
+                          speedRoundMode: nextSpeed,
+                          challengeMode: nextSpeed,
+                        });
+                      }
+                    }}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                      assessmentConfig.speedRoundMode || assessmentConfig.challengeMode
+                        ? 'bg-orange-500 text-white border-orange-600'
+                        : ''
+                    }`}
+                    style={
+                      !(assessmentConfig.speedRoundMode || assessmentConfig.challengeMode)
+                        ? { backgroundColor: 'var(--qm-card)', borderColor: 'var(--qm-border)', color: 'var(--qm-text)' }
+                        : undefined
+                    }
+                  >
+                    ⚡ {assessmentConfig.speedRoundMode || assessmentConfig.challengeMode ? 'Speed Round: ON' : 'Optional Speed Round'}
+                  </button>
+                </div>
                 {/* All 12 Academic Question Styles */}
                 <div>
                   <label className="block text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
@@ -2543,13 +2589,13 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
       </div>
 
           {/* ZONE B: EXPLORE TOPIC TRACKS */}
-          <div className="space-y-3.5">
+          <div className="space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
               <div>
-                <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight">
+                <h2 className="text-lg sm:text-xl font-black tracking-tight" style={{ color: 'var(--qm-text)' }}>
                   Explore Topic Tracks
                 </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs" style={{ color: 'var(--qm-text-muted)' }}>
                   Pick a curated domain below to generate a focused practice session right away
                 </p>
               </div>
@@ -2559,13 +2605,18 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                   soundFx.playClick();
                   setStudioSection('tracks');
                 }}
-                className="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-indigo-600 dark:text-indigo-400 text-xs font-bold hover:border-indigo-400 cursor-pointer self-start sm:self-center shadow-2xs transition-colors"
+                className="px-3.5 py-2 rounded-xl border text-xs font-bold cursor-pointer self-start sm:self-center shadow-2xs transition-colors hover:brightness-95"
+                style={{
+                  backgroundColor: 'var(--qm-card)',
+                  borderColor: 'var(--qm-border)',
+                  color: 'var(--qm-primary-text)',
+                }}
               >
                 Browse Saved Decks ({customQuizzes.length}) →
               </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
               {[
                 {
                   id: 'world-space',
@@ -2573,7 +2624,7 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                   subtitle: 'Black holes, exoplanets, orbital physics & NASA missions',
                   category: 'Science & Space',
                   xp: '+120 XP',
-                  iconBg: 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border-indigo-200 dark:border-indigo-800',
+                  iconBg: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border-indigo-500/30',
                   prompt: 'Solar System, Black Holes, Exoplanets, and Space Exploration Trivia',
                   emoji: '🌌',
                 },
@@ -2583,7 +2634,7 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                   subtitle: 'DNA genetics, cellular powerhouses, brain & ecosystems',
                   category: 'Biology & Med',
                   xp: '+110 XP',
-                  iconBg: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800',
+                  iconBg: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border-emerald-500/30',
                   prompt: 'Human Anatomy, Genetics, Cellular Biology, and Neuroscience Quiz',
                   emoji: '🧬',
                 },
@@ -2593,7 +2644,7 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                   subtitle: 'Rome, Egypt, revolutions, inventions & turning points',
                   category: 'World History',
                   xp: '+115 XP',
-                  iconBg: 'bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-800',
+                  iconBg: 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border-amber-500/30',
                   prompt: 'Ancient Civilizations, Roman Empire, World Wonders, and Modern History',
                   emoji: '🏛️',
                 },
@@ -2603,7 +2654,7 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                   subtitle: 'Python, JavaScript, algorithms, AI models & tech history',
                   category: 'Tech & Coding',
                   xp: '+130 XP',
-                  iconBg: 'bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-800',
+                  iconBg: 'bg-sky-500/15 text-sky-600 dark:text-sky-300 border-sky-500/30',
                   prompt: 'Python Programming, JavaScript Fundamentals, Algorithms, and Modern AI',
                   emoji: '💻',
                 },
@@ -2613,7 +2664,7 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                   subtitle: 'Blockbuster movies, gaming legends, anime & music hits',
                   category: 'Culture & Arts',
                   xp: '+100 XP',
-                  iconBg: 'bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800',
+                  iconBg: 'bg-rose-500/15 text-rose-600 dark:text-rose-300 border-rose-500/30',
                   prompt: 'Iconic Movies, Video Game History, Anime Classics, and Music Trivia',
                   emoji: '🎮',
                 },
@@ -2623,7 +2674,7 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                   subtitle: 'Lateral thinking, math riddles, paradoxes & pattern IQ',
                   category: 'Logic & Math',
                   xp: '+140 XP',
-                  iconBg: 'bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400 border-violet-200 dark:border-violet-800',
+                  iconBg: 'bg-violet-500/15 text-violet-600 dark:text-violet-300 border-violet-500/30',
                   prompt: 'Brain Teasers, Logic Paradoxes, Probability Puzzles, and Mental Math',
                   emoji: '🧠',
                 },
@@ -2638,14 +2689,19 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                     setErrorMessage(null);
                     handleGenerateQuiz(world.prompt);
                   }}
-                  className="group relative rounded-2xl p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-600 shadow-2xs cursor-pointer flex flex-col justify-between min-h-[164px] transition-colors"
+                  className="group relative rounded-2xl p-5 sm:p-6 border shadow-2xs cursor-pointer flex flex-col justify-between min-h-[168px] transition-all hover:brightness-95"
+                  style={{
+                    backgroundColor: 'var(--qm-card)',
+                    borderColor: 'var(--qm-border)',
+                    color: 'var(--qm-text)',
+                  }}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400 tabular-nums">
-                        {world.category} · <span className="text-indigo-600 dark:text-indigo-400">{world.xp}</span>
+                      <div className="text-[11px] font-bold tabular-nums" style={{ color: 'var(--qm-text-muted)' }}>
+                        {world.category} · <span style={{ color: 'var(--qm-primary-text)' }}>{world.xp}</span>
                       </div>
-                      <h3 className="text-base font-black tracking-tight leading-snug text-slate-900 dark:text-white mt-0.5">
+                      <h3 className="text-base font-black tracking-tight leading-snug mt-0.5" style={{ color: 'var(--qm-text)' }}>
                         {world.title}
                       </h3>
                     </div>
@@ -2654,15 +2710,15 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                     </span>
                   </div>
 
-                  <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2 my-2.5 leading-relaxed">
+                  <p className="text-xs line-clamp-2 my-2.5 leading-relaxed" style={{ color: 'var(--qm-text-secondary)' }}>
                     {world.subtitle}
                   </p>
 
-                  <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
-                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
+                  <div className="flex items-center justify-between gap-2 pt-3 border-t" style={{ borderColor: 'var(--qm-border)' }}>
+                    <span className="text-[11px] font-semibold tabular-nums" style={{ color: 'var(--qm-text-muted)' }}>
                       {questionCount} Questions · {difficulty}
                     </span>
-                    <span className="text-xs font-extrabold text-indigo-600 dark:text-indigo-400 group-hover:translate-x-0.5 transition-transform">
+                    <span className="text-xs font-extrabold group-hover:translate-x-0.5 transition-transform" style={{ color: 'var(--qm-primary-text)' }}>
                       Launch →
                     </span>
                   </div>
@@ -2674,7 +2730,14 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
           {/* ZONE C: 3-COLUMN INTERACTIVE LEARNING LOUNGE */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
             {/* Column 1 (5 Cols): Playable Daily Trivia Blitz */}
-            <div className="lg:col-span-5 rounded-3xl p-5 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs flex flex-col justify-between space-y-4">
+            <div
+              className="lg:col-span-5 rounded-3xl p-5 sm:p-6 border shadow-2xs flex flex-col justify-between space-y-4"
+              style={{
+                backgroundColor: 'var(--qm-card)',
+                borderColor: 'var(--qm-border)',
+                color: 'var(--qm-text)',
+              }}
+            >
               <div className="space-y-3">
                 <div className="flex items-center justify-between text-xs font-bold">
                   <span className="text-violet-600 dark:text-violet-400 font-extrabold uppercase tracking-wider text-[11px]">
@@ -2789,7 +2852,14 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
             </div>
 
             {/* Column 2 (4 Cols): Practice & Challenge Modes Portal */}
-            <div className="lg:col-span-4 rounded-3xl p-5 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs flex flex-col justify-between space-y-3.5">
+            <div
+              className="lg:col-span-4 rounded-3xl p-5 sm:p-6 border shadow-2xs flex flex-col justify-between space-y-3.5"
+              style={{
+                backgroundColor: 'var(--qm-card)',
+                borderColor: 'var(--qm-border)',
+                color: 'var(--qm-text)',
+              }}
+            >
               <div>
                 <div className="mb-3">
                   <h3 className="text-base font-black text-slate-900 dark:text-white leading-tight">
@@ -2881,7 +2951,14 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
             </div>
 
             {/* Column 3 (3 Cols): Player Rank, Streak Journey & Daily Loot */}
-            <div className="lg:col-span-3 rounded-3xl p-5 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs flex flex-col justify-between space-y-3.5">
+            <div
+              className="lg:col-span-3 rounded-3xl p-5 sm:p-6 border shadow-2xs flex flex-col justify-between space-y-3.5"
+              style={{
+                backgroundColor: 'var(--qm-card)',
+                borderColor: 'var(--qm-border)',
+                color: 'var(--qm-text)',
+              }}
+            >
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2.5">
@@ -2957,6 +3034,166 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
         persona={persona}
         onStartQuiz={onStartQuiz}
       />
+
+      {/* Interactive Topic Roulette Spin Wheel Modal */}
+      {showRouletteModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150">
+          <div
+            className="w-full max-w-lg rounded-3xl border shadow-2xl p-6 sm:p-7 space-y-5 relative"
+            style={{
+              backgroundColor: 'var(--qm-card)',
+              borderColor: 'var(--qm-border)',
+              color: 'var(--qm-text)',
+            }}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <span className="text-[11px] font-black uppercase tracking-wider" style={{ color: 'var(--qm-primary-text)' }}>
+                  Arcade Topic Spinner
+                </span>
+                <h3 className="text-xl font-black tracking-tight" style={{ color: 'var(--qm-text)' }}>
+                  🎡 Topic Roulette
+                </h3>
+                <p className="text-xs mt-0.5" style={{ color: 'var(--qm-text-muted)' }}>
+                  Can’t decide what to study? Spin the wheel and let fate pick your next challenge!
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => !isSpinningRoulette && setShowRouletteModal(false)}
+                className="p-2 rounded-xl border cursor-pointer hover:brightness-95"
+                style={{
+                  backgroundColor: 'var(--qm-surface)',
+                  borderColor: 'var(--qm-border)',
+                  color: 'var(--qm-text-secondary)',
+                }}
+                aria-label="Close Topic Roulette"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Spinning Conic Wheel + Pointer */}
+            <div className="relative mx-auto w-64 h-64 sm:w-72 sm:h-72 flex items-center justify-center">
+              {/* Top Pointer Arrow */}
+              <div
+                aria-hidden="true"
+                className="absolute -top-2.5 left-1/2 -translate-x-1/2 z-20 w-0 h-0 border-l-[12px] border-r-[12px] border-t-[20px] border-l-transparent border-r-transparent border-t-amber-400 drop-shadow-md"
+              />
+
+              {/* Rotating Wheel */}
+              <div
+                className="w-full h-full rounded-full border-4 border-white dark:border-slate-800 shadow-2xl relative overflow-hidden"
+                style={{
+                  transform: `rotate(${rouletteRotation}deg)`,
+                  transition: 'transform 3s cubic-bezier(0.14, 0.85, 0.22, 1)',
+                  background: `conic-gradient(${ROULETTE_SLICES.map(
+                    (s, i) => `${s.color} ${i * 45}deg ${(i + 1) * 45}deg`
+                  ).join(', ')})`,
+                }}
+              >
+                {ROULETTE_SLICES.map((slice, idx) => {
+                  const midAngle = idx * 45 + 22.5;
+                  return (
+                    <div
+                      key={slice.label}
+                      className="absolute inset-0 flex justify-center pointer-events-none"
+                      style={{ transform: `rotate(${midAngle}deg)` }}
+                    >
+                      <div className="pt-4 sm:pt-5 flex flex-col items-center gap-0.5 text-white drop-shadow-sm">
+                        <span className="text-lg sm:text-xl leading-none">{slice.emoji}</span>
+                        <span className="text-[9px] sm:text-[10px] font-black tracking-tight max-w-[56px] text-center leading-tight">
+                          {slice.label.split(' ')[0]}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Center Hub Button */}
+              <button
+                type="button"
+                disabled={isSpinningRoulette}
+                onClick={handleSpinRoulette}
+                className="absolute z-10 w-16 h-16 rounded-full bg-white dark:bg-slate-900 border-4 border-amber-400 shadow-xl flex items-center justify-center text-xs font-black text-slate-900 dark:text-white cursor-pointer hover:scale-105 active:scale-95 transition-transform disabled:opacity-75"
+              >
+                {isSpinningRoulette ? '...' : 'SPIN'}
+              </button>
+            </div>
+
+            {rouletteWinner ? (
+              <div
+                className="p-4 rounded-2xl border space-y-3 animate-in fade-in duration-200"
+                style={{
+                  backgroundColor: 'var(--qm-surface)',
+                  borderColor: 'var(--qm-primary)',
+                }}
+              >
+                <div className="flex items-center gap-3">
+                  <span className="text-3xl">{rouletteWinner.emoji}</span>
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-black uppercase tracking-wider" style={{ color: 'var(--qm-primary-text)' }}>
+                      Winner Selected!
+                    </div>
+                    <div className="text-base font-black truncate" style={{ color: 'var(--qm-text)' }}>
+                      {rouletteWinner.label}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    disabled={isLoading}
+                    onClick={() => {
+                      soundFx.playClick();
+                      setActiveTab('text');
+                      setInputText(rouletteWinner.prompt);
+                      setShowRouletteModal(false);
+                      handleGenerateQuiz(rouletteWinner.prompt);
+                    }}
+                    className="flex-1 py-2.5 px-4 rounded-xl font-extrabold text-xs sm:text-sm cursor-pointer hover:brightness-110 flex items-center justify-center gap-1.5"
+                    style={{
+                      backgroundColor: 'var(--qm-button)',
+                      color: 'var(--qm-button-ink)',
+                    }}
+                  >
+                    <span>Play This Topic Now</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSpinRoulette}
+                    className="py-2.5 px-4 rounded-xl border text-xs font-bold cursor-pointer hover:brightness-95"
+                    style={{
+                      backgroundColor: 'var(--qm-card)',
+                      borderColor: 'var(--qm-border)',
+                      color: 'var(--qm-text)',
+                    }}
+                  >
+                    Spin Again
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex justify-center">
+                <button
+                  type="button"
+                  disabled={isSpinningRoulette}
+                  onClick={handleSpinRoulette}
+                  className="px-6 py-3 rounded-2xl font-extrabold text-sm cursor-pointer hover:brightness-110 shadow-md disabled:opacity-60"
+                  style={{
+                    backgroundColor: 'var(--qm-button)',
+                    color: 'var(--qm-button-ink)',
+                  }}
+                >
+                  {isSpinningRoulette ? 'Spinning the Wheel...' : '🎡 Spin the Wheel!'}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

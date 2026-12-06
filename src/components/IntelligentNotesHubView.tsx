@@ -16,6 +16,7 @@ import {
   Calendar,
   Layers,
   ArrowRight,
+  FolderKanban,
 } from 'lucide-react';
 import { IntelligentNote } from '../types/learningSystem';
 import { PersonaType, QuizResponse, ExamFormatId } from '../types/quiz';
@@ -23,6 +24,12 @@ import { IntelligentNotesViewer } from './IntelligentNotesViewer';
 import { IntelligentNotesGeneratorModal } from './IntelligentNotesGeneratorModal';
 import { IntelligentTutorDrawer } from './IntelligentTutorDrawer';
 import { SummaryStudyGuideStudio } from './SummaryStudyGuideStudio';
+import { StudyWorkspaceHub } from './workspace/StudyWorkspaceHub';
+import {
+  intelligentNoteToStudyMaterial,
+  loadStudyWorkspaceState,
+  saveStudyWorkspaceState,
+} from '../services/studyWorkspaceEngine';
 import {
   loadMyTakeaways,
   saveTakeawayNote,
@@ -33,10 +40,12 @@ import { EXAM_FORMAT_CATALOG, getExamFormatSpec } from '../utils/examFormats';
 import { resolveThematicVisual } from '../utils/thematicImages';
 import { soundFx } from '../utils/audio';
 import { apiFetch } from '../lib/apiClient';
+import { MathText } from './ui/MathText';
 
 interface IntelligentNotesHubViewProps {
   persona: PersonaType;
   onStartPracticeQuiz?: (topic: string) => void;
+  onOpenAIAssistant?: () => void;
   activeQuiz?: QuizResponse | null;
   initialTopic?: string;
   initialExamFormat?: ExamFormatId;
@@ -47,6 +56,7 @@ const STORAGE_KEY = 'quizme_intelligent_notes_library';
 export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = ({
   persona,
   onStartPracticeQuiz,
+  onOpenAIAssistant,
   activeQuiz,
   initialTopic = '',
   initialExamFormat,
@@ -93,9 +103,32 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
   const [inlineCustomContext, setInlineCustomContext] = useState<string>('');
   const [isGeneratingInline, setIsGeneratingInline] = useState<boolean>(false);
 
+  const [hubViewMode, setHubViewMode] = useState<'workspace' | 'ai_studio'>(
+    initialTopic ? 'ai_studio' : 'workspace'
+  );
+  const [workspaceSyncVersion, setWorkspaceSyncVersion] = useState(0);
+  const [workspaceTargetMaterialId, setWorkspaceTargetMaterialId] = useState<string | null>(null);
+
+  const syncNoteIntoStudyWorkspace = (note: IntelligentNote, openImmediately = false) => {
+    const ws = loadStudyWorkspaceState();
+    const converted = intelligentNoteToStudyMaterial(note);
+    if (!ws.materials.some((m) => m.id === converted.id)) {
+      saveStudyWorkspaceState({
+        ...ws,
+        materials: [converted, ...ws.materials],
+      });
+      setWorkspaceSyncVersion((v) => v + 1);
+    }
+    if (openImmediately) {
+      setWorkspaceTargetMaterialId(converted.id);
+      setHubViewMode('workspace');
+    }
+  };
+
   useEffect(() => {
     if (initialTopic) {
       setInlineTopic(initialTopic);
+      setHubViewMode('ai_studio');
     }
     if (initialExamFormat) {
       setInlineExamLens(initialExamFormat);
@@ -154,6 +187,7 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
       soundFx.playComplete();
       setNotes((prev) => [createdNote, ...prev]);
       setSelectedNote(createdNote);
+      syncNoteIntoStudyWorkspace(createdNote);
       try {
         window.dispatchEvent(
           new CustomEvent('quizme-notes-studied', {
@@ -248,6 +282,7 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
       soundFx.playComplete();
       setNotes((prev) => [fallbackNote, ...prev]);
       setSelectedNote(fallbackNote);
+      syncNoteIntoStudyWorkspace(fallbackNote);
       try {
         window.dispatchEvent(
           new CustomEvent('quizme-notes-studied', {
@@ -309,6 +344,7 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
   const handleAddNote = (newNote: IntelligentNote) => {
     setNotes((prev) => [newNote, ...prev]);
     setSelectedNote(newNote);
+    syncNoteIntoStudyWorkspace(newNote);
   };
 
   const handleDeleteNote = (noteId: string) => {
@@ -320,21 +356,92 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 animate-in fade-in duration-300">
+    <div className="max-w-7xl mx-auto py-1 sm:py-2 space-y-6 pb-10 animate-in fade-in duration-300">
+      {/* Top Hub Mode Switcher: Unified Study Workspace vs AI Notes Studio */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 shadow-2xs">
+        <div className="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 self-start">
+          <button
+            type="button"
+            onClick={() => {
+              soundFx.playSelect();
+              setHubViewMode('workspace');
+            }}
+            className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 cursor-pointer whitespace-nowrap transition-colors ${
+              hubViewMode === 'workspace'
+                ? 'bg-indigo-600 text-white shadow-2xs'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <FolderKanban className="w-3.5 h-3.5" />
+            <span>Study Workspace</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              soundFx.playSelect();
+              setHubViewMode('ai_studio');
+            }}
+            className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 cursor-pointer whitespace-nowrap transition-colors ${
+              hubViewMode === 'ai_studio'
+                ? 'bg-indigo-600 text-white shadow-2xs'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>AI Notes &amp; Guides Studio</span>
+          </button>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              soundFx.playClick();
+              setTutorTopicContext('Study Workspace & Notes');
+              setTutorQuery('Can you recommend what academic concepts or notes I should organize next?');
+              setIsTutorDrawerOpen(true);
+            }}
+            className="min-h-[36px] flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <Bot className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+            <span>Ask AI Tutor</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              soundFx.playClick();
+              setIsGeneratorModalOpen(true);
+            }}
+            className="min-h-[36px] flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Synthesize AI Note</span>
+          </button>
+        </div>
+      </div>
+
+      {hubViewMode === 'workspace' ? (
+        <StudyWorkspaceHub
+          initialMaterialId={workspaceTargetMaterialId}
+          syncVersion={workspaceSyncVersion}
+          onOpenAIAssistant={onOpenAIAssistant}
+        />
+      ) : (
+        <>
       {/* Hub Hero Banner */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 p-6 sm:p-8 text-white shadow-sm">
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 text-slate-900 dark:text-white shadow-sm">
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative z-10">
           <div className="space-y-2 max-w-2xl">
             <div className="flex items-center gap-2 flex-wrap text-xs">
-              <span className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider text-indigo-300 text-[11px]">
+              <span className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 text-[11px]">
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>AI Intelligent Notes &amp; Knowledge Base</span>
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
               Intelligent Study Notes &amp; Concept Library
             </h1>
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
               Generate structured, high-yield study notes from topics, quizzes, or missed questions. Each note includes key concepts, progressive explanations, common cognitive mistakes, and interactive self-check questions.
             </p>
           </div>
@@ -348,9 +455,9 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
                 setTutorQuery('Can you recommend what academic concepts I should study next based on my learning profile?');
                 setIsTutorDrawerOpen(true);
               }}
-              className="min-h-[40px] flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+              className="min-h-[40px] flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 border border-slate-300 dark:border-white/20 text-slate-800 dark:text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
             >
-              <Bot className="w-4 h-4 text-indigo-300" />
+              <Bot className="w-4 h-4 text-indigo-600 dark:text-indigo-300" />
               <span>Ask AI Tutor</span>
             </button>
 
@@ -360,7 +467,7 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
                 soundFx.playClick();
                 setIsGeneratorModalOpen(true);
               }}
-              className="min-h-[40px] flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+              className="min-h-[40px] flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-4 h-4" />
               <span>Create Notes</span>
@@ -598,7 +705,7 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
                     </span>
                   </div>
                   <p className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white leading-snug">
-                    “{item.oneLineTakeaway}”
+                    &ldquo;<MathText text={item.oneLineTakeaway} />&rdquo;
                   </p>
                   {item.ownWordsExplanations && item.ownWordsExplanations.length > 0 && (
                     <div className="pt-1 space-y-1">
@@ -610,7 +717,7 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
                           <span className="font-semibold text-amber-800 dark:text-amber-300">
                             In my own words:
                           </span>{' '}
-                          {ow.userExplanation}
+                          <MathText text={ow.userExplanation} />
                         </div>
                       ))}
                     </div>
@@ -632,8 +739,7 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
 
       {/* Sleek AI Summary & Study Guide Generator Studio */}
       <SummaryStudyGuideStudio
-        persona={persona}
-        onLaunchQuizFromTopic={(topic) => {
+        onGenerateQuizFromTopic={(topic) => {
           if (onStartPracticeQuiz) onStartPracticeQuiz(topic);
         }}
       />
@@ -641,16 +747,26 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
       {/* Main Layout: Note Reader or Library Grid */}
       {selectedNote ? (
         <div className="space-y-4">
-          <button
-            type="button"
-            onClick={() => {
-              soundFx.playClick();
-              setSelectedNote(null);
-            }}
-            className="flex items-center gap-2 text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
-          >
-            <span>← Back to Notes Library</span>
-          </button>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                soundFx.playClick();
+                setSelectedNote(null);
+              }}
+              className="flex items-center gap-2 text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+            >
+              <span>← Back to Notes Library</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => syncNoteIntoStudyWorkspace(selectedNote, true)}
+              className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+            >
+              <FolderKanban className="w-3.5 h-3.5" />
+              <span>Open in Study Workspace</span>
+            </button>
+          </div>
 
           <IntelligentNotesViewer
             note={selectedNote}
@@ -724,11 +840,11 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
                   </div>
 
                   <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white leading-snug group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
-                    {note.title}
+                    <MathText text={note.title} />
                   </h3>
 
                   <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-3 leading-relaxed">
-                    {note.topicIntroduction}
+                    <MathText text={note.topicIntroduction} />
                   </p>
 
                   <div className="flex items-center gap-3 pt-2 text-[11px] font-bold text-slate-500 dark:text-slate-400">
@@ -789,6 +905,8 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
             </div>
           )}
         </div>
+      )}
+        </>
       )}
 
       {/* Generator Modal */}

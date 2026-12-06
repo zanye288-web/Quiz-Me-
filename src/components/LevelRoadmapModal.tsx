@@ -105,10 +105,10 @@ export const LevelRoadmapModal: React.FC<LevelRoadmapModalProps> = ({
     <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 animate-in fade-in duration-200">
       <div className="w-full max-w-4xl max-h-[90dvh] bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
         {/* Top Hero Header */}
-        <div className="p-5 sm:p-6 bg-gradient-to-r from-slate-900 via-indigo-950 to-purple-950 text-white border-b border-indigo-500/30 shrink-0">
+        <div className="p-5 sm:p-6 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white border-b border-slate-200 dark:border-indigo-500/30 shrink-0">
           <div className="flex items-start justify-between gap-4">
             <div className="flex items-center gap-4">
-              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex flex-col items-center justify-center shadow-lg border border-white/20 shrink-0">
+              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white flex flex-col items-center justify-center shadow-lg border border-indigo-300 dark:border-white/20 shrink-0">
                 <span className="text-xl leading-none">{progress.rank.badgeEmoji}</span>
                 <span className="text-[10px] font-black uppercase tracking-wider mt-1">
                   Lv.{progress.level}
@@ -116,17 +116,17 @@ export const LevelRoadmapModal: React.FC<LevelRoadmapModalProps> = ({
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-lg sm:text-xl font-black tracking-tight">
+                  <h2 className="text-lg sm:text-xl font-black tracking-tight text-slate-900 dark:text-white">
                     {progress.rank.title}
                   </h2>
-                  <span className="text-[11px] font-bold text-amber-300">
+                  <span className="text-[11px] font-bold text-amber-700 dark:text-amber-300">
                     · {progress.rank.tierName} Tier
                   </span>
-                  <span className="text-[11px] font-medium text-indigo-200">
+                  <span className="text-[11px] font-medium text-indigo-700 dark:text-indigo-200">
                     · Season 3 Progression
                   </span>
                 </div>
-                <p className="text-xs text-indigo-200/90 mt-0.5">{progress.rank.perkDescription}</p>
+                <p className="text-xs text-slate-600 dark:text-indigo-200/90 mt-0.5">{progress.rank.perkDescription}</p>
               </div>
             </div>
 
@@ -136,37 +136,37 @@ export const LevelRoadmapModal: React.FC<LevelRoadmapModalProps> = ({
                 soundFx.playClick();
                 onClose();
               }}
-              className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+              className="p-2 rounded-xl bg-slate-200/80 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 text-slate-700 dark:text-white transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
 
           {/* Current Level XP Bar */}
-          <div className="mt-4 pt-4 border-t border-white/10">
+          <div className="mt-4 pt-4 border-t border-slate-200 dark:border-white/10">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs mb-2">
               <div className="flex items-center gap-2 font-bold">
-                <span className="text-indigo-200">
+                <span className="text-indigo-700 dark:text-indigo-200">
                   Level {progress.level} Progress:
                 </span>
-                <span className="text-white font-black">
+                <span className="text-slate-900 dark:text-white font-black tabular-nums">
                   {progress.currentLevelXp.toLocaleString()} /{' '}
                   {progress.xpRequiredForNextLevel.toLocaleString()} XP ({progress.progressPercent}%)
                 </span>
               </div>
               <div className="flex items-center gap-3 text-[11px]">
-                <span className="text-amber-300 font-bold flex items-center gap-1">
-                  <Flame className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                <span className="text-amber-700 dark:text-amber-300 font-bold flex items-center gap-1 tabular-nums">
+                  <Flame className="w-3.5 h-3.5 fill-amber-500 text-amber-500 dark:fill-amber-400 dark:text-amber-400" />
                   {stats.streak}d Streak (+{progress.streakMultiplierPercent}% XP Boost)
                 </span>
-                <span className="text-emerald-300 font-bold">
+                <span className="text-emerald-700 dark:text-emerald-300 font-bold tabular-nums">
                   {progress.xpToNextLevel.toLocaleString()} XP to Level {progress.level + 1}
                 </span>
               </div>
             </div>
-            <div className="w-full h-3 rounded-full bg-slate-800/90 overflow-hidden p-0.5 border border-white/10">
+            <div className="w-full h-3 rounded-full bg-slate-200 dark:bg-slate-800/90 overflow-hidden p-0.5 border border-slate-300 dark:border-white/10">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-indigo-400 via-purple-400 to-amber-400 transition-all duration-500"
+                className="h-full rounded-full bg-gradient-to-r from-indigo-500 via-purple-500 to-amber-400 transition-all duration-500"
                 style={{ width: `${Math.max(4, progress.progressPercent)}%` }}
               />
             </div>

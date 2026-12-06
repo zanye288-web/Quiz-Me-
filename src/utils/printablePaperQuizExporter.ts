@@ -1,5 +1,6 @@
 import { QuizResponse } from '../types/quiz';
 import { ExtendedFormQuestion } from '../components/QuestionAuthoringStudio';
+import { formatMathToPlainUnicode, formatMathToRichHtml } from './mathNotation';
 
 /**
  * Escapes HTML characters for safe printable template generation
@@ -44,11 +45,14 @@ export function generatePrintablePaperQuizHtml(
     year: 'numeric',
   });
 
+  const fmtRich = (t?: string) =>
+    t ? formatMathToRichHtml(t, { useKatex: false, stackedFractions: true }) : '';
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>${escapeHtml(quiz.quiz_title)} - Printable Exam Paper</title>
+  <title>${escapeHtml(formatMathToPlainUnicode(quiz.quiz_title))} - Printable Exam Paper</title>
   <style>
     @page {
       size: letter portrait;
@@ -218,6 +222,16 @@ export function generatePrintablePaperQuizHtml(
       margin-top: 2px;
     }
 
+    .qm-frac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      font-size: 0.86em;
+      line-height: 1.05;
+      margin: 0 2px;
+    }
+
     @media print {
       body {
         margin: 0;
@@ -230,8 +244,8 @@ export function generatePrintablePaperQuizHtml(
   <!-- Page 1: Student Exam Paper -->
   <div class="header-box">
     <div class="school-label">${escapeHtml(schoolName)}</div>
-    <div class="exam-title">${escapeHtml(quiz.quiz_title)}</div>
-    ${quiz.summary ? `<div class="exam-desc">${escapeHtml(quiz.summary)}</div>` : ''}
+    <div class="exam-title">${fmtRich(quiz.quiz_title)}</div>
+    ${quiz.summary ? `<div class="exam-desc">${fmtRich(quiz.summary)}</div>` : ''}
 
     ${
       studentNameLine
@@ -258,18 +272,71 @@ export function generatePrintablePaperQuizHtml(
       .map((q, idx) => {
         const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
         const pts = q.points || 5;
+        const fmt = (q as any).authoring_format || q.type;
+
+        let extraPromptHtml = '';
+        if (q.code_snippet || (q as any).codeSnippet) {
+          extraPromptHtml += `<pre style="background:#f1f5f9;border:1px solid #cbd5e1;border-radius:6px;padding:8px 10px;margin:6px 0 6px 18px;font-size:8.5pt;overflow-x:auto;">${escapeHtml(q.code_snippet || (q as any).codeSnippet)}</pre>`;
+        }
 
         let responseHtml = '';
-        if (q.type === 'multiple_choice' && q.options && q.options.length > 0) {
+        if (fmt === 'matching' && q.matching_pairs && q.matching_pairs.length > 0) {
+          const pairs = q.matching_pairs;
+          responseHtml = `
+            <div class="options-grid" style="grid-template-columns: 1fr 1fr; margin-top: 8px;">
+              <div>
+                ${pairs.map((p, i) => `<div style="margin-bottom:4px;"><strong>${i + 1}.</strong> _____ ${fmtRich(p.left)}</div>`).join('')}
+              </div>
+              <div>
+                ${[...pairs].reverse().map((p, i) => `<div style="margin-bottom:4px;"><strong>${letters[i] || i + 1}.</strong> ${fmtRich(p.right)}</div>`).join('')}
+              </div>
+            </div>
+          `;
+        } else if (fmt === 'ordering' && q.sequence_items && q.sequence_items.length > 0) {
+          const items = [...q.sequence_items].reverse();
+          responseHtml = `
+            <div style="padding-left:18px;margin-top:6px;">
+              ${items.map((item) => `<div style="margin-bottom:4px;font-size:9.5pt;">[ &nbsp; ] &nbsp; ${fmtRich(item)}</div>`).join('')}
+            </div>
+          `;
+        } else if (fmt === 'rating_scale') {
+          const min = q.rating_scale?.min ?? (q as any).ratingMin ?? 1;
+          const max = q.rating_scale?.max ?? (q as any).ratingMax ?? 5;
+          const nums = Array.from({ length: max - min + 1 }, (_, i) => min + i);
+          responseHtml = `
+            <div style="padding-left:18px;margin-top:8px;font-size:9.5pt;">
+              <span>${fmtRich(q.rating_scale?.lowLabel || (q as any).ratingLowLabel || 'Low')}</span>
+              &nbsp; ${nums.map((n) => `<span style="display:inline-block;border:1px solid #475569;border-radius:4px;padding:2px 8px;margin:0 3px;">${n}</span>`).join('')} &nbsp;
+              <span>${fmtRich(q.rating_scale?.highLabel || (q as any).ratingHighLabel || 'High')}</span>
+            </div>
+          `;
+        } else if (fmt === 'structured' && q.sub_parts && q.sub_parts.length > 0) {
+          responseHtml = `
+            <div style="padding-left:18px;margin-top:8px;">
+              ${q.sub_parts
+                .map(
+                  (sp) => `
+                <div style="margin-bottom:10px;">
+                  <div style="font-size:9.5pt;font-weight:600;">${escapeHtml(sp.label)} ${fmtRich(sp.prompt)} ${sp.marks ? `[${sp.marks}m]` : ''}</div>
+                  <div class="ruled-line"></div>
+                  <div class="ruled-line"></div>
+                </div>
+              `
+                )
+                .join('')}
+            </div>
+          `;
+        } else if (q.options && q.options.length > 0) {
+          const isCheckbox = fmt === 'multi_select';
           responseHtml = `
             <div class="options-grid">
               ${q.options
                 .map(
                   (opt, optIdx) => `
                 <div class="opt-item">
-                  <span class="opt-bubble"></span>
+                  <span class="opt-bubble" style="${isCheckbox ? 'border-radius:3px;' : ''}"></span>
                   <span class="opt-letter">${letters[optIdx] || optIdx + 1}.</span>
-                  <span>${escapeHtml(opt)}</span>
+                  <span>${fmtRich(opt)}</span>
                 </div>
               `
                 )
@@ -277,7 +344,16 @@ export function generatePrintablePaperQuizHtml(
             </div>
           `;
         } else if (q.type === 'fill_in_blank') {
+          const bc = q.blank_context;
+          const blankSentence = bc && (bc.prefix || bc.suffix)
+            ? `<div style="padding-left:18px;margin-top:6px;font-size:9.5pt;">${fmtRich(bc.prefix || '')} ______________________ ${fmtRich(bc.suffix || '')}</div>`
+            : '';
+          const bankHtml = bc?.word_bank && bc.word_bank.length > 0
+            ? `<div style="padding-left:18px;margin-top:6px;font-size:8.5pt;color:#475569;"><strong>Word Bank:</strong> ${bc.word_bank.map((w) => fmtRich(w)).join(' &nbsp;|&nbsp; ')}</div>`
+            : '';
           responseHtml = `
+            ${blankSentence}
+            ${bankHtml}
             <div class="ruled-lines">
               <div class="ruled-line"></div>
             </div>
@@ -297,10 +373,11 @@ export function generatePrintablePaperQuizHtml(
           <div class="question-block">
             <div class="q-header">
               <div class="q-text">
-                ${idx + 1}. ${escapeHtml(q.question)}
+                ${idx + 1}. ${fmtRich(q.question)}
               </div>
               <div class="q-pts">[ ${pts} pt${pts === 1 ? '' : 's'} ]</div>
             </div>
+            ${extraPromptHtml}
             ${responseHtml}
           </div>
         `;
@@ -315,7 +392,7 @@ export function generatePrintablePaperQuizHtml(
     <div class="page-break"></div>
     <div class="header-box" style="border-bottom-color: #059669;">
       <div class="school-label" style="color: #059669;">TEACHER MARK SCHEME &amp; ANSWER KEY</div>
-      <div class="exam-title">${escapeHtml(quiz.quiz_title)} (Answer Key)</div>
+      <div class="exam-title">${fmtRich(quiz.quiz_title)} (Answer Key)</div>
       <div class="exam-desc">Confidential Instructor Grading Guide • Total Available: ${totalPoints} Points</div>
     </div>
 
@@ -325,11 +402,11 @@ export function generatePrintablePaperQuizHtml(
           (q, idx) => `
         <div class="key-item">
           <div class="key-header">
-            <span>Question ${idx + 1} (${q.type.replace('_', ' ')})</span>
+            <span>Question ${idx + 1} (${escapeHtml(((q as any).authoring_format || q.type).replace(/_/g, ' '))})</span>
             <span>${q.points || 5} pts</span>
           </div>
-          <div class="key-answer">Correct Answer: ${escapeHtml(q.correct_answer)}</div>
-          ${q.explanation ? `<div class="key-expl"><strong>Explanation / Rubric:</strong> ${escapeHtml(q.explanation)}</div>` : ''}
+          <div class="key-answer">Correct Answer: ${fmtRich(q.correct_answer)}</div>
+          ${q.explanation ? `<div class="key-expl"><strong>Explanation / Rubric:</strong> ${fmtRich(q.explanation)}</div>` : ''}
         </div>
       `
         )

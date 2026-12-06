@@ -11,6 +11,27 @@ export async function registerServiceWorker(): Promise<ServiceWorkerRegistration
     return null;
   }
 
+  // Never intercept Vite dev ESM modules with a caching Service Worker;
+  // also unregister any previously installed SW and clear old shell caches in dev mode.
+  const isDevMode = Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV);
+  if (isDevMode) {
+    try {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(registrations.map((reg) => reg.unregister()));
+      if ('caches' in window) {
+        const cacheKeys = await caches.keys();
+        await Promise.all(
+          cacheKeys
+            .filter((key) => key.startsWith('quizme-shell-'))
+            .map((key) => caches.delete(key))
+        );
+      }
+    } catch {
+      // ignore dev cleanup errors
+    }
+    return null;
+  }
+
   // Avoid registering service worker in local preview iframe if origin issues arise
   try {
     const registration = await navigator.serviceWorker.register('/sw.js', {

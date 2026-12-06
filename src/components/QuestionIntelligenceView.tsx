@@ -18,6 +18,7 @@ import {
 import { auditQuestionQuality } from '../services/examinerService';
 import { QuestionQualityAudit, ExamBoard, QuestionVerificationStatus } from '../types/examinerIntelligence';
 import { soundFx } from '../utils/audio';
+import { MathText } from './ui/MathText';
 
 interface SampleAuditedQuestion {
   id: string;
@@ -188,7 +189,7 @@ export const QuestionIntelligenceView: React.FC = () => {
   };
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6 pb-16">
+    <div className="max-w-7xl mx-auto py-1 sm:py-2 space-y-6 pb-12">
       {/* Header Banner */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
@@ -300,11 +301,11 @@ export const QuestionIntelligenceView: React.FC = () => {
                 </div>
 
                 <div className="text-xs font-semibold text-slate-900 dark:text-white line-clamp-2">
-                  {q.question}
+                  <MathText text={q.question} />
                 </div>
 
                 <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1">
-                  <span>Topic: {q.topic}</span>
+                  <span>Topic: <MathText text={q.topic} /></span>
                   <span className="font-mono text-emerald-600 font-semibold">Clarity: {q.clarityScore}%</span>
                 </div>
               </button>
@@ -345,7 +346,7 @@ export const QuestionIntelligenceView: React.FC = () => {
                 Examination Question:
               </label>
               <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-white leading-relaxed">
-                {selectedQuestion.question}
+                <MathText text={selectedQuestion.question} />
               </div>
             </div>
 
@@ -370,7 +371,7 @@ export const QuestionIntelligenceView: React.FC = () => {
                         <span className="font-mono text-slate-400">
                           {String.fromCharCode(65 + i)}.
                         </span>
-                        <span>{opt}</span>
+                        <span><MathText text={opt} /></span>
                       </div>
                       {isCorrect && (
                         <span className="text-[10px] uppercase font-bold text-emerald-600 flex items-center gap-1">
@@ -430,7 +431,7 @@ export const QuestionIntelligenceView: React.FC = () => {
 
                   <div className="text-slate-700 dark:text-slate-300">
                     <span className="font-semibold">Reviewer Notes: </span>
-                    {auditResult.reviewerNotes}
+                    <MathText text={auditResult.reviewerNotes} />
                   </div>
 
                   <div className="flex items-center gap-3 pt-1 text-[11px] text-slate-500">

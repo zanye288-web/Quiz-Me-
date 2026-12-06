@@ -1,5 +1,12 @@
 import { jsPDF } from 'jspdf';
 import PptxGenJS from 'pptxgenjs';
+import {
+  escapeHtml,
+  formatMathToPdfSafeText,
+  formatMathToPlainUnicode,
+  formatMathToRichHtml,
+  parseTextForRichRuns,
+} from './mathNotation';
 
 export type SlideLayoutType =
   | 'hero-cover'
@@ -205,6 +212,46 @@ function slugify(text: string): string {
   );
 }
 
+function toPptxRichRuns(
+  text: string,
+  baseOpts: Record<string, any> = {}
+): Array<{ text: string; options: Record<string, any> }> {
+  const runs = parseTextForRichRuns(text || '');
+  if (runs.length === 0) return [{ text: '', options: baseOpts }];
+  return runs.map((r) => ({
+    text: r.text,
+    options: {
+      ...baseOpts,
+      ...(r.sup ? { superscript: true } : {}),
+      ...(r.sub ? { subscript: true } : {}),
+    },
+  }));
+}
+
+function toPptxBulletRuns(
+  bullets: string[],
+  baseOpts: Record<string, any> = {}
+): Array<{ text: string; options: Record<string, any> }> {
+  const out: Array<{ text: string; options: Record<string, any> }> = [];
+  bullets.forEach((b) => {
+    const runs = parseTextForRichRuns(b || '');
+    if (runs.length === 0) return;
+    runs.forEach((r, idx) => {
+      out.push({
+        text: r.text,
+        options: {
+          ...baseOpts,
+          ...(idx === 0 ? { bullet: true } : {}),
+          ...(idx === runs.length - 1 ? { breakLine: true } : {}),
+          ...(r.sup ? { superscript: true } : {}),
+          ...(r.sub ? { subscript: true } : {}),
+        },
+      });
+    });
+  });
+  return out;
+}
+
 // ============================================================================
 // 1. EXPORT TO POWERPOINT (.PPTX) VIA PPTXGENJS
 // ============================================================================
@@ -216,8 +263,8 @@ export async function exportPresentationToPptx(
   const pptx = new PptxGenJS();
   pptx.layout = 'LAYOUT_16x9';
   pptx.author = deck.author || 'Quiz Me! Presentation Studio';
-  pptx.title = deck.title;
-  pptx.subject = deck.subtitle || 'Interactive Presentation Deck';
+  pptx.title = formatMathToPlainUnicode(deck.title);
+  pptx.subject = formatMathToPlainUnicode(deck.subtitle || 'Interactive Presentation Deck');
 
   const palette = getThemePalette(deck.themeId);
 
@@ -228,7 +275,7 @@ export async function exportPresentationToPptx(
 
     // Top Header Kicker & Slide Index
     slide.addText(
-      `${s.kicker ? s.kicker.toUpperCase() + '  •  ' : ''}SLIDE ${i + 1} OF ${deck.slides.length}`,
+      `${s.kicker ? formatMathToPlainUnicode(s.kicker).toUpperCase() + '  •  ' : ''}SLIDE ${i + 1} OF ${deck.slides.length}`,
       {
         x: 0.6,
         y: 0.35,
@@ -242,7 +289,7 @@ export async function exportPresentationToPptx(
     );
 
     // Slide Title
-    slide.addText(s.title || `Slide ${i + 1}`, {
+    slide.addText(toPptxRichRuns(s.title || `Slide ${i + 1}`), {
       x: 0.6,
       y: 0.65,
       w: 8.8,
@@ -256,7 +303,7 @@ export async function exportPresentationToPptx(
     let currentY = 1.35;
 
     if (s.subtitle) {
-      slide.addText(s.subtitle, {
+      slide.addText(toPptxRichRuns(s.subtitle), {
         x: 0.6,
         y: currentY,
         w: 8.8,
@@ -285,7 +332,7 @@ export async function exportPresentationToPptx(
           line: { color: palette.borderHex, pt: 1 },
         });
         slide.addText(
-          `${item.metricOrBadge ? '[' + item.metricOrBadge + '] ' : ''}${item.title}`,
+          toPptxRichRuns(`${item.metricOrBadge ? '[' + item.metricOrBadge + '] ' : ''}${item.title}`),
           {
             x: boxX + 0.15,
             y: boxY + 0.12,
@@ -297,7 +344,7 @@ export async function exportPresentationToPptx(
             fontFace: 'Arial',
           }
         );
-        slide.addText(item.description, {
+        slide.addText(toPptxRichRuns(item.description), {
           x: boxX + 0.15,
           y: boxY + 0.48,
           w: 3.95,
@@ -320,7 +367,7 @@ export async function exportPresentationToPptx(
           fill: { color: palette.cardHex },
           line: { color: palette.borderHex, pt: 1 },
         });
-        slide.addText(`${st.step}: ${st.title} — ${st.detail}`, {
+        slide.addText(toPptxRichRuns(`${st.step}: ${st.title} — ${st.detail}`), {
           x: 0.75,
           y: boxY + 0.08,
           w: 8.5,
@@ -335,13 +382,13 @@ export async function exportPresentationToPptx(
       const rows: any[] = [
         [
           { text: 'Feature / Dimension', options: { bold: true, color: palette.accentHex, fill: palette.cardHex } },
-          { text: s.comparisonData.leftHeader, options: { bold: true, color: palette.textHex, fill: palette.cardHex } },
-          { text: s.comparisonData.rightHeader, options: { bold: true, color: palette.textHex, fill: palette.cardHex } },
+          { text: formatMathToPlainUnicode(s.comparisonData.leftHeader), options: { bold: true, color: palette.textHex, fill: palette.cardHex } },
+          { text: formatMathToPlainUnicode(s.comparisonData.rightHeader), options: { bold: true, color: palette.textHex, fill: palette.cardHex } },
         ],
         ...s.comparisonData.rows.map((r) => [
-          { text: r.feature, options: { bold: true, color: palette.textHex } },
-          { text: r.leftValue, options: { color: palette.mutedHex } },
-          { text: r.rightValue, options: { color: palette.mutedHex } },
+          { text: toPptxRichRuns(r.feature, { bold: true, color: palette.textHex }) },
+          { text: toPptxRichRuns(r.leftValue, { color: palette.mutedHex }) },
+          { text: toPptxRichRuns(r.rightValue, { color: palette.mutedHex }) },
         ]),
       ];
       slide.addTable(rows, {
@@ -354,10 +401,7 @@ export async function exportPresentationToPptx(
       });
       currentY += 2.2;
     } else if (s.bullets && s.bullets.length > 0) {
-      const bulletObjects = s.bullets.map((b) => ({
-        text: b,
-        options: { bullet: true, color: palette.textHex, fontSize: 12, breakLine: true },
-      }));
+      const bulletObjects = toPptxBulletRuns(s.bullets, { color: palette.textHex, fontSize: 12 });
       slide.addText(bulletObjects, {
         x: 0.6,
         y: currentY,
@@ -387,7 +431,7 @@ export async function exportPresentationToPptx(
         line: { color: palette.accentHex, pt: 1.5 },
       });
       slide.addText(
-        `⚡ INTERACTIVE CHECKPOINT: ${q.question}\n${optsText}${answerLine}`,
+        toPptxRichRuns(`⚡ INTERACTIVE CHECKPOINT: ${q.question}\n${optsText}${answerLine}`),
         {
           x: 0.75,
           y: Math.min(currentY, 3.85) + 0.1,
@@ -407,7 +451,7 @@ export async function exportPresentationToPptx(
         fill: { color: palette.cardHex },
         line: { color: palette.accentHex, pt: 1 },
       });
-      slide.addText(`Key Takeaway: ${s.keyTakeaway}`, {
+      slide.addText(toPptxRichRuns(`Key Takeaway: ${s.keyTakeaway}`), {
         x: 0.75,
         y: 4.63,
         w: 8.5,
@@ -420,7 +464,7 @@ export async function exportPresentationToPptx(
     }
 
     if (includeSpeakerNotes && s.speakerNotes) {
-      slide.addNotes(s.speakerNotes);
+      slide.addNotes(formatMathToPlainUnicode(s.speakerNotes));
     }
   }
 
@@ -467,14 +511,14 @@ export function exportPresentationToPdf(
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9);
     doc.setTextColor(accentRgb[0], accentRgb[1], accentRgb[2]);
-    const kickerText = `${s.kicker ? s.kicker.toUpperCase() + '  •  ' : ''}SLIDE ${idx + 1} OF ${deck.slides.length}  •  ${deck.title.toUpperCase()}`;
+    const kickerText = `${s.kicker ? formatMathToPdfSafeText(s.kicker).toUpperCase() + '  •  ' : ''}SLIDE ${idx + 1} OF ${deck.slides.length}  •  ${formatMathToPdfSafeText(deck.title).toUpperCase()}`;
     doc.text(kickerText, 16, 14);
 
     // Slide Title
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(s.layout === 'hero-cover' ? 24 : 19);
     doc.setTextColor(textRgb[0], textRgb[1], textRgb[2]);
-    const titleLines = doc.splitTextToSize(s.title, 265);
+    const titleLines = doc.splitTextToSize(formatMathToPdfSafeText(s.title), 265);
     doc.text(titleLines, 16, 25);
 
     let yPos = 25 + titleLines.length * 8;
@@ -484,7 +528,7 @@ export function exportPresentationToPdf(
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(11);
       doc.setTextColor(mutedRgb[0], mutedRgb[1], mutedRgb[2]);
-      const subLines = doc.splitTextToSize(s.subtitle, 265);
+      const subLines = doc.splitTextToSize(formatMathToPdfSafeText(s.subtitle), 265);
       doc.text(subLines, 16, yPos);
       yPos += subLines.length * 5.5 + 4;
     } else {
@@ -508,7 +552,7 @@ export function exportPresentationToPdf(
         doc.setFontSize(10.5);
         doc.setTextColor(accentRgb[0], accentRgb[1], accentRgb[2]);
         doc.text(
-          `${item.metricOrBadge ? '[' + item.metricOrBadge + '] ' : ''}${item.title}`,
+          `${item.metricOrBadge ? '[' + formatMathToPdfSafeText(item.metricOrBadge) + '] ' : ''}${formatMathToPdfSafeText(item.title)}`,
           boxX + 5,
           boxY + 8
         );
@@ -516,7 +560,7 @@ export function exportPresentationToPdf(
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(9.5);
         doc.setTextColor(textRgb[0], textRgb[1], textRgb[2]);
-        const descLines = doc.splitTextToSize(item.description, 118);
+        const descLines = doc.splitTextToSize(formatMathToPdfSafeText(item.description), 118);
         doc.text(descLines.slice(0, 3), boxX + 5, boxY + 15);
       });
       yPos += 72;
@@ -529,12 +573,12 @@ export function exportPresentationToPdf(
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(10);
         doc.setTextColor(accentRgb[0], accentRgb[1], accentRgb[2]);
-        doc.text(`${st.step} · ${st.title}:`, 20, yPos + 6);
+        doc.text(`${formatMathToPdfSafeText(st.step)} · ${formatMathToPdfSafeText(st.title)}:`, 20, yPos + 6);
 
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(9.5);
         doc.setTextColor(textRgb[0], textRgb[1], textRgb[2]);
-        const dLines = doc.splitTextToSize(st.detail, 195);
+        const dLines = doc.splitTextToSize(formatMathToPdfSafeText(st.detail), 195);
         doc.text(dLines[0] || '', 82, yPos + 6);
         yPos += 16.5;
       });
@@ -544,7 +588,7 @@ export function exportPresentationToPdf(
       doc.setFontSize(11);
       doc.setTextColor(textRgb[0], textRgb[1], textRgb[2]);
       (s.bullets || []).slice(0, 6).forEach((b) => {
-        const bLines = doc.splitTextToSize(`•  ${b}`, 260);
+        const bLines = doc.splitTextToSize(`•  ${formatMathToPdfSafeText(b)}`, 260);
         doc.text(bLines, 18, yPos);
         yPos += bLines.length * 5.5 + 2.5;
       });
@@ -561,13 +605,13 @@ export function exportPresentationToPdf(
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(9.5);
       doc.setTextColor(accentRgb[0], accentRgb[1], accentRgb[2]);
-      doc.text(`INTERACTIVE KNOWLEDGE CHECK: ${q.question}`, 21, boxTop + 7);
+      doc.text(`INTERACTIVE KNOWLEDGE CHECK: ${formatMathToPdfSafeText(q.question)}`, 21, boxTop + 7);
 
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(9);
       doc.setTextColor(textRgb[0], textRgb[1], textRgb[2]);
       const optRow = q.options
-        .map((o, oIdx) => `${String.fromCharCode(65 + oIdx)}) ${o}`)
+        .map((o, oIdx) => `${String.fromCharCode(65 + oIdx)}) ${formatMathToPdfSafeText(o)}`)
         .join('     ');
       const optLines = doc.splitTextToSize(optRow, 255);
       doc.text(optLines.slice(0, 2), 21, boxTop + 14);
@@ -577,7 +621,7 @@ export function exportPresentationToPdf(
         doc.setFontSize(8.5);
         doc.setTextColor(mutedRgb[0], mutedRgb[1], mutedRgb[2]);
         const ansLines = doc.splitTextToSize(
-          `Answer: ${q.correctAnswer} — ${q.explanation}`,
+          `Answer: ${formatMathToPdfSafeText(q.correctAnswer)} — ${formatMathToPdfSafeText(q.explanation)}`,
           255
         );
         doc.text(ansLines.slice(0, 2), 21, boxTop + 25);
@@ -589,7 +633,7 @@ export function exportPresentationToPdf(
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(9.5);
       doc.setTextColor(accentRgb[0], accentRgb[1], accentRgb[2]);
-      doc.text(`Key Takeaway: ${s.keyTakeaway}`, 21, 142.5);
+      doc.text(`Key Takeaway: ${formatMathToPdfSafeText(s.keyTakeaway)}`, 21, 142.5);
     }
 
     // Speaker Notes Footer Strip
@@ -597,7 +641,7 @@ export function exportPresentationToPdf(
       doc.setFont('helvetica', 'italic');
       doc.setFontSize(8);
       doc.setTextColor(mutedRgb[0], mutedRgb[1], mutedRgb[2]);
-      const noteLine = doc.splitTextToSize(`Speaker Notes: ${s.speakerNotes}`, 265);
+      const noteLine = doc.splitTextToSize(`Speaker Notes: ${formatMathToPdfSafeText(s.speakerNotes)}`, 265);
       doc.text(noteLine[0] || '', 16, 159);
     }
   });
@@ -610,14 +654,42 @@ export function exportPresentationToPdf(
 // ============================================================================
 export function exportPresentationToInteractiveHtml(deck: PresentationDeck): void {
   const palette = getThemePalette(deck.themeId);
-  const serializedDeck = JSON.stringify(deck).replace(/</g, '\\u003c');
+  const formattedDeck: PresentationDeck = {
+    ...deck,
+    title: formatMathToPlainUnicode(deck.title),
+    subtitle: formatMathToPlainUnicode(deck.subtitle),
+    slides: deck.slides.map((s) => ({
+      ...s,
+      kicker: s.kicker ? formatMathToRichHtml(s.kicker, { useKatex: false, stackedFractions: true }) : undefined,
+      title: formatMathToRichHtml(s.title, { useKatex: false, stackedFractions: true }),
+      subtitle: s.subtitle ? formatMathToRichHtml(s.subtitle, { useKatex: false, stackedFractions: true }) : undefined,
+      bullets: (s.bullets || []).map((b) => formatMathToRichHtml(b, { useKatex: false, stackedFractions: true })),
+      bentoItems: s.bentoItems?.map((item) => ({
+        ...item,
+        metricOrBadge: item.metricOrBadge ? formatMathToRichHtml(item.metricOrBadge, { useKatex: false, stackedFractions: true }) : undefined,
+        title: formatMathToRichHtml(item.title, { useKatex: false, stackedFractions: true }),
+        description: formatMathToRichHtml(item.description, { useKatex: false, stackedFractions: true }),
+      })),
+      quizWidget: s.quizWidget
+        ? {
+            ...s.quizWidget,
+            question: formatMathToRichHtml(s.quizWidget.question, { useKatex: false, stackedFractions: true }),
+            options: s.quizWidget.options.map((o) => formatMathToRichHtml(o, { useKatex: false, stackedFractions: true })),
+            correctAnswer: s.quizWidget.correctAnswer,
+            explanation: formatMathToRichHtml(s.quizWidget.explanation, { useKatex: false, stackedFractions: true }),
+          }
+        : undefined,
+      speakerNotes: s.speakerNotes ? formatMathToRichHtml(s.speakerNotes, { useKatex: false, stackedFractions: true }) : '',
+    })),
+  };
+  const serializedDeck = JSON.stringify(formattedDeck).replace(/</g, '\\u003c');
 
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${deck.title} — Interactive Gamma Presentation</title>
+  <title>${escapeHtml(formattedDeck.title)} — Interactive Gamma Presentation</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -627,6 +699,15 @@ export function exportPresentationToInteractiveHtml(deck: PresentationDeck): voi
       min-height: 100vh;
       display: flex;
       flex-direction: column;
+    }
+    .qm-frac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      font-size: 0.86em;
+      line-height: 1.05;
+      margin: 0 2px;
     }
     header {
       padding: 14px 24px;
@@ -744,6 +825,10 @@ export function exportPresentationToInteractiveHtml(deck: PresentationDeck): voi
     let currentIdx = 0;
     document.getElementById('headerTitle').textContent = deck.title;
 
+    function escAttr(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
     function renderSlide() {
       const s = deck.slides[currentIdx];
       document.getElementById('slideCounter').textContent = 'Slide ' + (currentIdx + 1) + ' of ' + deck.slides.length;
@@ -754,7 +839,9 @@ export function exportPresentationToInteractiveHtml(deck: PresentationDeck): voi
       if (s.kicker) html += '<div class="kicker">' + s.kicker + '</div>';
       html += '<h1>' + s.title + '</h1>';
       if (s.subtitle) html += '<div class="subtitle">' + s.subtitle + '</div>';
-      if (s.imageUrl) html += '<img class="slide-img" src="' + s.imageUrl + '" alt="Slide visual" />';
+      if (s.imageUrl && /^(https?:\\/\\/|data:image\\/)/i.test(s.imageUrl)) {
+        html += '<img class="slide-img" src="' + escAttr(s.imageUrl) + '" alt="Slide visual" />';
+      }
 
       if (s.bentoItems && s.bentoItems.length) {
         html += '<div class="bento-grid">';
@@ -788,12 +875,13 @@ export function exportPresentationToInteractiveHtml(deck: PresentationDeck): voi
     function checkQuiz(btn, idx) {
       const s = deck.slides[currentIdx];
       const q = s.quizWidget;
-      const chosen = q.options[idx];
-      const isRight = chosen.trim().toLowerCase() === q.correctAnswer.trim().toLowerCase();
+      const chosenText = btn.textContent.replace(/^[A-Z]\\.\\s*/, '').trim().toLowerCase();
+      const targetPlain = (q.correctAnswer || '').trim().toLowerCase();
+      const isRight = chosenText === targetPlain || (q.options[idx] || '').replace(/<[^>]+>/g, '').trim().toLowerCase() === targetPlain;
       btn.classList.add(isRight ? 'correct' : 'wrong');
       const fb = document.getElementById('quizFeedback');
       fb.style.display = 'block';
-      fb.innerHTML = (isRight ? '✅ <strong>Correct!</strong> ' : '❌ <strong>Correct Answer: ' + q.correctAnswer + '</strong> — ') + q.explanation;
+      fb.innerHTML = (isRight ? '✅ <strong>Correct!</strong> ' : '❌ <strong>Correct Answer: ' + escAttr(q.correctAnswer) + '</strong> — ') + q.explanation;
     }
 
     function changeSlide(delta) {
@@ -827,9 +915,10 @@ export function exportPresentationToInteractiveHtml(deck: PresentationDeck): voi
 // 4. EXPORT TO MARKDOWN (.MD) & WORD HANDOUT (.DOC)
 // ============================================================================
 export function formatPresentationMarkdown(deck: PresentationDeck): string {
+  const fmt = (t?: string) => (t ? formatMathToPlainUnicode(t) : '');
   const lines: string[] = [
-    `# ${deck.title}`,
-    `> ${deck.subtitle}`,
+    `# ${fmt(deck.title)}`,
+    `> ${fmt(deck.subtitle)}`,
     `> **Author:** ${deck.author} | **Slides:** ${deck.slides.length} | **Difficulty:** ${deck.difficulty}`,
     '',
     '---',
@@ -837,19 +926,19 @@ export function formatPresentationMarkdown(deck: PresentationDeck): string {
   ];
 
   deck.slides.forEach((s, idx) => {
-    lines.push(`## Slide ${idx + 1}: ${s.title}`);
-    if (s.kicker) lines.push(`*${s.kicker}*`);
-    if (s.subtitle) lines.push(`\n**${s.subtitle}**\n`);
+    lines.push(`## Slide ${idx + 1}: ${fmt(s.title)}`);
+    if (s.kicker) lines.push(`*${fmt(s.kicker)}*`);
+    if (s.subtitle) lines.push(`\n**${fmt(s.subtitle)}**\n`);
 
     if (s.bullets && s.bullets.length > 0) {
-      s.bullets.forEach((b) => lines.push(`- ${b}`));
+      s.bullets.forEach((b) => lines.push(`- ${fmt(b)}`));
       lines.push('');
     }
 
     if (s.bentoItems && s.bentoItems.length > 0) {
       lines.push('### Key Pillars');
       s.bentoItems.forEach((item) => {
-        lines.push(`- **${item.title}** ${item.metricOrBadge ? `(${item.metricOrBadge})` : ''}: ${item.description}`);
+        lines.push(`- **${fmt(item.title)}** ${item.metricOrBadge ? `(${fmt(item.metricOrBadge)})` : ''}: ${fmt(item.description)}`);
       });
       lines.push('');
     }
@@ -857,28 +946,28 @@ export function formatPresentationMarkdown(deck: PresentationDeck): string {
     if (s.timelineSteps && s.timelineSteps.length > 0) {
       lines.push('### Process & Timeline');
       s.timelineSteps.forEach((st) => {
-        lines.push(`1. **${st.step} — ${st.title}**: ${st.detail}`);
+        lines.push(`1. **${fmt(st.step)} — ${fmt(st.title)}**: ${fmt(st.detail)}`);
       });
       lines.push('');
     }
 
     if (s.interactiveType === 'quiz' && s.quizWidget) {
       lines.push(`### ⚡ Interactive Checkpoint`);
-      lines.push(`**Question:** ${s.quizWidget.question}`);
+      lines.push(`**Question:** ${fmt(s.quizWidget.question)}`);
       s.quizWidget.options.forEach((opt, oIdx) => {
-        lines.push(`  - ${String.fromCharCode(65 + oIdx)}) ${opt}`);
+        lines.push(`  - ${String.fromCharCode(65 + oIdx)}) ${fmt(opt)}`);
       });
-      lines.push(`  - **Correct Answer:** ${s.quizWidget.correctAnswer}`);
-      lines.push(`  - **Explanation:** ${s.quizWidget.explanation}`);
+      lines.push(`  - **Correct Answer:** ${fmt(s.quizWidget.correctAnswer)}`);
+      lines.push(`  - **Explanation:** ${fmt(s.quizWidget.explanation)}`);
       lines.push('');
     }
 
     if (s.keyTakeaway) {
-      lines.push(`> **Key Takeaway:** ${s.keyTakeaway}\n`);
+      lines.push(`> **Key Takeaway:** ${fmt(s.keyTakeaway)}\n`);
     }
 
     if (s.speakerNotes) {
-      lines.push(`*Speaker Notes:* ${s.speakerNotes}\n`);
+      lines.push(`*Speaker Notes:* ${fmt(s.speakerNotes)}\n`);
     }
 
     lines.push('---\n');
@@ -899,16 +988,19 @@ export function exportPresentationToMarkdown(deck: PresentationDeck): void {
 }
 
 export function exportPresentationToWordDoc(deck: PresentationDeck): void {
+  const fmtRich = (t?: string) =>
+    t ? formatMathToRichHtml(t, { useKatex: false, stackedFractions: true }) : '';
+
   const htmlBody = deck.slides
     .map(
       (s, i) => `
       <div style="margin-bottom:28px;page-break-inside:avoid;border-bottom:1px solid #cbd5e1;padding-bottom:18px;">
-        <p style="color:#4f46e5;font-size:10pt;font-weight:bold;text-transform:uppercase;margin:0;">Slide ${i + 1} · ${s.kicker || s.layout}</p>
-        <h2 style="font-size:18pt;margin:4px 0 8px 0;color:#0f172a;">${s.title}</h2>
-        ${s.subtitle ? `<p style="font-size:12pt;color:#475569;margin-bottom:10px;"><em>${s.subtitle}</em></p>` : ''}
+        <p style="color:#4f46e5;font-size:10pt;font-weight:bold;text-transform:uppercase;margin:0;">Slide ${i + 1} · ${fmtRich(s.kicker || s.layout)}</p>
+        <h2 style="font-size:18pt;margin:4px 0 8px 0;color:#0f172a;">${fmtRich(s.title)}</h2>
+        ${s.subtitle ? `<p style="font-size:12pt;color:#475569;margin-bottom:10px;"><em>${fmtRich(s.subtitle)}</em></p>` : ''}
         ${
           s.bullets?.length
-            ? `<ul>${s.bullets.map((b) => `<li style="font-size:11pt;margin-bottom:4px;">${b}</li>`).join('')}</ul>`
+            ? `<ul>${s.bullets.map((b) => `<li style="font-size:11pt;margin-bottom:4px;">${fmtRich(b)}</li>`).join('')}</ul>`
             : ''
         }
         ${
@@ -917,7 +1009,7 @@ export function exportPresentationToWordDoc(deck: PresentationDeck): void {
                 ${s.bentoItems
                   .map(
                     (b) =>
-                      `<tr><td style="width:35%;font-weight:bold;background:#f8fafc;">${b.title} ${b.metricOrBadge ? `(${b.metricOrBadge})` : ''}</td><td>${b.description}</td></tr>`
+                      `<tr><td style="width:35%;font-weight:bold;background:#f8fafc;">${fmtRich(b.title)} ${b.metricOrBadge ? `(${fmtRich(b.metricOrBadge)})` : ''}</td><td>${fmtRich(b.description)}</td></tr>`
                   )
                   .join('')}
                </table>`
@@ -926,22 +1018,28 @@ export function exportPresentationToWordDoc(deck: PresentationDeck): void {
         ${
           s.interactiveType === 'quiz' && s.quizWidget
             ? `<div style="background:#f1f5f9;padding:12px;border-left:4px solid #4f46e5;margin-top:10px;">
-                <p style="margin:0 0 6px 0;font-weight:bold;">Interactive Quiz: ${s.quizWidget.question}</p>
-                <p style="margin:0 0 6px 0;font-size:10pt;">${s.quizWidget.options.map((o, idx) => `${String.fromCharCode(65 + idx)}) ${o}`).join(' &nbsp;|&nbsp; ')}</p>
-                <p style="margin:0;font-size:10pt;color:#047857;"><strong>Answer:</strong> ${s.quizWidget.correctAnswer} — ${s.quizWidget.explanation}</p>
+                <p style="margin:0 0 6px 0;font-weight:bold;">Interactive Quiz: ${fmtRich(s.quizWidget.question)}</p>
+                <p style="margin:0 0 6px 0;font-size:10pt;">${s.quizWidget.options.map((o, idx) => `${String.fromCharCode(65 + idx)}) ${fmtRich(o)}`).join(' &nbsp;|&nbsp; ')}</p>
+                <p style="margin:0;font-size:10pt;color:#047857;"><strong>Answer:</strong> ${fmtRich(s.quizWidget.correctAnswer)} — ${fmtRich(s.quizWidget.explanation)}</p>
                </div>`
             : ''
         }
-        ${s.speakerNotes ? `<p style="font-size:9.5pt;color:#64748b;margin-top:10px;"><strong>Speaker Notes:</strong> ${s.speakerNotes}</p>` : ''}
+        ${s.speakerNotes ? `<p style="font-size:9.5pt;color:#64748b;margin-top:10px;"><strong>Speaker Notes:</strong> ${fmtRich(s.speakerNotes)}</p>` : ''}
       </div>`
     )
     .join('');
 
   const docContent = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
-    <head><meta charset="utf-8"><title>${deck.title}</title></head>
+    <head>
+      <meta charset="utf-8">
+      <title>${escapeHtml(formatMathToPlainUnicode(deck.title))}</title>
+      <style>
+        .qm-frac { display:inline-flex; flex-direction:column; align-items:center; vertical-align:middle; font-size:0.86em; line-height:1.05; margin:0 2px; }
+      </style>
+    </head>
     <body style="font-family:Arial,sans-serif;color:#0f172a;line-height:1.5;">
-      <h1 style="font-size:24pt;color:#1e1b4b;margin-bottom:4px;">${deck.title}</h1>
-      <p style="font-size:13pt;color:#475569;margin-top:0;">${deck.subtitle}</p>
+      <h1 style="font-size:24pt;color:#1e1b4b;margin-bottom:4px;">${fmtRich(deck.title)}</h1>
+      <p style="font-size:13pt;color:#475569;margin-top:0;">${fmtRich(deck.subtitle)}</p>
       <hr/>
       ${htmlBody}
     </body>

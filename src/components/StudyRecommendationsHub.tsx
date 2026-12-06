@@ -36,6 +36,7 @@ import { speechEngine } from '../utils/speech';
 import { MascotAvatar } from './MascotAvatar';
 import { InteractiveTutorLounge } from './InteractiveTutorLounge';
 import { apiFetch } from '../lib/apiClient';
+import { MathText } from './ui/MathText';
 
 interface StudyRecommendationsHubProps {
   quiz: QuizResponse;
@@ -448,12 +449,12 @@ export const StudyRecommendationsHub: React.FC<StudyRecommendationsHubProps> = (
                           </div>
 
                           <h4 className="text-sm font-extrabold text-slate-900 dark:text-white leading-snug line-clamp-2">
-                            {video.title}
+                            <MathText text={video.title} />
                           </h4>
 
                           <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                             <span className="font-bold text-indigo-600 dark:text-indigo-400">Why watch: </span>
-                            {video.reason}
+                            <MathText text={video.reason} />
                           </p>
                         </div>
 
@@ -528,16 +529,16 @@ export const StudyRecommendationsHub: React.FC<StudyRecommendationsHubProps> = (
                           </div>
 
                           <h4 className="text-sm font-extrabold text-slate-900 dark:text-white leading-snug">
-                            {site.title}
+                            <MathText text={site.title} />
                           </h4>
 
                           <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                            {site.description}
+                            <MathText text={site.description} />
                           </p>
 
                           <div className="text-[11px] text-slate-500 dark:text-slate-400 italic">
                             <span className="font-bold text-slate-700 dark:text-slate-300">Target context: </span>
-                            {site.reason}
+                            <MathText text={site.reason} />
                           </div>
                         </div>
 
@@ -623,11 +624,11 @@ export const StudyRecommendationsHub: React.FC<StudyRecommendationsHubProps> = (
                           </div>
 
                           <h4 className="text-sm font-extrabold text-slate-900 dark:text-white leading-snug">
-                            {doc.title}
+                            <MathText text={doc.title} />
                           </h4>
 
                           <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                            {doc.summary}
+                            <MathText text={doc.summary} />
                           </p>
 
                           {doc.keyTakeaways && doc.keyTakeaways.length > 0 && (
@@ -642,7 +643,7 @@ export const StudyRecommendationsHub: React.FC<StudyRecommendationsHubProps> = (
                                     className="text-xs text-slate-600 dark:text-slate-400 flex items-start gap-1.5"
                                   >
                                     <span className="text-emerald-500 font-bold">•</span>
-                                    <span>{point}</span>
+                                    <span><MathText text={point} /></span>
                                   </li>
                                 ))}
                               </ul>
@@ -729,7 +730,7 @@ export const StudyRecommendationsHub: React.FC<StudyRecommendationsHubProps> = (
                 </div>
                 <div className="min-w-0">
                   <h3 className="text-sm font-extrabold text-slate-900 dark:text-white truncate">
-                    {activeVideoModal.title}
+                    <MathText text={activeVideoModal.title} />
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
                     Channel: {activeVideoModal.channel} • {activeVideoModal.durationMinutes} minutes
@@ -755,7 +756,7 @@ export const StudyRecommendationsHub: React.FC<StudyRecommendationsHubProps> = (
                   </span>
                 </div>
                 <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                  {activeVideoModal.reason}
+                  <MathText text={activeVideoModal.reason} />
                 </p>
                 <div className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400">
                   Topic: {activeVideoModal.topic} • Audience: {quiz.target_audience || 'All Ages'}

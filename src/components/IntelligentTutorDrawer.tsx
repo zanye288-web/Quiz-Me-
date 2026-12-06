@@ -27,6 +27,7 @@ import { TUTOR_EXPLANATION_MODES } from '../data/academicCatalog';
 import { buildCompactLearningContextForAI, getSavedAcademicProfile } from '../utils/personalLearningIntelligence';
 import { TutorChatMessage } from '../types/learningSystem';
 import { audioEngine, soundFx } from '../utils/audioEngine';
+import { speechEngine } from '../utils/speech';
 import { MascotAvatar } from './MascotAvatar';
 import { consumeAiSseStream } from '../utils/aiStream';
 import { apiFetch } from '../lib/apiClient';
@@ -355,25 +356,34 @@ export const IntelligentTutorDrawer: React.FC<IntelligentTutorDrawerProps> = ({
     }
   };
 
-  // Text-To-Speech Read Aloud
-  const handleToggleSpeech = (msgId: string, text: string) => {
-    if (typeof window === 'undefined' || !window.speechSynthesis) return;
+  useEffect(() => {
+    const unsub = speechEngine.subscribeState((speaking, currentId) => {
+      if (speaking && currentId?.startsWith('tutor_msg_')) {
+        setSpeakingMsgId(currentId.slice('tutor_msg_'.length));
+      } else {
+        setSpeakingMsgId(null);
+      }
+    });
+    return () => {
+      unsub();
+      speechEngine.stop();
+    };
+  }, []);
 
-    if (speakingMsgId === msgId) {
-      window.speechSynthesis.cancel();
-      setSpeakingMsgId(null);
-      return;
+  useEffect(() => {
+    if (!isOpen) {
+      speechEngine.stop();
     }
+  }, [isOpen]);
 
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.rate = 1.0;
-    utterance.pitch = 1.05;
-    utterance.onend = () => setSpeakingMsgId(null);
-    utterance.onerror = () => setSpeakingMsgId(null);
-
-    setSpeakingMsgId(msgId);
-    window.speechSynthesis.speak(utterance);
+  // Text-To-Speech Read Aloud via unified voice engine
+  const handleToggleSpeech = (msgId: string, text: string) => {
+    speechEngine.speak(text, {
+      id: `tutor_msg_${msgId}`,
+      onStart: () => setSpeakingMsgId(msgId),
+      onEnd: () => setSpeakingMsgId(null),
+      onError: () => setSpeakingMsgId(null),
+    });
   };
 
   const handleActionClick = (action: string, label: string) => {
@@ -613,7 +623,7 @@ export const IntelligentTutorDrawer: React.FC<IntelligentTutorDrawerProps> = ({
               Active Question Context:
             </span>
             <p className="font-bold text-slate-800 dark:text-slate-200 line-clamp-2 leading-relaxed">
-              {question.prompt || question.question}
+              {question.question}
             </p>
           </div>
         )}

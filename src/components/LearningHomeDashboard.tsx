@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Compass,
   Target,
@@ -20,6 +20,13 @@ import {
   RotateCcw,
   Layers,
   Award,
+  SlidersHorizontal,
+  ArrowUp,
+  ArrowDown,
+  Eye,
+  EyeOff,
+  Check,
+  Lock,
 } from 'lucide-react';
 import type { UserStats, PersonaType } from '../types/quiz';
 import { apiFetch } from '../lib/apiClient';
@@ -49,13 +56,29 @@ import { soundFx } from '../utils/audioEngine';
 import { motion, useReducedMotion } from 'motion/react';
 import { useTheme } from '../context/ThemeContext';
 import { MascotAvatar } from './MascotAvatar';
+import { triggerStandardConfetti } from '../utils/confetti';
+import { WorkspaceStateCard } from './WorkspaceStateCard';
+import { getWorldHeroArtwork } from '../utils/worldArtwork';
+import {
+  HOME_WIDGET_CATALOG,
+  HomeWidgetId,
+  HomeWidgetLayoutConfig,
+  createDefaultHomeWidgetLayout,
+  loadHomeWidgetLayout,
+  moveHomeWidget,
+  saveHomeWidgetLayout,
+  toggleHomeWidgetVisibility,
+} from '../utils/dashboardWidgets';
 import {
   getStaggerCardProps,
   getViewTransitionProps,
-  getInteractiveTileProps,
   getSpringTransition,
   shouldAnimateUI,
 } from '../utils/motionPresets';
+import {
+  computeDailyStreakProgress,
+  consumeFirstQuizTodayCelebration,
+} from '../utils/dailyStreakTracker';
 
 type HubSubTab = 'overview' | 'mastery' | 'companion' | 'challenges' | 'analytics';
 
@@ -119,15 +142,60 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
   onOpenAcademicProfileModal,
   isGeneratingQuiz = false,
 }) => {
-  const { reducedMotion, animationStyle, graphicsMode } = useTheme();
+  const {
+    activeWorldMeta,
+    resolvedTheme,
+    effectivePalette,
+    reducedMotion,
+    animationStyle,
+    graphicsMode,
+  } = useTheme();
+  const worldArtwork = getWorldHeroArtwork(activeWorldMeta.id);
   const osReducedMotion = useReducedMotion();
   const motionOpts = { reducedMotion, animationStyle, graphicsMode, osReducedMotion };
   const canAnimate = shouldAnimateUI(motionOpts);
   const subTabViewProps = getViewTransitionProps(motionOpts);
-  const tileInteractiveProps = getInteractiveTileProps(motionOpts);
 
   const [subTab, setSubTab] = useState<HubSubTab>('overview');
   const [rewardBanner, setRewardBanner] = useState<string | null>(null);
+  const [mascotCheerCount, setMascotCheerCount] = useState(0);
+  const [isMascotCheering, setIsMascotCheering] = useState(false);
+  const [widgetLayout, setWidgetLayout] = useState<HomeWidgetLayoutConfig>(() => loadHomeWidgetLayout());
+  const [isCustomizingWidgets, setIsCustomizingWidgets] = useState(false);
+
+  const MASCOT_CHEER_QUOTES = [
+    'High five! Every single question makes your recall sharper!',
+    'Boom! Your study buddy is hyped — ready to crush a mission?',
+    'Champion energy unlocked! Keep that streak burning bright!',
+    'Brainpower surge! Pick a quiz or spin up a quick 5-question sprint!',
+  ];
+
+  const handleMascotHighFive = () => {
+    const nextCount = mascotCheerCount + 1;
+    setMascotCheerCount(nextCount);
+    setIsMascotCheering(true);
+    soundFx.playPop();
+    triggerStandardConfetti();
+    const quote = MASCOT_CHEER_QUOTES[(nextCount - 1) % MASCOT_CHEER_QUOTES.length];
+    showNotice(`${quote} (High-Five #${nextCount})`);
+    setTimeout(() => setIsMascotCheering(false), 1800);
+  };
+
+  const handleMoveWidget = (id: HomeWidgetId, dir: 'up' | 'down') => {
+    soundFx.playSelect();
+    setWidgetLayout((prev) => saveHomeWidgetLayout(moveHomeWidget(prev, id, dir)));
+  };
+
+  const handleToggleWidget = (id: HomeWidgetId) => {
+    soundFx.playSelect();
+    setWidgetLayout((prev) => saveHomeWidgetLayout(toggleHomeWidgetVisibility(prev, id)));
+  };
+
+  const handleResetWidgets = () => {
+    soundFx.playSelect();
+    setWidgetLayout(saveHomeWidgetLayout(createDefaultHomeWidgetLayout()));
+    showNotice('Dashboard widget order & visibility restored to default.');
+  };
 
   // Goal creation form state
   const [goalTitle, setGoalTitle] = useState('');
@@ -214,6 +282,39 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
       weekDates.reduce((acc, d) => acc + (retentionState.weeklyXpByDate[d] || 0), 0),
     [weekDates, retentionState.weeklyXpByDate]
   );
+
+  const dailyStreakSnapshot = useMemo(
+    () =>
+      computeDailyStreakProgress({
+        retentionState,
+        historyRecords,
+      }),
+    [retentionState, historyRecords]
+  );
+
+  const [justIgnitedStreakToday, setJustIgnitedStreakToday] = useState(false);
+
+  useEffect(() => {
+    if (!dailyStreakSnapshot.completedToday) return;
+    const isFreshFirstQuizToday = consumeFirstQuizTodayCelebration(
+      dailyStreakSnapshot.todayKey,
+      dailyStreakSnapshot.completedToday
+    );
+    if (isFreshFirstQuizToday) {
+      setJustIgnitedStreakToday(true);
+      soundFx.playStreak();
+      triggerStandardConfetti();
+      setRewardBanner(
+        `Daily Learning Streak updated! Day ${dailyStreakSnapshot.currentStreak} locked in after your first quiz today.`
+      );
+      const timer = window.setTimeout(() => setJustIgnitedStreakToday(false), 6000);
+      return () => window.clearTimeout(timer);
+    }
+  }, [
+    dailyStreakSnapshot.completedToday,
+    dailyStreakSnapshot.todayKey,
+    dailyStreakSnapshot.currentStreak,
+  ]);
 
   const showNotice = (msg: string) => {
     setRewardBanner(msg);
@@ -447,84 +548,73 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
     }
   };
 
-  const cycleStages = [
-    {
-      step: '1. Learn',
-      tab: 'notes' as DashboardTab,
-      desc: 'Calibrated guides',
-      tone: 'from-sky-50/90 to-white dark:from-sky-950/50 dark:to-slate-900 border-sky-200/80 dark:border-sky-800/60 hover:border-sky-400 text-sky-700 dark:text-sky-300',
-      dot: 'bg-sky-500',
-    },
-    {
-      step: '2. Practise',
-      tab: 'studio' as DashboardTab,
-      desc: 'Adaptive quizzes',
-      tone: 'from-indigo-50/90 to-white dark:from-indigo-950/50 dark:to-slate-900 border-indigo-200/80 dark:border-indigo-800/60 hover:border-indigo-400 text-indigo-700 dark:text-indigo-300',
-      dot: 'bg-indigo-500',
-    },
-    {
-      step: '3. Improve',
-      tab: 'mistakes' as DashboardTab,
-      desc: 'Fix misconceptions',
-      tone: 'from-amber-50/90 to-white dark:from-amber-950/50 dark:to-slate-900 border-amber-200/80 dark:border-amber-800/60 hover:border-amber-400 text-amber-700 dark:text-amber-300',
-      dot: 'bg-amber-500',
-    },
-    {
-      step: '4. Master',
-      tab: 'home' as DashboardTab,
-      desc: `${topicRecords.filter((t) => t.stage === 'mastered').length} mastered`,
-      onClick: () => setSubTab('mastery'),
-      tone: 'from-emerald-50/90 to-white dark:from-emerald-950/50 dark:to-slate-900 border-emerald-200/80 dark:border-emerald-800/60 hover:border-emerald-400 text-emerald-700 dark:text-emerald-300',
-      dot: 'bg-emerald-500',
-    },
-    {
-      step: '5. Progress',
-      tab: 'home' as DashboardTab,
-      desc: `Lv.${levelProg.level} · ${levelProg.rank.title}`,
-      onClick: () => setSubTab('analytics'),
-      tone: 'from-violet-50/90 to-white dark:from-violet-950/50 dark:to-slate-900 border-violet-200/80 dark:border-violet-800/60 hover:border-violet-400 text-violet-700 dark:text-violet-300',
-      dot: 'bg-violet-500',
-    },
-  ];
-
   return (
-    <div className="max-w-7xl mx-auto space-y-5 pb-14">
-      {/* Header & Unified Learning Cycle Strip */}
-      <section
-        data-card-tint="indigo"
-        className="comic-panel rounded-3xl bg-gradient-to-br from-indigo-50/90 via-white to-cyan-50/75 dark:from-indigo-950/60 dark:via-slate-900 dark:to-cyan-950/40 p-5 sm:p-6 space-y-4"
-      >
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-start sm:items-center gap-3.5">
-            <MascotAvatar
-              mood={retentionState.streak.currentStreak >= 3 ? 'streak' : 'happy'}
-              size="sm"
-              className="shrink-0"
-            />
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-bold text-indigo-700 dark:text-indigo-300">
-                <span className="inline-flex items-center gap-1.5 shrink-0">
-                  <Compass className="w-4 h-4 shrink-0 animate-sparkle-twinkle" />
-                  <span>Personalized Learning Hub</span>
+    <div className="qol-font-dashboard max-w-7xl mx-auto py-1 sm:py-2 space-y-6 sm:space-y-7 pb-12">
+      {/* Illustrated Visual World Hero Banner */}
+      <section className="qm-hero-banner text-white p-6 sm:p-8 space-y-4">
+        <img
+          src={worldArtwork.imageSrc}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full object-cover select-none pointer-events-none"
+          style={{ objectPosition: worldArtwork.objectPosition }}
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background: resolvedTheme === 'dark' ? worldArtwork.scrimDark : worldArtwork.scrimLight,
+          }}
+        />
+
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="flex items-start sm:items-center gap-4 sm:gap-5">
+            <motion.button
+              type="button"
+              onClick={handleMascotHighFive}
+              whileHover={canAnimate ? { scale: 1.06, rotate: -3 } : undefined}
+              whileTap={canAnimate ? { scale: 0.92, rotate: 6 } : undefined}
+              animate={isMascotCheering && canAnimate ? { y: [0, -8, 0, -4, 0] } : undefined}
+              transition={{ duration: 0.45 }}
+              title="Tap your companion for a High-Five cheer!"
+              aria-label="Tap your study mascot for a high-five cheer"
+              className="relative group p-2.5 rounded-2xl bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/30 shadow-lg shrink-0 cursor-pointer transition-colors"
+            >
+              <MascotAvatar
+                mood={isMascotCheering ? 'celebrate' : retentionState.streak.currentStreak >= 3 ? 'streak' : 'happy'}
+                size="md"
+              />
+              <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-amber-300 text-slate-950 text-[10px] font-black shadow-sm whitespace-nowrap opacity-95 group-hover:scale-105 transition-transform">
+                {mascotCheerCount > 0 ? `✋ ×${mascotCheerCount}` : '✋ High Five'}
+              </span>
+            </motion.button>
+            <div className="space-y-2 min-w-0">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-bold text-white/90">
+                <span className="inline-flex items-center gap-1.5 text-amber-300">
+                  <Compass className="w-4 h-4 shrink-0" />
+                  <span>{activeWorldMeta.name}</span>
                 </span>
-                <span className="hidden sm:inline" aria-hidden="true">·</span>
+                <span aria-hidden="true" className="text-white/40">·</span>
                 <button
                   type="button"
                   onClick={onOpenAcademicProfileModal}
-                  className="text-left underline underline-offset-2 decoration-indigo-400 dark:decoration-indigo-600 hover:text-violet-700 dark:hover:text-violet-300 cursor-pointer"
+                  className="text-left underline underline-offset-2 decoration-amber-300/70 hover:text-amber-200 cursor-pointer"
                 >
                   {academicProfile?.isConfigured
-                    ? `${academicProfile.subLevelLabel} · ${academicProfile.curriculum} (${academicProfile.country})`
-                    : 'Configure Academic Level & Curriculum'}
+                    ? `${academicProfile.subLevelLabel} · ${academicProfile.curriculum}`
+                    : 'Set Academic Level & Curriculum'}
                 </button>
               </div>
-              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+              <h1 className="qm-display text-2xl sm:text-3xl font-extrabold tracking-tight text-white leading-tight">
                 Your Study Path, Mastery &amp; Daily Momentum
               </h1>
+              <p className="text-xs sm:text-sm text-white/85 max-w-2xl leading-relaxed tabular-nums">
+                Lv.{levelProg.level} {levelProg.rank.title} · {overallMasteryPercent}% overall mastery · {retentionState.streak.currentStreak}-day active streak
+              </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
             <button
               type="button"
               disabled={isGeneratingQuiz}
@@ -536,608 +626,1350 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                   questionCount: 8,
                 })
               }
-              className="glint-hover arcade-btn inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-600 hover:brightness-110 disabled:opacity-60 text-white text-xs font-bold border-b-2 border-indigo-900 shadow-md shadow-indigo-500/25 transition-all cursor-pointer"
+              className="qm-tactile-btn h-11 px-5 text-xs sm:text-sm cursor-pointer disabled:opacity-60 whitespace-nowrap"
             >
-              <Sparkles className="w-3.5 h-3.5 animate-sparkle-twinkle" />
+              <Sparkles className="w-4 h-4 shrink-0" />
               <span>{isGeneratingQuiz ? 'Preparing Quiz...' : 'Start Smart Practice'}</span>
             </button>
             <button
               type="button"
               onClick={() => onNavigateTab('studio')}
-              className="arcade-btn inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-white/90 dark:bg-slate-800/90 text-slate-800 dark:text-slate-100 text-xs font-bold hover:border-indigo-400 cursor-pointer shadow-xs"
+              className="inline-flex items-center gap-1.5 h-11 px-4 rounded-xl border border-white/30 bg-white/15 hover:bg-white/25 backdrop-blur-md text-white text-xs sm:text-sm font-bold cursor-pointer whitespace-nowrap transition-colors"
             >
               <span>Custom Quiz Maker</span>
-              <ArrowRight className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+              <ArrowRight className="w-4 h-4 shrink-0" />
             </button>
           </div>
         </div>
 
-        {/* Unified Learning Cycle Navigation */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 pt-3 border-t border-indigo-200/50 dark:border-indigo-900/50">
-          {cycleStages.map((stage, idx) => (
-            <motion.button
-              key={stage.step}
-              type="button"
-              {...getStaggerCardProps(idx, motionOpts)}
-              {...tileInteractiveProps}
-              onClick={() => {
-                soundFx.playClick();
-                if (stage.onClick) stage.onClick();
-                else onNavigateTab(stage.tab);
-              }}
-              className={`text-left p-3 rounded-xl border bg-gradient-to-br transition-colors cursor-pointer shadow-xs group ${stage.tone}`}
-            >
-              <div className="flex items-center gap-2 text-xs font-extrabold">
-                <span className={`w-2 h-2 rounded-full shrink-0 transition-transform duration-200 group-hover:scale-125 ${stage.dot}`} />
-                <span>{stage.step}</span>
-              </div>
-              <div className="text-[11px] text-slate-600 dark:text-slate-300 truncate mt-0.5 font-medium">{stage.desc}</div>
-            </motion.button>
-          ))}
-        </div>
-
         {rewardBanner && (
-          <div className="px-4 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-xs font-semibold flex items-center gap-2 animate-24fps-pop">
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <div className="relative z-10 px-4 py-2.5 rounded-xl bg-emerald-950/80 border border-emerald-400/50 text-emerald-100 text-xs font-semibold flex items-center gap-2 backdrop-blur-md">
+            <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-300" />
             <span>{rewardBanner}</span>
           </div>
         )}
       </section>
 
-      {/* Sub-Navigation */}
-      <nav aria-label="Learning Hub Sections" className="flex flex-wrap gap-2 border-b border-indigo-200/50 dark:border-indigo-900/40 pb-2.5">
-        {(
-          [
-            ['overview', 'Overview & Missions', Target],
-            ['mastery', '5-Stage Topic Mastery', Layers],
-            ['companion', 'AI Learning Companion', Brain],
-            ['challenges', 'Weekly Challenges', Trophy],
-            ['analytics', 'Retention & Outcomes', BarChart3],
-          ] as Array<[HubSubTab, string, React.ComponentType<{ className?: string }>]>
-        ).map(([id, label, Icon]) => {
-          const isActive = subTab === id;
-          return (
+      {/* Sub-Navigation + Unobtrusive Customize Action */}
+      <nav
+        aria-label="Learning Hub Sections"
+        className="flex flex-wrap items-center justify-between gap-2.5 border-b pb-3"
+        style={{ borderColor: 'var(--qm-border)' }}
+      >
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(
+            [
+              ['overview', 'Overview & Missions', Target],
+              ['mastery', '5-Stage Topic Mastery', Layers],
+              ['companion', 'AI Companion', Brain],
+              ['challenges', 'Weekly Challenges', Trophy],
+              ['analytics', 'Retention & Outcomes', BarChart3],
+            ] as Array<[HubSubTab, string, React.ComponentType<{ className?: string }>]>
+          ).map(([id, label, Icon]) => {
+            const isActive = subTab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => {
+                  soundFx.playEvent('ui.tab');
+                  setSubTab(id);
+                  if (id === 'companion' && !companionBrief && !companionLoading) {
+                    void handleLoadCompanionBrief();
+                  }
+                }}
+                className={`relative inline-flex items-center gap-2 h-9 px-3.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer z-0 whitespace-nowrap border ${
+                  isActive ? 'border-transparent' : 'hover:brightness-95'
+                }`}
+                style={
+                  isActive
+                    ? { color: 'var(--qm-button-ink)' }
+                    : {
+                        backgroundColor: 'var(--qm-card)',
+                        borderColor: 'var(--qm-border)',
+                        color: 'var(--qm-text)',
+                      }
+                }
+              >
+                {isActive && (
+                  <motion.span
+                    layoutId={canAnimate ? 'hub-subtab-pill' : undefined}
+                    transition={getSpringTransition(animationStyle)}
+                    className="absolute inset-0 rounded-xl shadow-2xs -z-10"
+                    style={{ backgroundColor: effectivePalette.button }}
+                  />
+                )}
+                <Icon className="w-3.5 h-3.5 shrink-0" />
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {subTab === 'overview' && (
+          <div className="flex items-center gap-2 ml-auto">
+            {widgetLayout.hidden.length > 0 && (
+              <button
+                type="button"
+                onClick={handleResetWidgets}
+                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border text-xs font-semibold cursor-pointer transition-colors hover:brightness-95"
+                style={{
+                  backgroundColor: 'var(--qm-card)',
+                  borderColor: 'var(--qm-border)',
+                  color: 'var(--qm-text-secondary)',
+                }}
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Restore ({widgetLayout.hidden.length})</span>
+              </button>
+            )}
             <button
-              key={id}
               type="button"
               onClick={() => {
-                soundFx.playEvent('ui.tab');
-                setSubTab(id);
-                if (id === 'companion' && !companionBrief && !companionLoading) {
-                  void handleLoadCompanionBrief();
-                }
+                soundFx.playClick();
+                setIsCustomizingWidgets((v) => !v);
               }}
-              className={`relative inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer z-0 ${
-                isActive
-                  ? 'text-white'
-                  : 'bg-white/90 dark:bg-slate-900/90 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:border-indigo-400'
-              }`}
+              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap hover:brightness-95"
+              style={
+                isCustomizingWidgets
+                  ? {
+                      backgroundColor: 'var(--qm-button)',
+                      borderColor: 'var(--qm-button)',
+                      color: 'var(--qm-button-ink)',
+                    }
+                  : {
+                      backgroundColor: 'var(--qm-card)',
+                      borderColor: 'var(--qm-border)',
+                      color: 'var(--qm-text-secondary)',
+                    }
+              }
             >
-              {isActive && (
-                <motion.span
-                  layoutId={canAnimate ? 'hub-subtab-pill' : undefined}
-                  transition={getSpringTransition(animationStyle)}
-                  className="absolute inset-0 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 -z-10"
-                />
-              )}
-              <Icon className="w-3.5 h-3.5" />
-              <span>{label}</span>
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>{isCustomizingWidgets ? 'Done' : 'Customize'}</span>
             </button>
-          );
-        })}
+          </div>
+        )}
       </nav>
 
       {/* TAB CONTENT WITH SPRING ENTRANCE */}
       <motion.div key={subTab} {...subTabViewProps}>
       {/* TAB 1: OVERVIEW & MISSIONS */}
       {subTab === 'overview' && (
-        <div className="space-y-5">
-          {/* 4-Card KPI Strip (Real Numbers Only) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <motion.div
-              {...getStaggerCardProps(0, motionOpts)}
-              data-card-tint="indigo"
-              className="comic-panel arcade-card rounded-2xl bg-gradient-to-br from-indigo-50/75 via-white to-white dark:from-indigo-950/45 dark:via-slate-900 dark:to-slate-900 p-4 space-y-2.5"
-            >
-              <div className="flex items-center justify-between text-xs text-indigo-700 dark:text-indigo-300 font-bold">
-                <span>Level &amp; Scholar XP</span>
-                <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 text-white flex items-center justify-center text-sm shadow-xs animate-24fps-float">
-                  {levelProg.rank.badgeEmoji}
-                </span>
-              </div>
-              <div className="text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
-                Lv.{levelProg.level} · {stats.xp.toLocaleString()} XP
-              </div>
-              <div className="w-full h-2.5 rounded-full bg-indigo-100 dark:bg-slate-800 overflow-hidden">
-                <div
-                  className="h-full bg-gradient-to-r from-indigo-500 via-violet-500 to-cyan-500 progress-sheen-bar rounded-full transition-all"
-                  style={{ width: `${Math.min(100, Math.max(2, levelProg.progressPercent))}%` }}
-                />
-              </div>
-              <div className="text-[11px] text-slate-600 dark:text-slate-300 font-medium tabular-nums">
-                {levelProg.rank.title} · {levelProg.xpRemainingToNext} XP to Lv.{levelProg.level + 1}
-              </div>
-            </motion.div>
+        <div className="space-y-6">
 
-            <motion.div
-              {...getStaggerCardProps(1, motionOpts)}
-              data-card-tint="cyan"
-              className="comic-panel arcade-card rounded-2xl bg-gradient-to-br from-cyan-50/75 via-white to-white dark:from-cyan-950/40 dark:via-slate-900 dark:to-slate-900 p-4 space-y-2.5"
+          {isCustomizingWidgets && (
+            <div
+              className="comic-panel rounded-2xl border p-5 sm:p-6 space-y-4"
+              style={{
+                backgroundColor: 'var(--qm-card)',
+                borderColor: 'var(--qm-primary)',
+                color: 'var(--qm-text)',
+              }}
             >
-              <div className="flex items-center justify-between text-xs text-cyan-700 dark:text-cyan-300 font-bold">
-                <span>Verified Topic Mastery</span>
-                <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-cyan-500 to-blue-600 text-white flex items-center justify-center shadow-xs">
-                  <Layers className="w-4 h-4" />
-                </span>
-              </div>
-              <div className="text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
-                {overallMasteryPercent}%
-              </div>
-              <div className="text-[11px] text-slate-600 dark:text-slate-300 font-medium tabular-nums">
-                {topicRecords.length} topics tracked · {topicRecords.filter((t) => t.stage === 'mastered').length} Stage 5 Mastered
-              </div>
-            </motion.div>
-
-            <motion.div
-              {...getStaggerCardProps(2, motionOpts)}
-              data-card-tint="amber"
-              className="comic-panel arcade-card rounded-2xl bg-gradient-to-br from-amber-50/75 via-white to-white dark:from-amber-950/40 dark:via-slate-900 dark:to-slate-900 p-4 space-y-2.5"
-            >
-              <div className="flex items-center justify-between text-xs text-amber-700 dark:text-amber-300 font-bold">
-                <span>Flexible Consistency Streak</span>
-                <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-amber-400 to-orange-500 text-slate-950 flex items-center justify-center shadow-xs">
-                  <Flame className={`w-4 h-4 ${retentionState.streak.currentStreak > 0 ? 'animate-streak-flame' : ''}`} />
-                </span>
-              </div>
-              <div className="text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
-                {retentionState.streak.currentStreak} day{retentionState.streak.currentStreak === 1 ? '' : 's'}
-              </div>
-              <div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-300 font-medium tabular-nums">
-                <span>
-                  Week goal: {weeklyDaysActiveThisWeek}/{retentionState.streak.weeklyGoalDays}d
-                </span>
-                <select
-                  aria-label="Weekly Consistency Goal Days"
-                  value={retentionState.streak.weeklyGoalDays}
-                  onChange={(e) => handleWeeklyGoalDaysChange(Number(e.target.value))}
-                  className="bg-white dark:bg-slate-800 border border-amber-200 dark:border-amber-800 rounded px-1.5 py-0.5 text-[11px] font-bold text-slate-700 dark:text-slate-200"
-                >
-                  {[3, 4, 5, 6, 7].map((d) => (
-                    <option key={d} value={d}>
-                      {d}d/wk
-                    </option>
-                  ))}
-                </select>
-              </div>
-              {retentionState.streak.recoveryOpportunity && !retentionState.streak.recoveryOpportunity.recovered && (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-bold" style={{ color: 'var(--qm-text)' }}>
+                    Personalize Learning Hub Sections
+                  </h2>
+                  <p className="text-xs" style={{ color: 'var(--qm-text-secondary)' }}>
+                    Reorder or toggle sections to highlight what matters most for your study routine. Saved automatically.
+                  </p>
+                </div>
                 <button
                   type="button"
-                  onClick={handleRecoverStreak}
-                  className="w-full mt-1 px-2.5 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-[11px] font-semibold hover:bg-amber-100 cursor-pointer"
+                  onClick={handleResetWidgets}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer hover:brightness-95"
+                  style={{
+                    backgroundColor: 'var(--qm-surface)',
+                    borderColor: 'var(--qm-border)',
+                    color: 'var(--qm-text)',
+                  }}
                 >
-                  Gentle Streak Recovery Available
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Reset Default Order</span>
                 </button>
-              )}
-            </motion.div>
-
-            <motion.div
-              {...getStaggerCardProps(3, motionOpts)}
-              data-card-tint="emerald"
-              className="comic-panel arcade-card rounded-2xl bg-gradient-to-br from-emerald-50/75 via-white to-white dark:from-emerald-950/40 dark:via-slate-900 dark:to-slate-900 p-4 space-y-2.5"
-            >
-              <div className="flex items-center justify-between text-xs text-emerald-700 dark:text-emerald-300 font-bold">
-                <span>Last 7 Days Summary</span>
-                <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-xs">
-                  <Calendar className="w-4 h-4" />
-                </span>
               </div>
-              <div className="text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
-                +{weeklyXpTotal} XP
-              </div>
-              <div className="text-[11px] text-slate-600 dark:text-slate-300 font-medium tabular-nums">
-                {analyticsSummary.totalStudyMinutesLast7Days}m active study ·{' '}
-                {analyticsSummary.averageVerifiedAccuracyLast7Days > 0
-                  ? `${analyticsSummary.averageVerifiedAccuracyLast7Days}% avg accuracy`
-                  : `${stats.quizzesCompleted} total quizzes`}
-              </div>
-            </motion.div>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            {/* Left 2 Columns: Adaptive Daily Missions + Recommended Next Activities */}
-            <div className="lg:col-span-2 space-y-5">
-              {/* Adaptive Daily Missions */}
-              <div
-                data-card-tint="violet"
-                className="comic-panel rounded-2xl bg-white/95 dark:bg-slate-900/95 p-5 space-y-4"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
-                      Today’s Adaptive Daily Missions
-                    </h2>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Calibrated for your academic stage · Refreshes on your local calendar date ({retentionState.missionsDateKey})
-                    </p>
-                  </div>
-                  <span className="text-xs font-bold tabular-nums text-violet-700 dark:text-violet-300">
-                    {retentionState.dailyMissions.filter((m) => m.status !== 'active').length}/
-                    {retentionState.dailyMissions.length} done
-                  </span>
-                </div>
-
-                <div className="space-y-3">
-                  {retentionState.dailyMissions.map((mission) => {
-                    const pct = Math.min(100, Math.round((mission.currentCount / Math.max(1, mission.targetCount)) * 100));
-                    return (
-                      <div
-                        key={mission.id}
-                        className="p-4 rounded-xl border border-violet-200/70 dark:border-slate-800 bg-gradient-to-br from-violet-50/50 via-white to-slate-50/70 dark:from-violet-950/25 dark:via-slate-950/60 dark:to-slate-950/40 space-y-2.5"
-                      >
-                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
-                          <div className="space-y-0.5">
-                            <div className="text-sm font-bold text-slate-900 dark:text-white">
-                              {mission.title}
-                            </div>
-                            <p className="text-xs text-slate-600 dark:text-slate-300">
-                              {mission.description}
-                            </p>
-                            <p className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400">
-                              Why: {mission.whyRecommended}
-                            </p>
-                          </div>
-                          <div className="text-xs font-bold tabular-nums text-amber-600 dark:text-amber-300 shrink-0">
-                            +{mission.xpReward} XP · +{mission.gemsReward} Gems
-                          </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                {widgetLayout.order.map((wId, idx) => {
+                  const meta = HOME_WIDGET_CATALOG.find((w) => w.id === wId);
+                  if (!meta) return null;
+                  const isHidden = widgetLayout.hidden.includes(wId);
+                  return (
+                    <div
+                      key={wId}
+                      className={`p-3.5 rounded-xl border flex items-center justify-between gap-2 transition-opacity ${
+                        isHidden ? 'opacity-65' : ''
+                      }`}
+                      style={{
+                        backgroundColor: 'var(--qm-surface)',
+                        borderColor: isHidden ? 'var(--qm-border)' : 'var(--qm-primary)',
+                      }}
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold truncate" style={{ color: 'var(--qm-text)' }}>
+                          {idx + 1}. {meta.label}
                         </div>
-
-                        <div className="flex items-center gap-3">
-                          <div className="flex-1 h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-                            <div
-                              className={`h-full progress-sheen-bar rounded-full transition-all ${
-                                mission.status === 'claimed'
-                                  ? 'bg-gradient-to-r from-emerald-500 to-teal-500'
-                                  : mission.status === 'completed'
-                                  ? 'bg-gradient-to-r from-indigo-600 to-violet-600'
-                                  : 'bg-gradient-to-r from-sky-500 to-indigo-500'
-                              }`}
-                              style={{ width: `${pct}%` }}
-                            />
-                          </div>
-                          <span className="text-[11px] font-mono tabular-nums text-slate-500">
-                            {mission.currentCount}/{mission.targetCount}
-                          </span>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2 pt-1">
-                          {mission.status === 'active' && (
-                            <>
-                              <button
-                                type="button"
-                                disabled={isGeneratingQuiz}
-                                onClick={() => {
-                                  if (mission.missionType === 'mistake_review') onNavigateTab('mistakes');
-                                  else if (mission.missionType === 'vocabulary_notes') onNavigateTab('notes', mission.topic);
-                                  else {
-                                    onLaunchCalibratedQuiz({
-                                      subject: mission.subject,
-                                      topic: mission.topic,
-                                      difficulty: mission.difficulty,
-                                      questionCount: 8,
-                                    });
-                                  }
-                                }}
-                                className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 hover:brightness-110 text-white text-xs font-bold shadow-xs cursor-pointer"
-                              >
-                                Launch Activity
-                              </button>
-                              {mission.alternatives.length > 0 && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleSwapMission(mission.id)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:border-indigo-400 cursor-pointer"
-                                >
-                                  <RefreshCw className="w-3 h-3" />
-                                  <span>Swap Alternative</span>
-                                </button>
-                              )}
-                            </>
-                          )}
-                          {mission.status === 'completed' && (
-                            <button
-                              type="button"
-                              onClick={() => handleClaimMission(mission.id)}
-                              className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-600 hover:brightness-110 text-white text-xs font-bold cursor-pointer"
-                            >
-                              Claim +{mission.xpReward} XP
-                            </button>
-                          )}
-                          {mission.status === 'claimed' && (
-                            <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                              <CheckCircle2 className="w-3.5 h-3.5" />
-                              Reward Claimed
-                            </span>
-                          )}
+                        <div className="text-[11px] truncate" style={{ color: 'var(--qm-text-muted)' }}>
+                          {meta.description}
                         </div>
                       </div>
-                    );
-                  })}
-                </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => handleMoveWidget(wId, 'up')}
+                          aria-label={`Move ${meta.label} up`}
+                          className="p-1.5 rounded-lg border disabled:opacity-40 cursor-pointer hover:brightness-95"
+                          style={{
+                            backgroundColor: 'var(--qm-card)',
+                            borderColor: 'var(--qm-border)',
+                            color: 'var(--qm-text)',
+                          }}
+                        >
+                          <ArrowUp className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === widgetLayout.order.length - 1}
+                          onClick={() => handleMoveWidget(wId, 'down')}
+                          aria-label={`Move ${meta.label} down`}
+                          className="p-1.5 rounded-lg border disabled:opacity-40 cursor-pointer hover:brightness-95"
+                          style={{
+                            backgroundColor: 'var(--qm-card)',
+                            borderColor: 'var(--qm-border)',
+                            color: 'var(--qm-text)',
+                          }}
+                        >
+                          <ArrowDown className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleWidget(wId)}
+                          aria-label={`${isHidden ? 'Show' : 'Hide'} ${meta.label}`}
+                          className={`p-1.5 rounded-lg border cursor-pointer ${
+                            isHidden
+                              ? ''
+                              : 'border-emerald-400/60 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                          }`}
+                          style={
+                            isHidden
+                              ? {
+                                  backgroundColor: 'var(--qm-card)',
+                                  borderColor: 'var(--qm-border)',
+                                  color: 'var(--qm-text-secondary)',
+                                }
+                              : undefined
+                          }
+                        >
+                          {isHidden ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
+            </div>
+          )}
 
-              {/* Explainable Smart Recommendations */}
-              <div
-                data-card-tint="cyan"
-                className="comic-panel rounded-2xl bg-white/95 dark:bg-slate-900/95 p-5 space-y-4"
-              >
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
-                      Recommended Next Activities
-                    </h2>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Each suggestion explains why it fits your mastery history right now
-                    </p>
-                  </div>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {recommendations.map((rec) => (
-                    <div
-                      key={rec.id}
-                      className="p-4 rounded-xl border border-cyan-200/70 dark:border-slate-800 bg-gradient-to-br from-cyan-50/50 via-white to-slate-50/50 dark:from-cyan-950/20 dark:via-slate-950/50 dark:to-slate-900 flex flex-col justify-between gap-3"
+          {widgetLayout.order
+            .filter((widgetId) => !widgetLayout.hidden.includes(widgetId))
+            .map((widgetId) => {
+              if (widgetId === 'kpi_strip') {
+                return (
+                  <div key={widgetId} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                    <motion.div
+                      {...getStaggerCardProps(0, motionOpts)}
+                      className="comic-panel rounded-2xl border p-5 space-y-3"
+                      style={{
+                        backgroundColor: 'var(--qm-card)',
+                        borderColor: 'var(--qm-border)',
+                        color: 'var(--qm-text)',
+                      }}
                     >
-                      <div className="space-y-1">
-                        <div className="text-[11px] font-bold text-cyan-700 dark:text-cyan-300">
-                          {rec.subject} · {rec.suggestedDifficulty} · ~{rec.estimatedMinutes} min
+                      <div className="flex items-center justify-between text-xs font-semibold" style={{ color: 'var(--qm-text-secondary)' }}>
+                        <span>Level &amp; Scholar XP</span>
+                        <span className="w-7 h-7 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 flex items-center justify-center text-sm">
+                          {levelProg.rank.badgeEmoji}
+                        </span>
+                      </div>
+                      <div className="text-2xl font-extrabold tabular-nums">
+                        Lv.{levelProg.level} · {stats.xp.toLocaleString()} XP
+                      </div>
+                      <div className="w-full h-2 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--qm-surface)' }}>
+                        <div
+                          className="h-full rounded-full transition-all"
+                          style={{
+                            width: `${Math.min(100, Math.max(2, levelProg.progressPercent))}%`,
+                            backgroundColor: 'var(--qm-primary)',
+                          }}
+                        />
+                      </div>
+                      <div className="text-[11px] font-medium tabular-nums" style={{ color: 'var(--qm-text-muted)' }}>
+                        {levelProg.rank.title} · {levelProg.xpToNextLevel} XP to Lv.{levelProg.level + 1}
+                      </div>
+                    </motion.div>
+
+                    <motion.div
+                      {...getStaggerCardProps(1, motionOpts)}
+                      className="comic-panel rounded-2xl border p-5 space-y-3"
+                      style={{
+                        backgroundColor: 'var(--qm-card)',
+                        borderColor: 'var(--qm-border)',
+                        color: 'var(--qm-text)',
+                      }}
+                    >
+                      <div className="flex items-center justify-between text-xs font-semibold" style={{ color: 'var(--qm-text-secondary)' }}>
+                        <span>Verified Topic Mastery</span>
+                        <span className="w-7 h-7 rounded-lg bg-sky-500/15 text-sky-600 dark:text-sky-300 flex items-center justify-center">
+                          <Layers className="w-4 h-4" />
+                        </span>
+                      </div>
+                      <div className="text-2xl font-extrabold tabular-nums">
+                        {overallMasteryPercent}%
+                      </div>
+                      <div className="text-[11px] font-medium tabular-nums" style={{ color: 'var(--qm-text-muted)' }}>
+                        {topicRecords.length} topics tracked · {topicRecords.filter((t) => t.stage === 'mastered').length} Mastered
+                      </div>
+                    </motion.div>
+
+                    <motion.div
+                      {...getStaggerCardProps(2, motionOpts)}
+                      className="comic-panel rounded-2xl border p-5 space-y-3"
+                      style={{
+                        backgroundColor: 'var(--qm-card)',
+                        borderColor: 'var(--qm-border)',
+                        color: 'var(--qm-text)',
+                      }}
+                    >
+                      <div className="flex items-center justify-between text-xs font-semibold" style={{ color: 'var(--qm-text-secondary)' }}>
+                        <span>Consistency Streak</span>
+                        <span className="w-7 h-7 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-300 flex items-center justify-center">
+                          <Flame className="w-4 h-4" />
+                        </span>
+                      </div>
+                      <div className="text-2xl font-extrabold tabular-nums">
+                        {retentionState.streak.currentStreak} day{retentionState.streak.currentStreak === 1 ? '' : 's'}
+                      </div>
+                      <div className="flex items-center justify-between text-[11px] font-medium tabular-nums" style={{ color: 'var(--qm-text-muted)' }}>
+                        <span>
+                          Week goal: {weeklyDaysActiveThisWeek}/{retentionState.streak.weeklyGoalDays}d
+                        </span>
+                        <select
+                          aria-label="Weekly Consistency Goal Days"
+                          value={retentionState.streak.weeklyGoalDays}
+                          onChange={(e) => handleWeeklyGoalDaysChange(Number(e.target.value))}
+                          className="rounded px-1.5 py-0.5 text-[11px] font-bold border"
+                          style={{
+                            backgroundColor: 'var(--qm-surface)',
+                            borderColor: 'var(--qm-border)',
+                            color: 'var(--qm-text)',
+                          }}
+                        >
+                          {[3, 4, 5, 6, 7].map((d) => (
+                            <option key={d} value={d}>
+                              {d}d/wk
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      {retentionState.streak.recoveryOpportunity && !retentionState.streak.recoveryOpportunity.recovered && (
+                        <button
+                          type="button"
+                          onClick={handleRecoverStreak}
+                          className="w-full mt-1 px-2.5 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-700 dark:text-amber-300 text-[11px] font-semibold hover:brightness-95 cursor-pointer"
+                        >
+                          Gentle Streak Recovery Available
+                        </button>
+                      )}
+                    </motion.div>
+
+                    <motion.div
+                      {...getStaggerCardProps(3, motionOpts)}
+                      className="comic-panel rounded-2xl border p-5 space-y-3"
+                      style={{
+                        backgroundColor: 'var(--qm-card)',
+                        borderColor: 'var(--qm-border)',
+                        color: 'var(--qm-text)',
+                      }}
+                    >
+                      <div className="flex items-center justify-between text-xs font-semibold" style={{ color: 'var(--qm-text-secondary)' }}>
+                        <span>Last 7 Days Summary</span>
+                        <span className="w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 flex items-center justify-center">
+                          <Calendar className="w-4 h-4" />
+                        </span>
+                      </div>
+                      <div className="text-2xl font-extrabold tabular-nums">
+                        +{weeklyXpTotal} XP
+                      </div>
+                      <div className="text-[11px] font-medium tabular-nums" style={{ color: 'var(--qm-text-muted)' }}>
+                        {analyticsSummary.totalStudyMinutesLast7Days}m active study ·{' '}
+                        {analyticsSummary.averageVerifiedAccuracyLast7Days > 0
+                          ? `${analyticsSummary.averageVerifiedAccuracyLast7Days}% avg accuracy`
+                          : `${stats.quizzesCompleted} total quizzes`}
+                      </div>
+                    </motion.div>
+                  </div>
+                );
+              }
+
+              if (widgetId === 'daily_learning_streak') {
+                const ringRadius = 38;
+                const ringCircumference = 2 * Math.PI * ringRadius;
+                const todayProgress = dailyStreakSnapshot.completedToday ? 100 : 0;
+                const ringOffset =
+                  ringCircumference - (todayProgress / 100) * ringCircumference;
+
+                return (
+                  <motion.section
+                    key={widgetId}
+                    {...getStaggerCardProps(1, motionOpts)}
+                    aria-label="Daily Learning Streak Progress Tracker"
+                    className="comic-panel rounded-2xl border p-5 sm:p-6 space-y-5"
+                    style={{
+                      backgroundColor: 'var(--qm-card)',
+                      borderColor: justIgnitedStreakToday
+                        ? 'var(--qm-primary)'
+                        : 'var(--qm-border)',
+                      color: 'var(--qm-text)',
+                    }}
+                  >
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                      <div className="flex items-center gap-4">
+                        {/* Dynamic SVG Daily Completion Ring */}
+                        <div className="relative w-22 h-22 shrink-0 flex items-center justify-center">
+                          <svg
+                            className="w-full h-full -rotate-90"
+                            viewBox="0 0 92 92"
+                            aria-hidden="true"
+                          >
+                            <circle
+                              cx="46"
+                              cy="46"
+                              r={ringRadius}
+                              fill="transparent"
+                              strokeWidth="8"
+                              style={{ stroke: 'var(--qm-surface)' }}
+                            />
+                            <circle
+                              cx="46"
+                              cy="46"
+                              r={ringRadius}
+                              fill="transparent"
+                              strokeWidth="8"
+                              strokeLinecap="round"
+                              strokeDasharray={ringCircumference}
+                              strokeDashoffset={ringOffset}
+                              className="transition-all duration-700 ease-out"
+                              style={{
+                                stroke: dailyStreakSnapshot.completedToday
+                                  ? '#10b981'
+                                  : '#f59e0b',
+                              }}
+                            />
+                          </svg>
+                          <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                            <Flame
+                              className={`w-5 h-5 ${
+                                dailyStreakSnapshot.completedToday
+                                  ? 'text-amber-500 fill-amber-500'
+                                  : 'text-slate-400 dark:text-slate-500'
+                              }`}
+                            />
+                            <span
+                              className="text-xs font-extrabold tabular-nums leading-none mt-0.5"
+                              style={{ color: 'var(--qm-text)' }}
+                            >
+                              {dailyStreakSnapshot.completedToday ? '1/1' : '0/1'}
+                            </span>
+                          </div>
                         </div>
-                        <div className="text-sm font-extrabold text-slate-900 dark:text-white">
-                          {rec.title}
+
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                            <h2 className="text-base sm:text-lg font-extrabold tracking-tight" style={{ color: 'var(--qm-text)' }}>
+                              Daily Learning Streak
+                            </h2>
+                            <span
+                              className={`inline-flex items-center gap-1 text-xs font-bold tabular-nums ${
+                                dailyStreakSnapshot.completedToday
+                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                  : 'text-amber-600 dark:text-amber-400'
+                              }`}
+                            >
+                              {dailyStreakSnapshot.completedToday ? (
+                                <>
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                  <span>
+                                    {justIgnitedStreakToday ? 'Streak Updated Today!' : 'Completed Today'}
+                                  </span>
+                                </>
+                              ) : (
+                                <span>First Quiz Pending Today</span>
+                              )}
+                            </span>
+                          </div>
+
+                          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 tabular-nums">
+                            <span className="text-2xl font-black" style={{ color: 'var(--qm-text)' }}>
+                              {dailyStreakSnapshot.currentStreak} Day
+                              {dailyStreakSnapshot.currentStreak === 1 ? '' : 's'}
+                            </span>
+                            <span className="text-xs font-medium" style={{ color: 'var(--qm-text-muted)' }}>
+                              Best: {dailyStreakSnapshot.bestStreak}d ·{' '}
+                              {dailyStreakSnapshot.todayQuizzesCount} quiz
+                              {dailyStreakSnapshot.todayQuizzesCount === 1 ? '' : 'zes'} today
+                            </span>
+                          </div>
+
+                          <p className="text-xs" style={{ color: 'var(--qm-text-secondary)' }}>
+                            {dailyStreakSnapshot.completedToday
+                              ? `Awesome consistency! Your Day ${dailyStreakSnapshot.currentStreak} streak is locked in for today.`
+                              : dailyStreakSnapshot.currentStreak > 0
+                              ? `Complete your first quiz today to extend your streak to Day ${dailyStreakSnapshot.currentStreak + 1}.`
+                              : 'Complete your first quiz of the day to start your Daily Learning Streak!'}
+                          </p>
                         </div>
-                        <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                          {rec.reason}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                        {!dailyStreakSnapshot.completedToday ? (
+                          <button
+                            type="button"
+                            disabled={isGeneratingQuiz}
+                            onClick={() =>
+                              onLaunchCalibratedQuiz({
+                                subject:
+                                  academicProfile?.preferredSubjects?.[0] ||
+                                  subjectProgressList[0]?.subject ||
+                                  'Mathematics',
+                                topic:
+                                  areasNeedingAttention[0]?.record.topic || 'Daily Streak Warmup',
+                                difficulty: 'Easy',
+                                questionCount: 5,
+                              })
+                            }
+                            className="qm-tactile-btn h-10 px-4 text-xs cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                          >
+                            <Flame className="w-4 h-4" />
+                            <span>{isGeneratingQuiz ? 'Preparing...' : 'Complete 1st Quiz Today'}</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => onNavigateTab('studio')}
+                            className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl border text-xs font-bold cursor-pointer whitespace-nowrap hover:brightness-95 transition-colors"
+                            style={{
+                              backgroundColor: 'var(--qm-surface)',
+                              borderColor: 'var(--qm-border)',
+                              color: 'var(--qm-text)',
+                            }}
+                          >
+                            <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                            <span>Keep Practicing</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* 7-Day Visual Calendar Streak Track */}
+                    <div
+                      className="p-4 rounded-xl border space-y-3"
+                      style={{
+                        backgroundColor: 'var(--qm-surface)',
+                        borderColor: 'var(--qm-border)',
+                      }}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="font-bold" style={{ color: 'var(--qm-text)' }}>
+                          This Week’s Daily Progress
+                        </span>
+                        <span className="font-semibold tabular-nums" style={{ color: 'var(--qm-text-muted)' }}>
+                          {dailyStreakSnapshot.weeklyDaysCompleted} / {dailyStreakSnapshot.weeklyGoalDays} goal days ({dailyStreakSnapshot.weeklyProgressPercent}%)
+                        </span>
+                      </div>
+
+                      <div className="relative pt-1">
+                        <div
+                          aria-hidden="true"
+                          className="hidden sm:block absolute top-6 left-6 right-6 h-1 rounded-full"
+                          style={{ backgroundColor: 'var(--qm-border)' }}
+                        />
+                        <div className="grid grid-cols-7 gap-1.5 sm:gap-3 relative">
+                          {dailyStreakSnapshot.weekDays.map((day) => (
+                            <div
+                              key={day.dateKey}
+                              className={`flex flex-col items-center gap-1.5 p-2 rounded-xl border transition-all ${
+                                day.isToday && !day.isCompleted
+                                  ? 'ring-2 ring-amber-400/70'
+                                  : ''
+                              }`}
+                              style={
+                                day.isCompleted
+                                  ? {
+                                      backgroundColor:
+                                        'color-mix(in srgb, #10b981 12%, var(--qm-card))',
+                                      borderColor: 'rgba(16, 185, 129, 0.5)',
+                                    }
+                                  : day.isToday
+                                  ? {
+                                      backgroundColor:
+                                        'color-mix(in srgb, #f59e0b 12%, var(--qm-card))',
+                                      borderColor: 'rgba(245, 158, 11, 0.6)',
+                                    }
+                                  : {
+                                      backgroundColor: 'var(--qm-card)',
+                                      borderColor: 'var(--qm-border)',
+                                    }
+                              }
+                            >
+                              <span
+                                className="text-[11px] font-bold"
+                                style={{
+                                  color: day.isToday
+                                    ? 'var(--qm-primary-text)'
+                                    : 'var(--qm-text-muted)',
+                                }}
+                              >
+                                {day.dayShort}
+                              </span>
+                              <div
+                                className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold border ${
+                                  day.isCompleted
+                                    ? 'bg-emerald-600 text-white border-emerald-500'
+                                    : day.isToday
+                                    ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-400'
+                                    : day.isFuture
+                                    ? 'border-dashed opacity-55'
+                                    : 'opacity-70'
+                                }`}
+                                style={
+                                  !day.isCompleted && !day.isToday
+                                    ? {
+                                        backgroundColor: 'var(--qm-surface)',
+                                        borderColor: 'var(--qm-border)',
+                                        color: 'var(--qm-text-muted)',
+                                      }
+                                    : undefined
+                                }
+                                title={`${day.dayShort} ${day.dayNumber}: ${
+                                  day.isCompleted
+                                    ? 'Quiz Completed'
+                                    : day.isToday
+                                    ? 'Waiting for first quiz today'
+                                    : day.isFuture
+                                    ? 'Upcoming'
+                                    : 'Missed'
+                                }`}
+                              >
+                                {day.isCompleted ? (
+                                  <Check className="w-4 h-4" />
+                                ) : day.isToday ? (
+                                  <Flame className="w-4 h-4" />
+                                ) : (
+                                  <span className="tabular-nums text-[11px]">{day.dayNumber}</span>
+                                )}
+                              </div>
+                              <span
+                                className="text-[10px] font-semibold truncate max-w-full"
+                                style={{
+                                  color: day.isCompleted
+                                    ? '#059669'
+                                    : day.isToday
+                                    ? '#d97706'
+                                    : 'var(--qm-text-muted)',
+                                }}
+                              >
+                                {day.isCompleted
+                                  ? 'Done'
+                                  : day.isToday
+                                  ? 'Today'
+                                  : day.isFuture
+                                  ? 'Soon'
+                                  : 'Rest'}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Milestone Progress Bar */}
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
+                        <span className="font-semibold" style={{ color: 'var(--qm-text-secondary)' }}>
+                          Next Streak Milestone: {dailyStreakSnapshot.nextMilestoneDays}-Day Flame
+                        </span>
+                        <span className="font-bold" style={{ color: 'var(--qm-primary-text)' }}>
+                          {dailyStreakSnapshot.currentStreak} / {dailyStreakSnapshot.nextMilestoneDays} days (
+                          {dailyStreakSnapshot.daysRemainingToMilestone}d to go)
+                        </span>
+                      </div>
+                      <div
+                        className="w-full h-2.5 rounded-full overflow-hidden"
+                        style={{ backgroundColor: 'var(--qm-surface)' }}
+                      >
+                        <div
+                          className="h-full rounded-full transition-all duration-700 ease-out"
+                          style={{
+                            width: `${Math.max(
+                              dailyStreakSnapshot.currentStreak > 0 ? 6 : 0,
+                              dailyStreakSnapshot.milestoneProgressPercent
+                            )}%`,
+                            backgroundColor: dailyStreakSnapshot.completedToday
+                              ? '#10b981'
+                              : 'var(--qm-primary)',
+                          }}
+                        />
+                      </div>
+                    </div>
+                  </motion.section>
+                );
+              }
+
+              if (widgetId === 'learning_path_preview') {
+                const masteredTopicsCount = topicRecords.filter((t) => t.stage === 'mastered').length;
+                const completedQuizzesCount = stats.quizzesCompleted || historyRecords.length;
+                const stages = [
+                  {
+                    id: 'discover',
+                    title: 'Foundations',
+                    metric: academicProfile?.isConfigured ? academicProfile.subLevelLabel : 'Ready',
+                    done: true,
+                    active: completedQuizzesCount === 0,
+                  },
+                  {
+                    id: 'practice',
+                    title: 'Active Recall',
+                    metric: `${completedQuizzesCount} quiz${completedQuizzesCount === 1 ? '' : 'zes'}`,
+                    done: completedQuizzesCount >= 1,
+                    active: completedQuizzesCount >= 1 && topicRecords.length < 3,
+                  },
+                  {
+                    id: 'branching',
+                    title: 'Skill Branching',
+                    metric: `${topicRecords.length} topics`,
+                    done: topicRecords.length >= 3,
+                    active: topicRecords.length >= 3 && masteredTopicsCount === 0,
+                  },
+                  {
+                    id: 'mastery',
+                    title: 'Topic Mastery',
+                    metric: `${masteredTopicsCount} mastered`,
+                    done: masteredTopicsCount >= 1,
+                    active: masteredTopicsCount >= 1 && levelProg.level < 5,
+                  },
+                  {
+                    id: 'peak',
+                    title: 'Scholar Peak',
+                    metric: `Lv.${levelProg.level}`,
+                    done: levelProg.level >= 5,
+                    active: levelProg.level >= 5,
+                  },
+                ];
+
+                return (
+                  <section
+                    key={widgetId}
+                    className="comic-panel rounded-2xl border p-5 sm:p-6 space-y-5"
+                    style={{
+                      backgroundColor: 'var(--qm-card)',
+                      borderColor: 'var(--qm-border)',
+                      color: 'var(--qm-text)',
+                    }}
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <h2 className="text-base font-bold" style={{ color: 'var(--qm-text)' }}>
+                          Connected Learning Path Preview
+                        </h2>
+                        <p className="text-xs" style={{ color: 'var(--qm-text-secondary)' }}>
+                          Follow your milestone trajectory from Core Foundations through Verified Topic Mastery
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        disabled={isGeneratingQuiz}
-                        onClick={() => handleLaunchAction(rec)}
-                        className="inline-flex items-center justify-between px-3.5 py-2 rounded-lg bg-gradient-to-r from-cyan-600 to-indigo-600 hover:brightness-110 text-white text-xs font-bold transition-all cursor-pointer shadow-xs"
-                      >
-                        <span>Start Now</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundFx.playClick();
+                            setSubTab('mastery');
+                          }}
+                          className="px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer hover:brightness-95"
+                          style={{
+                            backgroundColor: 'var(--qm-surface)',
+                            borderColor: 'var(--qm-border)',
+                            color: 'var(--qm-text)',
+                          }}
+                        >
+                          5-Stage Matrix
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundFx.playClick();
+                            onNavigateTab('dependency_graph');
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer hover:brightness-110"
+                          style={{
+                            backgroundColor: 'var(--qm-button)',
+                            color: 'var(--qm-button-ink)',
+                          }}
+                        >
+                          <span>Full Skill Tree</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
-                  ))}
-                </div>
-              </div>
-            </div>
 
-            {/* Right Column: Subject Progress, Areas Needing Attention, Goals, Recent & Badges */}
-            <div className="space-y-5">
-              {/* Subject Progress */}
-              <div
-                data-card-tint="emerald"
-                className="comic-panel rounded-2xl bg-gradient-to-br from-emerald-50/55 via-white to-white dark:from-emerald-950/30 dark:via-slate-900 dark:to-slate-900 p-5 space-y-3"
-              >
-                <h2 className="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                  <span>Subject Mastery Progress</span>
-                </h2>
-                {subjectProgressList.length === 0 ? (
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    No quizzes recorded yet. Complete your first quiz to see verified subject percentages here.
-                  </p>
-                ) : (
-                  <div className="space-y-3">
-                    {subjectProgressList.map((s) => (
-                      <div key={s.subject} className="space-y-1">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-bold text-slate-800 dark:text-slate-200">{s.subject}</span>
-                          <span className="tabular-nums font-bold text-emerald-700 dark:text-emerald-300">
-                            {s.avgMastery}% ({s.masteredCount}/{s.topicsCount} mastered)
-                          </span>
-                        </div>
-                        <div className="w-full h-2.5 rounded-full bg-emerald-100/80 dark:bg-slate-800 overflow-hidden">
+                    {/* Connected Illustrated Node Track */}
+                    <div className="relative pt-1">
+                      <div
+                        className="hidden sm:block absolute top-6 left-8 right-8 h-1 rounded-full"
+                        style={{ backgroundColor: 'var(--qm-border)' }}
+                        aria-hidden="true"
+                      />
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3.5 relative">
+                        {stages.map((st, idx) => (
                           <div
-                            className="h-full bg-gradient-to-r from-emerald-500 to-teal-500"
-                            style={{ width: `${Math.max(4, s.avgMastery)}%` }}
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Areas Requiring Improvement */}
-              <div
-                data-card-tint="amber"
-                className="comic-panel rounded-2xl bg-gradient-to-br from-amber-50/55 via-white to-white dark:from-amber-950/30 dark:via-slate-900 dark:to-slate-900 p-5 space-y-3"
-              >
-                <h2 className="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
-                  <AlertTriangle className="w-4 h-4 text-amber-500" />
-                  <span>Areas Requiring Attention</span>
-                </h2>
-                {areasNeedingAttention.length === 0 ? (
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    No overdue revision or low-mastery alerts right now.
-                  </p>
-                ) : (
-                  <div className="space-y-2">
-                    {areasNeedingAttention.map(({ record, isDue }) => (
-                      <div
-                        key={record.key}
-                        className="p-2.5 rounded-xl border border-amber-200/70 dark:border-slate-800 bg-white/80 dark:bg-slate-950/60 flex items-center justify-between gap-2"
-                      >
-                        <div className="min-w-0">
-                          <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                            {record.topic}
-                          </div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
-                            {record.subject} · {record.masteryPercent}%
-                            {isDue ? ' · Revision due' : ''}
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onLaunchCalibratedQuiz({
-                              subject: record.subject,
-                              topic: record.topic,
-                              difficulty: 'Easy',
-                              questionCount: 6,
-                            })
-                          }
-                          className="px-2.5 py-1 rounded-lg bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 text-[11px] font-bold shrink-0 cursor-pointer shadow-xs"
-                        >
-                          Practice
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Learning Goals */}
-              <div
-                data-card-tint="indigo"
-                className="comic-panel rounded-2xl bg-gradient-to-br from-indigo-50/55 via-white to-white dark:from-indigo-950/30 dark:via-slate-900 dark:to-slate-900 p-5 space-y-3"
-              >
-                <h2 className="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-indigo-500" />
-                  <span>Current Learning Goals</span>
-                </h2>
-                <form onSubmit={handleAddGoal} className="space-y-2">
-                  <input
-                    type="text"
-                    value={goalTitle}
-                    onChange={(e) => setGoalTitle(e.target.value)}
-                    placeholder="e.g., Master Quadratic Equations before Friday"
-                    className="w-full px-3 py-2 rounded-xl border border-indigo-200/80 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-white"
-                  />
-                  <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
-                    <input
-                      type="text"
-                      value={goalSubject}
-                      onChange={(e) => setGoalSubject(e.target.value)}
-                      placeholder="Subject"
-                      className="min-w-0 flex-1 px-2.5 py-1.5 rounded-xl border border-indigo-200/80 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-white"
-                    />
-                    <input
-                      type="date"
-                      value={goalTargetDate}
-                      onChange={(e) => setGoalTargetDate(e.target.value)}
-                      aria-label="Target Date"
-                      className="min-w-0 max-w-full px-2 py-1.5 rounded-xl border border-indigo-200/80 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-white"
-                    />
-                    <button
-                      type="submit"
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs font-bold cursor-pointer shadow-xs shrink-0"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Add</span>
-                    </button>
-                  </div>
-                </form>
-
-                <div className="space-y-2 max-h-56 overflow-y-auto">
-                  {retentionState.learningGoals.length === 0 ? (
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Set an exam or topic goal so the AI Companion &amp; Daily Missions align with it.
-                    </p>
-                  ) : (
-                    retentionState.learningGoals.map((goal) => (
-                      <div
-                        key={goal.id}
-                        className="flex items-start justify-between gap-2 p-2.5 rounded-xl border border-indigo-200/60 dark:border-slate-800 bg-white/80 dark:bg-slate-950/60"
-                      >
-                        <label className="flex items-start gap-2 cursor-pointer min-w-0">
-                          <input
-                            type="checkbox"
-                            checked={goal.completed}
-                            onChange={() => handleToggleGoal(goal.id)}
-                            className="mt-0.5 accent-indigo-600"
-                          />
-                          <div className="min-w-0">
+                            key={st.id}
+                            className={`p-3.5 rounded-xl border text-left sm:text-center flex sm:flex-col items-center gap-2.5 sm:gap-1.5 transition-colors ${
+                              st.done
+                                ? 'border-emerald-400/60 bg-emerald-500/10'
+                                : st.active
+                                ? ''
+                                : ''
+                            }`}
+                            style={
+                              st.done
+                                ? undefined
+                                : st.active
+                                ? {
+                                    backgroundColor: 'color-mix(in srgb, var(--qm-primary) 10%, var(--qm-surface))',
+                                    borderColor: 'var(--qm-primary)',
+                                  }
+                                : {
+                                    backgroundColor: 'var(--qm-surface)',
+                                    borderColor: 'var(--qm-border)',
+                                  }
+                            }
+                          >
                             <div
-                              className={`text-xs font-semibold ${
-                                goal.completed
-                                  ? 'line-through text-slate-400'
-                                  : 'text-slate-900 dark:text-white'
+                              className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 border-2 ${
+                                st.done
+                                  ? 'bg-emerald-600 border-emerald-200 dark:border-emerald-900 text-white'
+                                  : st.active
+                                  ? 'text-white border-white/30'
+                                  : ''
                               }`}
+                              style={
+                                st.done
+                                  ? undefined
+                                  : st.active
+                                  ? { backgroundColor: 'var(--qm-button)', color: 'var(--qm-button-ink)' }
+                                  : {
+                                      backgroundColor: 'var(--qm-card)',
+                                      borderColor: 'var(--qm-border)',
+                                      color: 'var(--qm-text-secondary)',
+                                    }
+                              }
                             >
-                              {goal.title}
+                              {st.done ? (
+                                <Check className="w-4 h-4" />
+                              ) : st.active ? (
+                                <span className="tabular-nums">{idx + 1}</span>
+                              ) : (
+                                <Lock className="w-3.5 h-3.5" />
+                              )}
                             </div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                              {goal.subject}
-                              {goal.targetDate ? ` · Target ${goal.targetDate}` : ''}
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold truncate" style={{ color: 'var(--qm-text)' }}>
+                                {st.title}
+                              </div>
+                              <div className="text-[11px] font-medium tabular-nums truncate" style={{ color: 'var(--qm-text-muted)' }}>
+                                {st.metric}
+                              </div>
                             </div>
                           </div>
-                        </label>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteGoal(goal.id)}
-                          className="text-slate-400 hover:text-rose-600 p-1 cursor-pointer"
-                          aria-label="Delete Goal"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        ))}
                       </div>
-                    ))
-                  )}
-                </div>
-              </div>
+                    </div>
+                  </section>
+                );
+              }
 
-              {/* Recent Studied Topics + Achievements Earned */}
-              <div
-                data-card-tint="rose"
-                className="comic-panel rounded-2xl bg-gradient-to-br from-rose-50/55 via-white to-white dark:from-rose-950/30 dark:via-slate-900 dark:to-slate-900 p-5 space-y-3"
-              >
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-rose-500" />
-                    <span>Achievements &amp; Recent Activity</span>
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={() => onNavigateTab('achievements')}
-                    className="text-xs font-bold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+              if (widgetId === 'daily_missions') {
+                return (
+                  <div
+                    key={widgetId}
+                    className="comic-panel rounded-2xl border p-5 sm:p-6 space-y-5"
+                    style={{
+                      backgroundColor: 'var(--qm-card)',
+                      borderColor: 'var(--qm-border)',
+                      color: 'var(--qm-text)',
+                    }}
                   >
-                    Trophy Case ({stats.badges.length})
-                  </button>
-                </div>
-                <div className="text-xs text-slate-600 dark:text-slate-300">
-                  {stats.badges.length > 0 ? (
-                    <div className="flex items-center gap-2">
-                      <Award className="w-4 h-4 text-amber-500 shrink-0" />
-                      <span className="truncate font-semibold">
-                        {stats.badges.length} earned · Latest: {stats.badges[stats.badges.length - 1]}
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <h2 className="text-base font-bold" style={{ color: 'var(--qm-text)' }}>
+                          Today’s Adaptive Daily Missions
+                        </h2>
+                        <p className="text-xs" style={{ color: 'var(--qm-text-muted)' }}>
+                          Calibrated for your academic stage · Refreshes on your local calendar date ({retentionState.missionsDateKey})
+                        </p>
+                      </div>
+                      <span className="text-xs font-semibold tabular-nums shrink-0" style={{ color: 'var(--qm-primary-text)' }}>
+                        {retentionState.dailyMissions.filter((m) => m.status !== 'active').length}/
+                        {retentionState.dailyMissions.length} done
                       </span>
                     </div>
-                  ) : (
-                    <span>Complete your first verified quiz to unlock your first scholar medal.</span>
-                  )}
-                </div>
-                {historyRecords.length > 0 && (
-                  <div className="pt-2 border-t border-rose-200/50 dark:border-slate-800 space-y-1.5">
-                    <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                      Recently Completed Quizzes
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      {retentionState.dailyMissions.map((mission) => {
+                        const pct = Math.min(100, Math.round((mission.currentCount / Math.max(1, mission.targetCount)) * 100));
+                        return (
+                          <div
+                            key={mission.id}
+                            className="p-4 rounded-xl border flex flex-col justify-between gap-3.5"
+                            style={{
+                              backgroundColor: 'var(--qm-surface)',
+                              borderColor: 'var(--qm-border)',
+                            }}
+                          >
+                            <div className="space-y-1.5">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="text-sm font-bold leading-snug" style={{ color: 'var(--qm-text)' }}>
+                                  {mission.title}
+                                </div>
+                                <div className="text-[11px] font-semibold tabular-nums text-amber-600 dark:text-amber-300 shrink-0">
+                                  +{mission.xpReward} XP
+                                </div>
+                              </div>
+                              <p className="text-xs" style={{ color: 'var(--qm-text-secondary)' }}>
+                                {mission.description}
+                              </p>
+                              <p className="text-[11px] font-medium" style={{ color: 'var(--qm-primary-text)' }}>
+                                Why: {mission.whyRecommended}
+                              </p>
+                            </div>
+
+                            <div className="space-y-2.5">
+                              <div className="flex items-center gap-3">
+                                <div className="flex-1 h-2 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--qm-card)' }}>
+                                  <div
+                                    className={`h-full rounded-full transition-all ${
+                                      mission.status === 'claimed'
+                                        ? 'bg-emerald-600'
+                                        : mission.status === 'completed'
+                                        ? 'bg-indigo-600'
+                                        : 'bg-sky-600'
+                                    }`}
+                                    style={{ width: `${pct}%` }}
+                                  />
+                                </div>
+                                <span className="text-[11px] font-mono tabular-nums" style={{ color: 'var(--qm-text-muted)' }}>
+                                  {mission.currentCount}/{mission.targetCount}
+                                </span>
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-2">
+                                {mission.status === 'active' && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      disabled={isGeneratingQuiz}
+                                      onClick={() => {
+                                        if (mission.missionType === 'mistake_review') onNavigateTab('mistakes');
+                                        else if (mission.missionType === 'vocabulary_notes') onNavigateTab('notes', mission.topic);
+                                        else {
+                                          onLaunchCalibratedQuiz({
+                                            subject: mission.subject,
+                                            topic: mission.topic,
+                                            difficulty: mission.difficulty,
+                                            questionCount: 8,
+                                          });
+                                        }
+                                      }}
+                                      className="px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer hover:brightness-110"
+                                      style={{
+                                        backgroundColor: 'var(--qm-button)',
+                                        color: 'var(--qm-button-ink)',
+                                      }}
+                                    >
+                                      Launch
+                                    </button>
+                                    {mission.alternatives.length > 0 && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleSwapMission(mission.id)}
+                                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer hover:brightness-95"
+                                        style={{
+                                          backgroundColor: 'var(--qm-card)',
+                                          borderColor: 'var(--qm-border)',
+                                          color: 'var(--qm-text-secondary)',
+                                        }}
+                                      >
+                                        <RefreshCw className="w-3 h-3" />
+                                        <span>Swap</span>
+                                      </button>
+                                    )}
+                                  </>
+                                )}
+                                {mission.status === 'completed' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleClaimMission(mission.id)}
+                                    className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
+                                  >
+                                    Claim +{mission.xpReward} XP
+                                  </button>
+                                )}
+                                {mission.status === 'claimed' && (
+                                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                    Reward Claimed
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
-                    {historyRecords.slice(0, 3).map((rec) => (
-                      <div key={rec.id} className="flex items-center justify-between gap-2 text-xs">
-                        <span className="truncate text-slate-700 dark:text-slate-300 flex-1 min-w-0">
-                          {rec.quizTitle}
-                        </span>
-                        <span className="tabular-nums font-bold text-indigo-700 dark:text-indigo-300 shrink-0">
-                          {rec.percentage}%
-                        </span>
-                      </div>
-                    ))}
                   </div>
-                )}
-              </div>
-            </div>
-          </div>
+                );
+              }
+
+              if (widgetId === 'smart_recommendations') {
+                return (
+                  <div
+                    key={widgetId}
+                    className="comic-panel rounded-2xl border p-5 sm:p-6 space-y-5"
+                    style={{
+                      backgroundColor: 'var(--qm-card)',
+                      borderColor: 'var(--qm-border)',
+                      color: 'var(--qm-text)',
+                    }}
+                  >
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h2 className="text-base font-bold" style={{ color: 'var(--qm-text)' }}>
+                          Recommended Next Activities
+                        </h2>
+                        <p className="text-xs" style={{ color: 'var(--qm-text-muted)' }}>
+                          Each suggestion explains why it fits your mastery history right now
+                        </p>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {recommendations.map((rec) => (
+                        <div
+                          key={rec.id}
+                          className="p-4 rounded-xl border flex flex-col justify-between gap-3.5"
+                          style={{
+                            backgroundColor: 'var(--qm-surface)',
+                            borderColor: 'var(--qm-border)',
+                          }}
+                        >
+                          <div className="space-y-1">
+                            <div className="text-[11px] font-semibold" style={{ color: 'var(--qm-primary-text)' }}>
+                              {rec.subject} · {rec.suggestedDifficulty} · ~{rec.estimatedMinutes} min
+                            </div>
+                            <div className="text-sm font-bold" style={{ color: 'var(--qm-text)' }}>
+                              {rec.title}
+                            </div>
+                            <p className="text-xs leading-relaxed" style={{ color: 'var(--qm-text-secondary)' }}>
+                              {rec.reason}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={isGeneratingQuiz}
+                            onClick={() => handleLaunchAction(rec)}
+                            className="inline-flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-semibold transition-all hover:brightness-110 cursor-pointer"
+                            style={{
+                              backgroundColor: 'var(--qm-button)',
+                              color: 'var(--qm-button-ink)',
+                            }}
+                          >
+                            <span>Start Now</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              }
+
+              if (widgetId === 'sidebar_panels') {
+                return (
+                  <div key={widgetId} className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    {/* Subject Progress */}
+                    <div
+                      className="comic-panel rounded-2xl border p-5 sm:p-6 space-y-3.5"
+                      style={{
+                        backgroundColor: 'var(--qm-card)',
+                        borderColor: 'var(--qm-border)',
+                        color: 'var(--qm-text)',
+                      }}
+                    >
+                      <h2 className="text-sm font-bold" style={{ color: 'var(--qm-text)' }}>
+                        Subject Mastery Progress
+                      </h2>
+                      {subjectProgressList.length === 0 ? (
+                        <p className="text-xs" style={{ color: 'var(--qm-text-muted)' }}>
+                          No quizzes recorded yet. Complete your first quiz to see verified subject percentages here.
+                        </p>
+                      ) : (
+                        <div className="space-y-3">
+                          {subjectProgressList.map((s) => (
+                            <div key={s.subject} className="space-y-1">
+                              <div className="flex items-center justify-between text-xs">
+                                <span className="font-semibold" style={{ color: 'var(--qm-text)' }}>{s.subject}</span>
+                                <span className="tabular-nums font-semibold text-emerald-600 dark:text-emerald-400">
+                                  {s.avgMastery}% ({s.masteredCount}/{s.topicsCount} mastered)
+                                </span>
+                              </div>
+                              <div className="w-full h-2 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--qm-surface)' }}>
+                                <div
+                                  className="h-full bg-emerald-600 rounded-full"
+                                  style={{ width: `${Math.max(4, s.avgMastery)}%` }}
+                                />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Areas Requiring Improvement */}
+                    <div
+                      className="comic-panel rounded-2xl border p-5 sm:p-6 space-y-3.5"
+                      style={{
+                        backgroundColor: 'var(--qm-card)',
+                        borderColor: 'var(--qm-border)',
+                        color: 'var(--qm-text)',
+                      }}
+                    >
+                      <h2 className="text-sm font-bold flex items-center gap-1.5" style={{ color: 'var(--qm-text)' }}>
+                        <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                        <span>Areas Requiring Attention</span>
+                      </h2>
+                      {areasNeedingAttention.length === 0 ? (
+                        <p className="text-xs" style={{ color: 'var(--qm-text-muted)' }}>
+                          No overdue revision or low-mastery alerts right now.
+                        </p>
+                      ) : (
+                        <div className="space-y-2.5">
+                          {areasNeedingAttention.map(({ record, isDue }) => (
+                            <div
+                              key={record.key}
+                              className="p-3 rounded-xl border flex items-center justify-between gap-2"
+                              style={{
+                                backgroundColor: 'var(--qm-surface)',
+                                borderColor: 'var(--qm-border)',
+                              }}
+                            >
+                              <div className="min-w-0">
+                                <div className="text-xs font-bold truncate" style={{ color: 'var(--qm-text)' }}>
+                                  {record.topic}
+                                </div>
+                                <div className="text-[11px] tabular-nums" style={{ color: 'var(--qm-text-muted)' }}>
+                                  {record.subject} · {record.masteryPercent}%
+                                  {isDue ? ' · Revision due' : ''}
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onLaunchCalibratedQuiz({
+                                    subject: record.subject,
+                                    topic: record.topic,
+                                    difficulty: 'Easy',
+                                    questionCount: 6,
+                                  })
+                                }
+                                className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold shrink-0 cursor-pointer"
+                              >
+                                Practice
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Learning Goals */}
+                    <div
+                      className="comic-panel rounded-2xl border p-5 sm:p-6 space-y-3.5"
+                      style={{
+                        backgroundColor: 'var(--qm-card)',
+                        borderColor: 'var(--qm-border)',
+                        color: 'var(--qm-text)',
+                      }}
+                    >
+                      <h2 className="text-sm font-bold" style={{ color: 'var(--qm-text)' }}>
+                        Current Learning Goals
+                      </h2>
+                      <form onSubmit={handleAddGoal} className="space-y-2.5">
+                        <input
+                          type="text"
+                          value={goalTitle}
+                          onChange={(e) => setGoalTitle(e.target.value)}
+                          placeholder="e.g., Master Quadratic Equations before Friday"
+                          className="w-full px-3 py-2 rounded-xl border text-xs"
+                          style={{
+                            backgroundColor: 'var(--qm-surface)',
+                            borderColor: 'var(--qm-border)',
+                            color: 'var(--qm-text)',
+                          }}
+                        />
+                        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                          <input
+                            type="text"
+                            value={goalSubject}
+                            onChange={(e) => setGoalSubject(e.target.value)}
+                            placeholder="Subject"
+                            className="min-w-0 flex-1 px-2.5 py-1.5 rounded-xl border text-xs"
+                            style={{
+                              backgroundColor: 'var(--qm-surface)',
+                              borderColor: 'var(--qm-border)',
+                              color: 'var(--qm-text)',
+                            }}
+                          />
+                          <input
+                            type="date"
+                            value={goalTargetDate}
+                            onChange={(e) => setGoalTargetDate(e.target.value)}
+                            aria-label="Target Date"
+                            className="min-w-0 max-w-full px-2 py-1.5 rounded-xl border text-xs"
+                            style={{
+                              backgroundColor: 'var(--qm-surface)',
+                              borderColor: 'var(--qm-border)',
+                              color: 'var(--qm-text)',
+                            }}
+                          />
+                          <button
+                            type="submit"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer shrink-0 hover:brightness-110"
+                            style={{
+                              backgroundColor: 'var(--qm-button)',
+                              color: 'var(--qm-button-ink)',
+                            }}
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Add</span>
+                          </button>
+                        </div>
+                      </form>
+
+                      <div className="space-y-2 max-h-56 overflow-y-auto">
+                        {retentionState.learningGoals.length === 0 ? (
+                          <p className="text-xs" style={{ color: 'var(--qm-text-muted)' }}>
+                            Set an exam or topic goal so the AI Companion &amp; Daily Missions align with it.
+                          </p>
+                        ) : (
+                          retentionState.learningGoals.map((goal) => (
+                            <div
+                              key={goal.id}
+                              className="flex items-start justify-between gap-2 p-2.5 rounded-xl border"
+                              style={{
+                                backgroundColor: 'var(--qm-surface)',
+                                borderColor: 'var(--qm-border)',
+                              }}
+                            >
+                              <label className="flex items-start gap-2 cursor-pointer min-w-0">
+                                <input
+                                  type="checkbox"
+                                  checked={goal.completed}
+                                  onChange={() => handleToggleGoal(goal.id)}
+                                  className="mt-0.5 accent-indigo-600"
+                                />
+                                <div className="min-w-0">
+                                  <div
+                                    className={`text-xs font-semibold ${goal.completed ? 'line-through opacity-60' : ''}`}
+                                    style={{ color: 'var(--qm-text)' }}
+                                  >
+                                    {goal.title}
+                                  </div>
+                                  <div className="text-[11px]" style={{ color: 'var(--qm-text-muted)' }}>
+                                    {goal.subject}
+                                    {goal.targetDate ? ` · Target ${goal.targetDate}` : ''}
+                                  </div>
+                                </div>
+                              </label>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteGoal(goal.id)}
+                                className="hover:text-rose-600 p-1 cursor-pointer"
+                                style={{ color: 'var(--qm-text-muted)' }}
+                                aria-label="Delete Goal"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Recent Studied Topics + Achievements Earned */}
+                    <div
+                      className="comic-panel rounded-2xl border p-5 sm:p-6 space-y-3.5"
+                      style={{
+                        backgroundColor: 'var(--qm-card)',
+                        borderColor: 'var(--qm-border)',
+                        color: 'var(--qm-text)',
+                      }}
+                    >
+                      <div className="flex items-center justify-between">
+                        <h2 className="text-sm font-bold" style={{ color: 'var(--qm-text)' }}>
+                          Achievements &amp; Recent Activity
+                        </h2>
+                        <button
+                          type="button"
+                          onClick={() => onNavigateTab('achievements')}
+                          className="text-xs font-semibold hover:underline cursor-pointer"
+                          style={{ color: 'var(--qm-primary-text)' }}
+                        >
+                          Trophy Case ({stats.badges.length})
+                        </button>
+                      </div>
+                      <div className="text-xs" style={{ color: 'var(--qm-text-secondary)' }}>
+                        {stats.badges.length > 0 ? (
+                          <div className="flex items-center gap-2">
+                            <Award className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                            <span className="truncate font-semibold">
+                              {stats.badges.length} earned · Latest: {stats.badges[stats.badges.length - 1]}
+                            </span>
+                          </div>
+                        ) : (
+                          <span>Complete your first verified quiz to unlock your first scholar medal.</span>
+                        )}
+                      </div>
+                      {historyRecords.length > 0 && (
+                        <div className="pt-2.5 border-t space-y-1.5" style={{ borderColor: 'var(--qm-border)' }}>
+                          <div className="text-[11px] font-semibold" style={{ color: 'var(--qm-text-muted)' }}>
+                            Recently Completed Quizzes
+                          </div>
+                          {historyRecords.slice(0, 3).map((rec) => (
+                            <div key={rec.id} className="flex items-center justify-between gap-2 text-xs">
+                              <span className="truncate flex-1 min-w-0" style={{ color: 'var(--qm-text-secondary)' }}>
+                                {rec.quizTitle}
+                              </span>
+                              <span className="tabular-nums font-semibold shrink-0" style={{ color: 'var(--qm-primary-text)' }}>
+                                {rec.percentage}%
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              }
+
+              return null;
+            })}
         </div>
       )}
 
@@ -1160,22 +1992,15 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
             </div>
 
             {topicRecords.length === 0 ? (
-              <div className="p-8 text-center rounded-xl border border-dashed border-slate-300 dark:border-slate-700 space-y-3">
-                <BookOpen className="w-8 h-8 text-slate-400 mx-auto" />
-                <div className="text-sm font-semibold text-slate-800 dark:text-slate-200">
-                  Your Topic Mastery map is clean and ready
-                </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-                  Every question you solve updates your per-difficulty accuracy, repeated misconception counter, and SM-2 spaced revision interval.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => onNavigateTab('studio')}
-                  className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold cursor-pointer"
-                >
-                  Take First Quiz
-                </button>
-              </div>
+              <WorkspaceStateCard
+                variant="empty"
+                title="Your Topic Mastery Map Is Ready"
+                description="Every question you solve updates your per-difficulty accuracy, repeated misconception counter, and SM-2 spaced revision interval."
+                actionLabel="Take First Quiz"
+                onAction={() => onNavigateTab('studio')}
+                secondaryActionLabel="Browse Quiz Decks"
+                onSecondaryAction={() => onNavigateTab('curricula')}
+              />
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {topicRecords.map((rec) => {
@@ -1318,21 +2143,35 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
               </button>
             </div>
 
+            {companionLoading && !companionBrief && (
+              <WorkspaceStateCard
+                variant="loading"
+                compact
+                title="Analyzing Verified Study History"
+                description="Synthesizing your recent scores, topic mastery trends, and active goals."
+              />
+            )}
+
             {companionError && (
-              <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs space-y-1">
-                <div className="font-semibold">Companion Brief Unavailable</div>
-                <p>{companionError}</p>
-              </div>
+              <WorkspaceStateCard
+                variant="error"
+                compact
+                title="Companion Brief Unavailable"
+                description={companionError}
+                actionLabel="Retry Brief"
+                onAction={handleLoadCompanionBrief}
+              />
             )}
 
             {!companionBrief && !companionLoading && !companionError && (
-              <button
-                type="button"
-                onClick={handleLoadCompanionBrief}
-                className="w-full py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold cursor-pointer"
-              >
-                Generate History-Grounded Study Brief
-              </button>
+              <WorkspaceStateCard
+                variant="empty"
+                compact
+                title="Ready to Build Your Study Brief"
+                description="Generate a grounded study summary built strictly from your verified quiz history and active goals."
+                actionLabel="Generate Study Brief"
+                onAction={handleLoadCompanionBrief}
+              />
             )}
 
             {companionBrief && (

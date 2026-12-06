@@ -399,7 +399,7 @@ export class AudioEngine {
     }
   }
 
-  private savePreferences() {
+  private savePreferences(options?: { silent?: boolean }) {
     if (typeof window === 'undefined') return;
     try {
       localStorage.setItem(this.storageKeys.enabled, String(this.enabled));
@@ -416,6 +416,11 @@ export class AudioEngine {
       // ignore
     }
     this.notifySubscribers();
+    if (!options?.silent) {
+      window.dispatchEvent(
+        new CustomEvent('quizme-settings-mutated', { detail: { source: 'audio' } })
+      );
+    }
   }
 
   private setupAutoplayUnlock() {
@@ -523,7 +528,7 @@ export class AudioEngine {
     return this.volumes[category] ?? 0.8;
   }
 
-  public setEnabled(enabled: boolean) {
+  public setEnabled(enabled: boolean, options?: { silent?: boolean }) {
     this.enabled = enabled;
     const ctx = this.getContext();
     if (ctx && this.masterGain) {
@@ -533,8 +538,8 @@ export class AudioEngine {
       this.stopFocusHum();
       this.stopBgMusic();
     }
-    this.savePreferences();
-    if (enabled) {
+    this.savePreferences(options);
+    if (enabled && !options?.silent) {
       this.playClick();
     }
   }
@@ -545,10 +550,12 @@ export class AudioEngine {
     return next;
   }
 
-  public setSoundProfile(profile: SoundProfileType) {
+  public setSoundProfile(profile: SoundProfileType, options?: { silent?: boolean }) {
     this.soundProfile = profile;
-    this.savePreferences();
-    this.playSelect();
+    this.savePreferences(options);
+    if (!options?.silent) {
+      this.playSelect();
+    }
   }
 
   public getSoundProfile(): SoundProfileType {
@@ -2712,13 +2719,17 @@ export class AudioEngine {
       if (!forceImmediate && nowMs - this.lastCalloutTimestamp < 350) return;
       this.lastCalloutTimestamp = nowMs;
 
-      window.speechSynthesis.cancel();
+      const synth = window.speechSynthesis;
+      const wasBusy = synth.speaking || synth.pending;
+      if (wasBusy) {
+        synth.cancel();
+      }
       const utterance = new SpeechSynthesisUtterance(phrase);
       utterance.pitch = Math.max(0.6, Math.min(1.6, pitch));
       utterance.rate = Math.max(0.75, Math.min(1.45, rate));
       utterance.volume = Math.max(0.2, Math.min(1.0, this.volumes.voice * this.volumes.master));
 
-      const voices = window.speechSynthesis.getVoices();
+      const voices = synth.getVoices();
       const preferredVoice = voices.find(
         (v) =>
           v.lang.startsWith('en') &&
@@ -2731,7 +2742,18 @@ export class AudioEngine {
         utterance.voice = preferredVoice;
       }
 
-      window.speechSynthesis.speak(utterance);
+      const dispatchCallout = () => {
+        if (synth.paused && typeof synth.resume === 'function') {
+          synth.resume();
+        }
+        synth.speak(utterance);
+      };
+
+      if (wasBusy) {
+        setTimeout(dispatchCallout, 25);
+      } else {
+        dispatchCallout();
+      }
     } catch {
       // Speech synthesis fallback
     }

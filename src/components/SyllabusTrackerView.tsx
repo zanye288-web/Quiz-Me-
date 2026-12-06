@@ -19,6 +19,7 @@ import {
 import { OFFICIAL_SYLLABUS_REGISTRY } from '../data/syllabuses';
 import { SyllabusDocument, SyllabusTopic, SyllabusSubtopic, ExamBoard } from '../types/examinerIntelligence';
 import { soundFx } from '../utils/audio';
+import { MathText } from './ui/MathText';
 
 interface SyllabusTrackerViewProps {
   onStartQuizOnTopic?: (subject: string, topic: string) => void;
@@ -415,7 +416,7 @@ export const SyllabusTrackerView: React.FC<SyllabusTrackerViewProps> = ({
                                 ) : (
                                   <div className="w-4 h-4 rounded-full border border-slate-400 dark:border-slate-600" />
                                 )}
-                                <span>{st.title}</span>
+                                <span><MathText text={st.title} /></span>
                               </button>
 
                               {isMastered && (
@@ -432,7 +433,7 @@ export const SyllabusTrackerView: React.FC<SyllabusTrackerViewProps> = ({
                               </div>
                               <ul className="list-disc list-outside ml-3.5 space-y-1 text-xs text-slate-600 dark:text-slate-300">
                                 {st.learningObjectives.map((obj, i) => (
-                                  <li key={i}>{obj}</li>
+                                  <li key={i}><MathText text={obj} /></li>
                                 ))}
                               </ul>
                             </div>
@@ -443,7 +444,7 @@ export const SyllabusTrackerView: React.FC<SyllabusTrackerViewProps> = ({
                                 <span className="font-semibold text-slate-600 dark:text-slate-300">Prerequisites:</span>
                                 {st.prerequisites.map((p, idx) => (
                                   <span key={idx} className="bg-slate-200/60 dark:bg-slate-700/60 px-2 py-0.5 rounded text-[11px]">
-                                    {p}
+                                    <MathText text={p} />
                                   </span>
                                 ))}
                               </div>
@@ -454,7 +455,7 @@ export const SyllabusTrackerView: React.FC<SyllabusTrackerViewProps> = ({
                                 <span className="font-semibold text-slate-600 dark:text-slate-300">Examiner Definitions:</span>
                                 <div className="space-y-0.5 italic text-slate-600 dark:text-slate-400">
                                   {st.keyDefinitions.map((d, idx) => (
-                                    <div key={idx}>• {d}</div>
+                                    <div key={idx}>• <MathText text={d} /></div>
                                   ))}
                                 </div>
                               </div>

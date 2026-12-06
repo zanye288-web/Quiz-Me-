@@ -12,10 +12,12 @@ import {
   Palette,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { soundFx } from '../utils/audio';
 import { PersonaType, UserStats } from '../types/quiz';
 import {
   MascotAvatar,
+  MascotMood,
   MASCOT_CATALOG,
   MASCOT_ACCESSORY_CATALOG,
   MASCOT_THEME_CATALOG,
@@ -118,6 +120,8 @@ export const ProfileCustomizationModal: React.FC<ProfileCustomizationModalProps>
   stats,
 }) => {
   const { user, userProfile, updateUserProfileInCloud } = useAuth();
+  const { activeWorldMeta, resolvedTheme } = useTheme();
+  const activeWorldPalette = resolvedTheme === 'dark' ? activeWorldMeta.dark : activeWorldMeta.light;
   const {
     mascotCharacter,
     mascotTheme,
@@ -143,6 +147,10 @@ export const ProfileCustomizationModal: React.FC<ProfileCustomizationModalProps>
   const [avatarBg, setAvatarBg] = useState(AVATAR_BG_GRADIENTS[0].id);
   const [role, setRole] = useState<PersonaType>('Student');
   const [isSaving, setIsSaving] = useState(false);
+  const [previewMood, setPreviewMood] = useState<MascotMood>('idle');
+  const [accessoryCategoryFilter, setAccessoryCategoryFilter] = useState<
+    'All' | 'Headwear' | 'Eyewear' | 'Flair' | 'Aura'
+  >('All');
   const [shopFeedback, setShopFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   useEffect(() => {
@@ -273,77 +281,116 @@ export const ProfileCustomizationModal: React.FC<ProfileCustomizationModalProps>
         </div>
 
         {/* Live Profile Card Preview Banner */}
-        <div className="mt-5 p-4 rounded-2xl bg-gradient-to-r from-slate-50 to-indigo-50/40 dark:from-slate-850 dark:to-indigo-950/20 border border-slate-200/80 dark:border-slate-800/80 flex flex-col sm:flex-row items-center sm:items-start justify-between gap-4">
-          <div className="flex items-center gap-3.5 sm:gap-4 min-w-0 w-full sm:w-auto">
-            <div className="relative">
-              {avatarType === 'mascot' ? (
-                <div
-                  className={`w-16 h-16 rounded-2xl bg-gradient-to-br ${currentGradient.gradient} flex items-center justify-center shadow-md border-2 border-white dark:border-slate-800 overflow-hidden p-1`}
-                >
-                  <MascotAvatar
-                    character={mascotCharacter}
-                    theme={mascotTheme}
-                    accessory={mascotAccessory}
-                    size="md"
-                    interactive={false}
+        <div
+          className="mt-5 p-4 rounded-2xl bg-gradient-to-r from-slate-50 to-indigo-50/40 dark:from-slate-850 dark:to-indigo-950/20 border border-slate-200/80 dark:border-slate-800/80 space-y-3"
+          style={{
+            borderColor: 'var(--qm-border, undefined)',
+          }}
+        >
+          <div className="flex flex-col sm:flex-row items-center sm:items-start justify-between gap-4">
+            <div className="flex items-center gap-3.5 sm:gap-4 min-w-0 w-full sm:w-auto">
+              <div className="relative">
+                {avatarType === 'mascot' ? (
+                  <div
+                    className={`w-16 h-16 rounded-2xl bg-gradient-to-br ${currentGradient.gradient} flex items-center justify-center shadow-md border-2 border-white dark:border-slate-800 overflow-hidden p-1`}
+                  >
+                    <MascotAvatar
+                      character={mascotCharacter}
+                      theme={mascotTheme}
+                      accessory={mascotAccessory}
+                      mood={previewMood}
+                      size="md"
+                      interactive={false}
+                    />
+                  </div>
+                ) : avatarType === 'google' && user?.photoURL ? (
+                  <img
+                    src={user.photoURL}
+                    alt={displayName}
+                    className="w-16 h-16 rounded-2xl object-cover border-2 border-white dark:border-slate-800 shadow-md"
+                    referrerPolicy="no-referrer"
                   />
+                ) : (
+                  <div
+                    className={`w-16 h-16 rounded-2xl bg-gradient-to-br ${currentGradient.gradient} flex items-center justify-center text-3xl shadow-md border-2 border-white dark:border-slate-800`}
+                  >
+                    <span>{avatarIcon}</span>
+                  </div>
+                )}
+                <div className="absolute -bottom-1 -right-1 px-1.5 py-0.5 rounded-md bg-amber-400 text-slate-900 text-[10px] font-black shadow-xs tabular-nums">
+                  Lv.{stats?.level || userProfile?.level || 1}
                 </div>
-              ) : avatarType === 'google' && user?.photoURL ? (
-                <img
-                  src={user.photoURL}
-                  alt={displayName}
-                  className="w-16 h-16 rounded-2xl object-cover border-2 border-white dark:border-slate-800 shadow-md"
-                  referrerPolicy="no-referrer"
-                />
-              ) : (
-                <div
-                  className={`w-16 h-16 rounded-2xl bg-gradient-to-br ${currentGradient.gradient} flex items-center justify-center text-3xl shadow-md border-2 border-white dark:border-slate-800`}
-                >
-                  <span>{avatarIcon}</span>
+              </div>
+
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white truncate">
+                    {displayName || 'Scholar'}
+                  </h3>
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                    {role}
+                  </span>
+                  {avatarType === 'mascot' && (
+                    <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                      • Mascot Active
+                    </span>
+                  )}
                 </div>
-              )}
-              <div className="absolute -bottom-1 -right-1 px-1.5 py-0.5 rounded-md bg-amber-400 text-slate-900 text-[10px] font-black shadow-xs">
-                Lv.{stats?.level || userProfile?.level || 1}
+                <p className="text-xs font-semibold text-slate-600 dark:text-slate-300 mt-0.5 truncate">
+                  {headline || 'Scholar'}
+                </p>
+                <p className="text-[11px] text-indigo-700 dark:text-indigo-400 font-bold mt-0.5">
+                  {currentMascotMeta.title} ({currentMascotMeta.uniquePose}) • {currentAccessoryMeta.name}
+                </p>
               </div>
             </div>
 
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white truncate">
-                  {displayName || 'Scholar'}
-                </h3>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300">
-                  {role}
-                </span>
-                {avatarType === 'mascot' && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
-                    Mascot Profile Active
-                  </span>
-                )}
-              </div>
-              <p className="text-xs font-semibold text-slate-600 dark:text-slate-300 mt-0.5 truncate">
-                {headline || 'Scholar'}
-              </p>
-              <p className="text-[11px] text-indigo-600 dark:text-indigo-400 font-bold mt-0.5">
-                {currentMascotMeta.title} ({currentMascotMeta.uniquePose}) • {currentAccessoryMeta.name}
-              </p>
-            </div>
+            {avatarType !== 'mascot' && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundFx.playPop();
+                  setAvatarType('mascot');
+                  showNotice('ok', 'Your customized mascot is now set as your profile picture!');
+                }}
+                className="shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black shadow-sm cursor-pointer transition-all"
+              >
+                <UserCheck className="w-3.5 h-3.5" />
+                <span>Use Mascot as Profile Picture</span>
+              </button>
+            )}
           </div>
 
-          {avatarType !== 'mascot' && (
-            <button
-              type="button"
-              onClick={() => {
-                soundFx.playPop();
-                setAvatarType('mascot');
-                showNotice('ok', 'Your customized mascot is now set as your profile picture!');
-              }}
-              className="shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black shadow-sm cursor-pointer transition-all"
-            >
-              <UserCheck className="w-3.5 h-3.5" />
-              <span>Use Mascot as Profile Picture</span>
-            </button>
-          )}
+          {/* Active Visual World Showcase Strip */}
+          <div className="pt-2.5 border-t border-slate-200/80 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex items-center gap-1 shrink-0" aria-hidden="true">
+                <span
+                  className="w-3.5 h-3.5 rounded-sm border border-slate-300 dark:border-slate-700"
+                  style={{ backgroundColor: activeWorldPalette.primary }}
+                />
+                <span
+                  className="w-3.5 h-3.5 rounded-sm border border-slate-300 dark:border-slate-700"
+                  style={{ backgroundColor: activeWorldPalette.secondary }}
+                />
+                <span
+                  className="w-3.5 h-3.5 rounded-sm border border-slate-300 dark:border-slate-700"
+                  style={{ backgroundColor: activeWorldPalette.accent }}
+                />
+              </div>
+              <div className="min-w-0 truncate">
+                <span className="font-bold text-slate-500 dark:text-slate-400">Active World: </span>
+                <span className="font-black text-slate-900 dark:text-white">{activeWorldMeta.name}</span>
+                <span className="text-slate-500 dark:text-slate-400"> · {activeWorldMeta.category}</span>
+              </div>
+            </div>
+            {stats && (
+              <div className="flex items-center gap-3 text-[11px] font-bold text-slate-700 dark:text-slate-300 tabular-nums shrink-0">
+                <span>{stats.xp.toLocaleString()} XP</span>
+                <span>{stats.streak}d Streak</span>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Customization Form */}
@@ -495,14 +542,59 @@ export const ProfileCustomizationModal: React.FC<ProfileCustomizationModalProps>
 
                 {/* 2. Mascot Accessories Shop */}
                 <div>
-                  <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">
-                    <span>2. Mascot Accessories (Buy with Mascot Coins)</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">
+                    <span>2. Fitted Mascot Accessories ({MASCOT_ACCESSORY_CATALOG.length - 1})</span>
                     <span className="text-indigo-600 dark:text-indigo-400">
                       Equipped: {currentAccessoryMeta.name}
                     </span>
                   </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                    <div className="flex flex-wrap gap-1">
+                      {(['All', 'Headwear', 'Eyewear', 'Flair', 'Aura'] as const).map((cat) => (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => {
+                            soundFx.playClick();
+                            setAccessoryCategoryFilter(cat);
+                          }}
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition-colors cursor-pointer ${
+                            accessoryCategoryFilter === cat
+                              ? 'bg-indigo-600 text-white'
+                              : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
+                          }`}
+                        >
+                          {cat}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {(['idle', 'happy', 'confused', 'thinking', 'celebrate', 'streak'] as MascotMood[]).map((mMood) => (
+                        <button
+                          key={mMood}
+                          type="button"
+                          onClick={() => {
+                            soundFx.playClick();
+                            setPreviewMood(mMood);
+                          }}
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-semibold capitalize transition-colors cursor-pointer ${
+                            previewMood === mMood
+                              ? 'bg-emerald-600 text-white'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                          }`}
+                        >
+                          {mMood}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {MASCOT_ACCESSORY_CATALOG.map((acc) => {
+                    {MASCOT_ACCESSORY_CATALOG.filter(
+                      (acc) =>
+                        accessoryCategoryFilter === 'All' ||
+                        acc.category === accessoryCategoryFilter ||
+                        acc.id === 'none'
+                    ).map((acc) => {
                       const isUnlocked = unlockedAccessories.includes(acc.id);
                       const isSelected = mascotAccessory === acc.id;
                       return (
@@ -530,7 +622,7 @@ export const ProfileCustomizationModal: React.FC<ProfileCustomizationModalProps>
                           <div className="w-full flex items-center justify-between">
                             <span className="text-base">{acc.previewEmoji}</span>
                             {!isUnlocked ? (
-                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300">
+                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-black bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 tabular-nums">
                                 <Coins className="w-2.5 h-2.5 text-amber-500" />
                                 {acc.costCoins}
                               </span>

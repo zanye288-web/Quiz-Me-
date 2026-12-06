@@ -25,6 +25,9 @@ import {
   FileText,
   Lightbulb,
   Compass,
+  Link2,
+  Frame,
+  Globe,
 } from 'lucide-react';
 import { DashboardTab } from './DashboardSidebar';
 import { PRESET_TOPICS, PresetTopic } from '../data/presets';
@@ -126,6 +129,17 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       },
     },
     {
+      id: 'nav_lab',
+      title: 'Deep Learning Lab & 3D Studio',
+      subtitle: 'Interactive 3D models, virtual labs, formula plotter, voice studio & citations',
+      category: 'Navigation',
+      icon: <Layers className="w-4 h-4 text-cyan-500" />,
+      action: () => {
+        onSelectTab('lab');
+        onClose();
+      },
+    },
+    {
       id: 'nav_community',
       title: 'Community Feed',
       subtitle: 'View and like quizzes shared by students and teachers',
@@ -144,6 +158,28 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       icon: <Code2 className="w-4 h-4 text-emerald-500" />,
       action: () => {
         onSelectTab('authoring');
+        onClose();
+      },
+    },
+    {
+      id: 'nav_publishing',
+      title: 'Creator, Course & Publishing Ecosystem',
+      subtitle: 'Course builder, learning paths, marketplace, licensing & institution workspaces',
+      category: 'Navigation',
+      icon: <Globe className="w-4 h-4 text-blue-500" />,
+      action: () => {
+        onSelectTab('publishing');
+        onClose();
+      },
+    },
+    {
+      id: 'nav_question_bank',
+      title: 'Question Bank & AI Ecosystem',
+      subtitle: 'Manage verified questions, AI variations, validation & spaced rotation',
+      category: 'Navigation',
+      icon: <BrainCircuit className="w-4 h-4 text-indigo-500" />,
+      action: () => {
+        onSelectTab('question_bank');
         onClose();
       },
     },
@@ -188,6 +224,28 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       icon: <History className="w-4 h-4 text-purple-500" />,
       action: () => {
         onSelectTab('history');
+        onClose();
+      },
+    },
+    {
+      id: 'nav_integrations',
+      title: 'Data & External Integrations Center',
+      subtitle: 'Selective sync, CSV/JSON/QTI portability, webhooks, API keys, backups & plugins',
+      category: 'Navigation',
+      icon: <Link2 className="w-4 h-4 text-cyan-500" />,
+      action: () => {
+        onSelectTab('integrations');
+        onClose();
+      },
+    },
+    {
+      id: 'nav_museum',
+      title: 'Learning Museum & Challenges',
+      subtitle: 'Collectible Knowledge Cards, Showcase Rooms, Study Environments & Custom Challenges',
+      category: 'Navigation',
+      icon: <Frame className="w-4 h-4 text-amber-500" />,
+      action: () => {
+        onSelectTab('museum');
         onClose();
       },
     },
