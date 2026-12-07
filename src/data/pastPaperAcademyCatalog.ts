@@ -1,5 +1,5 @@
 import { ExamFormatId } from '../types/quiz';
-import {
+import type {
   AcademicResourceItem,
   PastPaperQuestionItem,
   TextbookChapterItem,

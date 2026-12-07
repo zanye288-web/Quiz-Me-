@@ -40,6 +40,7 @@ import { BadgeCelebrationModal } from './BadgeCelebrationModal';
 import { MasteryProgressPath } from './MasteryProgressPath';
 import { WorkspaceStateCard } from './WorkspaceStateCard';
 import { generateLiveInterleavedMixQuiz } from '../utils/adaptiveLearningEngine';
+import { QuizMeIcon } from './icons/QuizMeIcons';
 
 interface AchievementsViewProps {
   stats: UserStats;
@@ -236,7 +237,7 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
         target: 1,
         xpReward: 150,
         gemsReward: 25,
-        emoji: '⚡',
+        icon: 'bolt',
       },
       {
         id: 'quest_precision_10',
@@ -246,7 +247,7 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
         target: 10,
         xpReward: 250,
         gemsReward: 40,
-        emoji: '🎯',
+        icon: 'target',
       },
       {
         id: 'quest_streak_3',
@@ -256,7 +257,7 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
         target: 3,
         xpReward: 300,
         gemsReward: 50,
-        emoji: '🔥',
+        icon: 'flame',
       },
     ],
     [stats.quizzesCompleted, stats.totalCorrect, stats.streak]
@@ -342,7 +343,7 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
 
   const handleShareAchievements = () => {
     audioEngine.playEvent('ui.click');
-    const summary = `🏆 Quiz Me! Grand Trophy Vault:\n• Unlocked: ${unlockedList.length}/${BADGE_CATALOG.length.toLocaleString()} Achievements\n• Scholar Level ${stats.level} (${stats.xp.toLocaleString()} XP)\n• Active Streak: ${stats.streak} Days 🔥\n• Bonus Achievement XP: +${totalBonusXpEarned.toLocaleString()} XP`;
+    const summary = `Quiz Me! Grand Trophy Vault:\n• Unlocked: ${unlockedList.length}/${BADGE_CATALOG.length.toLocaleString()} Achievements\n• Scholar Level ${stats.level} (${stats.xp.toLocaleString()} XP)\n• Active Streak: ${stats.streak} Days\n• Bonus Achievement XP: +${totalBonusXpEarned.toLocaleString()} XP`;
     navigator.clipboard.writeText(summary);
     setCopiedSummary(true);
     setTimeout(() => setCopiedSummary(false), 2500);
@@ -569,7 +570,9 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0 flex-1">
-                    <span className="text-xl shrink-0">{q.emoji}</span>
+                    <div className="w-9 h-9 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-amber-300 border border-indigo-200 dark:border-indigo-800/60 flex items-center justify-center shrink-0">
+                      <QuizMeIcon name={q.icon} className="w-4 h-4" />
+                    </div>
                     <div className="min-w-0 flex-1">
                       <div className="text-xs font-black text-slate-900 dark:text-white truncate">
                         {q.title}

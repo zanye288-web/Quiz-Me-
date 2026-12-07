@@ -39,6 +39,12 @@ import { runPhase9EngagementTests } from './phase9Engagement.test';
 import { runPhase10PublishingTests } from './phase10Publishing.test';
 import { runPhase11AdminOperationsTests } from './phase11AdminOperations.test';
 import { runPhase12AdvancedExperimentalTests } from './phase12AdvancedExperimental.test';
+import { runPhase13CustomizationExportTests } from './phase13CustomizationExport.test';
+import { runPhase14ExamIntelligenceTests } from './phase14ExamIntelligence.test';
+import { runPhase15QuestionQualityTests } from './phase15QuestionQuality.test';
+import { runPhase16TeacherWorkspaceTests } from './phase16TeacherWorkspace.test';
+import { runPhase17SchoolSystemTests } from './phase17SchoolSystem.test';
+import { runRouletteAndSmartAiTests } from './rouletteAndSmartAi.test';
 
 async function main() {
   const domainResults = runAllTests();
@@ -82,6 +88,12 @@ async function main() {
   const phase10PublishingResults = await runPhase10PublishingTests();
   const phase11AdminResults = await runPhase11AdminOperationsTests();
   const phase12ExperimentalResults = await runPhase12AdvancedExperimentalTests();
+  const phase13CustomizationResults = await runPhase13CustomizationExportTests();
+  const phase14ExamIntelResults = await runPhase14ExamIntelligenceTests();
+  const phase15QualityResults = runPhase15QuestionQualityTests();
+  const phase16TeacherResults = runPhase16TeacherWorkspaceTests();
+  const phase17SchoolResults = await runPhase17SchoolSystemTests();
+  const rouletteSmartAiResults = await runRouletteAndSmartAiTests();
 
   const totalPassed =
     domainResults.passed +
@@ -124,7 +136,13 @@ async function main() {
     phase9EngagementResults.passed +
     phase10PublishingResults.passed +
     phase11AdminResults.passed +
-    phase12ExperimentalResults.passed;
+    phase12ExperimentalResults.passed +
+    phase13CustomizationResults.passed +
+    phase14ExamIntelResults.passed +
+    phase15QualityResults.passed +
+    phase16TeacherResults.passed +
+    phase17SchoolResults.passed +
+    rouletteSmartAiResults.passed;
   const totalFailed =
     domainResults.failed +
     ascensionResults.failed +
@@ -166,7 +184,13 @@ async function main() {
     phase9EngagementResults.failed +
     phase10PublishingResults.failed +
     phase11AdminResults.failed +
-    phase12ExperimentalResults.failed;
+    phase12ExperimentalResults.failed +
+    phase13CustomizationResults.failed +
+    phase14ExamIntelResults.failed +
+    phase15QualityResults.failed +
+    phase16TeacherResults.failed +
+    phase17SchoolResults.failed +
+    rouletteSmartAiResults.failed;
 
   console.log(`\n========================================`);
   console.log(`TOTAL TEST RESULTS: ${totalPassed} passed, ${totalFailed} failed.`);

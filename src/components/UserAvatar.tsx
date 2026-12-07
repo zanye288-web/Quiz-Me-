@@ -6,6 +6,7 @@ import {
   MascotAccessory,
   useMascotPreferences,
 } from './MascotAvatar';
+import { QuizMeIcon } from './icons/QuizMeIcons';
 
 export interface UserAvatarProps {
   displayName?: string | null;
@@ -112,7 +113,7 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
         className={`${sizeClass} ${activeBg} flex items-center justify-center font-black shrink-0 select-none shadow-xs border border-white/20 ${className}`}
         title={displayName || 'Scholar'}
       >
-        <span className="leading-none">{avatarIcon}</span>
+        <QuizMeIcon name={avatarIcon} className="w-[56%] h-[56%]" />
       </div>
     );
   }
@@ -138,7 +139,7 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
         className={`${sizeClass} ${activeBg} flex items-center justify-center font-black shrink-0 select-none shadow-xs border border-white/20 ${className}`}
         title={displayName || 'Scholar'}
       >
-        <span className="leading-none">{avatarIcon}</span>
+        <QuizMeIcon name={avatarIcon} className="w-[56%] h-[56%]" />
       </div>
     );
   }

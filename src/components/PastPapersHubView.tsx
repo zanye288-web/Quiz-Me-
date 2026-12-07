@@ -23,6 +23,8 @@ import {
   ChevronRight,
   FileSpreadsheet,
   FolderDown,
+  HardDriveDownload,
+  Check,
 } from 'lucide-react';
 import {
   ExamFormatId,
@@ -51,6 +53,8 @@ import { soundFx } from '../utils/audio';
 import { logUserActivity } from '../utils/activityLog';
 import { OpenAccessHubView } from './open-access/OpenAccessHubView';
 import { MathText } from './ui/MathText';
+import { QuizMeIcon } from './icons/QuizMeIcons';
+import { startOfflineDownload, subscribeOfflineDownloads } from '../utils/downloadManager';
 
 export type ResourceKind = 'past_paper' | 'textbook' | 'marking_scheme' | 'syllabus';
 
@@ -703,12 +707,12 @@ export const ACADEMIC_RESOURCES_CATALOG: AcademicResourceItem[] = [
 ];
 
 const WORLD_REGION_SLOTS: Array<{ id: string; label: string; emoji: string }> = [
-  { id: 'All Regions', label: 'All Countries & Regions', emoji: '🌍' },
-  { id: 'West & East Africa', label: 'Africa (WAEC, JAMB, NECO, KCSE, Matric)', emoji: '🇳🇬' },
-  { id: 'United Kingdom & Europe', label: 'UK & Europe (GCSE, A-Level, Abitur, Bac)', emoji: '🇬🇧' },
-  { id: 'North & South America', label: 'Americas (Digital SAT, ACT, AP, ENEM)', emoji: '🇺🇸' },
-  { id: 'Asia & Oceania', label: 'Asia & Oceania (JEE/NEET, Gaokao, ATAR)', emoji: '🇮🇳' },
-  { id: 'Global / International', label: 'International (IGCSE, Checkpoint, IB, IELTS)', emoji: '🌐' },
+  { id: 'All Regions', label: 'All Countries & Regions', emoji: 'globe' },
+  { id: 'West & East Africa', label: 'Africa (WAEC, JAMB, NECO, KCSE, Matric)', emoji: 'compass' },
+  { id: 'United Kingdom & Europe', label: 'UK & Europe (GCSE, A-Level, Abitur, Bac)', emoji: 'institution' },
+  { id: 'North & South America', label: 'Americas (Digital SAT, ACT, AP, ENEM)', emoji: 'graduation' },
+  { id: 'Asia & Oceania', label: 'Asia & Oceania (JEE/NEET, Gaokao, ATAR)', emoji: 'atom' },
+  { id: 'Global / International', label: 'International (IGCSE, Checkpoint, IB, IELTS)', emoji: 'globe' },
 ];
 
 const SUBJECT_CATEGORY_SLOTS: Array<{
@@ -716,11 +720,11 @@ const SUBJECT_CATEGORY_SLOTS: Array<{
   label: string;
   emoji: string;
 }> = [
-  { id: 'all', label: 'All Subject Slots', emoji: '🗂️' },
-  { id: 'Mathematics & Computing', label: 'Mathematics & Computing', emoji: '📐' },
-  { id: 'Sciences', label: 'Sciences (Physics, Chem, Bio)', emoji: '🔬' },
-  { id: 'Languages & Literature', label: 'English, Languages & Literature', emoji: '📖' },
-  { id: 'Humanities & Business', label: 'Economics, Business & Humanities', emoji: '📈' },
+  { id: 'all', label: 'All Subject Slots', emoji: 'folder' },
+  { id: 'Mathematics & Computing', label: 'Mathematics & Computing', emoji: 'sliders' },
+  { id: 'Sciences', label: 'Sciences (Physics, Chem, Bio)', emoji: 'atom' },
+  { id: 'Languages & Literature', label: 'English, Languages & Literature', emoji: 'book' },
+  { id: 'Humanities & Business', label: 'Economics, Business & Humanities', emoji: 'chart' },
 ];
 
 export const PastPapersHubView: React.FC<PastPapersHubViewProps> = ({
@@ -803,6 +807,59 @@ export const PastPapersHubView: React.FC<PastPapersHubViewProps> = ({
   const [customResources, setCustomResources] = useState<AcademicResourceItem[]>([]);
   const [isSynthesizingCustom, setIsSynthesizingCustom] = useState<boolean>(false);
   const [downloadToast, setDownloadToast] = useState<string | null>(null);
+  const [offlinePaperIds, setOfflinePaperIds] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    return subscribeOfflineDownloads((recs) => {
+      setOfflinePaperIds(
+        new Set(recs.filter((r) => r.status === 'completed' || r.status === 'update_available').map((r) => r.sourceId))
+      );
+    });
+  }, []);
+
+  const handleSavePaperOffline = async (item: AcademicResourceItem) => {
+    soundFx.playSelect();
+    const questions = (item.questions || []).map((q, idx) => ({
+      id: idx + 1,
+      type: (q.options && q.options.length > 0 ? 'multiple_choice' : 'short_answer') as Question['type'],
+      question: q.question,
+      options: q.options || undefined,
+      correct_answer: q.answer,
+      explanation: q.markingSchemeNotes || `${item.subject} past paper solution.`,
+      topic: item.subject,
+      gamified_feedback: {
+        success_quote: 'Spot-on past paper solution!',
+        hint: q.section,
+      },
+    }));
+    const quizPayload: QuizResponse = {
+      app_name: 'Quiz Me!',
+      persona,
+      quiz_title: item.title,
+      summary: item.description,
+      difficulty: 'Advanced',
+      subject: item.subject,
+      examFormat: item.examFormat,
+      questions,
+      tags: item.tags,
+      created_at: new Date().toISOString(),
+    };
+    const res = await startOfflineDownload({
+      sourceId: item.id,
+      kind: 'past_paper',
+      title: item.title,
+      subtitle: `${item.yearOrEdition} · ${item.paperCode}`,
+      includeAnswers: true,
+      includeExplanations: true,
+      quiz: quizPayload,
+    });
+    setDownloadToast(
+      res.duplicate
+        ? `"${item.title}" is already cached for offline practice.`
+        : `Saved "${item.title}" offline in Download Manager.`
+    );
+    setTimeout(() => setDownloadToast(null), 3000);
+  };
 
   // Past Paper Document Ingestion & Parser state
   const [rawPaperImportText, setRawPaperImportText] = useState<string>('');
@@ -1267,7 +1324,7 @@ export const PastPapersHubView: React.FC<PastPapersHubViewProps> = ({
 </head>
 <body>
   <div class="cover-box">
-    <div class="board-title">${spec.badgeEmoji} ${spec.governingBody} — ${spec.fullName}</div>
+    <div class="board-title">${spec.governingBody} — ${spec.fullName}</div>
     <h1>${item.title}</h1>
     <p style="margin:4px 0;color:#334155;font-size:13px;">${item.description}</p>
     <div class="candidate-grid">
@@ -1649,7 +1706,7 @@ export const PastPapersHubView: React.FC<PastPapersHubViewProps> = ({
               >
                 {EXAM_FORMAT_CATALOG.map((spec) => (
                   <option key={spec.id} value={spec.id}>
-                    {spec.badgeEmoji} {spec.shortName} ({spec.governingBody})
+                    {spec.shortName} ({spec.governingBody})
                   </option>
                 ))}
               </select>
@@ -1727,7 +1784,7 @@ export const PastPapersHubView: React.FC<PastPapersHubViewProps> = ({
               >
                 {EXAM_FORMAT_CATALOG.map((spec) => (
                   <option key={spec.id} value={spec.id}>
-                    {spec.badgeEmoji} {spec.shortName} ({spec.countryName || spec.regionTag})
+                    {spec.shortName} ({spec.countryName || spec.regionTag})
                   </option>
                 ))}
               </select>
@@ -1880,7 +1937,7 @@ export const PastPapersHubView: React.FC<PastPapersHubViewProps> = ({
               >
                 {WORLD_REGION_SLOTS.map((region) => (
                   <option key={region.id} value={region.id}>
-                    {region.emoji} {region.label}
+                    {region.label}
                   </option>
                 ))}
               </select>
@@ -1900,7 +1957,7 @@ export const PastPapersHubView: React.FC<PastPapersHubViewProps> = ({
               >
                 {SUBJECT_CATEGORY_SLOTS.map((cat) => (
                   <option key={cat.id} value={cat.id}>
-                    {cat.emoji} {cat.label}
+                    {cat.label}
                   </option>
                 ))}
               </select>
@@ -1980,7 +2037,7 @@ export const PastPapersHubView: React.FC<PastPapersHubViewProps> = ({
                         : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
                     }`}
                   >
-                    <span>{spec.badgeEmoji}</span>
+                    <QuizMeIcon name={spec.badgeEmoji} className="w-3.5 h-3.5 shrink-0" />
                     <span>{spec.shortName}</span>
                   </button>
                 );
@@ -2146,9 +2203,9 @@ export const PastPapersHubView: React.FC<PastPapersHubViewProps> = ({
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                    <span className="font-semibold text-indigo-600 dark:text-indigo-400">
-                      {getExamFormatSpec(activeSubjectFolder.examFormat).badgeEmoji}{' '}
-                      {getExamFormatSpec(activeSubjectFolder.examFormat).fullName}
+                    <span className="font-semibold text-indigo-600 dark:text-indigo-400 inline-flex items-center gap-1.5">
+                      <QuizMeIcon name={getExamFormatSpec(activeSubjectFolder.examFormat).badgeEmoji} className="w-3.5 h-3.5 shrink-0" />
+                      <span>{getExamFormatSpec(activeSubjectFolder.examFormat).fullName}</span>
                     </span>
                     <span aria-hidden="true">·</span>
                     <span className="font-mono font-semibold text-slate-700 dark:text-slate-300">
@@ -2502,6 +2559,20 @@ export const PastPapersHubView: React.FC<PastPapersHubViewProps> = ({
                                   <Download className="w-3.5 h-3.5" />
                                   <span>Download</span>
                                 </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => void handleSavePaperOffline(paperResource)}
+                                  className={`px-2.5 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer flex items-center gap-1 ${
+                                    offlinePaperIds.has(paperResource.id)
+                                      ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
+                                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-indigo-400 text-slate-600 dark:text-slate-300'
+                                  }`}
+                                  title="Save Past Paper for Offline Practice"
+                                >
+                                  {offlinePaperIds.has(paperResource.id) ? <Check className="w-3.5 h-3.5" /> : <HardDriveDownload className="w-3.5 h-3.5" />}
+                                  <span>{offlinePaperIds.has(paperResource.id) ? 'Offline' : 'Save Offline'}</span>
+                                </button>
                               </div>
                             </div>
                           );
@@ -2546,8 +2617,9 @@ export const PastPapersHubView: React.FC<PastPapersHubViewProps> = ({
               >
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-                    <span className="font-semibold text-indigo-600 dark:text-indigo-400">
-                      {spec.badgeEmoji} {spec.shortName} · {pack.subject}
+                    <span className="font-semibold text-indigo-600 dark:text-indigo-400 inline-flex items-center gap-1.5">
+                      <QuizMeIcon name={spec.badgeEmoji} className="w-3.5 h-3.5 shrink-0" />
+                      <span>{spec.shortName} · {pack.subject}</span>
                     </span>
                     <span>
                       {pack.difficulty} · {pack.questionCount} Questions
@@ -2665,8 +2737,9 @@ export const PastPapersHubView: React.FC<PastPapersHubViewProps> = ({
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                        <span className="font-semibold text-indigo-600 dark:text-indigo-400">
-                          {spec.badgeEmoji} {spec.shortName}
+                        <span className="font-semibold text-indigo-600 dark:text-indigo-400 inline-flex items-center gap-1">
+                          <QuizMeIcon name={spec.badgeEmoji} className="w-3.5 h-3.5 shrink-0" />
+                          <span>{spec.shortName}</span>
                         </span>
                         <span aria-hidden="true">·</span>
                         <span>
@@ -2847,7 +2920,7 @@ export const PastPapersHubView: React.FC<PastPapersHubViewProps> = ({
                       >
                         <td className="p-3.5 font-bold text-slate-900 dark:text-white">
                           <div className="flex items-center gap-2">
-                            <span className="text-base">{spec.badgeEmoji}</span>
+                            <QuizMeIcon name={spec.badgeEmoji} className="w-4 h-4 shrink-0" />
                             <div>
                               <div>{spec.shortName}</div>
                               <div className="text-[11px] font-normal text-slate-500 dark:text-slate-400">

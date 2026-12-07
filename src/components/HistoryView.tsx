@@ -15,12 +15,15 @@ import {
   ShieldAlert,
   Clock,
   Plus,
+  HardDriveDownload,
+  Check,
 } from 'lucide-react';
 import { QuizResponse } from '../types/quiz';
 import { soundFx } from '../utils/audio';
 import { OfficialCertificateModal } from './OfficialCertificateModal';
 import { Modal } from './ui/Modal';
 import { MathText } from './ui/MathText';
+import { startOfflineDownload, subscribeOfflineDownloads } from '../utils/downloadManager';
 
 export interface QuizHistoryRecord {
   id: string;
@@ -78,6 +81,29 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   const [isClearingAll, setIsClearingAll] = useState<boolean>(false);
   const [clearError, setClearError] = useState<string | null>(null);
   const [clearedBannerCount, setClearedBannerCount] = useState<number | null>(null);
+  const [offlineIds, setOfflineIds] = useState<Set<string>>(new Set());
+
+  React.useEffect(() => {
+    return subscribeOfflineDownloads((recs) => {
+      setOfflineIds(
+        new Set(recs.filter((r) => r.status === 'completed' || r.status === 'update_available').map((r) => r.sourceId))
+      );
+    });
+  }, []);
+
+  const handleSaveHistoryOffline = async (record: QuizHistoryRecord) => {
+    if (!record.quizData) return;
+    soundFx.playSelect();
+    await startOfflineDownload({
+      sourceId: record.id,
+      kind: 'quiz',
+      title: record.quizTitle,
+      subtitle: `${record.score}/${record.total} (${record.percentage}%) · ${record.difficulty || 'Standard'}`,
+      includeAnswers: true,
+      includeExplanations: true,
+      quiz: record.quizData,
+    });
+  };
 
   const retakeHandler = onRetakeRecord || onRetakeQuiz;
   const clearAllHandler = onClearAllHistory || onClearHistory;
@@ -309,6 +335,22 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                     className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-300 transition-colors cursor-pointer"
                   >
                     <Code2 className="w-4 h-4" />
+                  </button>
+                )}
+
+                {record.quizData && (
+                  <button
+                    type="button"
+                    onClick={() => void handleSaveHistoryOffline(record)}
+                    title={offlineIds.has(record.id) ? 'Saved Offline' : 'Save Offline'}
+                    aria-label={`Save ${record.quizTitle} offline`}
+                    className={`p-2 rounded-xl border transition-colors cursor-pointer ${
+                      offlineIds.has(record.id)
+                        ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400'
+                        : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-300'
+                    }`}
+                  >
+                    {offlineIds.has(record.id) ? <Check className="w-4 h-4" /> : <HardDriveDownload className="w-4 h-4" />}
                   </button>
                 )}
 

@@ -155,7 +155,7 @@ export const FlashcardStudyDeck: React.FC<FlashcardStudyDeckProps> = ({
     recordDailyPracticeMinutesAndQuestions(0.4, 1);
     setSrSchedule(loadSpacedRepetitionSchedule());
     setSrFeedbackBanner(
-      `📚 Didn't Know It — Scheduled in Spaced Repetition Box ${updatedItem.box} (Immediate Review / Daily Challenge Queue)`
+      `Didn't Know It — Scheduled in Spaced Repetition Box ${updatedItem.box} (Immediate Review / Daily Challenge Queue)`
     );
     setLearningIds((prev) => {
       const next = new Set(prev);

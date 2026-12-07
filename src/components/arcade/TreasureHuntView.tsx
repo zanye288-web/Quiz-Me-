@@ -28,6 +28,7 @@ import {
   TreasureKeyTier,
   TreasureMapNode,
 } from '../../utils/arcadeModesEngine';
+import { QuizMeIcon } from '../icons/QuizMeIcons';
 
 interface TreasureHuntViewProps {
   userStats: UserStats;
@@ -254,9 +255,12 @@ export const TreasureHuntView: React.FC<TreasureHuntViewProps> = ({
             }`}
           >
             <div className="flex items-center gap-3">
-              <span className="text-2xl">
-                {discoveryBanner.artifact ? discoveryBanner.artifact.icon : discoveryBanner.type === 'success' ? '🗝️' : '🔒'}
-              </span>
+              <div className="w-10 h-10 rounded-xl bg-white/80 dark:bg-slate-900/70 border border-current/15 flex items-center justify-center shrink-0">
+                <QuizMeIcon
+                  name={discoveryBanner.artifact ? discoveryBanner.artifact.icon : discoveryBanner.type === 'success' ? 'key' : 'lock'}
+                  className="w-5 h-5"
+                />
+              </div>
               <div>
                 <div className="text-sm font-extrabold">{discoveryBanner.title}</div>
                 <div className="text-xs opacity-90">{discoveryBanner.detail}</div>
@@ -366,15 +370,18 @@ export const TreasureHuntView: React.FC<TreasureHuntViewProps> = ({
 
                   <div className="space-y-1">
                     <div className="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-1.5">
-                      <span>
-                        {node.kind === 'key_shrine'
-                          ? '🗝️'
-                          : node.kind === 'locked_chest'
-                          ? '🧰'
-                          : node.kind === 'boss_vault'
-                          ? '🏛️'
-                          : '🚪'}
-                      </span>
+                      <QuizMeIcon
+                        name={
+                          node.kind === 'key_shrine'
+                            ? 'key'
+                            : node.kind === 'locked_chest'
+                            ? 'gift'
+                            : node.kind === 'boss_vault'
+                            ? 'institution'
+                            : 'compass'
+                        }
+                        className="w-4 h-4 shrink-0"
+                      />
                       <span>{node.title}</span>
                     </div>
                     <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
@@ -433,8 +440,8 @@ export const TreasureHuntView: React.FC<TreasureHuntViewProps> = ({
                 key={artifact.id}
                 className="p-4 rounded-xl bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/60 flex items-start gap-3"
               >
-                <div className="w-10 h-10 rounded-xl bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800 flex items-center justify-center text-xl shrink-0">
-                  {artifact.icon}
+                <div className="w-10 h-10 rounded-xl bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800 flex items-center justify-center shrink-0">
+                  <QuizMeIcon name={artifact.icon} className="w-5 h-5" />
                 </div>
                 <div className="space-y-0.5 min-w-0">
                   <div className="flex items-center gap-2">

@@ -255,6 +255,240 @@
         "updatedAt": { "type": "number" }
       },
       "required": ["roomCode", "hostId", "status"]
+    },
+    "TeacherClassDoc": {
+      "title": "TeacherClassDoc",
+      "description": "Managed classroom owned by a teacher supporting multiple subjects and invite-code enrollment.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "examBoard": { "type": "string", "maxLength": 40 },
+        "academicLevel": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 500 },
+        "code": { "type": "string", "maxLength": 32 },
+        "teacherId": { "type": "string", "maxLength": 128 },
+        "teacherName": { "type": "string", "maxLength": 120 },
+        "archived": { "type": "boolean" },
+        "maxStudents": { "type": "number", "minimum": 1, "maximum": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "subject", "code", "teacherId"]
+    },
+    "ClassEnrollmentDoc": {
+      "title": "ClassEnrollmentDoc",
+      "description": "Scoped student enrollment record inside a classroom.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "classId": { "type": "string", "maxLength": 128 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "studentEmail": { "type": "string", "maxLength": 254 },
+        "status": { "type": "string", "enum": ["active", "invited", "suspended", "removed"] },
+        "enrolledVia": { "type": "string", "enum": ["invite_code", "teacher_added", "csv_import"] },
+        "enrolledAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "classId", "studentId", "studentName", "status"]
+    },
+    "ClassAssignmentDoc": {
+      "title": "ClassAssignmentDoc",
+      "description": "Scheduled classroom assessment targeted to the entire class or selected students.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "classId": { "type": "string", "maxLength": 128 },
+        "teacherId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "subject": { "type": "string", "maxLength": 80 },
+        "targetScope": { "type": "string", "enum": ["entire_class", "selected_students"] },
+        "assignedStudentIds": { "type": "array", "items": { "type": "string" } },
+        "dueAt": { "type": "string", "format": "date-time" },
+        "quizSnapshot": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "classId", "teacherId", "title", "targetScope", "dueAt"]
+    },
+    "AssignmentSubmissionDoc": {
+      "title": "AssignmentSubmissionDoc",
+      "description": "Student assessment submission with auto-graded and manual teacher marking records and feedback.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "assignmentId": { "type": "string", "maxLength": 128 },
+        "classId": { "type": "string", "maxLength": 128 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["not_started", "in_progress", "submitted", "auto_graded", "needs_manual_marking", "graded", "late"] },
+        "finalTotalMarks": { "type": "number", "minimum": 0 },
+        "maxTotalMarks": { "type": "number", "minimum": 0 },
+        "percentage": { "type": "number", "minimum": 0, "maximum": 100 },
+        "overallFeedback": { "type": "string", "maxLength": 2000 },
+        "gradesReleased": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "assignmentId", "classId", "studentId", "status"]
+    },
+    "ModerationItemDoc": {
+      "title": "ModerationItemDoc",
+      "description": "Question moderation queue item with quality audit metadata and audit trail.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "classId": { "type": "string", "maxLength": 128 },
+        "submittedById": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["pending", "approved", "revision_requested", "rejected"] },
+        "question": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "submittedById", "status", "question"]
+    },
+    "TeacherLibraryDoc": {
+      "title": "TeacherLibraryDoc",
+      "description": "Teacher curated reusable question library.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "subject": { "type": "string", "maxLength": 80 },
+        "visibility": { "type": "string", "enum": ["private", "department", "class_shared"] },
+        "items": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "name", "subject", "visibility"]
+    },
+    "SchoolWorkspaceDoc": {
+      "title": "SchoolWorkspaceDoc",
+      "description": "Isolated school or institutional learning workspace with branding and tenant controls.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "slug": { "type": "string", "maxLength": 80 },
+        "schoolCode": { "type": "string", "maxLength": 32 },
+        "principalUid": { "type": "string", "maxLength": 128 },
+        "academicYear": { "type": "string", "maxLength": 32 },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "isolationMode": { "type": "string", "enum": ["strict_school"] },
+        "branding": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "schoolCode", "principalUid", "status"]
+    },
+    "SchoolCampusDoc": {
+      "title": "SchoolCampusDoc",
+      "description": "Physical or virtual campus belonging to a parent school workspace.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "schoolId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "code": { "type": "string", "maxLength": 24 },
+        "location": { "type": "string", "maxLength": 160 },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "schoolId", "name", "code", "status"]
+    },
+    "SchoolDepartmentDoc": {
+      "title": "SchoolDepartmentDoc",
+      "description": "Academic department scoped inside a school workspace.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "schoolId": { "type": "string", "maxLength": 128 },
+        "campusId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "code": { "type": "string", "maxLength": 24 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "schoolId", "name", "code"]
+    },
+    "SchoolMemberDoc": {
+      "title": "SchoolMemberDoc",
+      "description": "Role-scoped school administrator, campus admin, department head, teacher, or student membership.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "schoolId": { "type": "string", "maxLength": 128 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "schoolRole": { "type": "string", "enum": ["school_admin", "campus_admin", "department_head", "teacher", "student"] },
+        "status": { "type": "string", "enum": ["active", "suspended", "removed"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "schoolId", "uid", "displayName", "schoolRole", "status"]
+    },
+    "SchoolAllocationDoc": {
+      "title": "SchoolAllocationDoc",
+      "description": "Subject and class allocation assigned to a campus, department, and lead teacher.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "schoolId": { "type": "string", "maxLength": 128 },
+        "campusId": { "type": "string", "maxLength": 128 },
+        "departmentId": { "type": "string", "maxLength": 128 },
+        "subject": { "type": "string", "maxLength": 80 },
+        "className": { "type": "string", "maxLength": 120 },
+        "leadTeacherUid": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "schoolId", "campusId", "departmentId", "subject", "className"]
+    },
+    "SchoolAssessmentDoc": {
+      "title": "SchoolAssessmentDoc",
+      "description": "School-wide scheduled assessment.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "schoolId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 180 },
+        "subject": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["draft", "scheduled", "open", "closed"] },
+        "dueAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "schoolId", "title", "status", "dueAt"]
+    },
+    "SchoolResultDoc": {
+      "title": "SchoolResultDoc",
+      "description": "Individual student result on a school-wide assessment.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "schoolId": { "type": "string", "maxLength": 128 },
+        "assessmentId": { "type": "string", "maxLength": 128 },
+        "campusId": { "type": "string", "maxLength": 128 },
+        "studentUid": { "type": "string", "maxLength": 128 },
+        "percentage": { "type": "number", "minimum": 0, "maximum": 100 }
+      },
+      "required": ["id", "schoolId", "assessmentId", "campusId", "studentUid", "percentage"]
+    },
+    "SchoolCalendarEventDoc": {
+      "title": "SchoolCalendarEventDoc",
+      "description": "Academic calendar milestone scoped to a school or campus.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "schoolId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 140 },
+        "startDate": { "type": "string" }
+      },
+      "required": ["id", "schoolId", "title", "startDate"]
+    },
+    "SchoolResourceDoc": {
+      "title": "SchoolResourceDoc",
+      "description": "School-wide learning material with visibility scoping.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "schoolId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 160 },
+        "visibility": { "type": "string", "enum": ["school_wide", "campus_only", "department_only", "teacher_only"] }
+      },
+      "required": ["id", "schoolId", "title", "visibility"]
     }
   },
   "firestore": {
@@ -309,6 +543,66 @@
     "/live_sessions/{roomCode}": {
       "schema": { "$ref": "#/entities/LiveSession" },
       "description": "Live multiplayer assessment room state and participant scoreboards"
+    },
+    "/teacher_classes/{classId}": {
+      "schema": { "$ref": "#/entities/TeacherClassDoc" },
+      "description": "Teacher-owned classroom metadata"
+    },
+    "/teacher_classes/{classId}/enrollments/{studentId}": {
+      "schema": { "$ref": "#/entities/ClassEnrollmentDoc" },
+      "description": "Authorized student enrollments within a classroom"
+    },
+    "/teacher_classes/{classId}/assignments/{assignmentId}": {
+      "schema": { "$ref": "#/entities/ClassAssignmentDoc" },
+      "description": "Scheduled classroom assignments and distribution scopes"
+    },
+    "/teacher_classes/{classId}/submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/AssignmentSubmissionDoc" },
+      "description": "Scoped student submissions, auto-grades, manual marks, and teacher feedback"
+    },
+    "/teacher_classes/{classId}/moderation_items/{itemId}": {
+      "schema": { "$ref": "#/entities/ModerationItemDoc" },
+      "description": "Question moderation queue items scoped to a classroom"
+    },
+    "/teacher_libraries/{libraryId}": {
+      "schema": { "$ref": "#/entities/TeacherLibraryDoc" },
+      "description": "Curated reusable teacher question banks"
+    },
+    "/schools/{schoolId}": {
+      "schema": { "$ref": "#/entities/SchoolWorkspaceDoc" },
+      "description": "Isolated school or institutional learning workspace"
+    },
+    "/schools/{schoolId}/campuses/{campusId}": {
+      "schema": { "$ref": "#/entities/SchoolCampusDoc" },
+      "description": "Campuses managed within a school workspace"
+    },
+    "/schools/{schoolId}/departments/{departmentId}": {
+      "schema": { "$ref": "#/entities/SchoolDepartmentDoc" },
+      "description": "Departments scoped to a school workspace"
+    },
+    "/schools/{schoolId}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/SchoolMemberDoc" },
+      "description": "Role-scoped school staff and student memberships"
+    },
+    "/schools/{schoolId}/allocations/{allocationId}": {
+      "schema": { "$ref": "#/entities/SchoolAllocationDoc" },
+      "description": "Subject and class allocations across campuses and departments"
+    },
+    "/schools/{schoolId}/assessments/{assessmentId}": {
+      "schema": { "$ref": "#/entities/SchoolAssessmentDoc" },
+      "description": "School-wide scheduled assessments"
+    },
+    "/schools/{schoolId}/results/{resultId}": {
+      "schema": { "$ref": "#/entities/SchoolResultDoc" },
+      "description": "Student assessment outcomes scoped to school and student"
+    },
+    "/schools/{schoolId}/calendar_events/{eventId}": {
+      "schema": { "$ref": "#/entities/SchoolCalendarEventDoc" },
+      "description": "Institutional academic calendar milestones"
+    },
+    "/schools/{schoolId}/resources/{resourceId}": {
+      "schema": { "$ref": "#/entities/SchoolResourceDoc" },
+      "description": "School-wide shared learning materials with controlled visibility"
     }
   }
 }

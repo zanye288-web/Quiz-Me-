@@ -91,7 +91,7 @@ export const InteractiveTutorLounge: React.FC<InteractiveTutorLoungeProps> = ({
 I noticed you had some great answers, and a few tricky spots like Question #${firstFail.id} ("${firstFail.questionText.slice(0, 50)}..."). 
 Whenever you are ready, ask me anything—we can break it down with fun analogies, practice with a quick mini-challenge, or explore why your answer differed!`;
     } else {
-      welcomeText = `Spark on! Spectacular job scoring 100% on "${quiz.quiz_title}"! 🌟 
+      welcomeText = `Spark on! Spectacular job scoring 100% on "${quiz.quiz_title}"!
 You've mastered all the core questions. In this tutor session, we can explore advanced applications, deep real-world mysteries, or test your skills with an expert puzzle. What would you like to explore?`;
     }
 

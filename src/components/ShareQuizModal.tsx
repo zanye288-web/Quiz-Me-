@@ -76,7 +76,7 @@ export const ShareQuizModal: React.FC<ShareQuizModalProps> = ({
   const handleCopyInviteText = async () => {
     try {
       soundFx.playEvent('ui.copy');
-      const text = `🎯 Hey! Try out my custom quiz: "${quiz.quiz_title}" on Quiz Me! Test your knowledge across ${quiz.questions.length} questions here:\n${currentUrl}`;
+      const text = `Hey! Try out my custom quiz: "${quiz.quiz_title}" on Quiz Me! Test your knowledge across ${quiz.questions.length} questions here:\n${currentUrl}`;
       await navigator.clipboard.writeText(text);
       setCopiedInvite(true);
       setTimeout(() => setCopiedInvite(false), 2500);

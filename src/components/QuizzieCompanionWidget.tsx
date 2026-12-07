@@ -46,6 +46,7 @@ import {
   resolveDesignSystemMeta,
 } from '../context/ThemeContext';
 import { getPopoverSpringProps, shouldAnimateUI } from '../utils/motionPresets';
+import { QuizMeIcon } from './icons/QuizMeIcons';
 
 interface QuizzieCompanionWidgetProps {
   stats: UserStatsType;
@@ -361,7 +362,7 @@ export const QuizzieCompanionWidget: React.FC<QuizzieCompanionWidgetProps> = ({
   };
   const milestoneMeta = {
     nextTarget: levelProgress.nextMilestone?.level || stats.level + 5,
-    rank: `${levelProgress.rank.badgeEmoji} ${levelProgress.rank.title}`,
+    rank: levelProgress.rank.title,
     perk: levelProgress.rank.perkDescription,
   };
 
@@ -1021,7 +1022,7 @@ export const QuizzieCompanionWidget: React.FC<QuizzieCompanionWidgetProps> = ({
                         }`}
                       >
                         <div className="w-full flex items-center justify-between">
-                          <span className="text-sm">{acc.previewEmoji}</span>
+                          <QuizMeIcon name={acc.previewEmoji} className="w-4 h-4 shrink-0" />
                           {!isUnlocked ? (
                             <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300 tabular-nums">
                               <Coins className="w-2.5 h-2.5" />
@@ -1126,7 +1127,7 @@ export const QuizzieCompanionWidget: React.FC<QuizzieCompanionWidgetProps> = ({
                           }`}
                           title={th.tagline}
                         >
-                          <span>{th.emoji}</span>
+                          <QuizMeIcon name={th.emoji} className="w-3.5 h-3.5 shrink-0" />
                           <span className="truncate">{th.name.split(' ')[0]}</span>
                         </button>
                       );

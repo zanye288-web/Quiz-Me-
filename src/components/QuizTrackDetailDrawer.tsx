@@ -30,6 +30,7 @@ import { MascotAvatar } from './MascotAvatar';
 import { TopCreatorBadge } from './TopCreatorBadge';
 import { apiFetch } from '../lib/apiClient';
 import { MathText } from './ui/MathText';
+import { QuizMeIcon } from './icons/QuizMeIcons';
 
 export interface SelectedTrackInfo {
   id: string;
@@ -250,7 +251,7 @@ export const QuizTrackDetailDrawer: React.FC<QuizTrackDetailDrawerProps> = ({
   const handleCopyTakeaways = () => {
     if (!takeaways) return;
     soundFx.playClick();
-    const formatted = `📚 Key Takeaways: ${track.title}
+    const formatted = `Key Takeaways: ${track.title}
 ${takeaways.executiveSummary}
 
 Key Points:
@@ -259,7 +260,7 @@ ${takeaways.keyTakeaways.map((b, i) => `${i + 1}. ${b}`).join('\n')}
 Core Terms:
 ${takeaways.coreConcepts.map((c) => `• ${c.term}: ${c.explanation}`).join('\n')}
 
-💡 Pre-Quiz Tip: ${takeaways.prepTip}`;
+Pre-Quiz Tip: ${takeaways.prepTip}`;
 
     navigator.clipboard.writeText(formatted).then(() => {
       setIsCopied(true);
@@ -289,7 +290,7 @@ ${takeaways.coreConcepts.map((c) => `• ${c.term}: ${c.explanation}`).join('\n'
               </span>
               <span aria-hidden="true">·</span>
               <span className={`inline-flex items-center gap-1 font-semibold ${tierCfg.badgeText}`}>
-                <span>{tierCfg.emoji}</span>
+                <QuizMeIcon name={tierCfg.emoji} className="w-3.5 h-3.5 shrink-0" />
                 <span>{tierCfg.shortLabel}</span>
               </span>
               {track.pedagogical_topic && (

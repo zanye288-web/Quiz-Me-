@@ -18,7 +18,7 @@ interface ParticleNode {
   life?: number;
 }
 
-const SCHOLAR_GLYPHS = ['?', '★', '⚡', '✦', 'π', '∑', '💡', '🎯', '∞', '∆'];
+const SCHOLAR_GLYPHS = ['?', '★', '✦', 'π', '∑', 'λ', 'Ω', '∞', '∆', '◈'];
 
 export const ParticleBackgroundCanvas: React.FC = () => {
   const {

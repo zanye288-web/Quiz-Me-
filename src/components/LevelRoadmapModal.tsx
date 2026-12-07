@@ -30,6 +30,7 @@ import {
 import { getDailyEffortVerificationStatus } from '../utils/xpIntegrity';
 import { addMascotCoinsGlobal } from './MascotAvatar';
 import { soundFx } from '../utils/audio';
+import { QuizMeIcon } from './icons/QuizMeIcons';
 
 interface LevelRoadmapModalProps {
   isOpen: boolean;
@@ -65,7 +66,7 @@ export const LevelRoadmapModal: React.FC<LevelRoadmapModalProps> = ({
     if (!dailyEffortStatus.unlocked) {
       soundFx.playIncorrect();
       showToast(
-        `🛡️ Effort Verification Required: Answer at least ${dailyEffortStatus.requiredQuestions} questions or complete 1 quiz today (${dailyEffortStatus.verifiedQuestionsToday}/${dailyEffortStatus.requiredQuestions}) to unlock your Daily Check-In!`
+        `Effort Verification Required: Answer at least ${dailyEffortStatus.requiredQuestions} questions or complete 1 quiz today (${dailyEffortStatus.verifiedQuestionsToday}/${dailyEffortStatus.requiredQuestions}) to unlock your Daily Check-In!`
       );
       return;
     }
@@ -109,7 +110,7 @@ export const LevelRoadmapModal: React.FC<LevelRoadmapModalProps> = ({
           <div className="flex items-start justify-between gap-4">
             <div className="flex items-center gap-4">
               <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white flex flex-col items-center justify-center shadow-lg border border-indigo-300 dark:border-white/20 shrink-0">
-                <span className="text-xl leading-none">{progress.rank.badgeEmoji}</span>
+                <QuizMeIcon name={progress.rank.badgeEmoji} className="w-6 h-6" />
                 <span className="text-[10px] font-black uppercase tracking-wider mt-1">
                   Lv.{progress.level}
                 </span>
@@ -264,9 +265,9 @@ export const LevelRoadmapModal: React.FC<LevelRoadmapModalProps> = ({
                       }`}
                     >
                       <div
-                        className={`w-11 h-11 rounded-2xl bg-gradient-to-br ${r.gradientClass} flex items-center justify-center text-xl shadow-xs shrink-0`}
+                        className={`w-11 h-11 rounded-xl bg-gradient-to-br ${r.gradientClass} text-white flex items-center justify-center shadow-xs shrink-0`}
                       >
-                        {r.badgeEmoji}
+                        <QuizMeIcon name={r.badgeEmoji} className="w-5 h-5" />
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-2">
@@ -308,7 +309,8 @@ export const LevelRoadmapModal: React.FC<LevelRoadmapModalProps> = ({
               <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-500/10 via-orange-500/10 to-indigo-500/10 border border-amber-200 dark:border-amber-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
-                    <span>🔥 7-Day Scholar Retention Check-In</span>
+                    <Flame className="w-4 h-4 text-orange-500 shrink-0" />
+                    <span>7-Day Scholar Retention Check-In</span>
                   </h3>
                   <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
                     Complete at least 1 quiz or 3 verified questions today to unlock your daily reward chest! Missing a day resets the 7-day cycle back to Day 1.
@@ -342,11 +344,16 @@ export const LevelRoadmapModal: React.FC<LevelRoadmapModalProps> = ({
                       : 'bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40'
                   }`}
                 >
-                  {checkInState.claimedToday
-                    ? '✓ Claimed Today — Come Back Tomorrow!'
-                    : dailyEffortStatus.unlocked
-                    ? `Claim Day ${checkInState.dayIndex} Reward`
-                    : `🔒 Solve ${Math.max(1, dailyEffortStatus.requiredQuestions - dailyEffortStatus.verifiedQuestionsToday)} More Qs to Claim`}
+                  {checkInState.claimedToday ? (
+                    '✓ Claimed Today — Come Back Tomorrow!'
+                  ) : dailyEffortStatus.unlocked ? (
+                    `Claim Day ${checkInState.dayIndex} Reward`
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5">
+                      <Lock className="w-3.5 h-3.5 shrink-0" />
+                      <span>Solve {Math.max(1, dailyEffortStatus.requiredQuestions - dailyEffortStatus.verifiedQuestionsToday)} More Qs to Claim</span>
+                    </span>
+                  )}
                 </button>
               </div>
 
@@ -371,7 +378,9 @@ export const LevelRoadmapModal: React.FC<LevelRoadmapModalProps> = ({
                       <span className="text-[10px] font-black uppercase text-slate-500 dark:text-slate-400">
                         Day {item.day}
                       </span>
-                      <span className="text-2xl">{item.icon}</span>
+                      <div className="w-9 h-9 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-300 flex items-center justify-center">
+                        <QuizMeIcon name={item.icon} className="w-5 h-5" />
+                      </div>
                       <div className="space-y-0.5">
                         <div className="text-xs font-black text-indigo-600 dark:text-indigo-400">
                           +{item.xp} XP
@@ -416,8 +425,8 @@ export const LevelRoadmapModal: React.FC<LevelRoadmapModalProps> = ({
                     }`}
                   >
                     <div className="flex items-start gap-3">
-                      <div className="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-2xl shrink-0">
-                        {m.icon}
+                      <div className="w-11 h-11 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-amber-300 border border-indigo-200 dark:border-indigo-800/60 flex items-center justify-center shrink-0">
+                        <QuizMeIcon name={m.icon} className="w-5 h-5" />
                       </div>
                       <div>
                         <div className="flex items-center gap-2">

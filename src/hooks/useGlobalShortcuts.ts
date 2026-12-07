@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { soundFx } from '../utils/audioEngine';
 import type { DashboardTab } from '../components/DashboardSidebar';
 import type { ToolboxTab } from '../components/superpowers/ExamToolboxModal';
+import { loadCustomShortcuts, matchesShortcutEvent } from '../utils/qolWorkspaceState';
 
 interface GlobalShortcutsOptions {
   onToggleCommandPalette: () => void;
@@ -30,8 +31,15 @@ export function useGlobalShortcuts(options: GlobalShortcutsOptions): void {
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
       const current = optionsRef.current;
+      const customBindings = new Map(
+        loadCustomShortcuts().map((b) => [b.id, b.customKey])
+      );
 
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      const paletteBinding = customBindings.get('command_palette') || 'Ctrl+K';
+      if (
+        ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') ||
+        matchesShortcutEvent(e, paletteBinding)
+      ) {
         e.preventDefault();
         soundFx.playClick();
         current.onToggleCommandPalette();
@@ -47,10 +55,31 @@ export function useGlobalShortcuts(options: GlobalShortcutsOptions): void {
 
       if (isInput) return;
 
-      if (e.key === '?' || (e.shiftKey && e.key === '/')) {
+      const shortcutsBinding = customBindings.get('shortcuts_help') || '?';
+      if (
+        e.key === '?' ||
+        (e.shiftKey && e.key === '/') ||
+        matchesShortcutEvent(e, shortcutsBinding)
+      ) {
         e.preventDefault();
         soundFx.playClick();
         current.onToggleShortcutsModal();
+        return;
+      }
+
+      const customizationBinding = customBindings.get('open_customization') || 'Alt+X';
+      if (matchesShortcutEvent(e, customizationBinding)) {
+        e.preventDefault();
+        soundFx.playClick();
+        current.onSelectTab('customization');
+        return;
+      }
+
+      const examIntelBinding = customBindings.get('open_exam_intel') || 'Alt+I';
+      if (matchesShortcutEvent(e, examIntelBinding)) {
+        e.preventDefault();
+        soundFx.playClick();
+        current.onSelectTab('exam_intelligence');
         return;
       }
 
@@ -152,20 +181,23 @@ export function useGlobalShortcuts(options: GlobalShortcutsOptions): void {
         }
       }
 
-      if (e.key.toLowerCase() === 'm' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      const soundBinding = customBindings.get('toggle_sound') || 'm';
+      if (matchesShortcutEvent(e, soundBinding)) {
         e.preventDefault();
         current.onToggleSound();
         return;
       }
 
-      if (e.key.toLowerCase() === 't' && !e.metaKey && !e.ctrlKey) {
+      const tutorBinding = customBindings.get('toggle_tutor') || 't';
+      if (matchesShortcutEvent(e, tutorBinding)) {
         e.preventDefault();
         soundFx.playClick();
         current.onToggleTutor();
         return;
       }
 
-      if (e.key.toLowerCase() === 'n' && !e.metaKey && !e.ctrlKey) {
+      const notesBinding = customBindings.get('open_notes') || 'n';
+      if (matchesShortcutEvent(e, notesBinding)) {
         e.preventDefault();
         soundFx.playClick();
         current.onSelectTab('notes');

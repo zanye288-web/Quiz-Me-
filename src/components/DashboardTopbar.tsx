@@ -130,6 +130,7 @@ interface DashboardTopbarProps {
   onPersonaChange?: (p: PersonaType) => void;
   academicProfile?: AcademicProfile | null;
   onOpenAcademicProfileModal?: () => void;
+  hasDockedSidebar?: boolean;
 }
 
 export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
@@ -155,6 +156,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
   onOpenSupabaseModal,
   academicProfile,
   onOpenAcademicProfileModal,
+  hasDockedSidebar = false,
 }) => {
   const {
     resolvedTheme,
@@ -524,16 +526,16 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
         color: 'var(--qm-text)',
       }}
     >
-      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-3 sm:gap-4 min-w-0">
-        {/* ZONE 1: Drawer Toggle & Brand Wordmark */}
-        <div className="flex items-center gap-2.5 shrink-0">
+      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-3 sm:gap-4 min-w-0">
+        {/* ZONE 1: Drawer Toggle & Brand Wordmark (or Active Context when Sidebar is Docked) */}
+        <div className={`flex items-center gap-2.5 min-w-0 ${hasDockedSidebar ? 'lg:hidden shrink-0' : 'shrink-0'}`}>
           <button
             type="button"
             onClick={() => {
               soundFx.playClick();
               onToggleMobileSidebar();
             }}
-            className="flex items-center justify-center gap-1.5 h-9 min-w-[36px] px-2.5 rounded-xl border transition-colors cursor-pointer text-xs font-semibold whitespace-nowrap shrink-0 hover:brightness-95"
+            className="flex items-center justify-center gap-1.5 h-8 min-w-[32px] px-2.5 rounded-lg border transition-colors cursor-pointer text-xs font-semibold whitespace-nowrap shrink-0 hover:brightness-95"
             style={{
               backgroundColor: 'var(--qm-card)',
               borderColor: 'var(--qm-border)',
@@ -552,10 +554,10 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
               soundFx.playClick();
               onSelectTab('home');
             }}
-            className="h-9 flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+            className="h-8 flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
           >
             <span
-              className="w-8 h-8 rounded-xl flex items-center justify-center border border-black/15 dark:border-white/15 shadow-xs"
+              className="w-7 h-7 rounded-lg flex items-center justify-center border border-black/15 dark:border-white/15 shadow-xs"
               style={{
                 backgroundColor: effectivePalette.button,
                 color: 'var(--qm-button-ink)',
@@ -572,7 +574,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
               </svg>
             </span>
             <span
-              className="text-sm sm:text-base font-extrabold tracking-tight"
+              className="text-sm font-extrabold tracking-tight"
               style={{ color: 'var(--qm-text)' }}
             >
               QuizMe!
@@ -580,10 +582,21 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
           </button>
         </div>
 
-        {/* ZONE 2: Single-Line Segmented Navigation (exact h-9 total height) */}
+        {hasDockedSidebar && (
+          <div className="hidden lg:flex items-center gap-2.5 min-w-0 max-w-xs">
+            <span
+              className="text-sm font-bold tracking-tight truncate"
+              style={{ color: 'var(--qm-text)' }}
+            >
+              {page.title}
+            </span>
+          </div>
+        )}
+
+        {/* ZONE 2: Single-Line Segmented Navigation (exact h-8 total height) */}
         <nav
           aria-label="Primary Quiz Navigation"
-          className="hidden md:flex items-center gap-1 p-[3px] h-9 rounded-xl border shrink-0"
+          className="hidden md:flex items-center gap-0.5 p-[3px] h-8 rounded-lg border shrink-0"
           style={{
             backgroundColor: 'var(--qm-surface)',
             borderColor: 'var(--qm-border)',
@@ -600,7 +613,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                   soundFx.playEvent('ui.tab');
                   onSelectTab(item.id);
                 }}
-                className={`relative inline-flex h-7 items-center px-2.5 lg:px-3.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 z-0 transition-colors ${
+                className={`relative inline-flex h-[24px] items-center px-2.5 lg:px-3 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 z-0 transition-colors ${
                   isActive
                     ? preferences.avoidColorAloneIndicators
                       ? 'underline decoration-2 underline-offset-4'
@@ -617,7 +630,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                   <motion.span
                     layoutId={canAnimate ? 'topbar-desktop-nav-pill' : undefined}
                     transition={getSpringTransition(animationStyle)}
-                    className="absolute inset-0 rounded-lg shadow-2xs -z-10"
+                    className="absolute inset-0 rounded-md shadow-2xs -z-10"
                     style={{ backgroundColor: 'var(--qm-button)' }}
                   />
                 )}
@@ -635,7 +648,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
         </nav>
 
         {/* ZONE 3: Streamlined Status, Search, Display & Profile */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           {/* Streak + Level Summary */}
           <button
             type="button"
@@ -643,7 +656,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
               soundFx.playClick();
               onSelectTab('ascension');
             }}
-            className="hidden sm:flex items-center gap-1.5 h-9 px-2.5 rounded-xl border transition-colors cursor-pointer whitespace-nowrap shrink-0 tabular-nums hover:brightness-95"
+            className="hidden sm:flex items-center gap-1.5 h-8 px-2.5 rounded-lg border transition-colors cursor-pointer whitespace-nowrap shrink-0 tabular-nums hover:brightness-95"
             style={{
               backgroundColor: 'var(--qm-card)',
               borderColor: 'var(--qm-border)',
@@ -655,7 +668,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
               <Flame className="w-3.5 h-3.5" />
               <span>{stats.streak}d</span>
             </span>
-            <span className="w-px h-3.5" style={{ backgroundColor: 'var(--qm-border)' }} />
+            <span className="w-px h-3" style={{ backgroundColor: 'var(--qm-border)' }} />
             <span className="text-xs font-semibold" style={{ color: 'var(--qm-primary-text)' }}>
               Lv.{lvlProg.level}
             </span>
@@ -670,7 +683,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                   void flushPendingSync({ force: true, reason: 'manual_click' });
                 }
               }}
-              className={`flex items-center gap-1.5 h-9 px-2.5 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              className={`flex items-center gap-1.5 h-8 px-2.5 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                 !isOnline
                   ? 'border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
                   : syncStatus?.isSyncing
@@ -723,7 +736,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                 soundFx.playEvent('ui.search');
                 onOpenCommandPalette();
               }}
-              className="w-9 h-9 flex items-center justify-center rounded-xl border transition-colors cursor-pointer shrink-0 hover:brightness-95"
+              className="w-8 h-8 flex items-center justify-center rounded-lg border transition-colors cursor-pointer shrink-0 hover:brightness-95"
               style={{
                 backgroundColor: 'var(--qm-card)',
                 borderColor: 'var(--qm-border)',
@@ -732,7 +745,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
               title={`${t('topbar.search')} (Cmd + K)`}
               aria-label={t('topbar.search')}
             >
-              <Search className="w-4 h-4" />
+              <Search className="w-3.5 h-3.5" />
             </button>
           )}
 
@@ -744,7 +757,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                 soundFx.playClick();
                 setIsThemeMenuOpen((prev) => !prev);
               }}
-              className="hidden sm:flex items-center gap-1.5 h-9 px-2.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 hover:brightness-95"
+              className="hidden sm:flex items-center gap-1.5 h-8 px-2.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 hover:brightness-95"
               style={{
                 backgroundColor: 'var(--qm-card)',
                 borderColor: 'var(--qm-border)',
@@ -754,8 +767,8 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
               aria-label="Open Visual Worlds & Accessibility Menu"
             >
               <span className="flex items-center gap-0.5 shrink-0" aria-hidden="true">
-                <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: effectivePalette.primary }} />
-                <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: effectivePalette.secondary }} />
+                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: effectivePalette.primary }} />
+                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: effectivePalette.secondary }} />
               </span>
               <span className="hidden 2xl:inline max-w-[105px] truncate">{activeWorldMeta.name}</span>
               <Palette className="w-3.5 h-3.5 2xl:hidden shrink-0" style={{ color: effectivePalette.primary }} />
@@ -765,7 +778,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
               type="button"
               id="theme-mode-toggle"
               onClick={handleThemeClick}
-              className="w-9 h-9 flex items-center justify-center rounded-xl border transition-colors cursor-pointer shrink-0 hover:brightness-95"
+              className="w-8 h-8 flex items-center justify-center rounded-lg border transition-colors cursor-pointer shrink-0 hover:brightness-95"
               style={{
                 backgroundColor: 'var(--qm-card)',
                 borderColor: 'var(--qm-border)',
@@ -775,9 +788,9 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
               aria-label={resolvedTheme === 'dark' ? t('topbar.themeLight') : t('topbar.themeDark')}
             >
               {resolvedTheme === 'dark' ? (
-                <Sun className="w-4 h-4 text-amber-400" />
+                <Sun className="w-3.5 h-3.5 text-amber-400" />
               ) : (
-                <Moon className="w-4 h-4" style={{ color: effectivePalette.primary }} />
+                <Moon className="w-3.5 h-3.5" style={{ color: effectivePalette.primary }} />
               )}
             </button>
 

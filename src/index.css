@@ -5,12 +5,13 @@
 @layer base {
   :root {
     color-scheme: light;
-    --app-font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    --app-font-sans: 'Plus Jakarta Sans', 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     --app-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     --qol-font-app: var(--app-font-sans);
     --qol-font-heading: var(--qol-font-app);
     --qol-font-question: var(--qol-font-app);
     --qol-font-answer: var(--qol-font-app);
+    --qol-font-notes: var(--qol-font-app);
     --qol-font-math: 'STIX Two Text', 'Cambria Math', Georgia, serif;
     --qol-font-code: var(--app-font-mono);
     --qol-font-dashboard: var(--qol-font-app);
@@ -203,6 +204,8 @@
   html[data-font="fredoka"] { --app-font-sans: 'Fredoka', 'Quicksand', system-ui, sans-serif; }
   html[data-font="sora"] { --app-font-sans: 'Sora', system-ui, -apple-system, sans-serif; }
   html[data-font="caveat"] { --app-font-sans: 'Patrick Hand', cursive, sans-serif; }
+  html[data-font="plus_jakarta"] { --app-font-sans: 'Plus Jakarta Sans', 'DM Sans', system-ui, -apple-system, sans-serif; }
+  html[data-font="fraunces"] { --app-font-sans: 'Fraunces', Georgia, Cambria, serif; }
   html[data-font="atkinson"] { --app-font-sans: 'Atkinson Hyperlegible', system-ui, -apple-system, sans-serif; }
 
   body, button, input, textarea, select {
@@ -223,6 +226,10 @@
     font-family: var(--qol-font-answer, var(--qol-font-app));
     line-height: var(--qol-line-height, 1.55);
     letter-spacing: var(--qol-letter-spacing, 0em);
+  }
+  .qol-font-notes {
+    font-family: var(--qol-font-notes, var(--qol-font-app));
+    line-height: var(--qol-line-height, 1.55);
   }
   .qol-font-math {
     font-family: var(--qol-font-math, 'STIX Two Text', Georgia, serif);

@@ -13,6 +13,7 @@ import {
   RotateCcw,
   Sparkles,
   Info,
+  AlertTriangle,
 } from 'lucide-react';
 import { soundFx } from '../../utils/audio';
 import { STEMTab, ChemicalElement } from '../../types/extendedSuperpowers';
@@ -823,8 +824,9 @@ export const STEMLaboratoryModal: React.FC<STEMLaboratoryModalProps> = ({
                 </div>
 
                 {hasZeroResistor && (
-                  <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300 font-semibold">
-                    ⚠️ Short Circuit (R = 0 Ω branch detected): In a parallel network, current bypasses through the 0 Ω path (R_total → 0 Ω, ideal I → ∞).
+                  <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300 font-semibold flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                    <span>Short Circuit (R = 0 Ω branch detected): In a parallel network, current bypasses through the 0 Ω path (R_total → 0 Ω, ideal I → ∞).</span>
                   </div>
                 )}
 
@@ -936,7 +938,10 @@ export const STEMLaboratoryModal: React.FC<STEMLaboratoryModalProps> = ({
                     </div>
                   ) : (
                     <div className="text-rose-600 dark:text-rose-400 font-bold">
-                      ⚠️ Total Internal Reflection (TIR) Occurs!
+                      <div className="flex items-center gap-1.5">
+                        <AlertTriangle className="w-4 h-4 shrink-0" />
+                        <span>Total Internal Reflection (TIR) Occurs!</span>
+                      </div>
                       <div className="text-slate-500 font-normal mt-0.5">
                         Angle of incidence ({safeTheta1}°) exceeds critical angle ({criticalAngleDeg?.toFixed(2)}°). All light reflects back into medium 1.
                       </div>

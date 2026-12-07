@@ -28,12 +28,19 @@ import {
   Link2,
   Frame,
   Globe,
+  FolderDown,
+  TrendingUp,
+  Download,
 } from 'lucide-react';
 import { DashboardTab } from './DashboardSidebar';
 import { PRESET_TOPICS, PresetTopic } from '../data/presets';
 import { QuizResponse, PersonaType } from '../types/quiz';
 import { soundFx } from '../utils/audio';
 import { useTheme } from '../context/ThemeContext';
+import { loadOfflineDownloads, resolveOfflineQuizForPlay } from '../utils/downloadManager';
+import { loadManagedFiles } from '../utils/fileStorageManager';
+import { loadRecentQuizzes } from '../utils/qolWorkspaceState';
+import { QuizMeIcon } from './icons/QuizMeIcons';
 
 interface CommandPaletteProps {
   isOpen: boolean;
@@ -250,6 +257,30 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       },
     },
     {
+      id: 'nav_customization',
+      title: 'Export, Import & File Studio',
+      subtitle: 'Multi-format export (PDF/DOCX/PPTX/XLSX), offline downloads, fonts & file storage',
+      category: 'Navigation',
+      icon: <FolderDown className="w-4 h-4 text-indigo-500" />,
+      shortcut: ['Alt', 'X'],
+      action: () => {
+        onSelectTab('customization');
+        onClose();
+      },
+    },
+    {
+      id: 'nav_exam_intel',
+      title: 'Examination Intelligence',
+      subtitle: 'Historical question patterns, topic priority ranking, pacing & exam strategy',
+      category: 'Navigation',
+      icon: <TrendingUp className="w-4 h-4 text-emerald-500" />,
+      shortcut: ['Alt', 'I'],
+      action: () => {
+        onSelectTab('exam_intelligence');
+        onClose();
+      },
+    },
+    {
       id: 'nav_settings',
       title: 'Settings & UI Customization',
       subtitle: 'Themes, typography scale, sound profiles & speech narrator',
@@ -358,7 +389,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       title: `Play Quiz: ${preset.title}`,
       subtitle: `${preset.category} • ${preset.prebuiltStudentQuiz.difficulty || 'Intermediate'} • ${preset.prebuiltStudentQuiz.questions.length} Questions`,
       category: 'Quizzes',
-      icon: <span className="text-base">{preset.icon}</span>,
+      icon: <QuizMeIcon name={preset.icon} className="w-4 h-4 shrink-0" />,
       action: () => {
         soundFx.playClick();
         const quiz = persona === 'Teacher' ? preset.prebuiltTeacherQuiz : preset.prebuiltStudentQuiz;
@@ -366,6 +397,61 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         onClose();
       },
     })),
+
+    // Recent Quizzes
+    ...loadRecentQuizzes()
+      .filter((r) => Boolean(r.quiz))
+      .slice(0, 5)
+      .map((rec): CommandItem => ({
+        id: `recent_${rec.id}`,
+        title: `Recent Quiz: ${rec.title}`,
+        subtitle: `${rec.questionCount} Qs · Last ${rec.kind} ${new Date(rec.lastTouchedAt).toLocaleDateString()}`,
+        category: 'Quizzes',
+        icon: <History className="w-4 h-4 text-indigo-500" />,
+        action: () => {
+          soundFx.playClick();
+          if (rec.quiz) onStartQuiz(rec.quiz);
+          onClose();
+        },
+      })),
+
+    // Offline Downloaded Packages
+    ...loadOfflineDownloads()
+      .filter((dl) => dl.status === 'completed' || dl.status === 'update_available')
+      .slice(0, 6)
+      .map((dl): CommandItem => ({
+        id: `offline_${dl.id}`,
+        title: `Offline Pack: ${dl.title}`,
+        subtitle: `${dl.kind.replace('_', ' ')} · v${dl.version} · Play or manage offline`,
+        category: 'Quizzes',
+        icon: <Download className="w-4 h-4 text-emerald-500" />,
+        action: () => {
+          void resolveOfflineQuizForPlay(dl.id).then((q) => {
+            if (q) {
+              onStartQuiz(q);
+            } else {
+              onSelectTab('customization');
+            }
+          });
+          onClose();
+        },
+      })),
+
+    // Managed Files
+    ...loadManagedFiles()
+      .filter((f) => !f.trashedAt)
+      .slice(0, 5)
+      .map((f): CommandItem => ({
+        id: `file_${f.id}`,
+        title: `File: ${f.name}`,
+        subtitle: `${f.category} · Open in Export & File Studio`,
+        category: 'Tools',
+        icon: <FolderDown className="w-4 h-4 text-slate-500" />,
+        action: () => {
+          onSelectTab('customization');
+          onClose();
+        },
+      })),
   ];
 
   // Filter commands

@@ -51,6 +51,7 @@ import { BossBattleView } from './arcade/BossBattleView';
 import { SpeedrunModeView } from './arcade/SpeedrunModeView';
 import { TreasureHuntView } from './arcade/TreasureHuntView';
 import { LastStudentStandingView } from './arcade/LastStudentStandingView';
+import { QuizMeIcon } from './icons/QuizMeIcons';
 
 interface FunArcadeHubProps {
   userStats: UserStats;
@@ -683,8 +684,8 @@ export const FunArcadeHub: React.FC<FunArcadeHubProps> = ({
       {/* Top Arcade Navigation & Lifelines Bar */}
       <div className="flex flex-wrap items-center justify-between gap-4 p-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs text-slate-900 dark:text-white">
         <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 bg-amber-400 text-slate-950 rounded-xl flex items-center justify-center font-bold text-xl shadow-xs shrink-0">
-            🎮
+          <div className="w-11 h-11 bg-amber-400 text-slate-950 rounded-xl flex items-center justify-center shadow-xs shrink-0">
+            <QuizMeIcon name="gamepad" className="w-6 h-6" />
           </div>
           <div>
             <div className="flex items-center gap-2">
@@ -811,8 +812,8 @@ export const FunArcadeHub: React.FC<FunArcadeHubProps> = ({
           {/* Card 1: Endless Mode */}
           <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between space-y-5">
             <div className="space-y-2.5">
-              <div className="w-11 h-11 bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 rounded-xl flex items-center justify-center text-xl border border-amber-200 dark:border-amber-800/60">
-                ♾️
+              <div className="w-11 h-11 bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 rounded-xl flex items-center justify-center border border-amber-200 dark:border-amber-800/60">
+                <QuizMeIcon name="infinity" className="w-5 h-5" />
               </div>
               <h3 className="text-lg font-bold text-slate-900 dark:text-white">Endless Mode</h3>
               <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
@@ -834,8 +835,8 @@ export const FunArcadeHub: React.FC<FunArcadeHubProps> = ({
           {/* Card 2: Boss Battle */}
           <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between space-y-5">
             <div className="space-y-2.5">
-              <div className="w-11 h-11 bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 rounded-xl flex items-center justify-center text-xl border border-rose-200 dark:border-rose-800/60">
-                ⚔️
+              <div className="w-11 h-11 bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 rounded-xl flex items-center justify-center border border-rose-200 dark:border-rose-800/60">
+                <QuizMeIcon name="sword" className="w-5 h-5" />
               </div>
               <h3 className="text-lg font-bold text-slate-900 dark:text-white">Boss Battle</h3>
               <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
@@ -857,8 +858,8 @@ export const FunArcadeHub: React.FC<FunArcadeHubProps> = ({
           {/* Card 3: Speedrun Mode */}
           <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between space-y-5">
             <div className="space-y-2.5">
-              <div className="w-11 h-11 bg-cyan-100 dark:bg-cyan-950/60 text-cyan-600 dark:text-cyan-400 rounded-xl flex items-center justify-center text-xl border border-cyan-200 dark:border-cyan-800/60">
-                ⏱️
+              <div className="w-11 h-11 bg-cyan-100 dark:bg-cyan-950/60 text-cyan-600 dark:text-cyan-400 rounded-xl flex items-center justify-center border border-cyan-200 dark:border-cyan-800/60">
+                <QuizMeIcon name="timer" className="w-5 h-5" />
               </div>
               <h3 className="text-lg font-bold text-slate-900 dark:text-white">Speedrun Mode</h3>
               <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
@@ -880,8 +881,8 @@ export const FunArcadeHub: React.FC<FunArcadeHubProps> = ({
           {/* Card 4: Treasure Hunt */}
           <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between space-y-5">
             <div className="space-y-2.5">
-              <div className="w-11 h-11 bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 rounded-xl flex items-center justify-center text-xl border border-emerald-200 dark:border-emerald-800/60">
-                🗺️
+              <div className="w-11 h-11 bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 rounded-xl flex items-center justify-center border border-emerald-200 dark:border-emerald-800/60">
+                <QuizMeIcon name="compass" className="w-5 h-5" />
               </div>
               <h3 className="text-lg font-bold text-slate-900 dark:text-white">Treasure Hunt</h3>
               <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
@@ -903,8 +904,8 @@ export const FunArcadeHub: React.FC<FunArcadeHubProps> = ({
           {/* Card 5: Last Student Standing */}
           <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between space-y-5">
             <div className="space-y-2.5">
-              <div className="w-11 h-11 bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 rounded-xl flex items-center justify-center text-xl border border-rose-200 dark:border-rose-800/60">
-                👑
+              <div className="w-11 h-11 bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 rounded-xl flex items-center justify-center border border-rose-200 dark:border-rose-800/60">
+                <QuizMeIcon name="crown" className="w-5 h-5" />
               </div>
               <h3 className="text-lg font-bold text-slate-900 dark:text-white">Last Student Standing</h3>
               <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
@@ -926,8 +927,8 @@ export const FunArcadeHub: React.FC<FunArcadeHubProps> = ({
           {/* Card 6: Split-Screen Versus Mode */}
           <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between space-y-5">
             <div className="space-y-2.5">
-              <div className="w-11 h-11 bg-indigo-100 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 rounded-xl flex items-center justify-center text-xl border border-indigo-200 dark:border-indigo-800/60">
-                ⚡
+              <div className="w-11 h-11 bg-indigo-100 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 rounded-xl flex items-center justify-center border border-indigo-200 dark:border-indigo-800/60">
+                <QuizMeIcon name="bolt" className="w-5 h-5" />
               </div>
               <h3 className="text-lg font-bold text-slate-900 dark:text-white">Split-Screen Versus</h3>
               <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
@@ -950,8 +951,8 @@ export const FunArcadeHub: React.FC<FunArcadeHubProps> = ({
           {/* Card 7: 1-Minute Blitz */}
           <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between space-y-5">
             <div className="space-y-2.5">
-              <div className="w-11 h-11 bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 rounded-xl flex items-center justify-center text-xl border border-amber-200 dark:border-amber-800/60">
-                ⚡
+              <div className="w-11 h-11 bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 rounded-xl flex items-center justify-center border border-amber-200 dark:border-amber-800/60">
+                <QuizMeIcon name="bolt" className="w-5 h-5" />
               </div>
               <h3 className="text-lg font-bold text-slate-900 dark:text-white">1-Minute Blitz</h3>
               <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
@@ -970,8 +971,8 @@ export const FunArcadeHub: React.FC<FunArcadeHubProps> = ({
           {/* Card 8: Swipe Flashcard Dojo */}
           <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between space-y-5">
             <div className="space-y-2.5">
-              <div className="w-11 h-11 bg-indigo-100 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 rounded-xl flex items-center justify-center text-xl border border-indigo-200 dark:border-indigo-800/60">
-                🃏
+              <div className="w-11 h-11 bg-indigo-100 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 rounded-xl flex items-center justify-center border border-indigo-200 dark:border-indigo-800/60">
+                <QuizMeIcon name="cards" className="w-5 h-5" />
               </div>
               <h3 className="text-lg font-bold text-slate-900 dark:text-white">Swipe Dojo</h3>
               <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
@@ -993,8 +994,8 @@ export const FunArcadeHub: React.FC<FunArcadeHubProps> = ({
           {/* Card 9: Daily Fortune Wheel */}
           <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between space-y-5">
             <div className="space-y-2.5">
-              <div className="w-11 h-11 bg-purple-100 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 rounded-xl flex items-center justify-center text-xl border border-purple-200 dark:border-purple-800/60">
-                🎡
+              <div className="w-11 h-11 bg-purple-100 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 rounded-xl flex items-center justify-center border border-purple-200 dark:border-purple-800/60">
+                <QuizMeIcon name="roulette" className="w-5 h-5" />
               </div>
               <h3 className="text-lg font-bold text-slate-900 dark:text-white">Fortune Wheel</h3>
               <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
@@ -1100,8 +1101,8 @@ export const FunArcadeHub: React.FC<FunArcadeHubProps> = ({
           ) : (
             /* Blitz Finished Celebration */
             <div className="text-center py-8 space-y-6">
-              <div className="w-16 h-16 bg-amber-100 dark:bg-amber-950/60 rounded-2xl flex items-center justify-center text-3xl border border-amber-200 dark:border-amber-800/60 mx-auto">
-                🏆
+              <div className="w-16 h-16 bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 rounded-2xl flex items-center justify-center border border-amber-200 dark:border-amber-800/60 mx-auto">
+                <QuizMeIcon name="trophy" className="w-8 h-8" />
               </div>
               <div className="space-y-2">
                 <h3 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">Blitz Complete</h3>
@@ -1212,8 +1213,9 @@ export const FunArcadeHub: React.FC<FunArcadeHubProps> = ({
 
           {allDojoMastered && (
             <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex flex-wrap items-center justify-between gap-3">
-              <span className="text-xs sm:text-sm font-bold text-emerald-800 dark:text-emerald-200">
-                🎉 Deck Complete! You mastered all {dojoDeck.length} flashcards.
+              <span className="text-xs sm:text-sm font-bold text-emerald-800 dark:text-emerald-200 inline-flex items-center gap-1.5">
+                <QuizMeIcon name="trophy" className="w-4 h-4 shrink-0" />
+                <span>Deck Complete! You mastered all {dojoDeck.length} flashcards.</span>
               </span>
               <button
                 type="button"
@@ -1326,8 +1328,9 @@ export const FunArcadeHub: React.FC<FunArcadeHubProps> = ({
           </div>
 
           {wheelPrize && (
-            <div className="p-3.5 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-800/60 max-w-sm mx-auto font-semibold text-sm text-amber-900 dark:text-amber-200">
-              🎉 Won: {wheelPrize}
+            <div className="p-3.5 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-800/60 max-w-sm mx-auto font-semibold text-sm text-amber-900 dark:text-amber-200 inline-flex items-center justify-center gap-2">
+              <QuizMeIcon name="gift" className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span>Won: {wheelPrize}</span>
             </div>
           )}
 
@@ -1840,8 +1843,8 @@ export const FunArcadeHub: React.FC<FunArcadeHubProps> = ({
             return (
               <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-xs space-y-6">
                 <div className="text-center space-y-2">
-                  <div className="w-14 h-14 rounded-2xl bg-amber-100 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 flex items-center justify-center text-3xl mx-auto">
-                    {verdict.winner === 'tie' ? '🤝' : '🏆'}
+                  <div className="w-14 h-14 rounded-2xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800 flex items-center justify-center mx-auto">
+                    <QuizMeIcon name={verdict.winner === 'tie' ? 'shield' : 'trophy'} className="w-7 h-7" />
                   </div>
                   <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
                     {verdict.winner === 'tie'
@@ -1875,11 +1878,12 @@ export const FunArcadeHub: React.FC<FunArcadeHubProps> = ({
                   ].map(({ player, avgSec, acc, pace, isWinner, accent }) => (
                     <div
                       key={player.id}
-                      className={`p-5 rounded-2xl border-2 space-y-3 ${accent}`}
+                      className={`p-5 rounded-2xl border space-y-3 ${accent}`}
                     >
                       <div className="flex items-center justify-between">
-                        <h4 className="text-lg font-extrabold text-slate-900 dark:text-white">
-                          {player.name} {isWinner ? '👑' : ''}
+                        <h4 className="text-lg font-extrabold text-slate-900 dark:text-white inline-flex items-center gap-1.5">
+                          <span>{player.name}</span>
+                          {isWinner && <QuizMeIcon name="crown" className="w-4 h-4 text-amber-500 shrink-0" />}
                         </h4>
                         <span className="text-xl font-black text-slate-900 dark:text-white">
                           {player.score} pts

@@ -27,10 +27,13 @@ import {
   Briefcase,
   Tag,
   X,
+  HardDriveDownload,
+  Check,
 } from 'lucide-react';
 import { PRESET_TOPICS, PresetTopic } from '../data/presets';
 import { PersonaType, QuizResponse } from '../types/quiz';
 import { soundFx } from '../utils/audio';
+import { startOfflineDownload, subscribeOfflineDownloads } from '../utils/downloadManager';
 import { useTheme } from '../context/ThemeContext';
 import { FlashcardStudyDeck } from './FlashcardStudyDeck';
 import { QuizCommentsModal } from './QuizCommentsModal';
@@ -54,6 +57,7 @@ import {
   subscribeUserSavedQuizzes,
   SavedQuizDocument,
 } from '../services/firestore';
+import { QuizMeIcon } from './icons/QuizMeIcons';
 
 const FAVORITES_STORAGE_KEY = 'quizme_favorite_presets_v1';
 const LIKED_QUIZZES_KEY = 'quizme_liked_quizzes_v1';
@@ -82,6 +86,29 @@ export const CurriculumCatalog: React.FC<CurriculumCatalogProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [studyingQuiz, setStudyingQuiz] = useState<QuizResponse | null>(null);
+  const [offlineSourceIds, setOfflineSourceIds] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    return subscribeOfflineDownloads((recs) => {
+      setOfflineSourceIds(
+        new Set(recs.filter((r) => r.status === 'completed' || r.status === 'update_available').map((r) => r.sourceId))
+      );
+    });
+  }, []);
+
+  const handleSaveQuizOffline = async (sourceId: string, quizData: QuizResponse, e: React.MouseEvent) => {
+    e.stopPropagation();
+    soundFx.playSelect();
+    await startOfflineDownload({
+      sourceId,
+      kind: 'quiz',
+      title: quizData.quiz_title,
+      subtitle: `${quizData.questions.length} Qs · ${quizData.difficulty || 'Intermediate'}`,
+      includeAnswers: true,
+      includeExplanations: true,
+      quiz: quizData,
+    });
+  };
 
   // Active quiz for comments/discussion modal
   const [activeCommentsQuiz, setActiveCommentsQuiz] = useState<{
@@ -831,6 +858,20 @@ export const CurriculumCatalog: React.FC<CurriculumCatalogProps> = ({
                         <Printer className="w-3.5 h-3.5" />
                       </button>
                     )}
+
+                    <button
+                      type="button"
+                      onClick={(e) => void handleSaveQuizOffline(preset.id, quizData, e)}
+                      className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
+                        offlineSourceIds.has(preset.id)
+                          ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400'
+                          : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400'
+                      }`}
+                      title={offlineSourceIds.has(preset.id) ? 'Saved Offline' : 'Save Offline for anytime practice'}
+                      aria-label="Save Offline"
+                    >
+                      {offlineSourceIds.has(preset.id) ? <Check className="w-3.5 h-3.5" /> : <HardDriveDownload className="w-3.5 h-3.5" />}
+                    </button>
                   </div>
                 </div>
 
@@ -844,7 +885,7 @@ export const CurriculumCatalog: React.FC<CurriculumCatalogProps> = ({
                         className={`inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md border ${tierCfg.badgeBg} ${tierCfg.badgeBorder} ${tierCfg.badgeText}`}
                         title={`${tierCfg.label} - ${tierCfg.description}`}
                       >
-                        <span>{tierCfg.emoji}</span>
+                        <QuizMeIcon name={tierCfg.emoji} className="w-3 h-3 shrink-0" />
                         <span>{tierCfg.shortLabel}</span>
                       </span>
                     );
@@ -1028,6 +1069,20 @@ export const CurriculumCatalog: React.FC<CurriculumCatalogProps> = ({
                     >
                       <Share2 className="w-3.5 h-3.5" />
                     </button>
+
+                    <button
+                      type="button"
+                      onClick={(e) => void handleSaveQuizOffline(doc.id, quizData, e)}
+                      className={`p-1.5 rounded-xl border transition-colors cursor-pointer ${
+                        offlineSourceIds.has(doc.id)
+                          ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400'
+                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400'
+                      }`}
+                      title={offlineSourceIds.has(doc.id) ? 'Saved Offline' : 'Save Offline'}
+                      aria-label="Save Offline"
+                    >
+                      {offlineSourceIds.has(doc.id) ? <Check className="w-3.5 h-3.5" /> : <HardDriveDownload className="w-3.5 h-3.5" />}
+                    </button>
                   </div>
                 </div>
 
@@ -1052,7 +1107,7 @@ export const CurriculumCatalog: React.FC<CurriculumCatalogProps> = ({
                           className={`inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${tierCfg.badgeBg} ${tierCfg.badgeBorder} ${tierCfg.badgeText}`}
                           title={`${tierCfg.label} - ${tierCfg.description}`}
                         >
-                          <span>{tierCfg.emoji}</span>
+                          <QuizMeIcon name={tierCfg.emoji} className="w-3 h-3 shrink-0" />
                           <span>{tierCfg.shortLabel}</span>
                         </span>
                       );

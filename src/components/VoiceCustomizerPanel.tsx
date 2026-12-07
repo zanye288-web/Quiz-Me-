@@ -34,6 +34,7 @@ import {
 } from '../utils/speech';
 import { soundFx } from '../utils/audio';
 import { SUPPORTED_LANGUAGES, getLanguageByCode, SupportedLanguage } from '../data/languages';
+import { QuizMeIcon } from './icons/QuizMeIcons';
 
 interface VoiceCustomizerPanelProps {
   compact?: boolean;
@@ -906,7 +907,9 @@ export const VoiceCustomizerPanel: React.FC<VoiceCustomizerPanelProps> = ({
             className="w-full p-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/80 flex items-center justify-between text-left hover:border-indigo-400 transition-colors cursor-pointer"
           >
             <div className="flex items-center gap-3 min-w-0">
-              <span className="text-2xl shrink-0">{currentLangObj.flag}</span>
+              <span className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800/70 flex items-center justify-center text-xs font-mono font-black uppercase text-indigo-700 dark:text-indigo-300 shrink-0">
+                {currentLangObj.code.slice(0, 2).toUpperCase()}
+              </span>
               <div className="min-w-0">
                 <div className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2 truncate">
                   <span>{currentLangObj.name}</span>
@@ -953,7 +956,9 @@ export const VoiceCustomizerPanel: React.FC<VoiceCustomizerPanelProps> = ({
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="text-lg shrink-0">{lang.flag}</span>
+                        <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-mono font-extrabold uppercase text-slate-600 dark:text-slate-300 shrink-0">
+                          {lang.code.slice(0, 2).toUpperCase()}
+                        </span>
                         <div className="truncate">
                           <span className="font-bold">{lang.name}</span>
                           <span className="ml-1.5 text-[11px] text-slate-400">
@@ -993,7 +998,7 @@ export const VoiceCustomizerPanel: React.FC<VoiceCustomizerPanelProps> = ({
                     : 'border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
               >
-                <span className="text-base">{preset.icon}</span>
+                <QuizMeIcon name={preset.icon} className="w-4 h-4 shrink-0" />
                 <span className="text-[11px] font-black text-slate-900 dark:text-white truncate w-full">
                   {preset.name}
                 </span>
@@ -1104,7 +1109,7 @@ export const VoiceCustomizerPanel: React.FC<VoiceCustomizerPanelProps> = ({
           <span className="text-xs font-extrabold text-indigo-900 dark:text-indigo-300 flex items-center gap-1.5">
             <Volume2 className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
             <span>
-              Live Audition ({currentLangObj.flag} {currentLangObj.name})
+              Live Audition ({currentLangObj.code.slice(0, 2).toUpperCase()} · {currentLangObj.name})
             </span>
           </span>
 

@@ -33,6 +33,7 @@ import {
 } from '../../services/liveSession';
 import { soundFx } from '../../utils/audio';
 import { MathText } from '../ui/MathText';
+import { QuizMeIcon } from '../icons/QuizMeIcons';
 
 interface LiveSessionRoomProps {
   roomCode: string;
@@ -362,7 +363,7 @@ export const LiveSessionRoom: React.FC<LiveSessionRoomProps> = ({
     soundFx.playKahootPowerUp();
     setDoublePointsAvailable(false);
     setDoublePointsActiveThisRound(true);
-    handleTriggerEmote('⚡');
+    handleTriggerEmote('bolt');
   };
 
   const handleActivateFiftyFifty = () => {
@@ -381,7 +382,7 @@ export const LiveSessionRoom: React.FC<LiveSessionRoomProps> = ({
 
     const shuffledWrong = wrongIndices.sort(() => Math.random() - 0.5).slice(0, 2);
     setHiddenOptionIndices(shuffledWrong);
-    handleTriggerEmote('✂️');
+    handleTriggerEmote('scissors');
   };
 
   const handleActivateStreakShield = () => {
@@ -389,7 +390,7 @@ export const LiveSessionRoom: React.FC<LiveSessionRoomProps> = ({
     soundFx.playKahootPowerUp();
     setStreakShieldAvailable(false);
     setStreakShieldActiveThisRound(true);
-    handleTriggerEmote('🛡️');
+    handleTriggerEmote('shield');
   };
 
   const handleStartGame = async () => {
@@ -418,7 +419,7 @@ export const LiveSessionRoom: React.FC<LiveSessionRoomProps> = ({
 
     if (isCorrect) {
       soundFx.playCorrect();
-      handleTriggerEmote('🔥');
+      handleTriggerEmote('flame');
     } else {
       soundFx.playIncorrect();
     }
@@ -541,9 +542,9 @@ export const LiveSessionRoom: React.FC<LiveSessionRoomProps> = ({
           <div
             key={item.id}
             style={{ left: `${item.leftPercent}%` }}
-            className="absolute bottom-0 text-3xl animate-float-emoji drop-shadow-lg"
+            className="absolute bottom-0 animate-float-emoji drop-shadow-lg"
           >
-            {item.emoji}
+            <QuizMeIcon name={item.emoji} className="w-8 h-8" />
           </div>
         ))}
       </div>
@@ -585,15 +586,22 @@ export const LiveSessionRoom: React.FC<LiveSessionRoomProps> = ({
 
         {/* Center Reaction Emote Bar */}
         <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800/90 px-2 py-1 rounded-xl border border-slate-200 dark:border-slate-700">
-          {['🔥', '🎉', '⚡', '🧠', '👑', '🚀'].map((em) => (
+          {[
+            { key: 'flame', label: 'Fire' },
+            { key: 'sparkles', label: 'Celebrate' },
+            { key: 'bolt', label: 'Power' },
+            { key: 'brain', label: 'Genius' },
+            { key: 'crown', label: 'Crown' },
+            { key: 'rocket', label: 'Rocket' },
+          ].map((em) => (
             <button
-              key={em}
+              key={em.key}
               type="button"
-              onClick={() => handleTriggerEmote(em)}
-              className="w-7 h-7 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center text-sm transition-transform cursor-pointer"
-              title={`Send ${em} reaction`}
+              onClick={() => handleTriggerEmote(em.key)}
+              className="w-7 h-7 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center transition-transform cursor-pointer"
+              title={`Send ${em.label} reaction`}
             >
-              {em}
+              <QuizMeIcon name={em.key} className="w-4 h-4" />
             </button>
           ))}
         </div>
@@ -1062,7 +1070,10 @@ export const LiveSessionRoom: React.FC<LiveSessionRoomProps> = ({
             </div>
           ) : (
             <div className="p-4 rounded-2xl bg-slate-800 text-white flex items-center justify-between">
-              <div className="font-bold text-base">⏰ Time&apos;s Up!</div>
+              <div className="font-bold text-base flex items-center gap-2">
+                <QuizMeIcon name="clock" className="w-5 h-5 text-amber-400 shrink-0" />
+                <span>Time&apos;s Up!</span>
+              </div>
               <div className="text-xs font-bold text-emerald-400">
                 Correct Answer: {currentQuestion.correct_answer}
               </div>
@@ -1110,10 +1121,15 @@ export const LiveSessionRoom: React.FC<LiveSessionRoomProps> = ({
                 onClick={handleNextStep}
                 className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs shadow-sm transition-all cursor-pointer"
               >
-                <span>
+                <span className="inline-flex items-center gap-1.5">
                   {currentQIndex + 1 < questions.length
                     ? 'Next Question'
-                    : 'Show Final Winners 🏆'}
+                    : (
+                      <>
+                        <span>Show Final Winners</span>
+                        <Trophy className="w-3.5 h-3.5" />
+                      </>
+                    )}
                 </span>
                 <ArrowRight className="w-4 h-4" />
               </button>
@@ -1250,8 +1266,9 @@ export const LiveSessionRoom: React.FC<LiveSessionRoomProps> = ({
                             </span>
                             <span className="font-bold text-xs truncate">{p.name}</span>
                             {p.streak >= 2 && (
-                              <span className="text-[10px] font-black text-amber-600 dark:text-amber-400">
-                                🔥{p.streak}
+                              <span className="inline-flex items-center gap-0.5 text-[10px] font-black text-amber-600 dark:text-amber-400">
+                                <Flame className="w-3 h-3" />
+                                {p.streak}
                               </span>
                             )}
                           </div>

@@ -8,7 +8,7 @@
 import { GoogleGenAI, ThinkingLevel, GenerateContentResponse } from '@google/genai';
 import crypto from 'crypto';
 
-export type AILatencyProfile = 'instant' | 'fast' | 'balanced' | 'deep';
+export type AILatencyProfile = 'instant' | 'fast' | 'balanced' | 'deep' | 'genius';
 
 export type AICapability =
   | 'tutoring'
@@ -86,10 +86,12 @@ export const AI_MODELS = {
 } as const;
 
 let aiClient: GoogleGenAI | null = null;
+let cachedApiKey: string | null = null;
 
 export function getCentralGenAI(): GoogleGenAI {
-  if (!aiClient) {
-    const apiKey = process.env.GEMINI_API_KEY || '';
+  const apiKey = process.env.GEMINI_API_KEY || '';
+  if (!aiClient || cachedApiKey !== apiKey) {
+    cachedApiKey = apiKey;
     aiClient = new GoogleGenAI({
       apiKey,
       httpOptions: {
@@ -328,10 +330,11 @@ export function extractUrlsFromText(text: string): string[] {
 
 /**
  * Maps semantic latency profiles to optimal model + ThinkingLevel pairs.
- * - instant: gemini-3.1-flash-lite + MINIMAL (sub-second for grading, quick checks, moderation)
- * - fast: gemini-4-hydrogen + LOW (minimal latency for quizzes, tutor, summaries, rapid research)
- * - balanced: gemini-4-hydrogen + MEDIUM (study notes, OER papers, multi-file synthesis)
- * - deep: gemini-4-hydrogen + HIGH (deep multi-source academic research)
+ * - instant: gemini-3.1-flash-lite + MINIMAL (sub-second for quick checks/moderation)
+ * - fast: gemini-4-hydrogen + LOW (minimal latency rapid checks)
+ * - balanced: gemini-4-hydrogen + MEDIUM (tutoring, grading, concept synthesis)
+ * - deep: gemini-4-hydrogen + HIGH (quiz generation, diagnostic audit, research)
+ * - genius: gemini-4-hydrogen + XHIGH (advanced/expert quizzes, Olympiad & multi-step reasoning)
  */
 export function resolveModelPlan(
   profile: AILatencyProfile = 'fast',
@@ -340,11 +343,13 @@ export function resolveModelPlan(
   // Built-in Google Search & URL Context work best on gemini-4-hydrogen
   if (hasTools) {
     const level =
-      profile === 'deep'
-        ? ThinkingLevel.HIGH
-        : profile === 'balanced'
-          ? ThinkingLevel.MEDIUM
-          : ThinkingLevel.LOW;
+      profile === 'genius'
+        ? ThinkingLevel.XHIGH
+        : profile === 'deep'
+          ? ThinkingLevel.HIGH
+          : profile === 'balanced'
+            ? ThinkingLevel.MEDIUM
+            : ThinkingLevel.LOW;
     return [
       { model: AI_MODELS.PRIMARY_FAST, thinkingLevel: level },
       { model: AI_MODELS.ULTRA_LITE, thinkingLevel: ThinkingLevel.LOW },
@@ -357,10 +362,15 @@ export function resolveModelPlan(
         { model: AI_MODELS.ULTRA_LITE, thinkingLevel: ThinkingLevel.MINIMAL },
         { model: AI_MODELS.PRIMARY_FAST, thinkingLevel: ThinkingLevel.LOW },
       ];
+    case 'genius':
+      return [
+        { model: AI_MODELS.PRIMARY_FAST, thinkingLevel: ThinkingLevel.XHIGH },
+        { model: AI_MODELS.PRIMARY_FAST, thinkingLevel: ThinkingLevel.HIGH },
+      ];
     case 'deep':
       return [
         { model: AI_MODELS.PRIMARY_FAST, thinkingLevel: ThinkingLevel.HIGH },
-        { model: AI_MODELS.PRIMARY_FAST, thinkingLevel: ThinkingLevel.LOW },
+        { model: AI_MODELS.PRIMARY_FAST, thinkingLevel: ThinkingLevel.MEDIUM },
       ];
     case 'balanced':
       return [
@@ -632,7 +642,13 @@ export async function executeCentralGeminiCall(params: {
     ? params.preferredModels.map((m) => ({
         model: m,
         thinkingLevel:
-          m === AI_MODELS.ULTRA_LITE ? ThinkingLevel.MINIMAL : ThinkingLevel.LOW,
+          m === AI_MODELS.ULTRA_LITE
+            ? ThinkingLevel.LOW
+            : params.profile === 'genius'
+              ? ThinkingLevel.XHIGH
+              : params.profile === 'deep'
+                ? ThinkingLevel.HIGH
+                : ThinkingLevel.MEDIUM,
       }))
     : resolveModelPlan(params.profile || 'fast', hasTools);
 
@@ -659,15 +675,17 @@ export async function executeCentralGeminiCall(params: {
     const safeConfig = buildSafeGeminiConfig(baseConfig, model, thinkingLevel);
 
     const profile = params.profile || 'fast';
-    // Fast primary failover budget so hung models trigger rapid fallback without 28s freezes
+    // Generous budgets for deep/genius XHIGH reasoning while ensuring fast failover on hangs
     const timeoutMs =
-      profile === 'deep'
-        ? 40_000
-        : profile === 'balanced'
-          ? 26_000
-          : profile === 'instant'
-            ? 12_000
-            : 20_000;
+      profile === 'genius'
+        ? 55_000
+        : profile === 'deep'
+          ? 40_000
+          : profile === 'balanced'
+            ? 28_000
+            : profile === 'instant'
+              ? 12_000
+              : 20_000;
     for (let attempt = 0; attempt <= 1; attempt++) {
       try {
         const response = await withTimeout(

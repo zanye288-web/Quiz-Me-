@@ -28,6 +28,7 @@ import {
   createDefaultAcademicProfile,
 } from '../utils/academicCalibration';
 import { soundFx } from '../utils/audioEngine';
+import { QuizMeIcon } from './icons/QuizMeIcons';
 
 interface AcademicProfileModalProps {
   isOpen: boolean;
@@ -207,7 +208,7 @@ export const AcademicProfileModal: React.FC<AcademicProfileModalProps> = ({
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-lg">{item.icon}</span>
+                      <QuizMeIcon name={item.icon} className="w-5 h-5" />
                       {isSelected && (
                         <Check className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
                       )}

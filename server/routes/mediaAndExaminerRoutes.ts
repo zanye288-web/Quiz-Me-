@@ -14,6 +14,7 @@ import {
   geminiMapsGroundingAI,
   geminiTranscribeAudioAI,
 } from '../geminiService';
+import { verifyQuestionQualityBatchAI } from '../services/QuestionQualityService';
 import {
   searchAllImages,
   searchWebImages,
@@ -614,6 +615,82 @@ mediaAndExaminerRoutes.post(
       res.status(500).json({
         success: false,
         error: sanitizeErrorMessage(err, 'Failed to audit question quality.'),
+      });
+    }
+  }
+);
+
+mediaAndExaminerRoutes.post(
+  '/examiner/verify-quality-batch',
+  requireAuthOrGuestPreview,
+  aiDailyUserBudgetMiddleware,
+  aiGenerationRateLimiter,
+  async (req: Request, res: Response) => {
+    try {
+      const {
+        questions,
+        targetBoard,
+        targetDifficulty,
+        learningObjectives,
+        enableSearchGrounding,
+      } = req.body || {};
+
+      if (!Array.isArray(questions) || questions.length === 0) {
+        return res.status(400).json({
+          success: false,
+          error: 'At least one question is required for batch quality verification.',
+        });
+      }
+
+      const sanitizedQuestions = questions
+        .slice(0, 25)
+        .filter((item: unknown) => item && typeof item === 'object' && typeof (item as any).question === 'string')
+        .map((item: any, idx: number) => ({
+          id: sanitizeString(item.id || `item_${idx + 1}`, 80),
+          question: sanitizeString(item.question, 1_500),
+          questionType: item.questionType ? sanitizeString(item.questionType, 60) : undefined,
+          options: Array.isArray(item.options)
+            ? item.options.slice(0, 8).map((o: unknown) => sanitizeString(String(o), 350))
+            : undefined,
+          correctAnswer: sanitizeString(item.correctAnswer ?? '', 400),
+          explanation: item.explanation ? sanitizeString(item.explanation, 1_500) : undefined,
+          subject: item.subject ? sanitizeString(item.subject, 80) : undefined,
+          topic: item.topic ? sanitizeString(item.topic, 120) : undefined,
+          difficulty: item.difficulty ? sanitizeString(item.difficulty, 40) : undefined,
+          examBoard: item.examBoard ? sanitizeString(item.examBoard, 60) : undefined,
+          yearTag: item.yearTag ? sanitizeString(item.yearTag, 20) : undefined,
+        }));
+
+      if (sanitizedQuestions.length === 0) {
+        return res.status(400).json({
+          success: false,
+          error: 'No valid question payloads were provided.',
+        });
+      }
+
+      const safeObjectives = Array.isArray(learningObjectives)
+        ? learningObjectives.slice(0, 12).map((o: unknown) => sanitizeString(String(o), 220)).filter(Boolean)
+        : undefined;
+
+      const verification = await verifyQuestionQualityBatchAI({
+        questions: sanitizedQuestions,
+        targetBoard: targetBoard ? sanitizeString(targetBoard, 80) : undefined,
+        targetDifficulty: targetDifficulty ? sanitizeString(targetDifficulty, 40) : undefined,
+        learningObjectives: safeObjectives,
+        enableSearchGrounding: enableSearchGrounding !== false,
+      });
+
+      return res.json({
+        success: true,
+        results: verification.results,
+        modelUsed: verification.modelUsed,
+      });
+    } catch (err) {
+      const msg = sanitizeErrorMessage(err, 'Failed to verify question batch quality.');
+      const status = msg.toLowerCase().includes('gemini_api_key') ? 503 : 500;
+      return res.status(status).json({
+        success: false,
+        error: msg,
       });
     }
   }

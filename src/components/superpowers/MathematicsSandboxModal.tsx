@@ -11,6 +11,7 @@ import {
   TrendingUp,
   Circle,
   HelpCircle,
+  AlertTriangle,
 } from 'lucide-react';
 import { soundFx } from '../../utils/audio';
 import { MathTab } from '../../types/extendedSuperpowers';
@@ -885,8 +886,9 @@ export const MathematicsSandboxModal: React.FC<MathematicsSandboxModalProps> = (
                 </div>
 
                 {setOvercountingWarning && (
-                  <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300 font-semibold">
-                    ⚠️ {setOvercountingWarning}
+                  <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300 font-semibold flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                    <span>{setOvercountingWarning}</span>
                   </div>
                 )}
 

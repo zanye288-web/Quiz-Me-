@@ -51,6 +51,7 @@ import {
   Download,
   Shuffle,
   Undo2,
+  Redo2,
   Maximize2,
   Star,
   Zap,
@@ -97,6 +98,15 @@ import {
   revertQuizMathMigration,
   QuizMathMigrationSnapshot,
 } from '../utils/mathMigration';
+import {
+  createUndoRedoHistory,
+  pushUndoRedoState,
+  undoState,
+  redoState,
+  type UndoRedoHistory,
+} from '../utils/qolWorkspaceState';
+
+const AUTHORING_DRAFT_STORAGE_KEY = 'quizme_authoring_draft_v1';
 
 export interface ExtendedFormQuestion extends Question {
   required?: boolean;
@@ -291,6 +301,34 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
     },
   ]);
 
+  // Undo/Redo stack + Bulk selection state for question editing QoL
+  const [questionHistory, setQuestionHistory] = useState<UndoRedoHistory<ExtendedFormQuestion[]>>(() =>
+    createUndoRedoHistory(questions)
+  );
+  const skipHistoryPushRef = useRef<boolean>(false);
+  const lastHistoryFingerprintRef = useRef<string>('');
+  const [selectedQuestionIds, setSelectedQuestionIds] = useState<number[]>([]);
+
+  // Restore saved local draft on mount when no initialQuiz is supplied
+  useEffect(() => {
+    if (initialQuiz) return;
+    try {
+      const raw = localStorage.getItem(AUTHORING_DRAFT_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.questions) && parsed.questions.length > 0) {
+        skipHistoryPushRef.current = true;
+        if (parsed.quizTitle) setQuizTitle(parsed.quizTitle);
+        if (parsed.quizDescription) setQuizDescription(parsed.quizDescription);
+        setQuestions(parsed.questions);
+        setQuestionHistory(createUndoRedoHistory(parsed.questions));
+        setLastSavedTimestamp('Draft restored automatically');
+      }
+    } catch {
+      // ignore invalid draft
+    }
+  }, [initialQuiz]);
+
   // Load initialQuiz if provided
   useEffect(() => {
     if (initialQuiz && initialQuiz.questions && initialQuiz.questions.length > 0) {
@@ -304,24 +342,73 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
         if (initialQuiz.perQuestionSeconds) setPerQuestionSeconds(initialQuiz.perQuestionSeconds);
         if (typeof initialQuiz.autoSubmitOnExpiry === 'boolean') setAutoSubmitOnExpiry(initialQuiz.autoSubmitOnExpiry);
       }
-      setQuestions(
-        initialQuiz.questions.map((q, idx) => ({
-          ...q,
-          id: idx + 1,
-          sectionId: idx < 3 ? 1 : 2,
-          points: q.points || 5,
-          required: true,
-        }))
-      );
+      const mapped = initialQuiz.questions.map((q, idx) => ({
+        ...q,
+        id: idx + 1,
+        sectionId: idx < 3 ? 1 : 2,
+        points: q.points || 5,
+        required: true,
+      }));
+      skipHistoryPushRef.current = true;
+      setQuestions(mapped);
+      setQuestionHistory(createUndoRedoHistory(mapped));
       setActiveQuestionId(1);
     }
   }, [initialQuiz]);
 
-  // Update save timestamp
+  // Update save timestamp, record bounded undo history, and autosave draft locally
   useEffect(() => {
     const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    setLastSavedTimestamp(`Saved at ${time}`);
+    setLastSavedTimestamp(`Autosaved at ${time}`);
+    try {
+      localStorage.setItem(
+        AUTHORING_DRAFT_STORAGE_KEY,
+        JSON.stringify({ quizTitle, quizDescription, questions })
+      );
+    } catch {
+      // non-fatal
+    }
+    const fp = JSON.stringify(questions);
+    if (skipHistoryPushRef.current) {
+      skipHistoryPushRef.current = false;
+      lastHistoryFingerprintRef.current = fp;
+      return;
+    }
+    if (lastHistoryFingerprintRef.current && lastHistoryFingerprintRef.current !== fp) {
+      setQuestionHistory((prev) => pushUndoRedoState(prev, questions, 30));
+    } else if (!lastHistoryFingerprintRef.current) {
+      setQuestionHistory(createUndoRedoHistory(questions));
+    }
+    lastHistoryFingerprintRef.current = fp;
   }, [questions, quizTitle, quizDescription, timedModeEnabled, timerType, totalTimeLimitMinutes, perQuestionSeconds]);
+
+  const handleGlobalStudioUndo = () => {
+    if (questionHistory.past.length === 0) return;
+    soundFx.playClick();
+    const prev = undoState(questionHistory);
+    skipHistoryPushRef.current = true;
+    setQuestionHistory(prev);
+    setQuestions(prev.present);
+  };
+
+  const handleGlobalStudioRedo = () => {
+    if (questionHistory.future.length === 0) return;
+    soundFx.playClick();
+    const next = redoState(questionHistory);
+    skipHistoryPushRef.current = true;
+    setQuestionHistory(next);
+    setQuestions(next.present);
+  };
+
+  const handleBulkDeleteSelectedQuestions = () => {
+    if (selectedQuestionIds.length === 0) return;
+    const remaining = questions.filter((q) => !selectedQuestionIds.includes(q.id));
+    if (remaining.length === 0) return; // keep at least 1 question
+    soundFx.playClick();
+    setQuestions(remaining);
+    setSelectedQuestionIds([]);
+    setActiveQuestionId(remaining[0].id);
+  };
 
   // Total Points Calculation
   const totalPoints = useMemo(() => {
@@ -1541,6 +1628,40 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
 
           {/* Action Buttons — uniform h-9 */}
           <div className="flex items-center gap-2 flex-wrap self-end sm:self-center">
+            {/* Undo & Redo Edit History */}
+            <button
+              type="button"
+              onClick={handleGlobalStudioUndo}
+              disabled={questionHistory.past.length === 0}
+              title="Undo last question edit"
+              aria-label="Undo edit"
+              className="h-9 px-2.5 rounded-xl border text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:brightness-95"
+              style={{
+                backgroundColor: 'var(--qm-surface)',
+                borderColor: 'var(--qm-border)',
+                color: 'var(--qm-text)',
+              }}
+            >
+              <Undo2 className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Undo</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleGlobalStudioRedo}
+              disabled={questionHistory.future.length === 0}
+              title="Redo question edit"
+              aria-label="Redo edit"
+              className="h-9 px-2.5 rounded-xl border text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:brightness-95"
+              style={{
+                backgroundColor: 'var(--qm-surface)',
+                borderColor: 'var(--qm-border)',
+                color: 'var(--qm-text)',
+              }}
+            >
+              <Redo2 className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Redo</span>
+            </button>
+
             {/* Theme Picker */}
             <div className="relative">
               <button
@@ -1897,12 +2018,39 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
             </div>
           </div>
 
+          {/* Multi-select Bulk Actions Bar */}
+          {selectedQuestionIds.length > 0 && (
+            <div className="p-3 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/40 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-bold text-indigo-800 dark:text-indigo-200 tabular-nums">
+                {selectedQuestionIds.length} question{selectedQuestionIds.length === 1 ? '' : 's'} selected
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedQuestionIds([])}
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 font-semibold cursor-pointer"
+                >
+                  Clear Selection
+                </button>
+                <button
+                  type="button"
+                  disabled={questions.length - selectedQuestionIds.length < 1}
+                  onClick={handleBulkDeleteSelectedQuestions}
+                  className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white font-semibold cursor-pointer"
+                >
+                  Delete Selected ({selectedQuestionIds.length})
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Vertical Stack of Question Cards */}
           <div className="space-y-4">
             {questions.map((q, idx) => {
               const isActive = q.id === activeQuestionId;
               const isFirst = idx === 0;
               const isLast = idx === questions.length - 1;
+              const isBulkChecked = selectedQuestionIds.includes(q.id);
 
               return (
                 <div
@@ -1919,6 +2067,20 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
                     {/* Top Row: Reordering controls, Question Input & Question Type Selector */}
                     <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                       <div className="flex items-center gap-2 flex-1 w-full">
+                        <input
+                          type="checkbox"
+                          checked={isBulkChecked}
+                          onClick={(e) => e.stopPropagation()}
+                          onChange={() =>
+                            setSelectedQuestionIds((prev) =>
+                              prev.includes(q.id)
+                                ? prev.filter((id) => id !== q.id)
+                                : [...prev, q.id]
+                            )
+                          }
+                          aria-label={`Select question ${idx + 1} for bulk action`}
+                          className="w-4 h-4 accent-indigo-600 cursor-pointer shrink-0"
+                        />
                         {/* Move Up/Down Controls */}
                         <div className="flex flex-col items-center shrink-0">
                           <button

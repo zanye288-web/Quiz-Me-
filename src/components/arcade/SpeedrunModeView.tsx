@@ -24,6 +24,7 @@ import {
   SpeedrunLength,
   SpeedrunRunState,
 } from '../../utils/arcadeModesEngine';
+import { QuizMeIcon } from '../icons/QuizMeIcons';
 
 interface SpeedrunModeViewProps {
   userStats: UserStats;
@@ -364,15 +365,15 @@ export const SpeedrunModeView: React.FC<SpeedrunModeViewProps> = ({
     <div className="space-y-5">
       <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-xs space-y-6">
         <div className="text-center space-y-2 tabular-nums">
-          <div className="w-14 h-14 rounded-2xl bg-cyan-100 dark:bg-cyan-950/60 border border-cyan-200 dark:border-cyan-800 flex items-center justify-center text-3xl mx-auto">
-            {lastSubmission && lastSubmission.rank <= 3 ? '🏆' : '⏱️'}
+          <div className="w-14 h-14 rounded-2xl bg-cyan-100 dark:bg-cyan-950/60 border border-cyan-200 dark:border-cyan-800 flex items-center justify-center mx-auto">
+            <QuizMeIcon name={lastSubmission && lastSubmission.rank <= 3 ? 'trophy' : 'timer'} className="w-7 h-7" />
           </div>
           <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
             Speedrun Complete · {formatSpeedrunMs(finalMs)}
           </h3>
           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
             Ranked <strong className="text-cyan-600 dark:text-cyan-400">#{lastSubmission?.rank ?? 1}</strong> on the {run.length}-Question Leaderboard
-            {lastSubmission?.isNewPersonalBest ? ' · 🎉 New Personal Best!' : ''}
+            {lastSubmission?.isNewPersonalBest ? ' · New Personal Best!' : ''}
           </p>
         </div>
 

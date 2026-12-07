@@ -45,6 +45,7 @@ import {
   UserCheck,
   LogIn,
   LogOut,
+  X,
 } from 'lucide-react';
 import {
   useTheme,
@@ -78,6 +79,7 @@ import { ThemeFullScreenPreviewModal } from './ThemeFullScreenPreviewModal';
 import { VisualWorldId } from '../utils/visualWorlds';
 import { useAuth } from '../context/AuthContext';
 import { resetAllSignedInUsersLevelsInFirestore } from '../services/firestore';
+import { FontLibraryStudio } from './customization/FontLibraryStudio';
 import { createFreshResetStats } from '../utils/levelingSystem';
 import { AssessmentConfig, PersonaType, DifficultyType, UserStats } from '../types/quiz';
 import { QuizHistoryRecord } from './HistoryView';
@@ -100,6 +102,7 @@ import { speechEngine, SpeechSettings, VOICE_PRESETS, VoicePreset } from '../uti
 import { VoiceCustomizerPanel } from './VoiceCustomizerPanel';
 import { UserAvatar } from './UserAvatar';
 import { SCHOLAR_AVATARS, AVATAR_BG_GRADIENTS } from './ProfileCustomizationModal';
+import { QuizMeIcon } from './icons/QuizMeIcons';
 import {
   MascotAvatar,
   MASCOT_CATALOG,
@@ -260,6 +263,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [fontCategoryFilter, setFontCategoryFilter] = useState<string>('all');
   const [fontUploadError, setFontUploadError] = useState<string | null>(null);
   const [showRoleFonts, setShowRoleFonts] = useState<boolean>(false);
+  const [showFontLibraryModal, setShowFontLibraryModal] = useState<boolean>(false);
   const customFontInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const handleCustomFontUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -421,7 +425,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [profileAvatarType, setProfileAvatarType] = useState<'google' | 'icon' | 'custom' | 'mascot'>(
     userProfile?.avatarType || (user?.photoURL ? 'google' : 'mascot')
   );
-  const [profileAvatarIcon, setProfileAvatarIcon] = useState(userProfile?.avatarIcon || '🎓');
+  const [profileAvatarIcon, setProfileAvatarIcon] = useState(userProfile?.avatarIcon || 'graduation');
   const [profileAvatarBg, setProfileAvatarBg] = useState(userProfile?.avatarBg || 'indigo');
   const [isSavingProfile, setIsSavingProfile] = useState(false);
 
@@ -1311,7 +1315,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-lg">{p.icon}</span>
+                      <QuizMeIcon name={p.icon} className="w-5 h-5" />
                       {isSelected && (
                         <span className="w-2 h-2 rounded-full bg-indigo-500" />
                       )}
@@ -1687,16 +1691,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         type="button"
                         onClick={() => {
                           soundFx.playClick();
-                          setProfileAvatarIcon(av.emoji);
+                          setProfileAvatarIcon(av.id);
                         }}
                         className={`flex flex-col items-center p-1.5 rounded-xl cursor-pointer transition-all ${
-                          profileAvatarIcon === av.emoji
+                          profileAvatarIcon === av.emoji || profileAvatarIcon === av.id
                             ? 'border border-indigo-500 bg-indigo-50 dark:bg-indigo-950/40 scale-105'
                             : 'hover:bg-white dark:hover:bg-slate-800'
                         }`}
                         title={av.label}
                       >
-                        <span className="text-xl">{av.emoji}</span>
+                        <QuizMeIcon name={av.emoji} className="w-5 h-5" />
                         <span className="text-[9px] text-slate-500 truncate max-w-full">{av.label}</span>
                       </button>
                     ))}
@@ -1956,7 +1960,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         }`}
                       >
                         <div className="w-full flex items-center justify-between">
-                          <span className="text-base">{acc.previewEmoji}</span>
+                          <QuizMeIcon name={acc.previewEmoji} className="w-4 h-4 shrink-0" />
                           {!isUnlocked ? (
                             <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9px] font-black bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 tabular-nums">
                               <Coins className="w-2.5 h-2.5 text-amber-500" />
@@ -2120,7 +2124,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     >
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-lg">{themeItem.emoji}</span>
+                          <QuizMeIcon name={themeItem.emoji} className="w-5 h-5 shrink-0" />
                           <span className="px-2 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[10px] font-semibold uppercase tracking-wider">
                             {themeItem.badge}
                           </span>
@@ -2391,6 +2395,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   >
                     <Upload className="w-3.5 h-3.5" />
                     <span>Import Font (.ttf/.otf/.woff2)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFx.playClick();
+                      setShowFontLibraryModal(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-bold hover:opacity-90 transition-opacity cursor-pointer"
+                  >
+                    <Type className="w-3.5 h-3.5" />
+                    <span>Font Library Studio</span>
                   </button>
                   <button
                     type="button"
@@ -2857,7 +2872,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <span className="text-lg">{anim.icon}</span>
+                          <QuizMeIcon name={anim.icon} className="w-5 h-5 shrink-0" />
                           <span className="text-xs font-black text-slate-900 dark:text-white">
                             {anim.name}
                           </span>
@@ -3352,7 +3367,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex items-center gap-2">
-                              <span className="text-xl">{p.icon}</span>
+                              <QuizMeIcon name={p.icon} className="w-5 h-5 shrink-0" />
                               <div>
                                 <h4 className="text-xs font-black text-slate-900 dark:text-white">
                                   {p.name}
@@ -3963,14 +3978,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   title: 'Student Mode',
                   badge: 'Gamified & Encouraging',
                   desc: 'Earns XP, heart streaks, cheerful badges, and friendly hints.',
-                  icon: '🎓',
+                  icon: 'graduation',
                 },
                 {
                   id: 'Teacher' as PersonaType,
                   title: 'Teacher / Instructor Mode',
                   badge: 'Pedagogical & Diagnostic',
                   desc: 'Includes Bloom taxonomy targets, rubrics, and diagnostic analytics.',
-                  icon: '🧑‍🏫',
+                  icon: 'institution',
                 },
               ].map((p) => {
                 const isSelected = persona === p.id;
@@ -3989,7 +4004,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-2xl">{p.icon}</span>
+                      <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                        <QuizMeIcon name={p.icon} className="w-5 h-5" />
+                      </div>
                       {isSelected && <CheckCircle2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />}
                     </div>
                     <div>
@@ -4364,7 +4381,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   >
                     <div>
                       <div className="flex items-center justify-between mb-1">
-                        <span className="text-xl">{gm.icon}</span>
+                        <QuizMeIcon name={gm.icon} className="w-5 h-5 shrink-0" />
                         <span
                           className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${
                             gm.id === 'ultra'
@@ -4541,7 +4558,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       }`}
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-lg">{p.icon}</span>
+                        <QuizMeIcon name={p.icon} className="w-5 h-5 shrink-0" />
                         <span className="text-[9px] font-bold text-indigo-600 dark:text-indigo-400">
                           {p.badge}
                         </span>
@@ -5018,6 +5035,34 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         onClose={() => setFullScreenPreviewWorldId(null)}
         onApplied={(name) => triggerSaveNotice(`Applied ${name} Visual World!`)}
       />
+
+      {showFontLibraryModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/75 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Font Library Studio"
+        >
+          <div className="w-full max-w-6xl max-h-[92dvh] flex flex-col rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 shadow-2xl overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between">
+              <span className="text-sm font-bold text-slate-900 dark:text-white">
+                Font Library &amp; Typography Studio
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowFontLibraryModal(false)}
+                aria-label="Close Font Library Studio"
+                className="p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-5">
+              <FontLibraryStudio onStatusMessage={(msg) => triggerSaveNotice(msg)} />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

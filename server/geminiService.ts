@@ -15,7 +15,7 @@ import {
 import { resolveDirectQuestionImage, extractCoreSubject } from './imageService';
 import { qaAndVerifyQuizQuestions } from './services/QuestionQualityService';
 import { classifyPedagogicalTopic } from '../src/utils/pedagogicalClassifier';
-import { neutralizePromptInjection } from './securityMiddleware';
+import { neutralizePromptInjection, sanitizeString } from './securityMiddleware';
 import {
   AI_MODELS,
   AILatencyProfile,
@@ -32,6 +32,15 @@ import {
   GroundingSourceItem,
   GroundingMetadataResult,
 } from './services/AIService';
+import {
+  ROULETTE_ARCHETYPES,
+  ROULETTE_WHEEL_COLORS,
+  RouletteSlice,
+  RouletteWheelFilter,
+  buildRichRoulettePrompt,
+  createCombinatorialRouletteSlice,
+  normalizeSpinFingerprint,
+} from '../src/utils/rouletteEngine';
 
 const getGenAI = getCentralGenAI;
 
@@ -101,6 +110,37 @@ export interface GenerateQuizParams {
   intelligenceScope?: string;
   language?: string;
   languageName?: string;
+  avoidTopics?: string[];
+  avoidStems?: string[];
+  quizArchetype?: string;
+  varietySeed?: string;
+  noveltyDirectives?: string;
+}
+
+function selectQuizThinkingProfile(params: {
+  difficulty: DifficultyTier;
+  activeStyles: QuestionStyle[];
+  intelligenceScope: string;
+  creativityLevel?: number;
+}): AILatencyProfile {
+  const highRigorStyles = new Set<QuestionStyle>([
+    'mathematical',
+    'critical_thinking',
+    'past_paper',
+    'structured',
+    'scenario',
+  ]);
+  const hasHighRigorStyle = params.activeStyles.some((s) => highRigorStyles.has(s));
+  const isAdvancedTier = params.difficulty === 'Advanced' || params.difficulty === 'Expert';
+  const isDeepScope =
+    params.intelligenceScope === 'deep_first_principles' ||
+    params.intelligenceScope === 'exam_olympiad_rigor' ||
+    params.intelligenceScope === 'cross_disciplinary';
+
+  if (isAdvancedTier || hasHighRigorStyle || isDeepScope) {
+    return 'genius';
+  }
+  return 'deep';
 }
 
 export async function generateQuizFromAI(params: GenerateQuizParams): Promise<QuizResponse> {
@@ -129,9 +169,15 @@ export async function generateQuizFromAI(params: GenerateQuizParams): Promise<Qu
     promptStyle = 'Standard',
     targetAudience = 'General Scholar',
     focusSubtopics = '',
+    creativityLevel = 0.75,
     intelligenceScope = 'omniscient_synthesis',
     language = 'en-US',
     languageName = 'English',
+    avoidTopics = [],
+    avoidStems = [],
+    quizArchetype = '',
+    varietySeed = '',
+    noveltyDirectives = '',
   } = params;
 
   const relDifficulty: DifficultyTier = normalizeDifficultyTier(difficulty);
@@ -213,8 +259,38 @@ export async function generateQuizFromAI(params: GenerateQuizParams): Promise<Qu
 You MUST generate ALL quiz content (quiz_title, summary, question text, options, correct_answer, explanation, hints, success_quotes, study_guide, tags) strictly in ${languageName} (Language code: ${language}).`
       : '';
 
+  const quizThinkingProfile = selectQuizThinkingProfile({
+    difficulty: relDifficulty,
+    activeStyles,
+    intelligenceScope,
+    creativityLevel,
+  });
+
+  const cleanAvoidTopics = (Array.isArray(avoidTopics) ? avoidTopics : [])
+    .map((t) => sanitizeString(String(t), 120))
+    .filter(Boolean)
+    .slice(0, 20);
+  const cleanAvoidStems = (Array.isArray(avoidStems) ? avoidStems : [])
+    .map((s) => sanitizeString(String(s), 160))
+    .filter(Boolean)
+    .slice(0, 15);
+
+  const antiRepeatBlock = [
+    quizArchetype ? `QUIZ ARCHETYPE / FORMAT FOCUS: "${sanitizeString(quizArchetype, 120)}" — shape questions, framing, and cognitive challenge to authentically embody this format.` : '',
+    noveltyDirectives ? `NOVELTY & ANALYTICAL ANGLE: ${sanitizeString(noveltyDirectives, 400)}` : '',
+    cleanAvoidTopics.length > 0
+      ? `STRICT ANTI-REPETITION TOPICS (DO NOT recycle or center questions on these previously covered topics): ${cleanAvoidTopics.join(' | ')}`
+      : '',
+    cleanAvoidStems.length > 0
+      ? `DO NOT REPEAT THESE QUESTION STEMS OR NEAR-EQUIVALENTS:\n${cleanAvoidStems.map((s) => `- ${s}`).join('\n')}`
+      : '',
+    varietySeed ? `FRESHNESS SEED: ${sanitizeString(varietySeed, 80)} (invent fresh angles, non-cliche scenarios, and varied sentence openings across all questions).` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
   const systemInstruction = `You are the Cognitive Assessment Architecture Engine behind Quiz Me!.
-Your mandate is ZERO-FABRICATION, strict academic accuracy, and exact calibration to the learner's stage.
+Your mandate is ZERO-FABRICATION, deep analytical intelligence, strict academic accuracy, and exact calibration to the learner's stage.
 Persona: "${persona}".
 ${languageDirective}
 
@@ -222,14 +298,16 @@ ${academicCalibrationBlock}
 ${personalContextBlock ? `\n[PERSONAL LEARNING INTELLIGENCE]\n${personalContextBlock}` : ''}
 
 AI Scope (${intelligenceScope.toUpperCase()}): ${activeScopeDirective}
+${antiRepeatBlock ? `\n[VARIETY, ARCHETYPE & ANTI-REPETITION MANDATE]\n${antiRepeatBlock}` : ''}
 
-NON-NEGOTIABLE ACCURACY & QUALITY RULES:
+NON-NEGOTIABLE ACCURACY, RIGOR & INTELLIGENCE RULES:
 1. Verify every factual claim, historical date, scientific equation, and math answer independently before outputting.
 2. NEVER fabricate dates, statistics, formulas, or citations.
-3. For MCQ / True-False / Application / Scenario: ensure ONLY ONE option is defensibly correct. Distractors must reflect realistic misconceptions calibrated to the academic level, never ambiguous duplicates.
-4. For Mathematical Problems: compute the numerical result step-by-step and make sure "correct_answer" matches the verified value exactly (and appears in "options" if options are included).
-5. Every "explanation" must directly prove WHY "correct_answer" is right and why wrong options/misconceptions fail.
-6. Keep EVERY question distinct — zero near-duplicate stems.
+3. COGNITIVE DEPTH OVER TRIVIA: Avoid lazy rote definitions like "What is the name of X?" unless calibrating for early education. Build crisp scenarios, causal mechanisms, counter-intuitive edge cases, comparative analyses, experimental/diagnostic reasoning, and multi-step problems.
+4. DIAGNOSTIC DISTRACTORS: For MCQ / Application / Scenario: ensure ONLY ONE option is defensibly correct. Distractors MUST stem from genuine student misconceptions (e.g., sign errors, inverted causation, unit confusion, plausible near-miss mechanisms), maintain parallel grammar and balanced length, and NEVER use lazy fillers like "All of the above" or "None of the above".
+5. MATHEMATICAL VERIFICATION: Compute every numerical result step-by-step internally first and verify "correct_answer" matches the exact computed value (and appears in "options" if options are included).
+6. EXPLANATORY DEPTH: Every "explanation" must directly prove WHY "correct_answer" is right AND expose why the most tempting distractor/misconception fails. Make "gamified_feedback.hint" a clever Socratic nudge that never spoils the answer.
+7. ZERO TEMPLATE REPETITION: Keep EVERY question stem distinct in angle, opening phrasing, and tested sub-skill.
 
 Requested Question Styles (mix naturally and set both legacy "type" and exact "question_style"):
 - ${allowedStylesDesc}
@@ -391,7 +469,7 @@ ${numChunks > 1 ? `BATCH 1 OF ${numChunks}: Focus on Foundational Concepts, Prim
     const primaryParts = [...promptParts, { text: primaryPromptText }];
 
     const primaryPromise = callGeminiWithFallback({
-      profile: 'balanced',
+      profile: quizThinkingProfile,
       enableSearch: wantsWebResearch,
       enableUrlContext: hasUrlContext,
       contents: { parts: primaryParts },
@@ -469,7 +547,7 @@ ${numChunks > 1 ? `BATCH 1 OF ${numChunks}: Focus on Foundational Concepts, Prim
 
       try {
         const chunkResponse = await callGeminiWithFallback({
-          profile: 'balanced',
+          profile: quizThinkingProfile,
           enableSearch: wantsWebResearch,
           enableUrlContext: hasUrlContext,
           contents: { parts: chunkParts },
@@ -540,7 +618,7 @@ ${allQuestions.slice(-10).map((q) => `- ${q.question.slice(0, 90)}`).join('\n')}
 ${baseTextContent}`;
 
         const deficitRes = await callGeminiWithFallback({
-          profile: 'balanced',
+          profile: quizThinkingProfile,
           contents: { parts: [...promptParts, { text: deficitPrompt }] },
           config: {
             systemInstruction,
@@ -800,7 +878,7 @@ Return JSON with:
   if (cachedEval) return cachedEval;
 
   const response = await callGeminiWithFallback({
-    profile: 'instant',
+    profile: 'balanced',
     contents: prompt,
     config: {
       responseMimeType: 'application/json',
@@ -938,9 +1016,15 @@ export async function askTutorAI(params: {
 
   const prompt = buildStructuredTutorPrompt(params);
   const detectedUrls = extractUrlsFromText(params.userQuery);
+  const wantsDeepReasoning =
+    params.tutorStyle === 'deep_dive' ||
+    params.explanationMode === 'advanced_academic' ||
+    params.explanationMode === 'step_by_step' ||
+    params.explanationMode === 'exam_prep' ||
+    detectedUrls.length > 0;
 
   const response = await callGeminiWithFallback({
-    profile: detectedUrls.length > 0 ? 'fast' : 'instant',
+    profile: wantsDeepReasoning ? 'deep' : 'balanced',
     enableUrlContext: detectedUrls.length > 0,
     contents: prompt,
   });
@@ -955,7 +1039,7 @@ export async function askTutorAI(params: {
 }
 
 /**
- * Streaming version of Ask Tutor (<300ms TTFT) calibrated to Academic Level & 6 Explanation Modes.
+ * Streaming version of Ask Tutor calibrated to Academic Level & 6 Explanation Modes.
  */
 export async function* askTutorStreamAI(params: {
   question?: string;
@@ -984,9 +1068,15 @@ export async function* askTutorStreamAI(params: {
 
   const prompt = buildStructuredTutorPrompt(params);
   const detectedUrls = extractUrlsFromText(params.userQuery);
+  const wantsDeepReasoning =
+    params.tutorStyle === 'deep_dive' ||
+    params.explanationMode === 'advanced_academic' ||
+    params.explanationMode === 'step_by_step' ||
+    params.explanationMode === 'exam_prep' ||
+    detectedUrls.length > 0;
 
   yield* streamCentralGeminiCall({
-    profile: detectedUrls.length > 0 ? 'fast' : 'instant',
+    profile: wantsDeepReasoning ? 'deep' : 'balanced',
     enableUrlContext: detectedUrls.length > 0,
     contents: prompt,
   });
@@ -1066,7 +1156,7 @@ Return a JSON object with:
   if (cachedConcept) return cachedConcept;
 
   const response = await callGeminiWithFallback({
-    profile: 'instant',
+    profile: 'balanced',
     contents: prompt,
     config: {
       responseMimeType: 'application/json',
@@ -1173,7 +1263,7 @@ Generate a JSON object matching this schema:
   try {
     const response = await callGeminiWithFallback({
       contents: prompt,
-      profile: 'fast',
+      profile: 'balanced',
       config: {
         responseMimeType: 'application/json',
         responseSchema: {
@@ -1534,7 +1624,7 @@ Respond in JSON with this exact structure:
   try {
     const response = await callGeminiWithFallback({
       contents: prompt,
-      profile: 'fast',
+      profile: 'balanced',
       config: {
         responseMimeType: 'application/json',
         responseSchema: {
@@ -1671,7 +1761,7 @@ Focus on high-yield retention, clarity, and effective mnemonics.`;
       contents: {
         parts: [{ text: promptText }],
       },
-      profile: 'fast',
+      profile: 'balanced',
       enableUrlContext: extractUrlsFromText(notes).length > 0,
       config: {
         systemInstruction,
@@ -2198,7 +2288,7 @@ Generate a JSON object recommending targeted videos, websites, documents, and a 
     const response = await withTimeout(
       callGeminiWithFallback({
         contents: prompt,
-        profile: 'fast',
+        profile: 'balanced',
         config: {
           responseMimeType: 'application/json',
           responseSchema: {
@@ -4889,7 +4979,7 @@ Return ONLY a valid JSON object matching the schema.`;
   try {
     const response = await callGeminiWithFallback({
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      profile: 'instant',
+      profile: 'deep',
       config: {
         responseMimeType: 'application/json',
         responseSchema: {
@@ -5059,7 +5149,7 @@ export async function geminiChatbotMultiTurnAI(
 
   const res = await executeCentralGeminiCall({
     contents,
-    profile: modelTier === 'lite' && !enableSearch && !hasUrls ? 'instant' : 'fast',
+    profile: modelTier === 'lite' && !enableSearch && !hasUrls ? 'fast' : 'deep',
     enableSearch: enableMaps ? false : enableSearch,
     enableUrlContext: enableMaps ? false : hasUrls,
     config,
@@ -5105,7 +5195,7 @@ export async function* geminiChatbotStreamAI(
 
   const stream = streamCentralGeminiCall({
     contents,
-    profile: modelTier === 'lite' && !enableSearch && !hasUrls ? 'instant' : 'fast',
+    profile: modelTier === 'lite' && !enableSearch && !hasUrls ? 'fast' : 'deep',
     enableSearch: enableMaps ? false : enableSearch,
     enableUrlContext: enableMaps ? false : hasUrls,
     config,
@@ -5708,7 +5798,7 @@ OPERATING RULES:
 
   const res = await executeCentralGeminiCall({
     contents,
-    profile: 'instant',
+    profile: 'balanced',
     operationName: 'companion_chat',
     config: { systemInstruction },
   });
@@ -5723,4 +5813,177 @@ OPERATING RULES:
     modelUsed: res.modelUsed,
   };
 }
+
+export interface InfiniteRouletteSpinInput {
+  wheelFilter?: RouletteWheelFilter;
+  customAnchor?: string;
+  difficultyBias?: DifficultyType | 'random';
+  recentSpins?: Array<{ topic: string; archetypeId?: string; twist?: string }>;
+  academicProfile?: Partial<AcademicProfile> | null;
+  nonce?: string;
+}
+
+/**
+ * AI-Powered Infinite Quiz Roulette Synthesizer.
+ * Invents novel, non-repeating quiz topics, cross-disciplinary angles, and quiz archetypes
+ * using Gemini 4 Hydrogen, strictly excluding the user's recent spins, with clean combinatorial fallback
+ * when offline or unconfigured.
+ */
+export async function synthesizeInfiniteRouletteSpinAI(
+  input: InfiniteRouletteSpinInput
+): Promise<RouletteSlice> {
+  const filter: RouletteWheelFilter = input.wheelFilter || 'all';
+  const customAnchor = sanitizeString(input.customAnchor || '', 120);
+  const recentSpins = Array.isArray(input.recentSpins) ? input.recentSpins.slice(0, 30) : [];
+  const excludeTopics = new Set(recentSpins.map((s) => String(s.topic || '').trim().toLowerCase()));
+  const excludeFingerprints = new Set(
+    recentSpins.map((s) => normalizeSpinFingerprint(s.topic || '', s.archetypeId || '', s.twist))
+  );
+  const excludeArchetypes = recentSpins.slice(0, 2).map((s) => s.archetypeId || '').filter(Boolean);
+
+  const fallbackSlice = () =>
+    createCombinatorialRouletteSlice({
+      filter,
+      customAnchor,
+      difficultyBias: input.difficultyBias,
+      excludeTopics,
+      excludeFingerprints,
+      excludeArchetypeIds: excludeArchetypes,
+    });
+
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey || isAllPrimaryAiCoolingDown()) {
+    return fallbackSlice();
+  }
+
+  const archetypeMenu = ROULETTE_ARCHETYPES.map((a) => `${a.id}: ${a.label} (${a.description})`).join('\n');
+  const recentTopicsList = recentSpins
+    .slice(0, 18)
+    .map((s, idx) => `${idx + 1}. "${s.topic}" [${s.archetypeId || 'any'}]`)
+    .join('\n');
+
+  const stageNote = input.academicProfile?.subLevelLabel
+    ? `Target Academic Stage: ${input.academicProfile.subLevelLabel} (${input.academicProfile.curriculum || 'General Curriculum'}). Keep conceptual depth challenging yet appropriate for this stage.`
+    : 'Target Audience: Curious learners seeking genuinely smart, thought-provoking quizzes.';
+
+  const filterDirectiveMap: Record<RouletteWheelFilter, string> = {
+    all: 'ANY domain on Earth (science, history, paradoxes, philosophy, tech, ecology, economics, law, arts, medicine, engineering, pop culture science, or surprising crossovers).',
+    stem: 'STEM, mathematics, physics, biology, neuroscience, chemistry, computer science, or frontier engineering.',
+    humanities: 'World history, lost civilizations, philosophy, linguistics, art movements, political theory, law, or mythology.',
+    paradoxes: 'Logical paradoxes, game theory, cognitive biases, probability traps, metamathematics, or thought experiments.',
+    scenarios: 'High-stakes real-world diagnostic labs, engineering failures, clinical triage, crisis trade-offs, or investigative case studies.',
+    crossover: 'MANDATORY MASHUP: fuse TWO seemingly unrelated disciplines into one brilliant interdisciplinary quiz topic (e.g., Game Theory × Marine Ecology, Cryptography × Ancient Trade).',
+    pop_world: 'Fascinating nature, biomechanics, architecture, culinary chemistry, cinema/game engineering, acoustics, or world wonders.',
+  };
+
+  const prompt = `You are the Infinite Quiz Roulette Inventor for Quiz Me!.
+Invent ONE completely original, hyper-interesting, intellectually stimulating quiz blueprint.
+${stageNote}
+Wheel Category Filter: ${filter.toUpperCase()} — ${filterDirectiveMap[filter]}
+${customAnchor ? `MANDATORY CUSTOM ANCHOR: Every aspect of the topic MUST explore a surprising, fresh angle of "${customAnchor}".` : ''}
+${input.difficultyBias && input.difficultyBias !== 'random' ? `Target Difficulty: ${input.difficultyBias}` : 'Choose a compelling difficulty from Beginner, Easy, Intermediate, Advanced, or Expert.'}
+Freshness Seed: ${input.nonce || Date.now().toString(36)}
+
+RECENT SPINS TO STRICTLY AVOID (NEVER repeat these topics, sub-themes, or back-to-back archetype):
+${recentTopicsList || '(None yet — surprise the learner!)'}
+
+Pick ONE Archetype ID from this exact list:
+${archetypeMenu}
+
+Return strictly valid JSON with:
+- topic: compelling specific title (5-12 words, NOT generic like "Space Quiz")
+- shortLabel: ultra-crisp 1-2 word wheel label (max 14 chars)
+- domain: concise academic field label (2-4 words)
+- archetypeId: exact archetype ID from the list above
+- twist: 1 punchy sentence specifying the analytical twist/lens for questions
+- difficulty: one of ["Beginner", "Easy", "Intermediate", "Advanced", "Expert"]
+- icon: one vector icon key from ["atom", "bolt", "book", "brain", "chart", "compass", "crown", "dice", "dna", "flame", "gamepad", "globe", "institution", "key", "lock", "music", "owl", "prism", "puzzle", "rocket", "search", "seedling", "shield", "sliders", "sparkles", "sun", "sword", "target", "timer", "trophy", "wrench"]
+- prompt: 2-3 vivid sentences of curriculum/scenario focus ready for deep quiz generation.`;
+
+  try {
+    const res = await withTimeout(
+      executeCentralGeminiCall({
+        profile: 'balanced',
+        operationName: 'roulette_spin_synthesis',
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              topic: { type: Type.STRING },
+              shortLabel: { type: Type.STRING },
+              domain: { type: Type.STRING },
+              archetypeId: { type: Type.STRING },
+              twist: { type: Type.STRING },
+              difficulty: { type: Type.STRING, enum: ['Beginner', 'Easy', 'Intermediate', 'Advanced', 'Expert'] },
+              icon: { type: Type.STRING },
+              prompt: { type: Type.STRING },
+            },
+            required: ['topic', 'shortLabel', 'domain', 'archetypeId', 'twist', 'difficulty', 'icon', 'prompt'],
+          },
+        },
+      }),
+      7_500,
+      'Roulette AI spin synthesis timed out'
+    );
+
+    const parsed = safeParseJsonResponse<any>(res.text, {});
+    const rawTopic = sanitizeString(parsed.topic || '', 140);
+    if (!rawTopic || excludeTopics.has(rawTopic.toLowerCase())) {
+      return fallbackSlice();
+    }
+
+    const matchedArch =
+      ROULETTE_ARCHETYPES.find((a) => a.id === parsed.archetypeId) ||
+      ROULETTE_ARCHETYPES.find((a) => !excludeArchetypes.includes(a.id)) ||
+      ROULETTE_ARCHETYPES[0];
+
+    const validDiff: DifficultyType = ['Beginner', 'Easy', 'Intermediate', 'Advanced', 'Expert'].includes(
+      parsed.difficulty
+    )
+      ? parsed.difficulty
+      : 'Intermediate';
+
+    const twist = sanitizeString(parsed.twist || '', 220) || 'Probe counter-intuitive mechanisms and causal edge cases.';
+    const domain = sanitizeString(parsed.domain || 'Interdisciplinary Inquiry', 60);
+    const shortLabel = sanitizeString(parsed.shortLabel || rawTopic.split(/\s+/).slice(0, 2).join(' '), 16);
+    const color = ROULETTE_WHEEL_COLORS[Math.floor(Math.random() * ROULETTE_WHEEL_COLORS.length)];
+    const fingerprint = normalizeSpinFingerprint(rawTopic, matchedArch.id, twist);
+
+    if (excludeFingerprints.has(fingerprint)) {
+      return fallbackSlice();
+    }
+
+    const richPrompt =
+      sanitizeString(parsed.prompt || '', 700) ||
+      buildRichRoulettePrompt({
+        topic: rawTopic,
+        domain,
+        archetype: matchedArch,
+        twist,
+        difficulty: validDiff,
+        customAnchor: customAnchor || undefined,
+      });
+
+    return {
+      id: `ai_slice_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      label: shortLabel,
+      topic: rawTopic,
+      domain,
+      archetype: matchedArch,
+      twist,
+      difficulty: validDiff,
+      recommendedCount: matchedArch.recommendedCount,
+      icon: (parsed.icon || matchedArch.icon) as any,
+      color,
+      prompt: richPrompt,
+      fingerprint,
+      source: 'ai_synthesized',
+    };
+  } catch {
+    return fallbackSlice();
+  }
+}
+
 

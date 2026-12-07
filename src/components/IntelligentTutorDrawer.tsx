@@ -31,6 +31,7 @@ import { speechEngine } from '../utils/speech';
 import { MascotAvatar } from './MascotAvatar';
 import { consumeAiSseStream } from '../utils/aiStream';
 import { apiFetch } from '../lib/apiClient';
+import { QuizMeIcon } from './icons/QuizMeIcons';
 
 interface GroundingSource {
   title: string;
@@ -488,7 +489,7 @@ export const IntelligentTutorDrawer: React.FC<IntelligentTutorDrawerProps> = ({
                 }`}
                 title={m.description}
               >
-                <span>{m.icon}</span>
+                <QuizMeIcon name={m.icon} className="w-3.5 h-3.5 shrink-0" />
                 <span>{m.label}</span>
               </button>
             );

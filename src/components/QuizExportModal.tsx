@@ -32,6 +32,7 @@ import {
 } from '../utils/quizPdfExporter';
 import { QuizSummaryData } from './QuizSummaryCard';
 import { MathText } from './ui/MathText';
+import { QuizExportCenterModal } from './customization/QuizExportCenterModal';
 
 interface QuizExportModalProps {
   isOpen: boolean;
@@ -64,6 +65,7 @@ export const QuizExportModal: React.FC<QuizExportModalProps> = ({
   const [includeNotesSection, setIncludeNotesSection] = useState<boolean>(true);
   const [isExportingPdf, setIsExportingPdf] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
+  const [showFullExportCenter, setShowFullExportCenter] = useState<boolean>(false);
 
   useEffect(() => {
     if (initialTab) {
@@ -179,16 +181,28 @@ export const QuizExportModal: React.FC<QuizExportModalProps> = ({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                soundFx.playClick();
-                onClose();
-              }}
-              className="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-800/50 transition-colors cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  soundFx.playClick();
+                  setShowFullExportCenter(true);
+                }}
+                className="px-3 py-2 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 text-xs font-semibold whitespace-nowrap cursor-pointer"
+              >
+                Open 8-Format Export Center
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundFx.playClick();
+                  onClose();
+                }}
+                className="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-800/50 transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
           </div>
 
           {/* Tab Selector & Controls Bar */}
@@ -597,6 +611,11 @@ export const QuizExportModal: React.FC<QuizExportModalProps> = ({
           </div>
         </motion.div>
       </div>
+      <QuizExportCenterModal
+        isOpen={showFullExportCenter}
+        onClose={() => setShowFullExportCenter(false)}
+        quiz={quiz}
+      />
     </AnimatePresence>
   );
 };

@@ -27,6 +27,7 @@ import {
   Activity,
   ArrowUpRight,
 } from 'lucide-react';
+import { QuizMeIcon } from '../icons/QuizMeIcons';
 import {
   AscensionProfile,
   AscensionQuest,
@@ -79,7 +80,7 @@ export const AscensionDashboardView: React.FC<AscensionDashboardViewProps> = ({
     const unsubscribe = subscribeAscension((updatedProfile, notification) => {
       setProfile(updatedProfile);
       if (notification) {
-        showNotice(`${notification.icon} ${notification.title}: ${notification.subtitle}`);
+        showNotice(`${notification.title}: ${notification.subtitle}`);
       }
     });
     return () => unsubscribe();
@@ -179,8 +180,8 @@ export const AscensionDashboardView: React.FC<AscensionDashboardViewProps> = ({
           {/* Character Identity */}
           <div className="flex items-center gap-3 sm:gap-5">
             <div className="relative shrink-0">
-              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-indigo-50 dark:bg-indigo-500/20 border border-indigo-200 dark:border-indigo-400/40 flex items-center justify-center text-3xl sm:text-4xl">
-                {currentRank.emblem}
+              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-indigo-50 dark:bg-indigo-500/20 border border-indigo-200 dark:border-indigo-400/40 flex items-center justify-center">
+                <QuizMeIcon name={currentRank.emblem} className="w-8 h-8 sm:w-9 sm:h-9" />
               </div>
               <div className="absolute -bottom-2 -right-2 px-1.5 sm:px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-bold tracking-wider uppercase border border-indigo-400/50 tabular-nums">
                 Lvl {profile.level}
@@ -391,8 +392,8 @@ export const AscensionDashboardView: React.FC<AscensionDashboardViewProps> = ({
                     key={spec.id}
                     className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 flex items-start gap-3"
                   >
-                    <span className="text-2xl p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm">
-                      {spec.icon}
+                    <span className="p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm inline-flex items-center justify-center">
+                      <QuizMeIcon name={spec.icon} className="w-6 h-6" />
                     </span>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between">
@@ -430,8 +431,8 @@ export const AscensionDashboardView: React.FC<AscensionDashboardViewProps> = ({
             {/* Next Academic Rank Milestone */}
             <div className="p-6 bg-gradient-to-br from-indigo-50/50 to-violet-50/50 dark:from-indigo-950/20 dark:to-violet-950/20 rounded-3xl border border-indigo-200 dark:border-indigo-800/60 shadow-sm space-y-4">
               <div className="flex items-center gap-3">
-                <span className="text-3xl p-2 rounded-2xl bg-white dark:bg-slate-800 shadow-sm border border-indigo-100 dark:border-indigo-900">
-                  {nextRank ? nextRank.emblem : '🌌'}
+                <span className="p-2 rounded-2xl bg-white dark:bg-slate-800 shadow-sm border border-indigo-100 dark:border-indigo-900 inline-flex items-center justify-center">
+                  <QuizMeIcon name={nextRank ? nextRank.emblem : 'sparkles'} className="w-7 h-7" />
                 </span>
                 <div>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
@@ -963,8 +964,8 @@ export const AscensionDashboardView: React.FC<AscensionDashboardViewProps> = ({
                 >
                   <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                     <div className="flex items-center gap-4">
-                      <span className="text-4xl p-3 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm">
-                        {rank.emblem}
+                      <span className="p-3 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm inline-flex items-center justify-center">
+                        <QuizMeIcon name={rank.emblem} className="w-8 h-8" />
                       </span>
                       <div>
                         <div className="flex items-center gap-2">

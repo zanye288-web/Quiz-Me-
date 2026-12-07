@@ -77,13 +77,18 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
 
     let unsubscribeProfile: (() => void) | null = null;
+    let isMounted = true;
+
+    void testFirestoreConnection().then((ok) => {
+      if (isMounted) setIsFirebaseConnected(ok);
+    });
 
     const unsubscribeAuth = onAuthStateChanged(auth, async (currentUser) => {
       if (currentUser) {
         setUser(currentUser);
         setIsGuestMode(false);
         void testFirestoreConnection().then((ok) => {
-          setIsFirebaseConnected(ok || true);
+          if (isMounted) setIsFirebaseConnected(ok);
         });
         if (typeof window !== 'undefined') {
           try {
@@ -149,6 +154,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     });
 
     return () => {
+      isMounted = false;
       unsubscribeAuth();
       if (unsubscribeProfile) unsubscribeProfile();
     };

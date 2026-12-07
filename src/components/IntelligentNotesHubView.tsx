@@ -17,9 +17,12 @@ import {
   Layers,
   ArrowRight,
   FolderKanban,
+  HardDriveDownload,
+  Check,
 } from 'lucide-react';
 import { IntelligentNote } from '../types/learningSystem';
 import { PersonaType, QuizResponse, ExamFormatId } from '../types/quiz';
+import { startOfflineDownload, subscribeOfflineDownloads } from '../utils/downloadManager';
 import { IntelligentNotesViewer } from './IntelligentNotesViewer';
 import { IntelligentNotesGeneratorModal } from './IntelligentNotesGeneratorModal';
 import { IntelligentTutorDrawer } from './IntelligentTutorDrawer';
@@ -40,6 +43,7 @@ import { EXAM_FORMAT_CATALOG, getExamFormatSpec } from '../utils/examFormats';
 import { resolveThematicVisual } from '../utils/thematicImages';
 import { soundFx } from '../utils/audio';
 import { apiFetch } from '../lib/apiClient';
+import { QuizMeIcon } from './icons/QuizMeIcons';
 import { MathText } from './ui/MathText';
 
 interface IntelligentNotesHubViewProps {
@@ -108,6 +112,32 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
   );
   const [workspaceSyncVersion, setWorkspaceSyncVersion] = useState(0);
   const [workspaceTargetMaterialId, setWorkspaceTargetMaterialId] = useState<string | null>(null);
+  const [offlineNoteIds, setOfflineNoteIds] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    return subscribeOfflineDownloads((recs) => {
+      setOfflineNoteIds(
+        new Set(
+          recs
+            .filter((r) => r.kind === 'study_material' && (r.status === 'completed' || r.status === 'update_available'))
+            .map((r) => r.sourceId)
+        )
+      );
+    });
+  }, []);
+
+  const handleSaveNoteOffline = async (note: IntelligentNote) => {
+    soundFx.playSelect();
+    await startOfflineDownload({
+      sourceId: note.id,
+      kind: 'study_material',
+      title: note.topic || note.title,
+      subtitle: `${note.subject || 'Study Guide'} · ${note.keyConcepts?.length || 0} key concepts`,
+      includeAnswers: true,
+      includeExplanations: true,
+      studyNote: note,
+    });
+  };
 
   const syncNoteIntoStudyWorkspace = (note: IntelligentNote, openImmediately = false) => {
     const ws = loadStudyWorkspaceState();
@@ -200,7 +230,7 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
       const fallbackNote: IntelligentNote = {
         id: `note_${Date.now()}`,
         title: examSpec
-          ? `${examSpec.badgeEmoji} ${examSpec.shortName} Master Notes: ${targetTopic}`
+          ? `${examSpec.shortName} Master Notes: ${targetTopic}`
           : `${targetTopic} — Comprehensive Study Notes`,
         subject: inlineSubject,
         topic: targetTopic,
@@ -546,13 +576,14 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
                   setInlineTopic(fmt.sampleTopics[0]);
                 }
               }}
-              className={`px-2.5 py-1 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${
+              className={`px-2.5 py-1 rounded-lg text-xs font-semibold border cursor-pointer transition-colors inline-flex items-center gap-1.5 ${
                 inlineExamLens === fmt.id
                   ? 'bg-indigo-600 text-white border-indigo-600'
                   : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
               }`}
             >
-              {fmt.badgeEmoji} {fmt.shortName}
+              <QuizMeIcon name={fmt.badgeEmoji} className="w-3.5 h-3.5 shrink-0" />
+              <span>{fmt.shortName}</span>
             </button>
           ))}
         </div>
@@ -566,14 +597,14 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
               aria-label="Note Subject Category"
               className="lg:w-52 px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:border-indigo-500"
             >
-              <option value="Biology & Life Sciences">🧬 Biology &amp; Life Sciences</option>
-              <option value="Mathematics & Calculus">📐 Mathematics &amp; Calculus</option>
-              <option value="Physics & Engineering">⚡ Physics &amp; Engineering</option>
-              <option value="Chemistry">🧪 Chemistry</option>
-              <option value="Computer Science & AI">💻 Computer Science &amp; AI</option>
-              <option value="English & Literature">📚 English &amp; Literature</option>
-              <option value="History & Government">🏛️ History &amp; Government</option>
-              <option value="Economics & Business">📈 Economics &amp; Business</option>
+              <option value="Biology & Life Sciences">Biology &amp; Life Sciences</option>
+              <option value="Mathematics & Calculus">Mathematics &amp; Calculus</option>
+              <option value="Physics & Engineering">Physics &amp; Engineering</option>
+              <option value="Chemistry">Chemistry</option>
+              <option value="Computer Science & AI">Computer Science &amp; AI</option>
+              <option value="English & Literature">English &amp; Literature</option>
+              <option value="History & Government">History &amp; Government</option>
+              <option value="Economics & Business">Economics &amp; Business</option>
             </select>
 
             <input
@@ -632,9 +663,10 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
                 setInlineTopic(presetTopic);
                 handleGenerateInlineNote(undefined, presetTopic);
               }}
-              className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-300 cursor-pointer transition-all"
+              className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-300 cursor-pointer transition-all inline-flex items-center gap-1"
             >
-              ⚡ {presetTopic}
+              <QuizMeIcon name="bolt" className="w-3 h-3 shrink-0" />
+              <span>{presetTopic}</span>
             </button>
           ))}
         </div>
@@ -758,14 +790,28 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
             >
               <span>← Back to Notes Library</span>
             </button>
-            <button
-              type="button"
-              onClick={() => syncNoteIntoStudyWorkspace(selectedNote, true)}
-              className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-            >
-              <FolderKanban className="w-3.5 h-3.5" />
-              <span>Open in Study Workspace</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void handleSaveNoteOffline(selectedNote)}
+                className={`px-3 py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 cursor-pointer ${
+                  offlineNoteIds.has(selectedNote.id)
+                    ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-indigo-400'
+                }`}
+              >
+                {offlineNoteIds.has(selectedNote.id) ? <Check className="w-3.5 h-3.5" /> : <HardDriveDownload className="w-3.5 h-3.5" />}
+                <span>{offlineNoteIds.has(selectedNote.id) ? 'Saved Offline' : 'Save Offline'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => syncNoteIntoStudyWorkspace(selectedNote, true)}
+                className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              >
+                <FolderKanban className="w-3.5 h-3.5" />
+                <span>Open in Study Workspace</span>
+              </button>
+            </div>
           </div>
 
           <IntelligentNotesViewer
@@ -869,17 +915,34 @@ export const IntelligentNotesHubView: React.FC<IntelligentNotesHubViewProps> = (
                     <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleDeleteNote(note.id);
-                    }}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                    title="Delete Note"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void handleSaveNoteOffline(note);
+                      }}
+                      className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                        offlineNoteIds.has(note.id)
+                          ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40'
+                          : 'text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/40'
+                      }`}
+                      title={offlineNoteIds.has(note.id) ? 'Saved Offline' : 'Save Note Offline'}
+                    >
+                      {offlineNoteIds.has(note.id) ? <Check className="w-3.5 h-3.5" /> : <HardDriveDownload className="w-3.5 h-3.5" />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDeleteNote(note.id);
+                      }}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                      title="Delete Note"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
               </div>
             ))}

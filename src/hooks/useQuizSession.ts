@@ -39,6 +39,7 @@ import {
   persistEngagementStateEverywhere,
   processLearningCompletionForEngagement,
 } from '../services/engagementEngine';
+import { recordRecentQuiz } from '../utils/qolWorkspaceState';
 
 export const HISTORY_STORAGE_KEY = 'quizme_assessment_history_v1';
 
@@ -227,6 +228,10 @@ export function useQuizSession({
           feature: 'quiz_runner',
         });
         updateAndSyncRetentionState(startedState);
+      } catch {}
+
+      try {
+        recordRecentQuiz(updatedQuiz, 'played');
       } catch {}
 
       setActiveQuiz(updatedQuiz);

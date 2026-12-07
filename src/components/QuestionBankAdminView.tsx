@@ -31,8 +31,10 @@ import {
   Wand2,
   X,
   XCircle,
+  HardDriveDownload,
 } from 'lucide-react';
-import type { DifficultyType, QuizResponse } from '../types/quiz';
+import type { DifficultyType, Question, QuizResponse } from '../types/quiz';
+import { startOfflineDownload } from '../utils/downloadManager';
 import type {
   QuestionBankAnalyticsSummary,
   QuestionBankFormatType,
@@ -672,6 +674,54 @@ export const QuestionBankAdminView: React.FC<QuestionBankAdminViewProps> = ({ on
             >
               <Plus className="w-4 h-4" />
               <span>Create Question</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                soundFx.playSelect();
+                if (questions.length === 0) {
+                  showToast('error', 'No loaded questions available to save offline yet.');
+                  return;
+                }
+                const mapped: Question[] = questions.map((item, idx) => ({
+                  id: idx + 1,
+                  type: (item.questionType as Question['type']) || 'multiple_choice',
+                  question: item.question,
+                  options: item.options || undefined,
+                  correct_answer: item.correctAnswer,
+                  explanation: item.explanation,
+                  subject: item.subject,
+                  topic: item.topic,
+                  difficulty: (item.difficulty as DifficultyType) || 'Intermediate',
+                  hint: item.hint || undefined,
+                  gamified_feedback: {
+                    success_quote: 'Verified bank mastery!',
+                    hint: item.hint || item.topic,
+                  },
+                }));
+                void startOfflineDownload({
+                  sourceId: `qbank_${filterSubject || 'all'}_${questions.length}`,
+                  kind: 'question_bank',
+                  title: `Question Bank (${filterSubject === 'All' || !filterSubject ? 'All Subjects' : filterSubject})`,
+                  subtitle: `${mapped.length} verified questions cached offline`,
+                  includeAnswers: true,
+                  includeExplanations: true,
+                  questionBankItems: mapped,
+                }).then((res) => {
+                  showToast(
+                    'success',
+                    res.duplicate
+                      ? 'This Question Bank snapshot is already saved offline.'
+                      : `Saved ${mapped.length} questions offline for anytime practice.`
+                  );
+                });
+              }}
+              className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-indigo-400 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              title="Save current Question Bank snapshot for offline practice"
+            >
+              <HardDriveDownload className="w-3.5 h-3.5" />
+              <span>Save Offline</span>
             </button>
 
             <button

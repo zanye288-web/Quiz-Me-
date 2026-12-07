@@ -14,6 +14,7 @@ import {
   Bell,
   Clock,
 } from 'lucide-react';
+import { QuizMeIcon } from './icons/QuizMeIcons';
 import { QuizHistoryRecord } from './HistoryView';
 import { QuizResponse } from '../types/quiz';
 import { soundFx } from '../utils/audio';
@@ -469,13 +470,14 @@ export const DailyLearningGoalTracker: React.FC<DailyLearningGoalTrackerProps> =
                     target: prev.metric === 'questions' ? prev.target : 10,
                   }));
                 }}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition-all cursor-pointer ${
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition-all cursor-pointer inline-flex items-center gap-1.5 ${
                   config.metric === 'questions'
                     ? 'bg-indigo-600 text-white shadow-2xs'
                     : 'text-slate-600 dark:text-slate-300'
                 }`}
               >
-                🎯 Questions Goal
+                <QuizMeIcon name="target" className="w-3.5 h-3.5 shrink-0" />
+                <span>Questions Goal</span>
               </button>
               <button
                 type="button"
@@ -487,13 +489,14 @@ export const DailyLearningGoalTracker: React.FC<DailyLearningGoalTrackerProps> =
                     target: prev.metric === 'minutes' ? prev.target : 10,
                   }));
                 }}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition-all cursor-pointer ${
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition-all cursor-pointer inline-flex items-center gap-1.5 ${
                   config.metric === 'minutes'
                     ? 'bg-indigo-600 text-white shadow-2xs'
                     : 'text-slate-600 dark:text-slate-300'
                 }`}
               >
-                ⏱️ Minutes Goal
+                <QuizMeIcon name="timer" className="w-3.5 h-3.5 shrink-0" />
+                <span>Minutes Goal</span>
               </button>
             </div>
 
@@ -505,8 +508,9 @@ export const DailyLearningGoalTracker: React.FC<DailyLearningGoalTrackerProps> =
               title="Earn Streak Freezes by completing 10+ questions, 10+ minutes, or the Daily Challenge!"
             >
               <Shield className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
+              <QuizMeIcon name="prism" className="w-3.5 h-3.5 shrink-0" />
               <span>
-                ❄️ {freezeReminderState.streakFreezesAvailable}/{freezeReminderState.maxStreakFreezes} Streak Freezes ({freezeReminderState.streakFreezeAutoApply ? 'Auto-Protect ON' : 'Manual'})
+                {freezeReminderState.streakFreezesAvailable}/{freezeReminderState.maxStreakFreezes} Streak Freezes ({freezeReminderState.streakFreezeAutoApply ? 'Auto-Protect ON' : 'Manual'})
               </span>
             </button>
 
@@ -542,9 +546,9 @@ export const DailyLearningGoalTracker: React.FC<DailyLearningGoalTrackerProps> =
             !freezeReminderState.reminderDismissedToday && (
               <div className="p-3 rounded-2xl bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 flex items-center justify-between gap-3 text-left text-xs">
                 <div className="flex items-center gap-2 font-semibold text-indigo-950 dark:text-indigo-200">
-                  <Clock className="w-4 h-4 text-indigo-600 shrink-0" />
+                  <QuizMeIcon name="seedling" className="w-4 h-4 shrink-0" />
                   <span>
-                    🌱 <strong>Friendly Nudge ({freezeReminderState.preferredReminderTime}):</strong> Even 5 minutes or a couple of questions today keeps your momentum strong — and your ❄️ Streak Freeze has your back if life gets busy!
+                    <strong>Friendly Nudge ({freezeReminderState.preferredReminderTime}):</strong> Even 5 minutes or a couple of questions today keeps your momentum strong — and your Streak Freeze has your back if life gets busy!
                   </span>
                 </div>
                 <button

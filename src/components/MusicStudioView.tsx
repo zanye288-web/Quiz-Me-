@@ -29,6 +29,7 @@ import {
   AmbientSoundscapeMode,
 } from '../utils/audio';
 import { useTheme } from '../context/ThemeContext';
+import { QuizMeIcon } from './icons/QuizMeIcons';
 
 interface MusicStudioViewProps {
   onOpenSettings?: () => void;
@@ -339,8 +340,9 @@ export const MusicStudioView: React.FC<MusicStudioViewProps> = ({ onOpenSettings
                     </p>
 
                     <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 text-[11px] space-y-0.5">
-                      <div className="font-bold text-slate-700 dark:text-slate-200">
-                        🎵 Credit: {track.creditArtist}
+                      <div className="font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                        <QuizMeIcon name="music" className="w-3.5 h-3.5 shrink-0" />
+                        <span>Credit: {track.creditArtist}</span>
                       </div>
                       <div className="text-slate-500 dark:text-slate-400">
                         License: {track.creditLicense}

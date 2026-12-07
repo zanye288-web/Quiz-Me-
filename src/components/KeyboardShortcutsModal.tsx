@@ -1,6 +1,7 @@
 import React from 'react';
 import { X, Keyboard, Zap, Sparkles, BookOpen, Volume2, HelpCircle } from 'lucide-react';
 import { soundFx } from '../utils/audio';
+import { QuizMeIcon } from './icons/QuizMeIcons';
 
 interface KeyboardShortcutsModalProps {
   isOpen: boolean;
@@ -27,7 +28,7 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
   const sections: ShortcutSection[] = [
     {
       title: 'Global Navigation & Actions',
-      icon: '🧭',
+      icon: 'compass',
       shortcuts: [
         { keys: ['⌘', 'K'], description: 'Open Quick Command Palette & Search' },
         { keys: ['?'], description: 'Toggle this Keyboard Shortcuts Cheatsheet' },
@@ -43,7 +44,7 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
     },
     {
       title: 'Candidate Superpowers & Examination Tools',
-      icon: '⚡',
+      icon: 'bolt',
       shortcuts: [
         { keys: ['Alt', 'C'], description: 'Open Scientific & Graphing Calculator' },
         { keys: ['Alt', 'F'], description: 'Open Formula Booklet & Physical Constants' },
@@ -61,7 +62,7 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
     },
     {
       title: 'Quiz & Exam Runner',
-      icon: '⚡',
+      icon: 'target',
       shortcuts: [
         { keys: ['1', '2', '3', '4'], description: 'Select Multiple Choice options 1 to 4' },
         { keys: ['A', 'B', 'C', 'D'], description: 'Alternative letter keys to select options' },
@@ -80,7 +81,7 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
     },
     {
       title: 'Flashcard 3D Study Deck',
-      icon: '📇',
+      icon: 'cards',
       shortcuts: [
         { keys: ['Space', 'Enter'], description: 'Flip active flashcard' },
         { keys: ['←', '→'], description: 'Previous / Next card' },
@@ -93,7 +94,7 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
     },
     {
       title: 'AI Assessment Studio',
-      icon: '✨',
+      icon: 'sparkles',
       shortcuts: [
         { keys: ['⌘', 'Enter'], description: 'Generate Quiz from active prompt or file' },
       ],
@@ -137,6 +138,7 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
           {sections.map((sec) => (
             <div key={sec.title} className="space-y-3">
               <div className="flex items-center gap-2">
+                <QuizMeIcon name={sec.icon} className="w-3.5 h-3.5 shrink-0" />
                 <h3 className="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   {sec.title}
                 </h3>

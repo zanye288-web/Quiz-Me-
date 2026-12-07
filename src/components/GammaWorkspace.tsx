@@ -59,6 +59,7 @@ import {
   convertQuizToPresentationDeck,
   expandPresentationDeckToTargetSlides,
 } from '../data/presentationTemplates';
+import { QuizMeIcon } from './icons/QuizMeIcons';
 
 interface GammaWorkspaceProps {
   persona: PersonaType;
@@ -152,11 +153,11 @@ const INTERACTIVE_WIDGET_OPTIONS: Array<{
   id: InteractiveWidgetType;
   label: string;
 }> = [
-  { id: 'quiz', label: '⚡ Live Quiz Check' },
-  { id: 'poll', label: '📊 Live Audience Poll' },
-  { id: 'flashcards', label: '🃏 3D Flip Flashcards' },
-  { id: 'accordion', label: '📂 Deep-Dive Accordions' },
-  { id: 'simulator', label: '🎛️ Formula / Rate Simulator' },
+  { id: 'quiz', label: 'Live Quiz Check' },
+  { id: 'poll', label: 'Live Audience Poll' },
+  { id: 'flashcards', label: '3D Flip Flashcards' },
+  { id: 'accordion', label: 'Deep-Dive Accordions' },
+  { id: 'simulator', label: 'Formula / Rate Simulator' },
   { id: 'none', label: 'None (Content Only)' },
 ];
 
@@ -672,8 +673,9 @@ export const GammaWorkspace: React.FC<GammaWorkspaceProps> = ({
         <div className="mt-6 p-5 rounded-2xl bg-slate-950/75 border-2 border-cyan-500/40 space-y-4 shadow-lg">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-md bg-cyan-500 text-slate-950 text-[10px] font-black uppercase tracking-wider">
-                ⚡ Interactive Checkpoint
+              <span className="px-2.5 py-0.5 rounded-md bg-cyan-500 text-slate-950 text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1">
+                <QuizMeIcon name="bolt" className="w-3 h-3 shrink-0" />
+                <span>Interactive Checkpoint</span>
               </span>
               <span className="text-xs font-mono font-bold text-cyan-300">+{q.points || 20} XP</span>
             </div>
@@ -707,8 +709,9 @@ export const GammaWorkspace: React.FC<GammaWorkspaceProps> = ({
           <h4 className="text-base sm:text-lg font-black text-white leading-snug">{q.question}</h4>
 
           {showHint && q.hint && (
-            <div className="p-3 rounded-xl bg-amber-950/50 border border-amber-500/40 text-xs text-amber-200">
-              💡 <strong>Hint:</strong> {q.hint}
+            <div className="p-3 rounded-xl bg-amber-950/50 border border-amber-500/40 text-xs text-amber-200 flex items-start gap-2">
+              <QuizMeIcon name="bulb" className="w-4 h-4 shrink-0 mt-0.5" />
+              <span><strong>Hint:</strong> {q.hint}</span>
             </div>
           )}
 
@@ -788,8 +791,9 @@ export const GammaWorkspace: React.FC<GammaWorkspaceProps> = ({
       return (
         <div className="mt-6 p-5 rounded-2xl bg-slate-950/75 border-2 border-indigo-500/40 space-y-3.5">
           <div className="flex items-center justify-between">
-            <span className="px-2.5 py-0.5 rounded-md bg-indigo-500 text-white text-[10px] font-black uppercase tracking-wider">
-              📊 Live Interactive Poll
+            <span className="px-2.5 py-0.5 rounded-md bg-indigo-500 text-white text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1">
+              <QuizMeIcon name="chart" className="w-3 h-3 shrink-0" />
+              <span>Live Interactive Poll</span>
             </span>
             <span className="text-xs text-slate-400 font-mono">{totalVotes} responses</span>
           </div>
@@ -834,8 +838,9 @@ export const GammaWorkspace: React.FC<GammaWorkspaceProps> = ({
       return (
         <div className="mt-6 p-5 rounded-2xl bg-slate-950/75 border-2 border-emerald-500/40 space-y-3">
           <div className="flex items-center justify-between">
-            <span className="px-2.5 py-0.5 rounded-md bg-emerald-400 text-slate-950 text-[10px] font-black uppercase tracking-wider">
-              🃏 Interactive Recall Flip Cards (Click any card to flip)
+            <span className="px-2.5 py-0.5 rounded-md bg-emerald-400 text-slate-950 text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1">
+              <QuizMeIcon name="cards" className="w-3 h-3 shrink-0" />
+              <span>Interactive Recall Flip Cards (Click any card to flip)</span>
             </span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -875,8 +880,9 @@ export const GammaWorkspace: React.FC<GammaWorkspaceProps> = ({
     if (slide.interactiveType === 'accordion' && slide.accordionWidget && slide.accordionWidget.length > 0) {
       return (
         <div className="mt-6 p-5 rounded-2xl bg-slate-950/75 border-2 border-amber-500/40 space-y-2.5">
-          <span className="inline-block px-2.5 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[10px] font-black uppercase tracking-wider">
-            📂 Interactive Deep-Dive Accordions
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[10px] font-black uppercase tracking-wider">
+            <QuizMeIcon name="folder" className="w-3 h-3 shrink-0" />
+            <span>Interactive Deep-Dive Accordions</span>
           </span>
           {slide.accordionWidget.map((item, idx) => {
             const key = `${slide.id}-acc-${idx}`;
@@ -916,8 +922,9 @@ export const GammaWorkspace: React.FC<GammaWorkspaceProps> = ({
       return (
         <div className="mt-6 p-5 rounded-2xl bg-slate-950/75 border-2 border-purple-500/40 space-y-4">
           <div className="flex items-center justify-between flex-wrap gap-2">
-            <span className="px-2.5 py-0.5 rounded-md bg-purple-400 text-slate-950 text-[10px] font-black uppercase tracking-wider">
-              🎛️ Interactive Live Parameter Simulator
+            <span className="px-2.5 py-0.5 rounded-md bg-purple-400 text-slate-950 text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1">
+              <QuizMeIcon name="sliders" className="w-3 h-3 shrink-0" />
+              <span>Interactive Live Parameter Simulator</span>
             </span>
             <span className="text-[11px] text-purple-300 font-mono">{sim.formulaDescription}</span>
           </div>
@@ -1219,7 +1226,10 @@ export const GammaWorkspace: React.FC<GammaWorkspaceProps> = ({
                     : 'bg-slate-800 text-slate-300 border-slate-700'
                 }`}
               >
-                🔴 Laser Pointer {laserPointerActive ? 'ON' : 'OFF'}
+                <span className="inline-flex items-center gap-1.5">
+                  <span className={`w-2 h-2 rounded-full ${laserPointerActive ? 'bg-white' : 'bg-rose-500'}`} />
+                  <span>Laser Pointer {laserPointerActive ? 'ON' : 'OFF'}</span>
+                </span>
               </button>
               <button
                 type="button"
@@ -1284,7 +1294,10 @@ export const GammaWorkspace: React.FC<GammaWorkspaceProps> = ({
             {/* 1-Click 100+ Slide Mega-Deck Scaler Bar */}
             <div className="p-2.5 rounded-2xl bg-slate-900/90 border border-cyan-500/30 space-y-2">
               <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-cyan-300">
-                <span>⚡ Scale PPTX Deck (100+ Slides)</span>
+                <span className="inline-flex items-center gap-1">
+                  <QuizMeIcon name="bolt" className="w-3 h-3 shrink-0" />
+                  <span>Scale PPTX Deck (100+ Slides)</span>
+                </span>
                 <span className="font-mono text-amber-300">{slides.length} / 250 max</span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
@@ -1486,7 +1499,12 @@ export const GammaWorkspace: React.FC<GammaWorkspaceProps> = ({
                           : 'bg-slate-800 text-slate-300'
                       }`}
                     >
-                      {cnt >= 100 ? `🔥 ${cnt}` : cnt}
+                      {cnt >= 100 ? (
+                        <span className="inline-flex items-center gap-0.5">
+                          <QuizMeIcon name="flame" className="w-2.5 h-2.5 shrink-0" />
+                          <span>{cnt}</span>
+                        </span>
+                      ) : cnt}
                     </button>
                   ))}
                 </div>
@@ -1572,38 +1590,43 @@ export const GammaWorkspace: React.FC<GammaWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={() => handleAiMagicAction('bento')}
-                  className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 font-semibold cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 font-semibold cursor-pointer inline-flex items-center gap-1.5"
                 >
-                  ✨ Convert to 4-Card Bento
+                  <QuizMeIcon name="sparkles" className="w-3.5 h-3.5 shrink-0" />
+                  <span>Convert to 4-Card Bento</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handleAiMagicAction('timeline')}
-                  className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 font-semibold cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 font-semibold cursor-pointer inline-flex items-center gap-1.5"
                 >
-                  ⏳ Convert to Process Timeline
+                  <QuizMeIcon name="timer" className="w-3.5 h-3.5 shrink-0" />
+                  <span>Convert to Process Timeline</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handleAiMagicAction('add_simulator')}
-                  className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-purple-300 border border-slate-800 font-semibold cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-purple-300 border border-slate-800 font-semibold cursor-pointer inline-flex items-center gap-1.5"
                 >
-                  🎛️ Embed Formula Simulator
+                  <QuizMeIcon name="sliders" className="w-3.5 h-3.5 shrink-0" />
+                  <span>Embed Formula Simulator</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleAutoMatchImageForActiveSlide}
                   disabled={isAutoMatching}
-                  className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-cyan-300 border border-slate-800 font-semibold cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-cyan-300 border border-slate-800 font-semibold cursor-pointer inline-flex items-center gap-1.5"
                 >
-                  🖼️ {isAutoMatching ? 'Matching...' : 'Auto-Match Visual'}
+                  <QuizMeIcon name="cards" className="w-3.5 h-3.5 shrink-0" />
+                  <span>{isAutoMatching ? 'Matching...' : 'Auto-Match Visual'}</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleOpenImageStudio}
-                  className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 font-semibold cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 font-semibold cursor-pointer inline-flex items-center gap-1.5"
                 >
-                  🔍 Open Image Studio
+                  <QuizMeIcon name="search" className="w-3.5 h-3.5 shrink-0" />
+                  <span>Open Image Studio</span>
                 </button>
               </div>
 
@@ -1919,8 +1942,9 @@ export const GammaWorkspace: React.FC<GammaWorkspaceProps> = ({
                   {renderSlideLayoutBody(slides[presenterIndex])}
 
                   {slides[presenterIndex].keyTakeaway && (
-                    <div className="mt-5 p-4 rounded-2xl bg-slate-950/70 border border-cyan-500/30 text-sm font-bold text-cyan-200">
-                      💡 <strong>Key Takeaway:</strong> {slides[presenterIndex].keyTakeaway}
+                    <div className="mt-5 p-4 rounded-2xl bg-slate-950/70 border border-cyan-500/30 text-sm font-bold text-cyan-200 flex items-start gap-2">
+                      <QuizMeIcon name="bulb" className="w-4 h-4 shrink-0 mt-0.5" />
+                      <span><strong>Key Takeaway:</strong> {slides[presenterIndex].keyTakeaway}</span>
                     </div>
                   )}
 

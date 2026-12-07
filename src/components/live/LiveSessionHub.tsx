@@ -28,6 +28,7 @@ import {
 } from '../../services/liveSession';
 import { useAuth } from '../../context/AuthContext';
 import { soundFx } from '../../utils/audio';
+import { QuizMeIcon } from '../icons/QuizMeIcons';
 
 interface LiveSessionHubProps {
   availableQuizzes: QuizResponse[];
@@ -517,8 +518,9 @@ export const LiveSessionHub: React.FC<LiveSessionHubProps> = ({
                 </div>
 
                 <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
-                  <div className="font-black text-amber-600 dark:text-amber-400">
-                    ⚡ Boosters
+                  <div className="font-black text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
+                    <QuizMeIcon name="bolt" className="w-3.5 h-3.5 shrink-0" />
+                    <span>Boosters</span>
                   </div>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                     Use 2x Points, 50/50, and Streak Shield
@@ -536,8 +538,9 @@ export const LiveSessionHub: React.FC<LiveSessionHubProps> = ({
                 </div>
 
                 <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
-                  <div className="font-black text-emerald-600 dark:text-emerald-400">
-                    🏆 Top 3 Podium
+                  <div className="font-black text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                    <QuizMeIcon name="trophy" className="w-3.5 h-3.5 shrink-0" />
+                    <span>Top 3 Podium</span>
                   </div>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                     See live vote charts &amp; final rankings

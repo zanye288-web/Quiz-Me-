@@ -36,7 +36,13 @@ import {
 import { BadgeDefinition, BADGE_CATALOG } from './types/badges';
 import { soundFx } from './utils/audioEngine';
 import { useAuth } from './context/AuthContext';
-import { resetAllSignedInUsersLevelsInFirestore, savedQuizDocToQuizResponse } from './services/firestore';
+import { resetAllSignedInUsersLevelsInFirestore, savedQuizDocToQuizResponse, syncAssessmentSubmissionToFirestore } from './services/firestore';
+import type { ActiveClassroomAssignmentContext } from './types/teacherWorkspace';
+import {
+  loadTeacherWorkspaceStateLocally,
+  saveTeacherWorkspaceStateLocally,
+  submitStudentAssessment,
+} from './utils/teacherWorkspaceEngine';
 import { LearningHomeDashboard } from './components/LearningHomeDashboard';
 import { FloatingExamToolkitDock } from './components/superpowers/FloatingExamToolkitDock';
 import { MistakeNotebookView, saveMistakeToNotebook } from './components/MistakeNotebookView';
@@ -121,6 +127,9 @@ const AILearningAssistantHub = lazy(() => import('./components/assistant/AILearn
 const DataAndIntegrationsHubView = lazy(() => import('./components/integrations/DataAndIntegrationsHubView').then((m) => ({ default: m.DataAndIntegrationsHubView })));
 const LearningMuseumAndChallengesView = lazy(() => import('./components/engagement/LearningMuseumAndChallengesView').then((m) => ({ default: m.LearningMuseumAndChallengesView })));
 const CreatorPublishingHubView = lazy(() => import('./components/publishing/CreatorPublishingHubView').then((m) => ({ default: m.CreatorPublishingHubView })));
+const CustomizationAndFilesHubView = lazy(() => import('./components/customization/CustomizationAndFilesHubView').then((m) => ({ default: m.CustomizationAndFilesHubView })));
+const ExamIntelligenceHubView = lazy(() => import('./components/exam-intel/ExamIntelligenceHubView').then((m) => ({ default: m.ExamIntelligenceHubView })));
+const SchoolWorkspaceView = lazy(() => import('./components/SchoolWorkspaceView').then((m) => ({ default: m.SchoolWorkspaceView })));
 
 const LazyViewFallback: React.FC = () => (
   <div className="min-h-[45vh] w-full flex flex-col items-center justify-center gap-3 text-slate-500 dark:text-slate-400">
@@ -128,6 +137,74 @@ const LazyViewFallback: React.FC = () => (
     <span className="text-xs font-bold tracking-wide">Loading workspace...</span>
   </div>
 );
+
+interface LazyBoundaryProps {
+  children: React.ReactNode;
+  resetKey?: string;
+  silentFallback?: boolean;
+  onReset?: () => void;
+}
+
+class LazyChunkErrorBoundary extends React.Component<
+  LazyBoundaryProps,
+  { hasError: boolean; message: string }
+> {
+  public state = { hasError: false, message: '' };
+  declare props: Readonly<LazyBoundaryProps>;
+  declare setState: React.Component<LazyBoundaryProps, { hasError: boolean; message: string }>['setState'];
+
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, message: error?.message || 'Workspace module interrupted.' };
+  }
+
+  componentDidUpdate(prevProps: Readonly<LazyBoundaryProps>) {
+    if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false, message: '' });
+    }
+  }
+
+  componentDidCatch(error: Error) {
+    console.error('[LazyChunkErrorBoundary] Caught error:', error);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      if (this.props.silentFallback) {
+        return null;
+      }
+      return (
+        <div className="max-w-lg mx-auto my-12 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-center space-y-3">
+          <h3 className="text-base font-bold text-slate-900 dark:text-white">
+            This view paused unexpectedly
+          </h3>
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            {this.state.message}
+          </p>
+          <div className="flex items-center justify-center gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => {
+                this.setState({ hasError: false, message: '' });
+                this.props.onReset?.();
+              }}
+              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer"
+            >
+              Retry View
+            </button>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer"
+            >
+              Reload Page
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 import {
   startBackgroundSyncService,
   stopBackgroundSyncService,
@@ -406,6 +483,8 @@ export default function App() {
   const [isWellnessOpen, setIsWellnessOpen] = useState<boolean>(false);
   const [isMnemonicsOpen, setIsMnemonicsOpen] = useState<boolean>(false);
   const [isSupabaseModalOpen, setIsSupabaseModalOpen] = useState<boolean>(false);
+  const [activeClassroomAssignment, setActiveClassroomAssignment] =
+    useState<ActiveClassroomAssignmentContext | null>(null);
 
   const {
     activeQuiz,
@@ -776,9 +855,12 @@ export default function App() {
 
       {/* Main Content Workspace */}
       <div className="flex-1 flex flex-col min-w-0 w-full max-w-full h-dvh min-h-0 overflow-y-auto overflow-x-hidden">
-        {/* Top Bar with Breadcrumbs & Fast Action Controls (Hidden in Focus Mode) */}
+        {/* Top Bar with Context & Fast Action Controls (Hidden in Focus Mode) */}
         {!isFocusModeActive && (
           <DashboardTopbar
+            hasDockedSidebar={['rail', 'document', 'structured_rail', 'cyber_hud'].includes(
+              currentDesignSystemMeta.navMode
+            )}
             activeTab={activeTab}
             onSelectTab={(tab) => {
               setIsFocusMode(false);
@@ -819,9 +901,7 @@ export default function App() {
           className={
             isFocusModeActive
               ? 'flex-1 w-full min-h-dvh p-0'
-              : activeTab === 'runner'
-              ? 'flex-1 w-full max-w-full px-4 sm:px-6 lg:px-8 pt-5 sm:pt-7 pb-28 md:pb-14 overflow-x-hidden'
-              : 'flex-1 w-full max-w-full px-4 sm:px-6 lg:px-8 pt-5 sm:pt-7 pb-28 md:pb-16 overflow-x-hidden'
+              : 'flex-1 w-full max-w-full px-4 sm:px-6 lg:px-8 pt-5 pb-24 md:pb-12 overflow-x-hidden'
           }
         >
           {targetedQuizNotice && (
@@ -837,15 +917,12 @@ export default function App() {
             </div>
           )}
 
+          <LazyChunkErrorBoundary resetKey={activeTab}>
           <Suspense fallback={<LazyViewFallback />}>
           <motion.div
             key={activeTab}
             {...viewTransitionProps}
-            className={
-              currentDesignSystemMeta.navMode === 'editorial' && !isFocusModeActive && activeTab !== 'runner'
-                ? 'w-full max-w-5xl mx-auto'
-                : 'w-full'
-            }
+            className="w-full"
           >
           {activeTab === 'home' && (
             <LearningHomeDashboard
@@ -979,6 +1056,27 @@ export default function App() {
                 setActiveTab('notes');
               }}
               onOpenWorksheet={(q) => setWorksheetQuiz(q)}
+            />
+          )}
+
+          {activeTab === 'exam_intelligence' && (
+            <ExamIntelligenceHubView
+              initialExamFormat={assessmentConfig.examFormat || 'waec'}
+              academicProfile={academicProfile}
+              historyRecords={historyRecords}
+              onLaunchTargetedPractice={(params) => {
+                void launchTargetedCalibratedQuiz(params, handleStartQuiz);
+              }}
+              onOpenNotesForTopic={(topic, formatId) => {
+                if (topic) setNotesInitialTopic(topic);
+                if (formatId) setNotesInitialExamFormat(formatId);
+                setActiveTab('notes');
+              }}
+              onOpenPastPapers={(formatId) => {
+                setAssessmentConfig((prev) => ({ ...prev, examFormat: formatId }));
+                setActiveTab('past_papers');
+              }}
+              onOpenExamSimulator={() => setIsExamSimOpen(true)}
             />
           )}
 
@@ -1289,6 +1387,22 @@ export default function App() {
             />
           )}
 
+          {activeTab === 'customization' && (
+            <CustomizationAndFilesHubView
+              activeQuiz={activeQuiz}
+              customQuizzes={customQuizzes.map(savedQuizDocToQuizResponse)}
+              persona={persona}
+              onStartQuiz={handleStartQuiz}
+              onSaveToLibrary={async (quiz) => {
+                await handleSaveQuizToLibrary(quiz);
+              }}
+              onOpenInAuthoring={(quiz) => {
+                setUploadedQuizForAuthoring(quiz);
+                setActiveTab('authoring');
+              }}
+            />
+          )}
+
           {activeTab === 'question_bank' && (
             <QuestionBankAdminView onLaunchQuiz={handleStartQuiz} />
           )}
@@ -1458,6 +1572,13 @@ export default function App() {
 
           {activeTab === 'classroom' && (
             <ClassroomWorkspaceView
+              activeQuiz={activeQuiz}
+              savedQuizzes={customQuizzes.map(savedQuizDocToQuizResponse)}
+              defaultRole={persona}
+              onStartClassroomAssignment={(quiz, context) => {
+                setActiveClassroomAssignment(context);
+                handleStartQuiz(quiz);
+              }}
               onLaunchAssignmentQuiz={(title, subj) => {
                 void launchTargetedCalibratedQuiz(
                   {
@@ -1469,12 +1590,41 @@ export default function App() {
                   handleStartQuiz
                 );
               }}
+              onOpenQuizCreator={() => setActiveTab('authoring')}
+              onOpenQuestionBank={() => setActiveTab('question_bank')}
+              onOpenQualityAudit={() => setActiveTab('verification')}
               onOpenSupabaseSetup={() => setIsSupabaseModalOpen(true)}
+              onOpenSchoolWorkspace={() => setActiveTab('school')}
+            />
+          )}
+
+          {activeTab === 'school' && (
+            <SchoolWorkspaceView
+              activeQuiz={activeQuiz}
+              savedQuizzes={customQuizzes.map(savedQuizDocToQuizResponse)}
+              onStartQuiz={handleStartQuiz}
+              onOpenTeacherWorkspace={() => setActiveTab('classroom')}
+              onOpenAdminOps={() => setActiveTab('operations')}
             />
           )}
 
           {activeTab === 'verification' && (
-            <QuestionIntelligenceView />
+            <QuestionIntelligenceView
+              activeQuiz={activeQuiz}
+              customQuizzes={customQuizzes.map(savedQuizDocToQuizResponse)}
+              academicProfile={academicProfile}
+              assessmentConfig={assessmentConfig}
+              onSaveReviewedQuiz={async (reviewedQuiz) => {
+                await handleSaveQuizToLibrary(reviewedQuiz);
+                if (activeQuiz && activeQuiz.quiz_title === reviewedQuiz.quiz_title) {
+                  setActiveQuiz(reviewedQuiz);
+                }
+              }}
+              onOpenInAuthoring={(reviewedQuiz) => {
+                setUploadedQuizForAuthoring(reviewedQuiz);
+                setActiveTab('authoring');
+              }}
+            />
           )}
 
           {activeTab === 'timeline' && (
@@ -1616,8 +1766,33 @@ export default function App() {
               isFocusMode={isFocusMode}
               onToggleFocusMode={setIsFocusMode}
               onUpdateStats={updateStats}
-              onFinishQuiz={handleFinishQuiz}
-              onQuitQuiz={handleNewQuiz}
+              onFinishQuiz={(results) => {
+                handleFinishQuiz(results);
+                if (activeClassroomAssignment) {
+                  try {
+                    const currentWs = loadTeacherWorkspaceStateLocally(user?.uid);
+                    const submitted = submitStudentAssessment(currentWs, {
+                      assignmentId: activeClassroomAssignment.assignmentId,
+                      studentId: activeClassroomAssignment.studentId,
+                      studentName: activeClassroomAssignment.studentName,
+                      answers: results.answers,
+                      timeSpentSeconds: results.timeSpentSeconds,
+                    });
+                    saveTeacherWorkspaceStateLocally(submitted.state, user?.uid);
+                    if (user?.uid) {
+                      void syncAssessmentSubmissionToFirestore(submitted.submission);
+                    }
+                  } catch {
+                    // non-blocking classroom submission sync
+                  } finally {
+                    setActiveClassroomAssignment(null);
+                  }
+                }
+              }}
+              onQuitQuiz={() => {
+                setActiveClassroomAssignment(null);
+                handleNewQuiz();
+              }}
               onOpenTutor={handleOpenTutor}
               onOpenWorksheet={(q) => setWorksheetQuiz(q)}
             />
@@ -1704,6 +1879,7 @@ export default function App() {
           )}
           </motion.div>
           </Suspense>
+          </LazyChunkErrorBoundary>
         </main>
       </div>
 
@@ -1786,6 +1962,7 @@ export default function App() {
         }}
       />
 
+      <LazyChunkErrorBoundary resetKey={`${isStarterTutorialOpen}-${isSettingsOpen}-${isUploadModalOpen}`} silentFallback>
       <Suspense fallback={null}>
         {isJsonModalOpen && (
           <RawJsonModal
@@ -1941,6 +2118,7 @@ export default function App() {
           />
         )}
       </Suspense>
+      </LazyChunkErrorBoundary>
 
       {/* Received Peer Shared Quiz Dialog */}
       {receivedSharedQuiz && (

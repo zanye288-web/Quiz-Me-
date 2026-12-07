@@ -10,6 +10,7 @@ import {
   MASCOT_THEME_CATALOG,
   useMascotPreferences,
 } from './MascotAvatar';
+import { QuizMeIcon } from './icons/QuizMeIcons';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -203,8 +204,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     ))}
                   </div>
 
-                  <p className="text-[10px] text-amber-700 dark:text-amber-400 leading-tight">
-                    🔥 Responding within the first 30% of time awards maximum 2.5x XP multiplier!
+                  <p className="text-[10px] text-amber-700 dark:text-amber-400 leading-tight flex items-center gap-1.5">
+                    <QuizMeIcon name="flame" className="w-3.5 h-3.5 shrink-0" />
+                    <span>Responding within the first 30% of time awards maximum 2.5x XP multiplier!</span>
                   </p>
                 </div>
               )}
@@ -215,7 +217,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
               <label className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                <span>💎 Graphics Mode & RTX Engine</span>
+                <QuizMeIcon name="gem" className="w-3.5 h-3.5 shrink-0" />
+                <span>Graphics Mode & RTX Engine</span>
               </label>
               <div className="flex items-center gap-1.5">
                 <button

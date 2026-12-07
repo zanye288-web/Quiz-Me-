@@ -41,6 +41,7 @@ import { soundFx } from '../utils/audio';
 import { speechEngine } from '../utils/speech';
 import { recordOneByOneConceptsToGoal } from './DailyLearningGoalTracker';
 import { verifyArenaItemXp } from '../utils/xpIntegrity';
+import { QuizMeIcon } from './icons/QuizMeIcons';
 
 export type GameModeTab = 'one_by_one' | 'math_quiz' | 'spelling_bee';
 
@@ -341,7 +342,7 @@ const MATH_BOSSES: MathBoss[] = [
   {
     name: 'Baron Linearis',
     title: 'Guardian of Linear Equations & Order of Operations',
-    emoji: '⚔️',
+    emoji: 'sword',
     maxHp: 100,
     topic: 'Linear Algebra & Arithmetic',
     accent: 'from-emerald-500 to-teal-600',
@@ -349,7 +350,7 @@ const MATH_BOSSES: MathBoss[] = [
   {
     name: 'Countess Quadratix',
     title: 'Sovereign of Polynomials, Exponents & Roots',
-    emoji: '🔮',
+    emoji: 'prism',
     maxHp: 150,
     topic: 'Polynomials & Functions',
     accent: 'from-indigo-500 to-purple-600',
@@ -357,7 +358,7 @@ const MATH_BOSSES: MathBoss[] = [
   {
     name: 'Archmage Calculus',
     title: 'Overlord of Derivatives, Sequences & Rates of Change',
-    emoji: '⚡',
+    emoji: 'bolt',
     maxHp: 220,
     topic: 'Calculus & Advanced Sequences',
     accent: 'from-rose-500 to-amber-500',
@@ -572,7 +573,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
         {
           id: 'p1',
           name: 'You (Scholar)',
-          avatarEmoji: '😎',
+          avatarEmoji: 'sparkles',
           colorClass: 'from-indigo-500 to-violet-600',
           isAi: false,
           score: 0,
@@ -588,7 +589,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
         {
           id: 'ai_1',
           name: `CyberBot (${difficulty})`,
-          avatarEmoji: '🤖',
+          avatarEmoji: 'brain',
           colorClass: 'from-cyan-500 to-blue-600',
           isAi: true,
           score: 0,
@@ -608,7 +609,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
         {
           id: 'p1',
           name: 'You (Scholar)',
-          avatarEmoji: '⚡',
+          avatarEmoji: 'bolt',
           colorClass: 'from-indigo-500 to-violet-600',
           isAi: false,
           score: 0,
@@ -624,7 +625,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
         {
           id: 'ai_1',
           name: 'NovaBot',
-          avatarEmoji: '🤖',
+          avatarEmoji: 'brain',
           colorClass: 'from-cyan-500 to-blue-600',
           isAi: true,
           score: 0,
@@ -640,7 +641,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
         {
           id: 'ai_2',
           name: 'Prof. Helix',
-          avatarEmoji: '🧬',
+          avatarEmoji: 'dna',
           colorClass: 'from-emerald-500 to-teal-600',
           isAi: true,
           score: 0,
@@ -656,7 +657,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
         {
           id: 'ai_3',
           name: 'Vortex AI',
-          avatarEmoji: '🔥',
+          avatarEmoji: 'flame',
           colorClass: 'from-amber-500 to-rose-600',
           isAi: true,
           score: 0,
@@ -672,7 +673,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
       );
     } else {
       const count = playerMode === '2p' ? 2 : playerMode === '3p' ? 3 : 4;
-      const emojis = ['⚡', '🔥', '💎', '👑'];
+      const emojis = ['bolt', 'flame', 'gem', 'crown'];
       const colors = [
         'from-indigo-500 to-violet-600',
         'from-emerald-500 to-teal-600',
@@ -824,7 +825,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
         soundFx.playPowerUp('Shield Blocked Strike!');
         setFeedbackBanner({
           type: 'valid',
-          title: '🛡️ STRIKE SHIELD BLOCKED DAMAGE!',
+          title: 'STRIKE SHIELD BLOCKED DAMAGE!',
           subtitle: `${activePlayer.name}'s shield absorbed the mistake! Passing bomb...`,
         });
         const shieldedPlayers = players.map((p, idx) =>
@@ -911,7 +912,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
     if (gameState !== 'playing' || isValidating || isTurnResolving || timeLeft > 0) return;
     applyPlayerPenalty(
       'timeout',
-      '💥 BOOM! TIME RAN OUT!',
+      'BOOM! TIME RAN OUT!',
       'The Last Letter bomb exploded before a valid concept was locked in!'
     );
   }, [gameState, isValidating, isTurnResolving, timeLeft, applyPlayerPenalty]);
@@ -946,12 +947,12 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
     const found = subjHints[firstLet] || CURATED_CONCEPT_HINTS.DEFAULT[firstLet];
     if (found && !usedWords.includes(found.word) && found.word.startsWith(requiredLetter.toUpperCase())) {
       setActiveHintText(
-        `💡 Hint: Try a ${found.word.length}-letter concept starting with "${found.word.slice(0, Math.max(2, requiredLetter.length + 1))}..." — ${found.def}`
+        `Hint: Try a ${found.word.length}-letter concept starting with "${found.word.slice(0, Math.max(2, requiredLetter.length + 1))}..." — ${found.def}`
       );
     } else {
       const sample = pickFallbackWordForPrefix(requiredLetter, usedWords, effectiveSubject);
       setActiveHintText(
-        `💡 Hint: Think of a ${effectiveSubject} term starting with "${requiredLetter}" (for example: ${sample.slice(0, Math.min(3, sample.length))}... — ${sample.length} letters).`
+        `Hint: Think of a ${effectiveSubject} term starting with "${requiredLetter}" (for example: ${sample.slice(0, Math.min(3, sample.length))}... — ${sample.length} letters).`
       );
     }
   };
@@ -980,7 +981,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
       if (!cleaned.startsWith(reqUpper)) {
         applyPlayerPenalty(
           'wrong_letter',
-          `❌ MUST START WITH "${reqUpper}"`,
+          `MUST START WITH "${reqUpper}"`,
           `"${cleaned}" starts with "${cleaned.slice(0, reqUpper.length)}", not "${reqUpper}"!`
         );
         return;
@@ -990,7 +991,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
       if (usedWords.some((w) => w.toUpperCase() === cleaned)) {
         applyPlayerPenalty(
           'duplicate',
-          '⚠️ ALREADY USED IN CHAIN',
+          'ALREADY USED IN CHAIN',
           `"${cleaned}" was already played at the table! No repeats allowed.`
         );
         return;
@@ -998,7 +999,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
 
       // 3. DETERMINISTIC CHECK: Minimum Length
       if (cleaned.length < 2) {
-        applyPlayerPenalty('invalid_word', '❌ TOO SHORT', 'Words must be at least 2 letters long.');
+        applyPlayerPenalty('invalid_word', 'TOO SHORT', 'Words must be at least 2 letters long.');
         return;
       }
 
@@ -1034,7 +1035,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
           setIsValidating(false);
           applyPlayerPenalty(
             'invalid_word',
-            '❌ UNRECOGNIZED WORD',
+            'UNRECOGNIZED WORD',
             validationData?.reason || `"${cleaned}" was not recognized as a valid concept.`
           );
           return;
@@ -1044,7 +1045,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
           setIsValidating(false);
           applyPlayerPenalty(
             'not_relevant',
-            `❌ OFF-TOPIC FOR ${effectiveSubject.toUpperCase()}`,
+            `OFF-TOPIC FOR ${effectiveSubject.toUpperCase()}`,
             validationData.reason ||
               `"${cleaned}" is a real word, but it doesn't connect to ${effectiveSubject}.`
           );
@@ -1117,10 +1118,10 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
         setLatestLearnedConcept(entry);
         setFeedbackBanner({
           type: 'valid',
-          title: `🔥 ${cleaned} LOCKED IN! (${activePlayer.name})`,
+          title: `${cleaned} LOCKED IN! (${activePlayer.name})`,
           subtitle: `+${basePoints} Base · +${categoryBonus} ${effectiveSubject} · +${speedBonus} Speed${
             lengthBonus > 0 ? ` · +${lengthBonus} Long Word` : ''
-          }${streakMultiplier > 1 ? ` · ⚡ ×${streakMultiplier} Streak!` : ''}`,
+          }${streakMultiplier > 1 ? ` · ×${streakMultiplier} Streak!` : ''}`,
           xpText: `+${totalPoints} PTS`,
         });
 
@@ -1137,7 +1138,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
         console.warn('Validation error:', err);
         setFeedbackBanner({
           type: 'invalid_word',
-          title: '⚠️ CONNECTION GLITCH',
+          title: 'CONNECTION GLITCH',
           subtitle: 'Could not reach the word validator just now — try submitting again!',
         });
       }
@@ -1481,14 +1482,14 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
       setMathDefeated(true);
       setMathFeedback({
         correct: false,
-        message: `💀 DEFEATED! You ran out of hearts against ${currentMathBoss.name}. Correct answer was ${mathProblem.answer}.`,
+        message: `DEFEATED! You ran out of hearts against ${currentMathBoss.name}. Correct answer was ${mathProblem.answer}.`,
       });
       return;
     }
 
     setMathFeedback({
       correct: false,
-      message: `⏰ TIME'S UP! ${currentMathBoss.name} counter-attacked (-1 ❤️)! Answer: ${mathProblem.answer} · ${mathProblem.explanation}`,
+      message: `TIME'S UP! ${currentMathBoss.name} counter-attacked (-1 Heart)! Answer: ${mathProblem.answer} · ${mathProblem.explanation}`,
     });
 
     mathAutoNextTimeoutRef.current = window.setTimeout(() => {
@@ -1579,7 +1580,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
         setMathScore((s) => s + verified.xpAwarded);
         setMathFeedback({
           correct: true,
-          message: `💥 BOSS DEFEATED! ${currentMathBoss.name} vanquished! +${verified.xpAwarded} Verified XP${
+          message: `BOSS DEFEATED! ${currentMathBoss.name} vanquished! +${verified.xpAwarded} Verified XP${
             speedBonusXp > 0 ? ` (includes +${speedBonusXp} Speed Bonus!)` : ''
           }${verified.reason ? ` · [${verified.reason}]` : ''} · ${mathProblem.explanation}`,
         });
@@ -1592,8 +1593,8 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
         setMathScore((s) => s + verified.xpAwarded);
         setMathFeedback({
           correct: true,
-          message: `⚡ Direct Hit (-${damage} Boss HP)! +${verified.xpAwarded} Verified XP${
-            speedBonusXp > 0 ? ` (⏱️ +${speedBonusXp} Speed Bonus)` : ''
+          message: `Direct Hit (-${damage} Boss HP)! +${verified.xpAwarded} Verified XP${
+            speedBonusXp > 0 ? ` (+${speedBonusXp} Speed Bonus)` : ''
           }${showMathStepHint ? ' (Formula Hint -35% XP)' : ''}${
             verified.reason ? ` · [${verified.reason}]` : ''
           } · ${mathProblem.explanation}`,
@@ -1627,7 +1628,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
         setMathDefeated(true);
         setMathFeedback({
           correct: false,
-          message: `💀 OUT OF HEARTS! Correct answer was ${mathProblem.answer} (${mathProblem.explanation}).`,
+          message: `OUT OF HEARTS! Correct answer was ${mathProblem.answer} (${mathProblem.explanation}).`,
         });
         return;
       }
@@ -1779,14 +1780,14 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
       setBeeDefeated(true);
       setBeeFeedback({
         correct: false,
-        message: `💀 ELIMINATED! Out of hearts. Correct spelling: ${currentBeeWord.word} (${currentBeeWord.syllables}).`,
+        message: `ELIMINATED! Out of hearts. Correct spelling: ${currentBeeWord.word} (${currentBeeWord.syllables}).`,
       });
       return;
     }
 
     setBeeFeedback({
       correct: false,
-      message: `⏰ STAGE CLOCK EXPIRED (-1 ❤️)! The correct spelling is ${currentBeeWord.word} (${currentBeeWord.syllables}).`,
+      message: `STAGE CLOCK EXPIRED (-1 Heart)! The correct spelling is ${currentBeeWord.word} (${currentBeeWord.syllables}).`,
     });
 
     beeAutoNextTimeoutRef.current = window.setTimeout(() => {
@@ -1899,8 +1900,8 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
       );
       setBeeFeedback({
         correct: true,
-        message: `🏆 Championship Spelling! "${currentBeeWord.word}" (+${verified.xpAwarded} Verified XP${
-          speedBonusXp > 0 ? ` · ⏱️ +${speedBonusXp} Speed Bonus` : ''
+        message: `Championship Spelling! "${currentBeeWord.word}" (+${verified.xpAwarded} Verified XP${
+          speedBonusXp > 0 ? ` · +${speedBonusXp} Speed Bonus` : ''
         }${verified.reason ? ` · [${verified.reason}]` : ''}) — ${currentBeeWord.origin}`,
       });
       if (verified.xpAwarded > 0) {
@@ -1920,7 +1921,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
         setBeeDefeated(true);
         setBeeFeedback({
           correct: false,
-          message: `💀 ELIMINATED! You typed "${cleaned}". The correct spelling is ${currentBeeWord.word} (${currentBeeWord.syllables}).`,
+          message: `ELIMINATED! You typed "${cleaned}". The correct spelling is ${currentBeeWord.word} (${currentBeeWord.syllables}).`,
         });
         return;
       }
@@ -2167,10 +2168,10 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
                     </label>
                     <div className="grid grid-cols-2 gap-2">
                       {[
-                        { id: 'bot_royale', label: '🔥 4-Seat Bot Royale' },
-                        { id: 'solo_ai', label: '🤖 1v1 Duel vs AI' },
-                        { id: '2p', label: '👥 2P Pass & Play' },
-                        { id: '4p', label: '🎉 4P Party Table' },
+                        { id: 'bot_royale', label: '4-Seat Bot Royale', icon: 'flame' },
+                        { id: 'solo_ai', label: '1v1 Duel vs AI', icon: 'brain' },
+                        { id: '2p', label: '2P Pass & Play', icon: 'highFive' },
+                        { id: '4p', label: '4P Party Table', icon: 'trophy' },
                       ].map((pm) => (
                         <button
                           key={pm.id}
@@ -2179,13 +2180,14 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
                             soundFx.playSelect();
                             setPlayerMode(pm.id as any);
                           }}
-                          className={`px-3 py-2.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                          className={`px-3 py-2.5 rounded-xl text-xs font-bold border transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 ${
                             playerMode === pm.id
                               ? 'border-emerald-600 bg-emerald-600 text-white font-black'
                               : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
                           }`}
                         >
-                          {pm.label}
+                          <QuizMeIcon name={pm.icon} className="w-3.5 h-3.5 shrink-0" />
+                          <span>{pm.label}</span>
                         </button>
                       ))}
                     </div>
@@ -2232,13 +2234,14 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
                             soundFx.playSelect();
                             setStartingLives(lv);
                           }}
-                          className={`py-2.5 rounded-xl text-xs font-black border transition-all cursor-pointer ${
+                          className={`py-2.5 rounded-xl text-xs font-black border transition-all cursor-pointer inline-flex items-center justify-center gap-1 ${
                             startingLives === lv
                               ? 'border-rose-500 bg-rose-600 text-white'
                               : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
                           }`}
                         >
-                          {'❤️'.repeat(Math.min(3, lv))} {lv} {lv === 1 ? 'Life' : 'Lives'}
+                          <Heart className="w-3.5 h-3.5 fill-current shrink-0" />
+                          <span>{lv} {lv === 1 ? 'Life' : 'Lives'}</span>
                         </button>
                       ))}
                     </div>
@@ -2280,17 +2283,20 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
                   {/* Top Arena Telemetry Strip */}
                   <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/10">
                     <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
-                      <span className="px-3 py-1 rounded-xl bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 font-black">
-                        📚 {effectiveSubject}
+                      <span className="px-3 py-1 rounded-xl bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 font-black inline-flex items-center gap-1.5">
+                        <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                        <span>{effectiveSubject}</span>
                       </span>
                       <span className="px-2.5 py-1 rounded-xl bg-white/5 text-slate-300 border border-white/10">
                         Round {roundNumber}
                       </span>
-                      <span className="px-2.5 py-1 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-400/30">
-                        ⭐ Bonus Letter: "{bonusLetter}" (+5 pts)
+                      <span className="px-2.5 py-1 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-400/30 inline-flex items-center gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                        <span>Bonus Letter: &quot;{bonusLetter}&quot; (+5 pts)</span>
                       </span>
-                      <span className="px-2.5 py-1 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                        🔗 {usedWords.length} Words Chained
+                      <span className="px-2.5 py-1 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 inline-flex items-center gap-1.5">
+                        <Layers className="w-3.5 h-3.5 shrink-0" />
+                        <span>{usedWords.length} Words Chained</span>
                       </span>
                     </div>
 
@@ -2334,9 +2340,9 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
                             <div className="flex items-center justify-between gap-2 mt-1">
                               <div className="flex items-center gap-2 min-w-0">
                                 <span
-                                  className={`w-8 h-8 rounded-xl bg-gradient-to-br ${p.colorClass} flex items-center justify-center text-base shadow-xs shrink-0`}
+                                  className={`w-8 h-8 rounded-xl bg-gradient-to-br ${p.colorClass} flex items-center justify-center shadow-xs shrink-0`}
                                 >
-                                  {p.avatarEmoji}
+                                  <QuizMeIcon name={p.avatarEmoji} className="w-4 h-4" />
                                 </span>
                                 <div className="min-w-0">
                                   <div className="text-xs font-bold text-white truncate">
@@ -2355,9 +2361,13 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
                                   Eliminated
                                 </span>
                               ) : (
-                                <span className="tracking-tight">
-                                  {'❤️'.repeat(p.lives)}
-                                  {'🖤'.repeat(Math.max(0, p.maxLives - p.lives))}
+                                <span className="inline-flex items-center gap-0.5">
+                                  {Array.from({ length: p.lives }).map((_, li) => (
+                                    <Heart key={`a-${li}`} className="w-3.5 h-3.5 text-rose-500 fill-rose-500" />
+                                  ))}
+                                  {Array.from({ length: Math.max(0, p.maxLives - p.lives) }).map((_, li) => (
+                                    <Heart key={`e-${li}`} className="w-3.5 h-3.5 text-slate-600" />
+                                  ))}
                                 </span>
                               )}
                               {p.streak >= 2 && !p.eliminated && (
@@ -2414,9 +2424,10 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
                                 : 'bg-indigo-950/90 border-indigo-400'
                             }`}
                           >
-                            <span className="text-2xl">
-                              {bombExploding ? '💥' : timeLeft <= 4 ? '🧨' : '💣'}
-                            </span>
+                            <QuizMeIcon
+                              name={bombExploding ? 'bolt' : timeLeft <= 4 ? 'alert' : 'timer'}
+                              className="w-6 h-6"
+                            />
                             <span
                               className={`text-xl font-bold font-mono tabular-nums ${
                                 timeLeft <= 4 ? 'text-rose-300' : 'text-white'
@@ -2612,9 +2623,10 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
                           }))
                         )
                       }
-                      className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-black cursor-pointer shadow-xs"
+                      className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-black cursor-pointer shadow-xs inline-flex items-center gap-1"
                     >
-                      ⚡ Quiz Me on Chain
+                      <Zap className="w-3.5 h-3.5 shrink-0" />
+                      <span>Quiz Me on Chain</span>
                     </button>
                   )}
                 </div>
@@ -2675,7 +2687,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
                     <span>Last Letter Bomb Table Complete</span>
                   </div>
                   <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
-                    {winnerPlayer ? `🏆 Winner: ${winnerPlayer.name}` : 'Session Complete'}
+                    {winnerPlayer ? `Winner: ${winnerPlayer.name}` : 'Session Complete'}
                   </h2>
                   <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
                     Subject: <strong>{effectiveSubject}</strong> · {chainHistory.length} Concepts Mastered · {roundNumber} Rounds Survived
@@ -2787,8 +2799,8 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
               className={`rounded-xl p-5 bg-gradient-to-r ${currentMathBoss.accent} text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4`}
             >
               <div className="flex items-center gap-3.5">
-                <div className="w-12 h-12 rounded-xl bg-slate-950/35 flex items-center justify-center text-2xl border border-white/20">
-                  {currentMathBoss.emoji}
+                <div className="w-12 h-12 rounded-xl bg-slate-950/35 flex items-center justify-center border border-white/20">
+                  <QuizMeIcon name={currentMathBoss.emoji} className="w-6 h-6" />
                 </div>
                 <div>
                   <div className="text-xs font-semibold uppercase tracking-wider text-white/90">
@@ -2848,10 +2860,10 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
                     Clock:
                   </span>
                   {[
-                    { label: '⚡ Blitz 12s', sec: 12 },
-                    { label: '⏱️ Standard 20s', sec: 20 },
-                    { label: '🛡️ Relaxed 30s', sec: 30 },
-                    { label: '∞ Untimed', sec: 0 },
+                    { label: 'Blitz 12s', sec: 12 },
+                    { label: 'Standard 20s', sec: 20 },
+                    { label: 'Relaxed 30s', sec: 30 },
+                    { label: 'Untimed', sec: 0 },
                   ].map((preset) => (
                     <button
                       key={preset.sec}
@@ -2874,14 +2886,17 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2.5 text-xs font-black">
-                  <span className="px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400">
-                    {'❤️'.repeat(mathPlayerHp)}
+                  <span className="px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 inline-flex items-center gap-0.5">
+                    {Array.from({ length: Math.max(0, mathPlayerHp) }).map((_, i) => (
+                      <Heart key={i} className="w-3.5 h-3.5 fill-current" />
+                    ))}
                   </span>
                   <span className="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300">
                     Score: {mathScore} XP
                   </span>
-                  <span className="px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300">
-                    🔥 Streak: {mathStreak}
+                  <span className="px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 inline-flex items-center gap-1">
+                    <Flame className="w-3.5 h-3.5" />
+                    <span>Streak: {mathStreak}</span>
                   </span>
                 </div>
               </div>
@@ -3021,7 +3036,7 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
                   className="px-3.5 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 text-xs font-black cursor-pointer disabled:opacity-40 flex items-center gap-1.5"
                 >
                   <Zap className="w-3.5 h-3.5" />
-                  <span>{mathDoubleCritArmed ? '⚡ 2x Crit Armed!' : 'Arm 2x Critical Damage'}</span>
+                  <span>{mathDoubleCritArmed ? '2x Crit Armed!' : 'Arm 2x Critical Damage'}</span>
                 </button>
 
                 {mathTimerPreset > 0 && (
@@ -3036,20 +3051,23 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
                     className="px-3.5 py-1.5 rounded-xl bg-cyan-50 dark:bg-cyan-950/60 border border-cyan-200 dark:border-cyan-800 text-cyan-700 dark:text-cyan-300 text-xs font-black cursor-pointer disabled:opacity-40 flex items-center gap-1.5"
                   >
                     <Snowflake className="w-3.5 h-3.5" />
-                    <span>{mathFreezeUsed ? '❄️ +10s Used' : '❄️ +10s Time Boost'}</span>
+                    <span>{mathFreezeUsed ? '+10s Used' : '+10s Time Boost'}</span>
                   </button>
                 )}
               </div>
 
               {showMathStepHint && (
-                <div className="max-w-lg mx-auto p-3.5 rounded-2xl bg-indigo-50/90 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 text-xs font-bold text-indigo-900 dark:text-indigo-200">
-                  📐 {mathProblem.formulaHint}
+                <div className="max-w-lg mx-auto p-3.5 rounded-2xl bg-indigo-50/90 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 text-xs font-bold text-indigo-900 dark:text-indigo-200 flex items-start gap-2 text-left">
+                  <Calculator className="w-4 h-4 shrink-0 mt-0.5 text-indigo-600 dark:text-indigo-400" />
+                  <span>{mathProblem.formulaHint}</span>
                 </div>
               )}
 
               {mathDefeated ? (
                 <div className="max-w-lg mx-auto p-5 rounded-2xl border-2 border-rose-500 bg-rose-50 dark:bg-rose-950/50 space-y-3 text-center">
-                  <div className="text-3xl">💔</div>
+                  <div className="flex justify-center">
+                    <QuizMeIcon name="heartBroken" className="w-9 h-9" />
+                  </div>
                   <h4 className="text-lg font-black text-rose-900 dark:text-rose-200">
                     Boss Battle Defeat
                   </h4>
@@ -3185,8 +3203,10 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2 text-xs font-semibold tabular-nums">
-                  <span className="px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400">
-                    {'❤️'.repeat(beeLives)}
+                  <span className="px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 inline-flex items-center gap-0.5">
+                    {Array.from({ length: Math.max(0, beeLives) }).map((_, i) => (
+                      <Heart key={i} className="w-3.5 h-3.5 fill-current" />
+                    ))}
                   </span>
                   <span className="px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300">
                     {beeScore} XP
@@ -3375,19 +3395,21 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
                   type="button"
                   disabled={beeTimerPaused || beeDefeated}
                   onClick={() => handleSpeakBeeWord('sentence')}
-                  className="px-4 py-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-40 font-black text-xs cursor-pointer"
+                  className="px-4 py-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-40 font-black text-xs cursor-pointer inline-flex items-center gap-1.5"
                 >
-                  🔊 Hear in Sentence
+                  <Volume2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>Hear in Sentence</span>
                 </button>
 
                 <button
                   type="button"
                   disabled={beeRevealedCount >= maxAllowedBeeReveals || beeWordResolved || beeDefeated || beeTimerPaused}
                   onClick={handleRevealNextBeeLetter}
-                  className="px-4 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white font-black text-xs cursor-pointer"
+                  className="px-4 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white font-black text-xs cursor-pointer inline-flex items-center gap-1.5"
                   title="Reveals up to 35% of the word (-8 XP & -2.5s Stage Clock per reveal)"
                 >
-                  🔤 Reveal Letter ({beeRevealedCount}/{maxAllowedBeeReveals} Max · -8 XP)
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                  <span>Reveal Letter ({beeRevealedCount}/{maxAllowedBeeReveals} Max · -8 XP)</span>
                 </button>
               </div>
 
@@ -3432,7 +3454,9 @@ export const GamesArenaView: React.FC<GamesArenaViewProps> = ({
 
               {beeDefeated ? (
                 <div className="max-w-lg mx-auto p-5 rounded-2xl border-2 border-rose-500 bg-rose-50 dark:bg-rose-950/50 space-y-3 text-center">
-                  <div className="text-3xl">🐝💔</div>
+                  <div className="flex justify-center">
+                    <QuizMeIcon name="heartBroken" className="w-9 h-9" />
+                  </div>
                   <h4 className="text-lg font-black text-rose-900 dark:text-rose-200">
                     Tournament Eliminated
                   </h4>

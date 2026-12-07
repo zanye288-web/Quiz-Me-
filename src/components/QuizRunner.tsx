@@ -50,6 +50,7 @@ import {
   GitCompareArrows,
   ListChecks,
 } from 'lucide-react';
+import { QuizMeIcon } from './icons/QuizMeIcons';
 import { useFoundation } from '../context/FoundationContext';
 import {
   Question,
@@ -91,6 +92,12 @@ import {
   getInteractiveTileProps,
   shouldAnimateUI,
 } from '../utils/motionPresets';
+import {
+  loadQuizAppearance,
+  resolveAppearanceClasses,
+  type ExtendedQuizAppearanceConfig,
+} from '../utils/quizAppearanceEngine';
+import { formatQuestionNumber } from '../utils/quizExportCenter';
 import {
   inferQuestionDifficulty,
   inferQuestionTopic,
@@ -194,6 +201,15 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
   );
   const [isZenMode, setIsZenMode] = useState<boolean>(false);
   const [showFontPopover, setShowFontPopover] = useState<boolean>(false);
+  const [quizAppearance, setQuizAppearance] = useState<ExtendedQuizAppearanceConfig>(() =>
+    loadQuizAppearance()
+  );
+  useEffect(() => {
+    const onAppearanceChange = () => setQuizAppearance(loadQuizAppearance());
+    window.addEventListener('quizme:appearance-changed', onAppearanceChange);
+    return () => window.removeEventListener('quizme:appearance-changed', onAppearanceChange);
+  }, []);
+  const resolvedAppearance = resolveAppearanceClasses(quizAppearance);
   const {
     fontFamily,
     setFontFamily,
@@ -1838,7 +1854,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
       {/* Gamified Coin Collection Floating Popup */}
       {showCoinPopup && (
         <div className="fixed top-20 right-8 z-50 animate-spring-pop flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-300 via-amber-400 to-orange-400 text-slate-950 font-black text-sm shadow-2xl border-2 border-amber-600">
-          <span className="text-xl">🪙</span>
+          <QuizMeIcon name="gem" className="w-5 h-5 shrink-0" />
           <span>+{coinPopupAmount} Mascot Coins!</span>
         </div>
       )}
@@ -1954,7 +1970,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                     className={`hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black border shrink-0 ${tierCfg.badgeBg} ${tierCfg.badgeBorder} ${tierCfg.badgeText}`}
                     title={`${tierCfg.label} - ${tierCfg.description}`}
                   >
-                    <span>{tierCfg.emoji}</span>
+                    <QuizMeIcon name={tierCfg.emoji} className="w-3 h-3 shrink-0" />
                     <span>{tierCfg.shortLabel}</span>
                   </span>
                 );
@@ -2316,8 +2332,9 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
               <div className="fixed sm:absolute right-3 sm:right-0 left-3 sm:left-auto top-20 sm:top-11 z-50 w-auto sm:w-72 max-h-[calc(100dvh-6rem)] overflow-y-auto p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl space-y-2.5 animate-in fade-in zoom-in-95 duration-150">
                 <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
                   <div>
-                    <div className="text-xs font-black text-slate-900 dark:text-white">
-                      ⏱️ Quiz Time Range
+                    <div className="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
+                      <QuizMeIcon name="timer" className="w-3.5 h-3.5 shrink-0" />
+                      <span>Quiz Time Range</span>
                     </div>
                     <div className="text-[10px] text-slate-500 dark:text-slate-400">
                       Finish inside the Min–Max window for +35% XP!
@@ -2341,9 +2358,9 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
 
                 <div className="grid grid-cols-3 gap-1.5">
                   {[
-                    { label: '⚡ 1–3m', min: 1, max: 3 },
-                    { label: '🎯 3–10m', min: 3, max: 10 },
-                    { label: '🏛️ 10–25m', min: 10, max: 25 },
+                    { icon: 'bolt', label: '1–3m', min: 1, max: 3 },
+                    { icon: 'target', label: '3–10m', min: 3, max: 10 },
+                    { icon: 'institution', label: '10–25m', min: 10, max: 25 },
                   ].map((p) => (
                     <button
                       key={p.label}
@@ -2355,13 +2372,14 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                         setLiveMaxMinutes(p.max);
                         setShowTimeRangePopover(false);
                       }}
-                      className={`py-1.5 px-2 rounded-xl border text-[11px] font-black cursor-pointer ${
+                      className={`py-1.5 px-2 rounded-xl border text-[11px] font-black cursor-pointer inline-flex items-center justify-center gap-1 ${
                         liveTimeRangeEnabled && liveMinMinutes === p.min && liveMaxMinutes === p.max
                           ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
                           : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300'
                       }`}
                     >
-                      {p.label}
+                      <QuizMeIcon name={p.icon} className="w-3 h-3 shrink-0" />
+                      <span>{p.label}</span>
                     </button>
                   ))}
                 </div>
@@ -2445,11 +2463,16 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
             <span className="px-2 py-0.5 rounded-lg bg-emerald-600 text-white text-[10px] font-bold uppercase tracking-wider tabular-nums">
               Time Range: {liveMinMinutes}m – {liveMaxMinutes}m
             </span>
-            <span className="font-bold text-slate-700 dark:text-slate-200">
+            <span className="font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5">
               {secondsElapsed < minRangeSecs
                 ? `Warm-Up Pace (${formatSeconds(minRangeSecs - secondsElapsed)} until Gold Target Window)`
                 : isInTargetTimeRange
-                ? `🎯 In Gold Target Range! Finish within ${formatSeconds(Math.max(0, totalTimeLimitSecs - secondsElapsed))} for +35% XP!`
+                ? (
+                  <>
+                    <QuizMeIcon name="target" className="w-3.5 h-3.5 shrink-0 text-emerald-600" />
+                    <span>In Gold Target Range! Finish within {formatSeconds(Math.max(0, totalTimeLimitSecs - secondsElapsed))} for +35% XP!</span>
+                  </>
+                )
                 : 'Time limit reached'}
             </span>
           </div>
@@ -2521,7 +2544,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                       audioEngine.playEvent('ui.select');
                       setActiveExamFormat(fmt.id);
                     }}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition-all cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition-all cursor-pointer inline-flex items-center gap-1 ${
                       isSelected
                         ? 'bg-indigo-600 dark:bg-indigo-500 text-white border border-indigo-400 shadow-2xs font-black'
                         : isExamModeActive
@@ -2530,7 +2553,8 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                     }`}
                     title={`${fmt.fullName} (${fmt.gradingScaleLabel})`}
                   >
-                    {fmt.badgeEmoji} {fmt.shortName.split(' ')[0]}
+                    <QuizMeIcon name={fmt.badgeEmoji} className="w-3 h-3 shrink-0" />
+                    <span>{fmt.shortName.split(' ')[0]}</span>
                   </button>
                 );
               })}
@@ -2976,10 +3000,13 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
 
                 {reviewPileChecked && (
                   <div className="p-3.5 rounded-2xl bg-emerald-50/90 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-800 text-xs space-y-1">
-                    <div className="font-black text-emerald-900 dark:text-emerald-200">
-                      {reviewPileCorrect
-                        ? '🎉 Mistake Fixed! You mastered this resurfaced question and removed it from your Review Pile!'
-                        : `🌱 Almost there! The target answer is "${reviewPile[0].correct_answer}". We'll keep it in your Review Pile for one more look!`}
+                    <div className="font-black text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5">
+                      <QuizMeIcon name={reviewPileCorrect ? 'trophy' : 'seedling'} className="w-4 h-4 shrink-0" />
+                      <span>
+                        {reviewPileCorrect
+                          ? 'Mistake Fixed! You mastered this resurfaced question and removed it from your Review Pile!'
+                          : `Almost there! The target answer is "${reviewPile[0].correct_answer}". We'll keep it in your Review Pile for one more look!`}
+                      </span>
                     </div>
                     <p className="text-slate-700 dark:text-slate-300">{reviewPile[0].explanation}</p>
                   </div>
@@ -3069,7 +3096,8 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
           <motion.div
             key={`stage-${currentQuestion.id}`}
             {...questionStageProps}
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs rounded-3xl p-5 sm:p-7 space-y-5 transition-colors relative"
+            style={resolvedAppearance.cardInlineStyle}
+            className={`${resolvedAppearance.cardClass} transition-colors relative`}
           >
 
             {/* Challenge Mode Question Countdown Bar */}
@@ -3123,10 +3151,10 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
             )}
 
             {/* Classification Metadata Header */}
-            <div className="flex items-center justify-between flex-wrap gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
+            <div className={`flex items-center justify-between flex-wrap gap-3 pb-4 ${resolvedAppearance.dividerClass}`}>
               <div className="flex items-center flex-wrap gap-x-2 gap-y-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
                 <span className="font-mono font-bold text-slate-900 dark:text-white tabular-nums">
-                  Question {currentIndex + 1} of {quiz.questions.length}
+                  {formatQuestionNumber(currentIndex, quizAppearance.numberingStyle)} ({currentIndex + 1} of {quiz.questions.length})
                 </span>
                 <span aria-hidden="true">·</span>
                 <span className="text-indigo-600 dark:text-indigo-400 font-bold">
@@ -3305,6 +3333,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
             <div className="space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                 <h3
+                  style={quizAppearance.useCustomColors ? { color: quizAppearance.questionColorHex } : undefined}
                   className={`qol-font-question font-black text-slate-900 dark:text-white leading-snug tracking-tight flex-1 ${
                     fontSizeScale === 'xlarge'
                       ? 'text-2xl sm:text-3xl'
@@ -3420,8 +3449,9 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                     conceptSummaries[currentQuestion.id] && (
                       <div className="space-y-3 text-xs sm:text-sm">
                         <div className="p-3.5 rounded-xl bg-white/95 dark:bg-slate-900/90 border border-indigo-200/80 dark:border-indigo-800/80 space-y-1">
-                          <span className="text-[10px] font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400 block">
-                            💡 Simplified Concept Summary
+                          <span className="text-[10px] font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400 flex items-center gap-1">
+                            <QuizMeIcon name="bulb" className="w-3 h-3 shrink-0" />
+                            <span>Simplified Concept Summary</span>
                           </span>
                           <p className="text-slate-800 dark:text-slate-100 font-semibold leading-relaxed">
                             {conceptSummaries[currentQuestion.id].simplifiedSummary}
@@ -3430,8 +3460,9 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                           <div className="p-3 rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-300/80 dark:border-amber-800/80 space-y-1">
-                            <span className="text-[10px] font-black uppercase tracking-wider text-amber-800 dark:text-amber-300 block">
-                              🧩 Real-World Analogy
+                            <span className="text-[10px] font-black uppercase tracking-wider text-amber-800 dark:text-amber-300 flex items-center gap-1">
+                              <QuizMeIcon name="puzzle" className="w-3 h-3 shrink-0" />
+                              <span>Real-World Analogy</span>
                             </span>
                             <p className="text-xs text-slate-800 dark:text-slate-200 font-medium leading-relaxed">
                               {conceptSummaries[currentQuestion.id].realWorldAnalogy}
@@ -3439,8 +3470,9 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                           </div>
 
                           <div className="p-3 rounded-xl bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-300/80 dark:border-emerald-800/80 space-y-1">
-                            <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-300 block">
-                              🎯 Core Rule to Remember
+                            <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-300 flex items-center gap-1">
+                              <QuizMeIcon name="target" className="w-3 h-3 shrink-0" />
+                              <span>Core Rule to Remember</span>
                             </span>
                             <p className="text-xs text-slate-800 dark:text-slate-200 font-bold leading-relaxed">
                               {conceptSummaries[currentQuestion.id].keyPrinciple}
@@ -3793,12 +3825,14 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
 
                   <div className="min-w-0 flex-1">
                     {isListeningVoice ? (
-                      <p className="text-xs font-bold text-rose-600 dark:text-rose-400 truncate">
-                        🎙️ {voiceTranscript ? `Hearing: "${voiceTranscript}"` : 'Listening... Speak the answer or say "Option A / B / C / D"'}
+                      <p className="text-xs font-bold text-rose-600 dark:text-rose-400 truncate flex items-center gap-1.5">
+                        <QuizMeIcon name="mic" className="w-3.5 h-3.5 shrink-0" />
+                        <span>{voiceTranscript ? `Hearing: "${voiceTranscript}"` : 'Listening... Speak the answer or say "Option A / B / C / D"'}</span>
                       </p>
                     ) : voiceFeedbackMsg ? (
-                      <p className="text-xs font-bold text-emerald-700 dark:text-emerald-300 truncate">
-                        🎙️ {voiceFeedbackMsg}
+                      <p className="text-xs font-bold text-emerald-700 dark:text-emerald-300 truncate flex items-center gap-1.5">
+                        <QuizMeIcon name="mic" className="w-3.5 h-3.5 shrink-0" />
+                        <span>{voiceFeedbackMsg}</span>
                       </p>
                     ) : (
                       <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
@@ -4198,7 +4232,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
             {/* QUESTION INPUT FORMAT: MULTIPLE CHOICE / TRUE-FALSE — KAHOOT GEOMETRY + DUOLINGO TACTILE TILES */}
             {(currentQuestionFormat === 'multiple_choice' || currentQuestionFormat === 'true_false') &&
               currentQuestion.options && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2">
+              <div className={`${resolvedAppearance.choiceGridClass} pt-2`}>
                 {currentQuestion.options.map((option, idx) => {
                   const letter = ['A', 'B', 'C', 'D'][idx] || `${idx + 1}`;
                   const geoShape = ['▲', '◆', '●', '■'][idx % 4];
@@ -4269,13 +4303,12 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                         setSelectedOption(option);
                         handleVoiceDirectCheck(option);
                       }}
-                      style={
-                        isSelected && !isAnswerChecked
-                          ? { borderColor: 'var(--qm-button)' }
-                          : undefined
-                      }
+                      style={{
+                        ...(isSelected && !isAnswerChecked ? { borderColor: 'var(--qm-button)' } : {}),
+                        ...(quizAppearance.useCustomColors && !isAnswerChecked ? { color: quizAppearance.answerColorHex } : {}),
+                      }}
                       title="Click to select, or Double-Tap / Double-Click to lock in as your answer"
-                      className={`p-4 rounded-2xl text-left transition-all flex items-center gap-3.5 cursor-pointer ${optionStyle}`}
+                      className={`p-4 ${resolvedAppearance.cornerClass} text-left transition-all flex items-center gap-3.5 cursor-pointer ${optionStyle}`}
                     >
                       <span
                         className={`w-10 h-10 rounded-xl font-mono font-black text-xs flex flex-col items-center justify-center shrink-0 border-b-2 transition-transform duration-200 ${
@@ -4785,9 +4818,12 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                   {!isCurrentCorrect && (
                     <div className="p-3.5 rounded-2xl bg-indigo-50/70 dark:bg-slate-900/90 border border-indigo-200 dark:border-indigo-800 space-y-2">
                       <div className="flex items-center justify-between flex-wrap gap-1">
-                        <span className="text-xs font-black text-indigo-900 dark:text-indigo-200">
-                          🧠 Optional Reflection: Explain It In Your Own Words
-                          {currentMissCount > 1 ? ` (Missed ${currentMissCount}x)` : ''}
+                        <span className="text-xs font-black text-indigo-900 dark:text-indigo-200 flex items-center gap-1.5">
+                          <QuizMeIcon name="brain" className="w-3.5 h-3.5 shrink-0" />
+                          <span>
+                            Optional Reflection: Explain It In Your Own Words
+                            {currentMissCount > 1 ? ` (Missed ${currentMissCount}x)` : ''}
+                          </span>
                         </span>
                         <span className="text-[10px] font-bold text-slate-500">
                           Saves directly to your “My Notes” screen

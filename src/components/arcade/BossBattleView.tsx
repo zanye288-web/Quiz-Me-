@@ -21,6 +21,7 @@ import {
   EDUCATIONAL_BOSSES,
   useBossBattlePotion,
 } from '../../utils/arcadeModesEngine';
+import { QuizMeIcon } from '../icons/QuizMeIcons';
 
 interface BossBattleViewProps {
   userStats: UserStats;
@@ -134,8 +135,8 @@ export const BossBattleView: React.FC<BossBattleViewProps> = ({
       <div className={`rounded-2xl p-5 sm:p-6 bg-gradient-to-r ${battle.boss.gradient} text-white border border-slate-800 space-y-4`}>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <div className="w-14 h-14 bg-slate-950/70 rounded-xl flex items-center justify-center text-3xl border border-white/20 shrink-0">
-              {battle.boss.avatar}
+            <div className="w-14 h-14 bg-slate-950/70 rounded-xl flex items-center justify-center border border-white/20 shrink-0">
+              <QuizMeIcon name={battle.boss.avatar} className="w-7 h-7" />
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
@@ -158,13 +159,14 @@ export const BossBattleView: React.FC<BossBattleViewProps> = ({
                 key={b.id}
                 type="button"
                 onClick={() => startBattle(b)}
-                className={`min-h-9 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                className={`min-h-9 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
                   battle.boss.id === b.id
                     ? 'bg-amber-400 text-slate-950 border-amber-400'
                     : 'bg-slate-950/50 text-white border-white/20 hover:bg-slate-950/80'
                 }`}
               >
-                {b.avatar} {b.name.split(' ')[0]}
+                <QuizMeIcon name={b.avatar} className="w-3.5 h-3.5 shrink-0" />
+                <span>{b.name.split(' ')[0]}</span>
               </button>
             ))}
           </div>
@@ -187,8 +189,15 @@ export const BossBattleView: React.FC<BossBattleViewProps> = ({
 
           <div className="space-y-1.5">
             <div className="flex justify-between text-xs font-semibold uppercase tracking-wider text-emerald-300">
-              <span>
-                Your HP {battle.isGuarding ? '· 🛡️ Guarding' : ''}
+              <span className="inline-flex items-center gap-1.5">
+                <span>Your HP</span>
+                {battle.isGuarding && (
+                  <span className="inline-flex items-center gap-1">
+                    <span>·</span>
+                    <QuizMeIcon name="shield" className="w-3.5 h-3.5 shrink-0" />
+                    <span>Guarding</span>
+                  </span>
+                )}
               </span>
               <span>{battle.playerHp} / {battle.playerMaxHp} HP</span>
             </div>
@@ -325,7 +334,9 @@ export const BossBattleView: React.FC<BossBattleViewProps> = ({
         </div>
       ) : battle.status === 'won' ? (
         <div className="text-center py-6 space-y-4">
-          <div className="text-5xl">👑</div>
+          <div className="w-16 h-16 rounded-2xl bg-amber-100 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-800 flex items-center justify-center mx-auto">
+            <QuizMeIcon name="crown" className="w-8 h-8 text-amber-500" />
+          </div>
           <h3 className="text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400">
             Victory! {battle.boss.name} Defeated
           </h3>
@@ -360,7 +371,9 @@ export const BossBattleView: React.FC<BossBattleViewProps> = ({
         </div>
       ) : (
         <div className="text-center py-6 space-y-4">
-          <div className="text-5xl">💀</div>
+          <div className="w-16 h-16 rounded-2xl bg-rose-100 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 flex items-center justify-center mx-auto">
+            <QuizMeIcon name="alert" className="w-8 h-8 text-rose-500" />
+          </div>
           <h3 className="text-2xl sm:text-3xl font-extrabold text-rose-600 dark:text-rose-400">
             Defeated by {battle.boss.name}
           </h3>

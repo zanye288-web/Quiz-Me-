@@ -25,11 +25,16 @@ import {
 import {
   CustomUploadedFont,
   DEFAULT_TYPOGRAPHY_CONFIG,
+  deleteFontBinaryFromIdb,
+  detectFontFamilyNameFromBytes,
   extractFontExtension,
+  hydrateCustomFontsFromIdb,
   loadSavedCustomFonts,
+  recordRecentFontUse,
   registerCustomFontsInDocument,
   sanitizeFontFamilyIdentifier,
   saveCustomFontsList,
+  saveFontBinaryToIdb,
   TYPOGRAPHY_CONFIG_STORAGE_KEY,
   TYPOGRAPHY_READABILITY_PRESETS,
   TypographyRoleConfig,
@@ -1271,6 +1276,9 @@ interface ThemeContextType {
   customFonts: CustomUploadedFont[];
   importCustomFont: (file: File) => Promise<{ ok: boolean; font?: CustomUploadedFont; error?: string }>;
   removeCustomFont: (fontId: string) => void;
+  renameCustomFont: (fontId: string, newName: string) => void;
+  toggleFavouriteCustomFont: (fontId: string) => void;
+  assignCustomFontCollection: (fontId: string, collectionId: string | null) => void;
   typographyConfig: TypographyRoleConfig;
   updateTypographyConfig: (patch: Partial<TypographyRoleConfig>) => void;
   applyTypographyPreset: (presetId: string) => void;
@@ -1478,6 +1486,20 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [customFonts, setCustomFontsState] = useState<CustomUploadedFont[]>(() =>
     loadSavedCustomFonts()
   );
+
+  useEffect(() => {
+    let active = true;
+    if (customFonts.some((f) => !f.dataUrl)) {
+      void hydrateCustomFontsFromIdb(customFonts).then((hydrated) => {
+        if (!active) return;
+        registerCustomFontsInDocument(hydrated);
+        setCustomFontsState(hydrated);
+      });
+    }
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [fontFamily, setFontFamilyState] = useState<FontFamilyChoice>(() => {
     const saved = safeGetStorage(FONT_KEY);
@@ -1932,6 +1954,10 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       customFonts,
       "'JetBrains Mono', ui-monospace, monospace"
     );
+    const notesFontCss =
+      !typographyConfig.notesFont || typographyConfig.notesFont === 'inherit'
+        ? appFontCss
+        : resolveFontCssFamily(typographyConfig.notesFont, customFonts, appFontCss);
     const dashboardFontCss =
       typographyConfig.dashboardFont === 'inherit'
         ? appFontCss
@@ -1952,6 +1978,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     );
     root.style.setProperty('--qol-font-question', questionFontCss);
     root.style.setProperty('--qol-font-answer', answerFontCss);
+    root.style.setProperty('--qol-font-notes', notesFontCss);
     root.style.setProperty('--qol-font-math', mathFontCss);
     root.style.setProperty('--qol-font-code', codeFontCss);
     root.style.setProperty('--qol-font-dashboard', dashboardFontCss);
@@ -2229,17 +2256,24 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         reader.readAsDataURL(file);
       });
 
-      const baseName = sanitizeFontFamilyIdentifier(file.name);
+      const detectedFamily = detectFontFamilyNameFromBytes(bytes, file.name);
+      const baseName = detectedFamily || sanitizeFontFamilyIdentifier(file.name);
+      const nowIso = new Date().toISOString();
       const newFont: CustomUploadedFont = {
         id: `custom_${Date.now()}`,
         name: baseName,
         familyName: `${baseName}-${Date.now().toString(36)}`,
+        detectedFamily,
         format: ext,
         dataUrl,
         sizeBytes: bytes.length,
-        uploadedAt: new Date().toISOString(),
+        uploadedAt: nowIso,
+        lastUsedAt: nowIso,
+        isFavourite: false,
+        collectionId: null,
       };
 
+      await saveFontBinaryToIdb(newFont.id, dataUrl);
       const nextList = [...customFonts, newFont];
       const saveRes = saveCustomFontsList(nextList);
       if (!saveRes.ok) {
@@ -2248,6 +2282,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       registerCustomFontsInDocument(nextList);
       setCustomFontsState(nextList);
+      recordRecentFontUse(newFont.id);
       setFontFamily(newFont.id);
       return { ok: true, font: newFont };
     } catch (err: any) {
@@ -2258,11 +2293,38 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const removeCustomFont = (fontId: string) => {
     const nextList = customFonts.filter((f) => f.id !== fontId);
     saveCustomFontsList(nextList);
+    void deleteFontBinaryFromIdb(fontId);
     registerCustomFontsInDocument(nextList);
     setCustomFontsState(nextList);
     if (fontFamily === fontId) {
-      setFontFamily('sans');
+      setFontFamily('plus_jakarta');
     }
+  };
+
+  const renameCustomFont = (fontId: string, newName: string) => {
+    const trimmed = newName.trim().slice(0, 48);
+    if (!trimmed) return;
+    const nextList = customFonts.map((f) =>
+      f.id === fontId ? { ...f, name: trimmed } : f
+    );
+    saveCustomFontsList(nextList);
+    setCustomFontsState(nextList);
+  };
+
+  const toggleFavouriteCustomFont = (fontId: string) => {
+    const nextList = customFonts.map((f) =>
+      f.id === fontId ? { ...f, isFavourite: !f.isFavourite } : f
+    );
+    saveCustomFontsList(nextList);
+    setCustomFontsState(nextList);
+  };
+
+  const assignCustomFontCollection = (fontId: string, collectionId: string | null) => {
+    const nextList = customFonts.map((f) =>
+      f.id === fontId ? { ...f, collectionId } : f
+    );
+    saveCustomFontsList(nextList);
+    setCustomFontsState(nextList);
   };
 
   const setUiStyle = (newStyle: UiStyleMode) => {
@@ -3457,6 +3519,9 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         customFonts,
         importCustomFont,
         removeCustomFont,
+        renameCustomFont,
+        toggleFavouriteCustomFont,
+        assignCustomFontCollection,
         typographyConfig,
         updateTypographyConfig,
         applyTypographyPreset,

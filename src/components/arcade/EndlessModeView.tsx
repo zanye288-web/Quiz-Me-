@@ -24,6 +24,7 @@ import {
   loadEndlessPersonalBest,
   recordEndlessPersonalBest,
 } from '../../utils/arcadeModesEngine';
+import { QuizMeIcon } from '../icons/QuizMeIcons';
 
 interface EndlessModeViewProps {
   userStats: UserStats;
@@ -305,8 +306,8 @@ export const EndlessModeView: React.FC<EndlessModeViewProps> = ({
     return (
       <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-xs space-y-6">
         <div className="text-center space-y-2">
-          <div className="w-16 h-16 rounded-2xl bg-rose-100 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 flex items-center justify-center text-3xl mx-auto">
-            {floorsCleared >= 10 ? '🏆' : '💥'}
+          <div className="w-16 h-16 rounded-2xl bg-rose-100 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 flex items-center justify-center mx-auto">
+            <QuizMeIcon name={floorsCleared >= 10 ? 'trophy' : 'bolt'} className="w-8 h-8" />
           </div>
           <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
             Endless Run Ended at Floor {runState.floor}
@@ -440,12 +441,20 @@ export const EndlessModeView: React.FC<EndlessModeViewProps> = ({
               : 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200'
           }`}
         >
-          <span>
-            {runState.lastOutcome.shieldBlocked
-              ? `🛡️ Golden Shield saved your run! Answer was "${runState.lastOutcome.correctAnswer}".`
-              : runState.lastOutcome.wasCorrect
-              ? `✓ Clean climb! +${runState.lastOutcome.pointsEarned} pts · ${runState.lastOutcome.explanation}`
-              : `⚠️ Missed! 1 life lost. Correct answer was "${runState.lastOutcome.correctAnswer}".`}
+          <span className="inline-flex items-center gap-1.5">
+            {runState.lastOutcome.shieldBlocked ? (
+              <>
+                <QuizMeIcon name="shield" className="w-4 h-4 shrink-0" />
+                <span>Golden Shield saved your run! Answer was &ldquo;{runState.lastOutcome.correctAnswer}&rdquo;.</span>
+              </>
+            ) : runState.lastOutcome.wasCorrect ? (
+              <span>✓ Clean climb! +{runState.lastOutcome.pointsEarned} pts · {runState.lastOutcome.explanation}</span>
+            ) : (
+              <>
+                <QuizMeIcon name="alert" className="w-4 h-4 shrink-0" />
+                <span>Missed! 1 life lost. Correct answer was &ldquo;{runState.lastOutcome.correctAnswer}&rdquo;.</span>
+              </>
+            )}
           </span>
         </div>
       )}

@@ -22,7 +22,9 @@ import {
   ExternalLink,
   Flame,
   FileSpreadsheet,
+  AlertTriangle,
 } from 'lucide-react';
+import { QuizMeIcon } from '../icons/QuizMeIcons';
 import { ExamFormatId } from '../../types/quiz';
 import {
   FORMULA_BOOKLET_DATA,
@@ -326,22 +328,23 @@ export const ExamToolboxModal: React.FC<ExamToolboxModalProps> = ({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
                   {[
-                    { id: 'all', label: 'All Subjects' },
-                    { id: 'mathematics', label: '📐 Mathematics' },
-                    { id: 'physics', label: '⚡ Physics' },
-                    { id: 'chemistry', label: '🧪 Chemistry' },
+                    { id: 'all', label: 'All Subjects', icon: null },
+                    { id: 'mathematics', label: 'Mathematics', icon: 'math' },
+                    { id: 'physics', label: 'Physics', icon: 'bolt' },
+                    { id: 'chemistry', label: 'Chemistry', icon: 'flask' },
                   ].map((cat) => (
                     <button
                       key={cat.id}
                       type="button"
                       onClick={() => setFormulaSubject(cat.id as any)}
-                      className={`px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer ${
+                      className={`px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 ${
                         formulaSubject === cat.id
                           ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-2xs'
                           : 'text-slate-600 dark:text-slate-400'
                       }`}
                     >
-                      {cat.label}
+                      {cat.icon && <QuizMeIcon name={cat.icon} className="w-3.5 h-3.5 shrink-0" />}
+                      <span>{cat.label}</span>
                     </button>
                   ))}
                 </div>
@@ -449,8 +452,9 @@ export const ExamToolboxModal: React.FC<ExamToolboxModalProps> = ({
                         </div>
 
                         {item.commonExaminerTrap && (
-                          <div className="mt-2.5 p-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/40 text-[11px] text-amber-900 dark:text-amber-200">
-                            <strong>⚠️ Chief Examiner Trap:</strong> {item.commonExaminerTrap}
+                          <div className="mt-2.5 p-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/40 text-[11px] text-amber-900 dark:text-amber-200 flex items-start gap-1.5">
+                            <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                            <span><strong>Chief Examiner Trap:</strong> {item.commonExaminerTrap}</span>
                           </div>
                         )}
                       </div>
@@ -797,8 +801,9 @@ export const ExamToolboxModal: React.FC<ExamToolboxModalProps> = ({
                     <div className="p-2.5 rounded-lg bg-indigo-50/60 dark:bg-indigo-950/30 text-[11px] text-indigo-900 dark:text-indigo-200 font-medium">
                       <strong>Examiner Rubric:</strong> {cw.examinerExpectation}
                     </div>
-                    <div className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
-                      💡 Pro Tip: {cw.proTip}
+                    <div className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold flex items-start gap-1.5">
+                      <QuizMeIcon name="lightbulb" className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                      <span>Pro Tip: {cw.proTip}</span>
                     </div>
                   </div>
                 ))}

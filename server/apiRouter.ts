@@ -16,6 +16,8 @@ import { dataIntegrationsRoutes } from './routes/v1/dataIntegrationsRoutes';
 import { publishingRoutes } from './routes/v1/publishingRoutes';
 import { adminOperationsRoutes } from './routes/v1/adminOperationsRoutes';
 import { experimentalLearningRoutes } from './routes/v1/experimentalLearningRoutes';
+import { teacherWorkspaceRoutes } from './routes/teacherWorkspaceRoutes';
+import { schoolSystemRoutes } from './routes/schoolSystemRoutes';
 import { performanceMiddleware } from './infra/performanceMonitor';
 import { requestLoggingMiddleware } from './infra/logger';
 import { API_VERSION } from '../src/domain/sharedModels';
@@ -53,6 +55,8 @@ v1Router.use(mediaAndExaminerRoutes);
 v1Router.use(liveAndFeedbackRoutes);
 v1Router.use(dbRoutes);
 v1Router.use(questionBankRoutes);
+v1Router.use(teacherWorkspaceRoutes);
+v1Router.use(schoolSystemRoutes);
 apiRouter.use('/v1', v1Router);
 
 // Preserve backward-compatible unversioned /api/* mounts so existing quiz clients continue seamlessly
@@ -70,6 +74,8 @@ apiRouter.use(mediaAndExaminerRoutes);
 apiRouter.use(liveAndFeedbackRoutes);
 apiRouter.use(dbRoutes);
 apiRouter.use(questionBankRoutes);
+apiRouter.use(teacherWorkspaceRoutes);
+apiRouter.use(schoolSystemRoutes);
 
 // Centralized structured error middleware (prevents stack trace / secret leakage)
 apiRouter.use(errorHandlerMiddleware);

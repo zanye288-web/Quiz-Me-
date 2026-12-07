@@ -35,6 +35,7 @@ import {
   recordDailyPracticeMinutesAndQuestions,
 } from '../utils/adaptiveLearningEngine';
 import { apiFetch } from '../lib/apiClient';
+import { QuizMeIcon } from './icons/QuizMeIcons';
 
 export interface FlashcardItem {
   id: number;
@@ -54,12 +55,12 @@ interface FlashcardStudioProps {
 }
 
 const STARTER_FLASHCARD_TOPICS = [
-  { topic: 'Neuroscience & Synaptic Plasticity', count: 8, difficulty: 'Intermediate' as DifficultyType, icon: '🧠' },
-  { topic: 'Organic Chemistry Reactions', count: 8, difficulty: 'Advanced' as DifficultyType, icon: '⚗️' },
-  { topic: 'JavaScript ES6+ & Async Loop', count: 8, difficulty: 'Intermediate' as DifficultyType, icon: '💻' },
-  { topic: 'Cellular Respiration & Krebs Cycle', count: 8, difficulty: 'Intermediate' as DifficultyType, icon: '🔬' },
-  { topic: 'Macroeconomics & Monetary Policy', count: 8, difficulty: 'Intermediate' as DifficultyType, icon: '📊' },
-  { topic: 'World War II Turning Points', count: 8, difficulty: 'Beginner' as DifficultyType, icon: '🌍' },
+  { topic: 'Neuroscience & Synaptic Plasticity', count: 8, difficulty: 'Intermediate' as DifficultyType, icon: 'brain' },
+  { topic: 'Organic Chemistry Reactions', count: 8, difficulty: 'Advanced' as DifficultyType, icon: 'atom' },
+  { topic: 'JavaScript ES6+ & Async Loop', count: 8, difficulty: 'Intermediate' as DifficultyType, icon: 'code' },
+  { topic: 'Cellular Respiration & Krebs Cycle', count: 8, difficulty: 'Intermediate' as DifficultyType, icon: 'atom' },
+  { topic: 'Macroeconomics & Monetary Policy', count: 8, difficulty: 'Intermediate' as DifficultyType, icon: 'chart' },
+  { topic: 'World War II Turning Points', count: 8, difficulty: 'Beginner' as DifficultyType, icon: 'globe' },
 ];
 
 export const FlashcardStudio: React.FC<FlashcardStudioProps> = ({
@@ -291,12 +292,12 @@ export const FlashcardStudio: React.FC<FlashcardStudioProps> = ({
       onFlashcardMastered?.(verification.xp, verification.gems);
       setIntegrityToast({
         ok: true,
-        text: `✅ Knew It! Promoted to Spaced Repetition Box ${srUpdated.box} (Next review in ${srUpdated.intervalDays}d: ${srUpdated.nextReviewDate}) • +${verification.xp} XP`,
+        text: `Knew It! Promoted to Spaced Repetition Box ${srUpdated.box} (Next review in ${srUpdated.intervalDays}d: ${srUpdated.nextReviewDate}) • +${verification.xp} XP`,
       });
     } else {
       setIntegrityToast({
         ok: true,
-        text: `✅ Knew It! Promoted to Spaced Repetition Box ${srUpdated.box} (Next review in ${srUpdated.intervalDays}d: ${srUpdated.nextReviewDate}).`,
+        text: `Knew It! Promoted to Spaced Repetition Box ${srUpdated.box} (Next review in ${srUpdated.intervalDays}d: ${srUpdated.nextReviewDate}).`,
       });
     }
     handleNext();
@@ -324,7 +325,7 @@ export const FlashcardStudio: React.FC<FlashcardStudioProps> = ({
     setMasteredIds(newMastered);
     setIntegrityToast({
       ok: true,
-      text: `📚 Didn't Know It — Placed in Spaced Repetition Box ${srUpdated.box} (Due Today / Daily Challenge Queue).`,
+      text: `Didn't Know It — Placed in Spaced Repetition Box ${srUpdated.box} (Due Today / Daily Challenge Queue).`,
     });
     handleNext();
   };
@@ -440,7 +441,9 @@ export const FlashcardStudio: React.FC<FlashcardStudioProps> = ({
                   }}
                   className="p-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 hover:border-amber-400 dark:hover:border-amber-500 text-left transition-all cursor-pointer group"
                 >
-                  <span className="text-xl mb-1 block">{st.icon}</span>
+                  <div className="mb-1.5 w-7 h-7 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                    <QuizMeIcon name={st.icon} className="w-4 h-4" />
+                  </div>
                   <div className="text-xs font-bold text-slate-800 dark:text-slate-200 group-hover:text-amber-600 dark:group-hover:text-amber-400 line-clamp-1">
                     {st.topic}
                   </div>
@@ -782,9 +785,12 @@ export const FlashcardStudio: React.FC<FlashcardStudioProps> = ({
                       </div>
 
                       {currentCard?.mnemonic && (
-                        <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs text-left">
-                          <span className="font-black">💡 Memory Hook: </span>
-                          <span>{currentCard.mnemonic}</span>
+                        <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs text-left flex items-start gap-2">
+                          <QuizMeIcon name="bulb" className="w-4 h-4 shrink-0 mt-0.5" />
+                          <div>
+                            <span className="font-black">Memory Hook: </span>
+                            <span>{currentCard.mnemonic}</span>
+                          </div>
                         </div>
                       )}
 
@@ -803,10 +809,11 @@ export const FlashcardStudio: React.FC<FlashcardStudioProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 border-t border-slate-100 dark:border-slate-800 pt-4">
                 <span className="flex items-center gap-1.5">
                   <RotateCw className="w-3.5 h-3.5" />
+                  <QuizMeIcon name={hasFlippedCurrent || isFlipped ? 'check' : 'lock'} className="w-3.5 h-3.5 shrink-0" />
                   <span>
                     {hasFlippedCurrent || isFlipped
-                      ? '✅ Answer Reviewed (Eligible for Verified XP)'
-                      : '🔒 Flip card to verify recall before marking Mastered'}
+                      ? 'Answer Reviewed (Eligible for Verified XP)'
+                      : 'Flip card to verify recall before marking Mastered'}
                   </span>
                 </span>
                 <span className="hidden sm:inline-block">Shortcuts: Space (Flip) &bull; 1 (Learning) &bull; 2 (Mastered)</span>

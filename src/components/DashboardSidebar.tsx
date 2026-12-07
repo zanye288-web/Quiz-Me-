@@ -46,6 +46,7 @@ import {
   Link2,
   Frame,
   Globe,
+  Building2,
 } from 'lucide-react';
 import { PersonaType, UserStats as UserStatsType, QuizResponse } from '../types/quiz';
 import { useTheme } from '../context/ThemeContext';
@@ -99,7 +100,10 @@ export type DashboardTab =
   | 'operations'
   | 'integrations'
   | 'museum'
-  | 'publishing';
+  | 'publishing'
+  | 'customization'
+  | 'exam_intelligence'
+  | 'school';
 
 interface DashboardSidebarProps {
   activeTab: DashboardTab;
@@ -267,6 +271,14 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           description: 'Global exam papers, Checkpoint, WAEC, JAMB, IGCSE, SAT & AP/IB mock exams',
         },
         {
+          id: 'exam_intelligence' as DashboardTab,
+          label: 'Exam Intelligence',
+          shortLabel: 'Exam Intel',
+          icon: TrendingUp,
+          badge: null,
+          description: 'Historical pattern analyzer, topic ranking, pacing analysis & exam strategy',
+        },
+        {
           id: 'exam' as DashboardTab,
           label: 'Exam Simulator',
           shortLabel: 'Exam Sim',
@@ -413,12 +425,28 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           description: 'Audit questions for ambiguity, mark schemes & Bloom taxonomy',
         },
         {
+          id: 'customization' as DashboardTab,
+          label: 'Export & File Studio',
+          shortLabel: 'Files',
+          icon: FolderDown,
+          badge: null,
+          description: 'Multi-format export, quiz import, offline downloads, storage manager, fonts & templates',
+        },
+        {
           id: 'classroom' as DashboardTab,
-          label: 'Classroom Workspace',
+          label: 'Teacher Workspace',
           shortLabel: 'Classroom',
           icon: Users,
           badge: null,
-          description: 'Local device classroom prototype for assignments & codes',
+          description: 'Manage classes, enrollments, scheduled assignments, marking, moderation & reports',
+        },
+        {
+          id: 'school' as DashboardTab,
+          label: 'School & Institutional',
+          shortLabel: 'School',
+          icon: Building2,
+          badge: null,
+          description: 'Isolated multi-campus school workspaces, departments, roles, bulk enrollment & institutional reports',
         },
         {
           id: 'workspace' as DashboardTab,
@@ -567,7 +595,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   return (
     <aside
       className={`ds-sidebar relative flex flex-col h-full border-r transition-all duration-200 z-30 select-none ${
-        isCollapsed ? 'w-20' : 'w-64 lg:w-72'
+        isCollapsed ? 'w-[68px]' : 'w-64'
       }`}
       style={{
         backgroundColor: 'var(--qm-nav)',
@@ -577,7 +605,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     >
       {/* Navigation Header — aligned pixel-for-pixel to DashboardTopbar height */}
       <div
-        className="h-14 sm:h-16 px-4 border-b flex items-center justify-between shrink-0"
+        className="h-14 px-3.5 border-b flex items-center justify-between shrink-0"
         style={{
           backgroundColor: 'var(--qm-surface)',
           borderColor: 'var(--qm-border)',
@@ -589,13 +617,13 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           className="flex items-center gap-2.5 text-left cursor-pointer group min-w-0"
         >
           <span
-            className="w-9 h-9 rounded-xl flex items-center justify-center border border-black/15 dark:border-white/15 transition-colors duration-150 shrink-0 shadow-xs"
+            className="w-8 h-8 rounded-lg flex items-center justify-center border border-black/15 dark:border-white/15 transition-colors duration-150 shrink-0 shadow-xs"
             style={{
               backgroundColor: 'var(--qm-button)',
               color: 'var(--qm-button-ink)',
             }}
           >
-            <svg viewBox="0 0 32 32" fill="none" className="w-5 h-5" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none" className="w-4 h-4" aria-hidden="true">
               <path
                 d="M18.5 3L7 17.5H15.5L13.5 29L25 14.5H16.5L18.5 3Z"
                 fill="currentColor"
@@ -608,13 +636,13 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           {!isCollapsed && (
             <div className="min-w-0">
               <span
-                className="text-base font-extrabold tracking-tight block leading-none truncate"
+                className="text-sm font-extrabold tracking-tight block leading-none truncate"
                 style={{ color: 'var(--qm-text)' }}
               >
                 QuizMe!
               </span>
               <span
-                className="text-[11px] font-medium block mt-1 truncate"
+                className="text-[10px] font-medium block mt-0.5 truncate"
                 style={{ color: 'var(--qm-text-secondary)' }}
               >
                 {currentDesignSystemMeta.name}
@@ -629,7 +657,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
             soundFx.playClick();
             onToggleCollapse();
           }}
-          className="w-9 h-9 flex items-center justify-center rounded-xl border transition-colors cursor-pointer shrink-0 hover:brightness-95"
+          className="w-8 h-8 flex items-center justify-center rounded-lg border transition-colors cursor-pointer shrink-0 hover:brightness-95"
           style={{
             backgroundColor: 'var(--qm-card)',
             borderColor: 'var(--qm-border)',
@@ -638,7 +666,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           title={isCollapsed ? 'Expand Menu' : 'Collapse Menu'}
           aria-label={isCollapsed ? 'Expand Menu' : 'Collapse Menu'}
         >
-          {isCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+          {isCollapsed ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronLeft className="w-3.5 h-3.5" />}
         </button>
       </div>
 
@@ -686,7 +714,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                         type="button"
                         id={`nav-tab-${item.id}`}
                         onClick={() => handleTabClick(item.id)}
-                        className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left cursor-pointer group relative border transition-all ${
+                        className={`w-full flex items-center ${isCollapsed ? 'justify-center px-1.5' : 'gap-2.5 px-2.5'} py-1.5 rounded-lg text-left cursor-pointer group relative border transition-all ${
                           isActive
                             ? designSystem === 'futuristic_cyber'
                               ? 'font-mono font-semibold shadow-2xs'
@@ -704,15 +732,11 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                         }
                         title={`${item.label} — ${item.description}`}
                       >
-                        <div
-                          className={`p-1.5 rounded-lg shrink-0 transition-colors ${
-                            isActive
-                              ? 'bg-black/10 dark:bg-white/15 text-current'
-                              : 'bg-black/[0.05] dark:bg-white/[0.07] opacity-85 group-hover:opacity-100'
+                        <Icon
+                          className={`w-4 h-4 shrink-0 transition-opacity ${
+                            isActive ? 'opacity-100' : 'opacity-70 group-hover:opacity-100'
                           }`}
-                        >
-                          <Icon className="w-4 h-4" />
-                        </div>
+                        />
 
                         {!isCollapsed && (
                           <div className="flex-1 min-w-0 flex items-center justify-between gap-2">

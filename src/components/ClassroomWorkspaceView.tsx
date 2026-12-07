@@ -1,31 +1,25 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
 import {
-  Users,
-  GraduationCap,
-  PlusCircle,
-  KeyRound,
-  Calendar,
-  FileCheck2,
-  Clock,
-  CheckCircle2,
-  AlertCircle,
-  Copy,
-  Check,
-  ArrowRight,
-  Sparkles,
-  BarChart3,
   BookOpen,
-  Send,
-  UserCheck,
+  Building2,
+  CheckCircle2,
+  Download,
+  GraduationCap,
+  KeyRound,
+  Play,
+  Users,
 } from 'lucide-react';
-import {
-  Classroom,
-  ClassroomAssignment,
-  ClassroomSubmission,
-  UserClassroomRole,
-  ExamBoard,
-} from '../types/examinerIntelligence';
+import type { PersonaType, QuizResponse } from '../types/quiz';
+import type {
+  ActiveClassroomAssignmentContext,
+  EnrollmentStatus,
+  ModerationStatus,
+  ScheduledAssessment,
+  TeacherWorkspaceState,
+  WorkspaceActorRole,
+} from '../types/teacherWorkspace';
+import type { ExamBoard } from '../types/examinerIntelligence';
 import { soundFx } from '../utils/audio';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -35,41 +29,108 @@ import {
   CollaborativeCursorsOverlay,
 } from './CollaborativeCursorsOverlay';
 import {
-  subscribeClassroomPresence,
-  normalizePointerToPercent,
   applyCursorBroadcast,
-  removeCursorByParticipant,
-  pruneStaleCursors,
-  pickParticipantColor,
   DEFAULT_CURSOR_STALE_MS,
-  type ClassroomPresenceUser,
+  normalizePointerToPercent,
+  pickParticipantColor,
+  pruneStaleCursors,
+  removeCursorByParticipant,
+  subscribeClassroomPresence,
   type ClassroomPresenceHandle,
+  type ClassroomPresenceUser,
   type RealtimeConnectionStatus,
   type RemoteCursorPosition,
 } from '../services/classroomPresenceService';
+import {
+  addQuestionToTeacherLibrary,
+  buildIndividualStudentReport,
+  compareTeacherClassesPerformance,
+  computeAssignmentScheduleState,
+  computeClassAssessmentDashboard,
+  createScheduledAssessment,
+  createTeacherClass,
+  createTeacherLibrary,
+  enrollStudentInClass,
+  generateStudentReportHtml,
+  gradeSubmissionManually,
+  joinClassByInviteCode,
+  listAuthorizedAssignmentsForClass,
+  listAuthorizedClasses,
+  listAuthorizedEnrollmentsForClass,
+  loadTeacherWorkspaceStateLocally,
+  reviewModerationItem,
+  sanitizeSubmissionForViewer,
+  saveTeacherWorkspaceStateLocally,
+  submitQuestionForModeration,
+  updateEnrollmentStatus,
+  updateTeacherClass,
+} from '../utils/teacherWorkspaceEngine';
+import {
+  joinClassByCodeFirestore,
+  loadTeacherWorkspaceFromFirestore,
+  syncAssessmentSubmissionToFirestore,
+  syncClassEnrollmentToFirestore,
+  syncModerationItemToFirestore,
+  syncScheduledAssessmentToFirestore,
+  syncTeacherClassToFirestore,
+  syncTeacherLibraryToFirestore,
+} from '../services/firestore';
+import { ClassManagementAndRosterTab } from './classroom/ClassManagementAndRosterTab';
+import { AssignmentsAndScheduleTab } from './classroom/AssignmentsAndScheduleTab';
+import { MarkingAndReportsTab } from './classroom/MarkingAndReportsTab';
+import { ModerationAndLibrariesTab } from './classroom/ModerationAndLibrariesTab';
 
-interface ClassroomWorkspaceViewProps {
+export interface ClassroomWorkspaceViewProps {
+  activeQuiz?: QuizResponse | null;
+  savedQuizzes?: QuizResponse[];
+  defaultRole?: PersonaType;
+  onStartClassroomAssignment?: (
+    quiz: QuizResponse,
+    context: ActiveClassroomAssignmentContext
+  ) => void;
   onLaunchAssignmentQuiz?: (quizTitle: string, subject: string) => void;
+  onOpenQuizCreator?: () => void;
+  onOpenQuestionBank?: () => void;
+  onOpenQualityAudit?: () => void;
   onOpenSupabaseSetup?: () => void;
+  onOpenSchoolWorkspace?: () => void;
 }
 
-const STORAGE_KEY_CLASSROOMS = 'quizme_classrooms_v1';
-const STORAGE_KEY_ASSIGNMENTS = 'quizme_assignments_v1';
-const STORAGE_KEY_SUBMISSIONS = 'quizme_submissions_v1';
+type TeacherWorkspaceTabId = 'roster' | 'assignments' | 'marking' | 'moderation';
 
 export const ClassroomWorkspaceView: React.FC<ClassroomWorkspaceViewProps> = ({
+  activeQuiz = null,
+  savedQuizzes = [],
+  defaultRole = 'Teacher',
+  onStartClassroomAssignment,
   onLaunchAssignmentQuiz,
+  onOpenQuizCreator,
+  onOpenQuestionBank,
+  onOpenQualityAudit,
   onOpenSupabaseSetup,
+  onOpenSchoolWorkspace,
 }) => {
   const { user, userProfile } = useAuth();
   const { reducedMotion } = useTheme();
   const osReducedMotion = useReducedMotion();
   const disableMotion = Boolean(osReducedMotion || reducedMotion);
 
-  const [role, setRole] = useState<UserClassroomRole>('teacher');
-  const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const actorId = user?.uid || 'local_teacher';
+  const actorName = userProfile?.displayName || user?.displayName || 'Educator';
 
-  // Collaborative Realtime Presence & Cursor State
+  const [role, setRole] = useState<WorkspaceActorRole>(
+    defaultRole === 'Student' ? 'student' : 'teacher'
+  );
+  const [teacherTab, setTeacherTab] = useState<TeacherWorkspaceTabId>('roster');
+
+  const [workspaceState, setWorkspaceState] = useState<TeacherWorkspaceState>(() =>
+    loadTeacherWorkspaceStateLocally(user?.uid)
+  );
+  const [selectedClassId, setSelectedClassId] = useState<string>('');
+  const [notice, setNotice] = useState<{ msg: string; tone: 'info' | 'error' } | null>(null);
+  const [joinCodeInput, setJoinCodeInput] = useState('');
+
+  // Supabase Collaborative Realtime Presence & Cursor State
   const workspaceRef = useRef<HTMLDivElement | null>(null);
   const presenceHandleRef = useRef<ClassroomPresenceHandle | null>(null);
   const tabInstanceIdRef = useRef<string>(
@@ -83,92 +144,136 @@ export const ClassroomWorkspaceView: React.FC<ClassroomWorkspaceViewProps> = ({
   const [showCursors, setShowCursors] = useState<boolean>(true);
   const [supabaseConfigTick, setSupabaseConfigTick] = useState<number>(0);
 
-  // Classrooms State
-  const [classrooms, setClassrooms] = useState<Classroom[]>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY_CLASSROOMS);
-      if (saved) return JSON.parse(saved);
-    } catch (e) {
-      console.warn('Failed to parse classrooms', e);
-    }
-    return [];
-  });
+  const showToast = useCallback((msg: string, tone: 'info' | 'error' = 'info') => {
+    setNotice({ msg, tone });
+    setTimeout(() => {
+      setNotice((curr) => (curr?.msg === msg ? null : curr));
+    }, 4500);
+  }, []);
 
-  const [selectedClassroomId, setSelectedClassroomId] = useState<string>(classrooms[0]?.id || '');
-
-  // Assignments State
-  const [assignments, setAssignments] = useState<ClassroomAssignment[]>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY_ASSIGNMENTS);
-      if (saved) return JSON.parse(saved);
-    } catch (e) {
-      console.warn('Failed to parse assignments', e);
-    }
-    return [];
-  });
-
-  // Student Submissions State
-  const [submissions, setSubmissions] = useState<ClassroomSubmission[]>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY_SUBMISSIONS);
-      if (saved) return JSON.parse(saved);
-    } catch (e) {
-      console.warn('Failed to parse submissions', e);
-    }
-    return [];
-  });
-
-  // Modals / Form toggles
-  const [isCreatingClass, setIsCreatingClass] = useState(false);
-  const [newClassName, setNewClassName] = useState('');
-  const [newClassSubject, setNewClassSubject] = useState('Physics');
-  const [newClassBoard, setNewClassBoard] = useState<ExamBoard>('WAEC');
-
-  const [isCreatingAssignment, setIsCreatingAssignment] = useState(false);
-  const [newAsgnTitle, setNewAsgnTitle] = useState('');
-  const [newAsgnDesc, setNewAsgnDesc] = useState('');
-  const [newAsgnDueDate, setNewAsgnDueDate] = useState('');
-
-  const [joinCodeInput, setJoinCodeInput] = useState('');
-  const [joinSuccessMessage, setJoinSuccessMessage] = useState<string | null>(null);
-
-  // Sync to local storage
+  // Load workspace state on user change and hydrate Firestore when authenticated
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_CLASSROOMS, JSON.stringify(classrooms));
-      localStorage.setItem(STORAGE_KEY_ASSIGNMENTS, JSON.stringify(assignments));
-      localStorage.setItem(STORAGE_KEY_SUBMISSIONS, JSON.stringify(submissions));
-    } catch (e) {
-      console.warn('Failed to persist classroom data', e);
-    }
-  }, [classrooms, assignments, submissions]);
+    const local = loadTeacherWorkspaceStateLocally(user?.uid);
+    setWorkspaceState(local);
 
-  const activeClassroom = classrooms.find((c) => c.id === selectedClassroomId) || classrooms[0];
-  const activeAssignments = assignments.filter((a) => a.classroomId === activeClassroom?.id);
-  const activeRoomKey = activeClassroom?.code || 'LOBBY';
+    if (user?.uid) {
+      void loadTeacherWorkspaceFromFirestore(user.uid)
+        .then((remote) => {
+          if (!remote) return;
+          setWorkspaceState((prev) => {
+            const mergeById = <T extends { id: string }>(a: T[], b?: T[]): T[] => {
+              if (!b || b.length === 0) return a;
+              const map = new Map<string, T>();
+              a.forEach((item) => map.set(item.id, item));
+              b.forEach((item) => map.set(item.id, item));
+              return Array.from(map.values());
+            };
+            const merged: TeacherWorkspaceState = {
+              ...prev,
+              classes: mergeById(prev.classes, remote.classes),
+              enrollments: mergeById(prev.enrollments, remote.enrollments),
+              assignments: mergeById(prev.assignments, remote.assignments),
+              submissions: mergeById(prev.submissions, remote.submissions),
+              moderationQueue: mergeById(prev.moderationQueue, remote.moderationQueue),
+              libraries: mergeById(prev.libraries, remote.libraries),
+              updatedAt: new Date().toISOString(),
+            };
+            saveTeacherWorkspaceStateLocally(merged, user.uid);
+            return merged;
+          });
+        })
+        .catch(() => {});
+    }
+  }, [user?.uid]);
+
+  const commitWorkspace = useCallback(
+    (next: TeacherWorkspaceState) => {
+      setWorkspaceState(next);
+      saveTeacherWorkspaceStateLocally(next, user?.uid);
+    },
+    [user?.uid]
+  );
+
+  const authorizedClasses = useMemo(
+    () => listAuthorizedClasses(workspaceState, actorId, role),
+    [workspaceState, actorId, role]
+  );
+
+  const activeClass = useMemo(
+    () =>
+      authorizedClasses.find((c) => c.id === selectedClassId) || authorizedClasses[0] || null,
+    [authorizedClasses, selectedClassId]
+  );
+
+  useEffect(() => {
+    if (activeClass && activeClass.id !== selectedClassId) {
+      setSelectedClassId(activeClass.id);
+    }
+  }, [activeClass, selectedClassId]);
+
+  const authorizedEnrollments = useMemo(() => {
+    if (!activeClass) return [];
+    return listAuthorizedEnrollmentsForClass(workspaceState, activeClass.id, actorId, role);
+  }, [workspaceState, activeClass, actorId, role]);
+
+  const authorizedAssignments = useMemo(() => {
+    if (!activeClass) return [];
+    return listAuthorizedAssignmentsForClass(workspaceState, activeClass.id, actorId, role);
+  }, [workspaceState, activeClass, actorId, role]);
+
+  const authorizedSubmissions = useMemo(() => {
+    return workspaceState.submissions
+      .map((s) => sanitizeSubmissionForViewer(workspaceState, s, actorId, role))
+      .filter((s): s is NonNullable<typeof s> => s !== null);
+  }, [workspaceState, actorId, role]);
+
+  const activeDashboardMetrics = useMemo(() => {
+    if (role !== 'teacher' || !activeClass) return null;
+    try {
+      return computeClassAssessmentDashboard(workspaceState, actorId, activeClass.id);
+    } catch {
+      return null;
+    }
+  }, [workspaceState, role, activeClass, actorId]);
+
+  const classComparison = useMemo(() => {
+    if (role !== 'teacher') return [];
+    return compareTeacherClassesPerformance(workspaceState, actorId);
+  }, [workspaceState, role, actorId]);
+
+  const studentSelfReport = useMemo(() => {
+    if (role !== 'student') return null;
+    try {
+      return buildIndividualStudentReport(workspaceState, {
+        actorId,
+        actorRole: 'student',
+        studentId: actorId,
+      });
+    } catch {
+      return null;
+    }
+  }, [workspaceState, role, actorId]);
+
+  // Supabase Collaborative Presence Effects
+  const activeRoomKey = activeClass?.code || 'LOBBY';
 
   const selfUser = useMemo<ClassroomPresenceUser>(() => {
     const uid = user?.uid || 'guest';
     const participantId = `${uid}_${tabInstanceIdRef.current}`;
-    const displayName =
-      userProfile?.displayName ||
-      user?.displayName ||
-      (role === 'teacher' ? 'Classroom Lead' : 'Scholar');
     return {
       participantId,
       uid,
-      displayName,
+      displayName: actorName,
       role,
       color: pickParticipantColor(participantId),
       joinedAt: new Date().toISOString(),
       activeTarget: activeRoomKey,
     };
-  }, [user?.uid, user?.displayName, userProfile?.displayName, role, activeRoomKey]);
+  }, [user?.uid, actorName, role, activeRoomKey]);
 
   const selfUserRef = useRef<ClassroomPresenceUser>(selfUser);
   selfUserRef.current = selfUser;
 
-  // Listen for dynamic Supabase credential updates from SupabaseSyncModal
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const handleConfigChange = () => setSupabaseConfigTick((t) => t + 1);
@@ -178,11 +283,9 @@ export const ClassroomWorkspaceView: React.FC<ClassroomWorkspaceViewProps> = ({
     };
   }, []);
 
-  // Subscribe to Supabase Realtime Presence & Cursor Broadcast for the active room
   useEffect(() => {
     setRemoteCursors({});
     setPeers([]);
-
     const currentSelf = selfUserRef.current;
     const handle = subscribeClassroomPresence({
       roomCodeOrId: activeRoomKey,
@@ -198,9 +301,7 @@ export const ClassroomWorkspaceView: React.FC<ClassroomWorkspaceViewProps> = ({
         setRemoteCursors((prev) => removeCursorByParticipant(prev, participantId));
       },
     });
-
     presenceHandleRef.current = handle;
-
     return () => {
       handle.disconnect();
       if (presenceHandleRef.current === handle) {
@@ -209,7 +310,6 @@ export const ClassroomWorkspaceView: React.FC<ClassroomWorkspaceViewProps> = ({
     };
   }, [activeRoomKey, supabaseConfigTick, user?.uid]);
 
-  // Keep presence metadata updated when role or displayName changes without tearing down channel
   useEffect(() => {
     presenceHandleRef.current?.updatePresenceMeta({
       role: selfUser.role,
@@ -218,7 +318,6 @@ export const ClassroomWorkspaceView: React.FC<ClassroomWorkspaceViewProps> = ({
     });
   }, [selfUser.role, selfUser.displayName, activeRoomKey]);
 
-  // Prune stale cursors if a classmate goes idle without an explicit leave event
   useEffect(() => {
     const timer = window.setInterval(() => {
       setRemoteCursors((prev) => {
@@ -234,111 +333,344 @@ export const ClassroomWorkspaceView: React.FC<ClassroomWorkspaceViewProps> = ({
       const container = workspaceRef.current;
       const handle = presenceHandleRef.current;
       if (!container || !handle) return;
-
       const coords = normalizePointerToPercent(
         clientX,
         clientY,
         container.getBoundingClientRect()
       );
-      if (coords) {
-        handle.sendCursorMove(coords.xPct, coords.yPct, isPressed);
-      }
+      if (coords) handle.sendCursorMove(coords.xPct, coords.yPct, isPressed);
     },
     []
   );
 
-  const handleWorkspacePointerMove = useCallback(
-    (e: React.PointerEvent<HTMLDivElement>) => {
-      broadcastPointerEvent(e.clientX, e.clientY, (e.buttons & 1) === 1);
-    },
-    [broadcastPointerEvent]
-  );
-
-  const handleWorkspacePointerDown = useCallback(
-    (e: React.PointerEvent<HTMLDivElement>) => {
-      broadcastPointerEvent(e.clientX, e.clientY, true);
-    },
-    [broadcastPointerEvent]
-  );
-
-  const handleWorkspacePointerLeave = useCallback(() => {
-    presenceHandleRef.current?.sendCursorLeave();
-  }, []);
-
-  const handleCopyCode = (code: string) => {
-    navigator.clipboard.writeText(code);
-    setCopiedCode(code);
-    soundFx.playPop();
-    setTimeout(() => setCopiedCode(null), 2500);
+  // Handlers
+  const handleCreateClass = (input: {
+    name: string;
+    subject: string;
+    examBoard: ExamBoard;
+    academicLevel: string;
+    description: string;
+    maxStudents: number;
+  }) => {
+    try {
+      const res = createTeacherClass(workspaceState, {
+        ...input,
+        teacherId: actorId,
+        teacherName: actorName,
+      });
+      commitWorkspace(res.state);
+      setSelectedClassId(res.createdClass.id);
+      if (user?.uid) void syncTeacherClassToFirestore(res.createdClass);
+      soundFx.playComplete();
+      showToast(`Created class "${res.createdClass.name}" (Code: ${res.createdClass.code}).`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to create class.', 'error');
+    }
   };
 
-  const handleCreateClassroom = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newClassName.trim()) return;
-
-    const randomSuffix = Math.floor(10 + Math.random() * 90);
-    const newCode = `${newClassBoard.substring(0, 4).toUpperCase()}-${randomSuffix}`;
-    const newClass: Classroom = {
-      id: `class_${Date.now()}`,
-      code: newCode,
-      name: newClassName.trim(),
-      teacherId: 'teacher_current',
-      teacherName: 'Classroom Lead',
-      subject: newClassSubject,
-      examBoard: newClassBoard,
-      studentCount: 1,
-      activeAssignmentsCount: 0,
-      averageAccuracy: 0,
-      createdAt: new Date().toISOString(),
-    };
-
-    setClassrooms([newClass, ...classrooms]);
-    setSelectedClassroomId(newClass.id);
-    setIsCreatingClass(false);
-    setNewClassName('');
-    soundFx.playComplete();
+  const handleToggleArchiveClass = (classId: string, archived: boolean) => {
+    try {
+      const next = updateTeacherClass(workspaceState, actorId, classId, { archived });
+      commitWorkspace(next);
+      const updated = next.classes.find((c) => c.id === classId);
+      if (updated && user?.uid) void syncTeacherClassToFirestore(updated);
+      showToast(archived ? 'Class archived.' : 'Class restored.');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Update failed.', 'error');
+    }
   };
 
-  const handleCreateAssignment = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newAsgnTitle.trim() || !activeClassroom) return;
-
-    const newAsgn: ClassroomAssignment = {
-      id: `asgn_${Date.now()}`,
-      classroomId: activeClassroom.id,
-      title: newAsgnTitle.trim(),
-      description: newAsgnDesc.trim() || 'Review syllabus requirements and complete assessment.',
-      assignmentType: 'quiz',
-      subject: activeClassroom.subject,
-      examBoard: activeClassroom.examBoard,
-      dueDate: newAsgnDueDate || new Date(Date.now() + 7 * 86400000).toISOString(),
-      totalPoints: 50,
-      createdAt: new Date().toISOString(),
-    };
-
-    setAssignments([newAsgn, ...assignments]);
-    setIsCreatingAssignment(false);
-    setNewAsgnTitle('');
-    setNewAsgnDesc('');
-    soundFx.playCorrect();
+  const handleEnrollStudent = (input: {
+    classId: string;
+    studentId: string;
+    studentName: string;
+    studentEmail?: string;
+    enrolledVia: 'teacher_added' | 'csv_import';
+  }) => {
+    try {
+      const res = enrollStudentInClass(workspaceState, {
+        ...input,
+        actorTeacherId: actorId,
+      });
+      commitWorkspace(res.state);
+      if (user?.uid) void syncClassEnrollmentToFirestore(res.enrollment);
+      soundFx.playCorrect();
+      showToast(`Enrolled ${res.enrollment.studentName}.`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Enrollment failed.', 'error');
+    }
   };
 
-  const handleJoinClassroom = (e: React.FormEvent) => {
+  const handleBulkImportStudents = (classId: string, rawLines: string): number => {
+    const lines = rawLines
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    let currentState = workspaceState;
+    let added = 0;
+    for (const line of lines) {
+      const parts = line.split(',').map((p) => p.trim());
+      const studentName = parts[0];
+      if (!studentName) continue;
+      const studentId =
+        parts[1] ||
+        `stu_${studentName.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_${Math.random().toString(36).slice(2, 6)}`;
+      const studentEmail = parts[2] || undefined;
+      try {
+        const res = enrollStudentInClass(currentState, {
+          classId,
+          studentId,
+          studentName,
+          studentEmail,
+          enrolledVia: 'csv_import',
+          actorTeacherId: actorId,
+        });
+        currentState = res.state;
+        added++;
+        if (user?.uid) void syncClassEnrollmentToFirestore(res.enrollment);
+      } catch {
+        // skip individual invalid line
+      }
+    }
+    if (added > 0) {
+      commitWorkspace(currentState);
+      showToast(`Imported ${added} student(s) to roster.`);
+    } else {
+      showToast('No valid student rows found in CSV text.', 'error');
+    }
+    return added;
+  };
+
+  const handleUpdateEnrollmentStatus = (
+    classId: string,
+    studentId: string,
+    status: EnrollmentStatus
+  ) => {
+    try {
+      const next = updateEnrollmentStatus(workspaceState, actorId, classId, studentId, status);
+      commitWorkspace(next);
+      const updated = next.enrollments.find(
+        (e) => e.classId === classId && e.studentId === studentId
+      );
+      if (updated && user?.uid) void syncClassEnrollmentToFirestore(updated);
+      showToast(`Updated student enrollment to "${status}".`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Status update failed.', 'error');
+    }
+  };
+
+  const handleCreateAssignment = (input: Parameters<typeof createScheduledAssessment>[1] extends infer _ ? any : never) => {
+    try {
+      const res = createScheduledAssessment(workspaceState, {
+        ...input,
+        teacherId: actorId,
+      });
+      commitWorkspace(res.state);
+      if (user?.uid) void syncScheduledAssessmentToFirestore(res.assignment);
+      soundFx.playComplete();
+      showToast(`Scheduled assignment "${res.assignment.title}".`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Assignment creation failed.', 'error');
+    }
+  };
+
+  const handleLaunchAssignmentForQuiz = (assignment: ScheduledAssessment) => {
+    if (onStartClassroomAssignment && activeClass) {
+      const existingAttempts = workspaceState.submissions.filter(
+        (s) => s.assignmentId === assignment.id && s.studentId === actorId
+      ).length;
+      onStartClassroomAssignment(assignment.quizSnapshot, {
+        assignmentId: assignment.id,
+        classId: activeClass.id,
+        className: activeClass.name,
+        assignmentTitle: assignment.title,
+        subject: assignment.subject,
+        studentId: actorId,
+        studentName: actorName,
+        attemptNumber: existingAttempts + 1,
+        persona: role === 'student' ? 'Student' : 'Teacher',
+      });
+      return;
+    }
+    onLaunchAssignmentQuiz?.(assignment.title, assignment.subject);
+  };
+
+  const handleGradeSubmission = (params: {
+    submissionId: string;
+    questionUpdates: Array<{ questionId: number; awardedMarks: number; teacherComment?: string }>;
+    overallFeedback: string;
+    releaseGrades: boolean;
+  }) => {
+    try {
+      const res = gradeSubmissionManually(workspaceState, {
+        teacherId: actorId,
+        teacherName: actorName,
+        ...params,
+      });
+      commitWorkspace(res.state);
+      if (user?.uid) void syncAssessmentSubmissionToFirestore(res.submission);
+      soundFx.playCorrect();
+      showToast(`Saved marks & feedback for ${res.submission.studentName}.`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Grading failed.', 'error');
+    }
+  };
+
+  const handleSubmitForModeration = (params: {
+    classId?: string;
+    subject: string;
+    topic: string;
+    questionText: string;
+    options: string[];
+    correctAnswer: string;
+    explanation: string;
+    difficulty: 'Beginner' | 'Easy' | 'Intermediate' | 'Advanced' | 'Expert' | 'Master';
+  }) => {
+    const res = submitQuestionForModeration(workspaceState, {
+      classId: params.classId,
+      subject: params.subject,
+      topic: params.topic,
+      submittedById: actorId,
+      submittedByName: actorName,
+      sourceType: role === 'student' ? 'student_submission' : 'teacher_draft',
+      question: {
+        id: String(Date.now()),
+        question: params.questionText,
+        questionType: 'multiple_choice',
+        options: params.options,
+        correctAnswer: params.correctAnswer,
+        explanation: params.explanation,
+        difficulty: params.difficulty,
+        subject: params.subject,
+        topic: params.topic,
+      },
+    });
+    commitWorkspace(res.state);
+    if (user?.uid && res.item.classId) void syncModerationItemToFirestore(res.item);
+    showToast(`Submitted question for moderation (${res.item.qualityScore}/100 audit).`);
+  };
+
+  const handleReviewModeration = (params: {
+    itemId: string;
+    decision: Exclude<ModerationStatus, 'pending'>;
+    note: string;
+  }) => {
+    try {
+      const res = reviewModerationItem(workspaceState, {
+        ...params,
+        moderatorId: actorId,
+        moderatorName: actorName,
+      });
+      commitWorkspace(res.state);
+      if (user?.uid && res.item.classId) void syncModerationItemToFirestore(res.item);
+      showToast(`Question marked as "${params.decision}".`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Moderation failed.', 'error');
+    }
+  };
+
+  const handleCreateLibrary = (params: {
+    name: string;
+    subject: string;
+    examBoard: ExamBoard;
+    description: string;
+    visibility: 'private' | 'department' | 'class_shared';
+  }) => {
+    try {
+      const res = createTeacherLibrary(workspaceState, {
+        ownerId: actorId,
+        ownerName: actorName,
+        ...params,
+      });
+      commitWorkspace(res.state);
+      if (user?.uid) void syncTeacherLibraryToFirestore(res.library);
+      showToast(`Created question library "${res.library.name}".`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Library creation failed.', 'error');
+    }
+  };
+
+  const handleAddQuestionsToLibrary = (
+    libraryId: string,
+    questions: QuizResponse['questions'],
+    subject: string
+  ) => {
+    let curr = workspaceState;
+    let count = 0;
+    for (const q of questions.slice(0, 30)) {
+      try {
+        const res = addQuestionToTeacherLibrary(curr, {
+          teacherId: actorId,
+          libraryId,
+          question: q,
+          subject,
+        });
+        curr = res.state;
+        count++;
+      } catch {
+        // skip
+      }
+    }
+    if (count > 0) {
+      commitWorkspace(curr);
+      const updatedLib = curr.libraries.find((l) => l.id === libraryId);
+      if (updatedLib && user?.uid) void syncTeacherLibraryToFirestore(updatedLib);
+      showToast(`Added ${count} question(s) to Teacher Library.`);
+    }
+  };
+
+  const handleStudentJoinByCode = async (e: React.FormEvent) => {
     e.preventDefault();
     const code = joinCodeInput.trim().toUpperCase();
     if (!code) return;
+    try {
+      const localFound = workspaceState.classes.find((c) => c.code.toUpperCase() === code);
+      if (localFound) {
+        const joined = joinClassByInviteCode(workspaceState, {
+          inviteCode: code,
+          studentId: actorId,
+          studentName: actorName,
+          studentEmail: user?.email || undefined,
+        });
+        commitWorkspace(joined.state);
+        setSelectedClassId(joined.joinedClass.id);
+        if (user?.uid) void syncClassEnrollmentToFirestore(joined.enrollment);
+        soundFx.playComplete();
+        showToast(`Enrolled in ${joined.joinedClass.name}!`);
+        setJoinCodeInput('');
+        return;
+      }
 
-    const found = classrooms.find((c) => c.code.toUpperCase() === code);
-    if (found) {
-      setSelectedClassroomId(found.id);
-      setJoinSuccessMessage(`Successfully enrolled in ${found.name}!`);
-      soundFx.playComplete();
-    } else {
-      setJoinSuccessMessage(`No classroom found matching access code "${code}". Ask your teacher to create it first.`);
-      soundFx.playWrong();
+      if (user?.uid) {
+        const remoteJoin = await joinClassByCodeFirestore({
+          inviteCode: code,
+          studentName: actorName,
+          studentEmail: user.email || undefined,
+        });
+        if (remoteJoin) {
+          showToast(`Joined ${remoteJoin.classInfo.name} in cloud classroom!`);
+          setJoinCodeInput('');
+          return;
+        }
+      }
+      showToast(`No active class found for code "${code}".`, 'error');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to join class.', 'error');
     }
-    setJoinCodeInput('');
-    setTimeout(() => setJoinSuccessMessage(null), 4000);
+  };
+
+  const handleDownloadOwnReport = () => {
+    if (!studentSelfReport) return;
+    const html = generateStudentReportHtml(studentSelfReport);
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${studentSelfReport.studentName.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_progress.html`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   const remoteCursorList = Object.values(remoteCursors);
@@ -346,10 +678,10 @@ export const ClassroomWorkspaceView: React.FC<ClassroomWorkspaceViewProps> = ({
   return (
     <div
       ref={workspaceRef}
-      onPointerMove={handleWorkspacePointerMove}
-      onPointerDown={handleWorkspacePointerDown}
-      onPointerLeave={handleWorkspacePointerLeave}
-      className="relative max-w-7xl mx-auto py-1 sm:py-2 space-y-6 pb-12"
+      onPointerMove={(e) => broadcastPointerEvent(e.clientX, e.clientY, (e.buttons & 1) === 1)}
+      onPointerDown={(e) => broadcastPointerEvent(e.clientX, e.clientY, true)}
+      onPointerLeave={() => presenceHandleRef.current?.sendCursorLeave()}
+      className="relative max-w-7xl mx-auto py-2 space-y-6 pb-14"
     >
       <CollaborativeCursorsOverlay
         cursors={remoteCursorList}
@@ -357,61 +689,59 @@ export const ClassroomWorkspaceView: React.FC<ClassroomWorkspaceViewProps> = ({
         disableMotion={disableMotion}
       />
 
-      {/* Header Banner & Role Switcher */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-2">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-              <Users className="w-4 h-4" />
-              <span>Collaborative Learning Syndicate</span>
-              <span aria-hidden="true">·</span>
-              <span>Classroom Workspace</span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-              Classroom & Teacher Workspace
-            </h1>
-            <p className="text-sm text-slate-600 dark:text-slate-400 max-w-2xl">
-              Organize examination assignments, practice rooms, and study groups on this device.
-            </p>
-            <p className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 px-3 py-1.5 rounded-lg">
-              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-              Local Device Workspace: Classrooms, codes, and submissions are saved locally in your browser during beta (no cross-device cloud roster sync yet).
-            </p>
-          </div>
+      {/* Top Header & Workspace Role Switcher */}
+      <div className="border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100 flex items-center gap-2.5">
+            <Users className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+            Teacher & Classroom Workspace
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            Role-isolated classroom cohorts, targeted assignments, auto & manual rubric marking, moderation, and downloadable student reports.
+          </p>
+        </div>
 
-          {/* Teacher vs Student Toggle */}
-          <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
+          {onOpenSchoolWorkspace && (
             <button
-              onClick={() => {
-                setRole('teacher');
-                soundFx.playClick();
-              }}
-              className={`px-4 py-2 text-xs font-bold rounded-lg transition-all ${
+              type="button"
+              onClick={onOpenSchoolWorkspace}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold whitespace-nowrap"
+            >
+              <Building2 className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+              <span>School &amp; District</span>
+            </button>
+          )}
+          <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 p-0.5 bg-slate-50 dark:bg-slate-950">
+            <button
+              type="button"
+              onClick={() => setRole('teacher')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap ${
                 role === 'teacher'
-                  ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                  ? 'bg-indigo-600 text-white'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
               }`}
             >
-              Teacher View
+              <GraduationCap className="w-3.5 h-3.5" />
+              Teacher Workspace
             </button>
             <button
-              onClick={() => {
-                setRole('student');
-                soundFx.playClick();
-              }}
-              className={`px-4 py-2 text-xs font-bold rounded-lg transition-all ${
+              type="button"
+              onClick={() => setRole('student')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap ${
                 role === 'student'
-                  ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                  ? 'bg-indigo-600 text-white'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
               }`}
             >
-              Student View
+              <BookOpen className="w-3.5 h-3.5" />
+              Student Portal
             </button>
           </div>
         </div>
       </div>
 
-      {/* Real-Time Supabase Classmates Presence Bar */}
+      {/* Live Realtime Collaboration Presence Bar */}
       <ClassroomPresenceBar
         connectionStatus={connectionStatus}
         roomLabel={activeRoomKey}
@@ -419,408 +749,269 @@ export const ClassroomWorkspaceView: React.FC<ClassroomWorkspaceViewProps> = ({
         peers={peers}
         activeCursorsCount={remoteCursorList.length}
         showCursors={showCursors}
-        onToggleCursors={() => setShowCursors((prev) => !prev)}
+        onToggleCursors={() => setShowCursors((v) => !v)}
         onRetryConnection={() => setSupabaseConfigTick((t) => t + 1)}
         onOpenSupabaseSetup={onOpenSupabaseSetup}
       />
 
-      {/* Classroom Selection Bar */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-2 overflow-x-auto py-1 max-w-full">
-          <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider mr-1 shrink-0">
-            Your Classrooms:
-          </span>
-          {classrooms.map((c) => (
-            <button
-              key={c.id}
-              onClick={() => {
-                setSelectedClassroomId(c.id);
-                soundFx.playClick();
-              }}
-              className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg shrink-0 transition-colors ${
-                c.id === activeClassroom?.id
-                  ? 'bg-indigo-600 text-white shadow-sm'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-              }`}
-            >
-              {c.name}
-            </button>
-          ))}
+      {notice && (
+        <div
+          role="status"
+          className={`border rounded-xl px-4 py-3 text-xs font-medium flex items-center justify-between ${
+            notice.tone === 'error'
+              ? 'border-rose-300 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200'
+              : 'border-emerald-300 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200'
+          }`}
+        >
+          <span>{notice.msg}</span>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            className="underline ml-4"
+          >
+            Dismiss
+          </button>
         </div>
+      )}
 
-        <div className="flex items-center gap-2">
-          {role === 'teacher' ? (
-            <button
-              onClick={() => setIsCreatingClass(true)}
-              className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5"
-            >
-              <PlusCircle className="w-3.5 h-3.5" />
-              <span>Create Classroom</span>
-            </button>
-          ) : (
-            <form onSubmit={handleJoinClassroom} className="flex items-center gap-2">
+      {role === 'teacher' ? (
+        <>
+          <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
+            {(
+              [
+                { id: 'roster', label: 'Classes & Roster' },
+                { id: 'assignments', label: 'Assignments & Scheduling' },
+                { id: 'marking', label: 'Dashboard, Marking & Reports' },
+                { id: 'moderation', label: 'Moderation & Question Libraries' },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setTeacherTab(tab.id)}
+                className={`px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
+                  teacherTab === tab.id
+                    ? 'bg-indigo-600 text-white'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {teacherTab === 'roster' && (
+            <ClassManagementAndRosterTab
+              classes={authorizedClasses}
+              selectedClassId={activeClass?.id || ''}
+              onSelectClass={setSelectedClassId}
+              enrollments={authorizedEnrollments}
+              onCreateClass={handleCreateClass}
+              onToggleArchiveClass={handleToggleArchiveClass}
+              onEnrollStudent={handleEnrollStudent}
+              onBulkImportStudents={handleBulkImportStudents}
+              onUpdateEnrollmentStatus={handleUpdateEnrollmentStatus}
+              onNotice={showToast}
+            />
+          )}
+
+          {teacherTab === 'assignments' && (
+            <AssignmentsAndScheduleTab
+              activeClass={activeClass}
+              enrollments={authorizedEnrollments}
+              assignments={authorizedAssignments}
+              submissions={authorizedSubmissions}
+              savedQuizzes={savedQuizzes}
+              activeQuiz={activeQuiz}
+              libraries={workspaceState.libraries}
+              onCreateAssignment={handleCreateAssignment}
+              onSimulateStudentLaunch={handleLaunchAssignmentForQuiz}
+              onOpenQuizCreator={onOpenQuizCreator}
+              onNotice={showToast}
+            />
+          )}
+
+          {teacherTab === 'marking' && (
+            <MarkingAndReportsTab
+              workspaceState={workspaceState}
+              teacherId={actorId}
+              activeClass={activeClass}
+              dashboardMetrics={activeDashboardMetrics}
+              classComparison={classComparison}
+              enrollments={authorizedEnrollments}
+              submissions={authorizedSubmissions}
+              onGradeSubmission={handleGradeSubmission}
+              onNotice={showToast}
+            />
+          )}
+
+          {teacherTab === 'moderation' && (
+            <ModerationAndLibrariesTab
+              activeClass={activeClass}
+              moderationQueue={workspaceState.moderationQueue}
+              libraries={workspaceState.libraries}
+              savedQuizzes={savedQuizzes}
+              activeQuiz={activeQuiz}
+              onSubmitForModeration={handleSubmitForModeration}
+              onReviewModerationItem={handleReviewModeration}
+              onCreateLibrary={handleCreateLibrary}
+              onAddQuestionsToLibrary={handleAddQuestionsToLibrary}
+              onScheduleQuizFromLibrary={(quiz) => {
+                if (!activeClass) {
+                  showToast('Create or select a class first to schedule an assignment.', 'error');
+                  return;
+                }
+                handleCreateAssignment({
+                  classId: activeClass.id,
+                  title: quiz.quiz_title,
+                  subject: quiz.subject || activeClass.subject,
+                  instructions: 'Complete all questions.',
+                  quizSnapshot: quiz,
+                  targetScope: 'entire_class',
+                  assignedStudentIds: [],
+                  dueAt: new Date(Date.now() + 7 * 86400_000).toISOString(),
+                  latePolicy: 'allow_with_flag',
+                  latePenaltyPercent: 10,
+                  attemptLimit: 1,
+                  autoReleaseGrades: true,
+                });
+                setTeacherTab('assignments');
+              }}
+              onOpenQuestionBank={onOpenQuestionBank}
+              onOpenQualityAudit={onOpenQualityAudit}
+            />
+          )}
+        </>
+      ) : (
+        /* Student Portal (Strictly Scoped to Enrolled Classes & Own Submissions/Feedback) */
+        <div className="space-y-6">
+          <form
+            onSubmit={handleStudentJoinByCode}
+            className="border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-xl p-5 flex flex-wrap items-center justify-between gap-3"
+          >
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <KeyRound className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                Join Classroom with Invite Code
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Enter your teacher&apos;s invite code to access assigned assessments and private feedback.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
               <input
                 type="text"
-                placeholder="Enter 6-char code (e.g. WAEC-82)"
                 value={joinCodeInput}
                 onChange={(e) => setJoinCodeInput(e.target.value)}
-                className="px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 uppercase font-mono"
+                placeholder="e.g., QM-PHY-XXXXXX"
+                className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-mono uppercase"
               />
               <button
                 type="submit"
-                className="px-3 py-1.5 text-xs font-bold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700"
+                className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold whitespace-nowrap"
               >
-                Join
-              </button>
-            </form>
-          )}
-        </div>
-      </div>
-
-      {joinSuccessMessage && (
-        <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
-          <span>{joinSuccessMessage}</span>
-        </div>
-      )}
-
-      {/* Empty State when no classrooms have been created yet */}
-      {!activeClassroom && (
-        <div className="bg-white dark:bg-slate-900 border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl p-10 text-center space-y-3">
-          <Users className="w-10 h-10 mx-auto text-indigo-500" />
-          <h3 className="text-base font-bold text-slate-900 dark:text-white">
-            No Classrooms Yet
-          </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-            Create your first classroom as an instructor to distribute real assignments and generate a 6-character invite code, or join an existing class code above.
-          </p>
-          {role === 'teacher' && (
-            <button
-              type="button"
-              onClick={() => setIsCreatingClass(true)}
-              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <PlusCircle className="w-4 h-4" />
-              <span>Create Your First Classroom</span>
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* Active Classroom Overview */}
-      {activeClassroom && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-6">
-          <div className="flex flex-col md:flex-row md:items-center justify-between pb-6 border-b border-slate-200 dark:border-slate-800 gap-4">
-            <div>
-              <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mb-1">
-                <span>{activeClassroom.examBoard.replace('_', ' ')}</span>
-                <span aria-hidden="true">·</span>
-                <span>{activeClassroom.subject}</span>
-                <span aria-hidden="true">·</span>
-                <span>Instructor: {activeClassroom.teacherName}</span>
-              </div>
-              <h2 className="text-xl font-bold text-slate-900 dark:text-white">{activeClassroom.name}</h2>
-            </div>
-
-            {/* Room Invite Code Box */}
-            <div className="flex items-center gap-3 bg-slate-50 dark:bg-slate-800/70 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
-              <div>
-                <div className="text-[10px] uppercase font-bold text-slate-400">Class Access Code</div>
-                <div className="text-base font-black font-mono text-indigo-600 dark:text-indigo-400">
-                  {activeClassroom.code}
-                </div>
-              </div>
-              <button
-                onClick={() => handleCopyCode(activeClassroom.code)}
-                className="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-indigo-600"
-                title="Copy code"
-              >
-                {copiedCode === activeClassroom.code ? (
-                  <Check className="w-4 h-4 text-emerald-500" />
-                ) : (
-                  <Copy className="w-4 h-4" />
-                )}
+                Join Class
               </button>
             </div>
-          </div>
+          </form>
 
-          {/* Quick Stats Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-700/60">
-              <div className="text-xs text-slate-500 dark:text-slate-400">Enrolled Students</div>
-              <div className="text-2xl font-black text-slate-900 dark:text-white mt-1">
-                {activeClassroom.studentCount}
-              </div>
+          {authorizedClasses.length === 0 ? (
+            <div className="border border-dashed border-slate-300 dark:border-slate-700 rounded-xl p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+              You are not currently enrolled in any classroom. Join with a class invite code above or ask your teacher to enroll you.
             </div>
-            <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-700/60">
-              <div className="text-xs text-slate-500 dark:text-slate-400">Active Assignments</div>
-              <div className="text-2xl font-black text-indigo-600 dark:text-indigo-400 mt-1">
-                {activeAssignments.length}
-              </div>
-            </div>
-            <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-700/60">
-              <div className="text-xs text-slate-500 dark:text-slate-400">Class Accuracy</div>
-              <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">
-                {activeClassroom.averageAccuracy}%
-              </div>
-            </div>
-          </div>
-
-          {/* Assignments Section */}
-          <div className="space-y-4 pt-2">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                Classroom Assignments
-              </h3>
-              {role === 'teacher' && (
-                <button
-                  onClick={() => setIsCreatingAssignment(true)}
-                  className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 transition-colors flex items-center gap-1.5 shadow-sm"
-                >
-                  <PlusCircle className="w-3.5 h-3.5" />
-                  <span>Assign New Assessment</span>
-                </button>
-              )}
-            </div>
-
-            <div className="space-y-3">
-              {activeAssignments.length === 0 ? (
-                <div className="p-8 text-center text-xs text-slate-500 bg-slate-50 dark:bg-slate-800/30 rounded-xl border border-dashed border-slate-200 dark:border-slate-700">
-                  No assignments yet. Click &quot;Assign New Assessment&quot; to publish work for your students.
-                </div>
-              ) : (
-                activeAssignments.map((asgn) => (
-                  <div
-                    key={asgn.id}
-                    className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 flex flex-col md:flex-row md:items-center justify-between gap-4"
-                  >
-                    <div className="space-y-1 max-w-2xl">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-slate-900 dark:text-white">{asgn.title}</span>
-                        <span className="text-[10px] uppercase font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 px-2 py-0.5 rounded">
-                          {asgn.assignmentType.replace('_', ' ')}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-600 dark:text-slate-400">{asgn.description}</p>
-                      <div className="flex items-center gap-3 text-[11px] text-slate-500 pt-1">
-                        <span className="flex items-center gap-1">
-                          <Calendar className="w-3 h-3 text-slate-400" />
-                          Due: {new Date(asgn.dueDate).toLocaleDateString()}
-                        </span>
-                        <span aria-hidden="true">·</span>
-                        <span>{asgn.totalPoints} Points</span>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      {role === 'student' ? (
-                        <button
-                          onClick={() => {
-                            if (onLaunchAssignmentQuiz) {
-                              onLaunchAssignmentQuiz(asgn.title, asgn.subject);
-                            }
-                          }}
-                          className="px-4 py-2 text-xs font-bold rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white flex items-center gap-1.5 transition-colors shadow-sm"
-                        >
-                          <Sparkles className="w-3.5 h-3.5" />
-                          <span>Start Assignment</span>
-                        </button>
-                      ) : (
-                        <div className="text-right">
-                          <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                            {submissions.filter((s) => s.assignmentId === asgn.id).length} Submissions
-                          </div>
-                          <span className="text-[11px] text-emerald-600 font-medium">All Graded</span>
-                        </div>
-                      )}
-                    </div>
+          ) : (
+            <div className="space-y-6">
+              <div className="border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-xl p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <select
+                      value={activeClass?.id || ''}
+                      onChange={(e) => setSelectedClassId(e.target.value)}
+                      aria-label="Select enrolled class"
+                      className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-semibold"
+                    >
+                      {authorizedClasses.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name} · {c.subject}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="text-xs text-slate-500">
+                      Instructor: {activeClass?.teacherName}
+                    </span>
                   </div>
-                ))
-              )}
-            </div>
-          </div>
+                  {studentSelfReport && (
+                    <button
+                      type="button"
+                      onClick={handleDownloadOwnReport}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      Download My Report
+                    </button>
+                  )}
+                </div>
 
-          {/* Teacher Student Submissions Table */}
-          {role === 'teacher' && submissions.length > 0 && (
-            <div className="space-y-3 pt-4 border-t border-slate-100 dark:border-slate-800">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Recent Student Submissions:
-              </h3>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
-                  <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 font-semibold uppercase text-[10px] tracking-wider">
-                    <tr>
-                      <th className="py-2.5 px-3 rounded-l-lg">Student</th>
-                      <th className="py-2.5 px-3">Score</th>
-                      <th className="py-2.5 px-3">Status</th>
-                      <th className="py-2.5 px-3">Examiner Feedback</th>
-                      <th className="py-2.5 px-3 rounded-r-lg">Date</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {submissions.map((sub) => (
-                      <tr key={sub.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
-                        <td className="py-2.5 px-3 font-semibold text-slate-900 dark:text-white">
-                          {sub.studentName}
-                        </td>
-                        <td className="py-2.5 px-3 font-mono font-bold text-indigo-600 dark:text-indigo-400">
-                          {sub.score}/{sub.maxScore} ({sub.percentage}%)
-                        </td>
-                        <td className="py-2.5 px-3">
-                          <span className="text-emerald-600 font-semibold capitalize flex items-center gap-1">
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            {sub.status}
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400 italic">
-                          {sub.teacherFeedback}
-                        </td>
-                        <td className="py-2.5 px-3 text-slate-400 font-mono text-[11px]">
-                          {new Date(sub.submittedAt).toLocaleDateString()}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                <div className="space-y-3">
+                  {authorizedAssignments.length === 0 ? (
+                    <p className="text-xs text-slate-500 py-4 text-center">
+                      No published assignments available for you in {activeClass?.name} yet.
+                    </p>
+                  ) : (
+                    authorizedAssignments.map((asgn) => {
+                      const scheduleState = computeAssignmentScheduleState(asgn);
+                      const mySub = authorizedSubmissions.find((s) => s.assignmentId === asgn.id);
+                      const canStart = scheduleState === 'open' || scheduleState === 'late_window';
+
+                      return (
+                        <div
+                          key={asgn.id}
+                          className="border border-slate-200 dark:border-slate-800 rounded-lg p-4 flex flex-wrap items-center justify-between gap-3"
+                        >
+                          <div>
+                            <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                              {asgn.title}
+                            </div>
+                            <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+                              {asgn.subject} · {asgn.quizSnapshot.questions.length} Qs · Due{' '}
+                              {asgn.dueAt.slice(0, 16).replace('T', ' ')} · Status:{' '}
+                              <span className="capitalize font-medium">{scheduleState.replace('_', ' ')}</span>
+                            </div>
+                            {mySub?.overallFeedback && (
+                              <p className="text-xs text-indigo-700 dark:text-indigo-300 mt-2">
+                                Teacher Feedback: &ldquo;{mySub.overallFeedback}&rdquo;
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-3">
+                            {mySub ? (
+                              <span className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-emerald-700 dark:text-emerald-400">
+                                <CheckCircle2 className="w-4 h-4" />
+                                {mySub.gradesReleased
+                                  ? `${mySub.percentage}% (${mySub.finalTotalMarks}/${mySub.maxTotalMarks})`
+                                  : 'Submitted · Pending Release'}
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={!canStart}
+                                onClick={() => handleLaunchAssignmentForQuiz(asgn)}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold whitespace-nowrap"
+                              >
+                                <Play className="w-3.5 h-3.5" />
+                                {canStart ? 'Start Assessment' : scheduleState === 'scheduled' ? 'Not Open Yet' : 'Closed'}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
               </div>
             </div>
           )}
-        </div>
-      )}
-
-      {/* Modal: Create Classroom */}
-      {isCreatingClass && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white">Create New Classroom</h3>
-            <form onSubmit={handleCreateClassroom} className="space-y-4">
-              <div>
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                  Classroom Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. WAEC 2026 Biology Mastery"
-                  value={newClassName}
-                  onChange={(e) => setNewClassName(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                    Subject
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={newClassSubject}
-                    onChange={(e) => setNewClassSubject(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                    Exam Board
-                  </label>
-                  <select
-                    value={newClassBoard}
-                    onChange={(e) => setNewClassBoard(e.target.value as ExamBoard)}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                  >
-                    <option value="WAEC">WAEC</option>
-                    <option value="JAMB">JAMB</option>
-                    <option value="Cambridge_IGCSE">Cambridge IGCSE</option>
-                    <option value="Cambridge_ALevel">Cambridge A-Level</option>
-                    <option value="SAT">SAT</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsCreatingClass(false)}
-                  className="px-4 py-2 text-xs font-medium rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 text-xs font-bold rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white"
-                >
-                  Create & Generate Code
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Modal: Create Assignment */}
-      {isCreatingAssignment && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white">Publish New Assignment</h3>
-            <form onSubmit={handleCreateAssignment} className="space-y-4">
-              <div>
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                  Assignment Title
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Circle Theorems & Alternate Segments Exam Drill"
-                  value={newAsgnTitle}
-                  onChange={(e) => setNewAsgnTitle(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                  Instructions & Criteria
-                </label>
-                <textarea
-                  rows={3}
-                  value={newAsgnDesc}
-                  onChange={(e) => setNewAsgnDesc(e.target.value)}
-                  placeholder="Instructions for students (e.g. Show full working for method marks)..."
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                  Due Date
-                </label>
-                <input
-                  type="date"
-                  value={newAsgnDueDate}
-                  onChange={(e) => setNewAsgnDueDate(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsCreatingAssignment(false)}
-                  className="px-4 py-2 text-xs font-medium rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 text-xs font-bold rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white"
-                >
-                  Publish to Class
-                </button>
-              </div>
-            </form>
-          </div>
         </div>
       )}
     </div>

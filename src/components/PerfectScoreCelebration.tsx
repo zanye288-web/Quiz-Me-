@@ -95,7 +95,7 @@ export const PerfectScoreCelebration: React.FC<PerfectScoreCelebrationProps> = (
             <span>
               {isMaxReached
                 ? 'Max Celebrations Reached (3/3)'
-                : `Replay Fireworks 🎊 (${remaining} left)`}
+                : `Replay Fireworks (${remaining} left)`}
             </span>
           </motion.button>
         </div>

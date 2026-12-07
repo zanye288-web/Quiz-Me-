@@ -4,6 +4,10 @@ import {
   QuestionQualityAudit,
   ExamBoard,
 } from '../types/examinerIntelligence';
+import type {
+  DeepFactCheckAIItemResult,
+  QualityVerificationQuestionInput,
+} from '../types/questionQuality';
 import { apiFetch } from '../lib/apiClient';
 
 const API_BASE = '/api';
@@ -94,5 +98,34 @@ export async function auditQuestionQuality(params: {
     sourceCitation: 'Examiner Syndicate AI Quality Inspection',
     isOfficialMarkScheme: false,
     lastAuditedAt: new Date().toISOString(),
+  };
+}
+
+export async function verifyQuestionBatchWithAI(params: {
+  questions: QualityVerificationQuestionInput[];
+  targetBoard?: string;
+  targetDifficulty?: string;
+  learningObjectives?: string[];
+  enableSearchGrounding?: boolean;
+}): Promise<{
+  results: DeepFactCheckAIItemResult[];
+  modelUsed: string;
+}> {
+  const res = await apiFetch(`${API_BASE}/examiner/verify-quality-batch`, {
+    method: 'POST',
+    body: JSON.stringify(params),
+  });
+
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(
+      errorData.error || 'AI quality verification service is currently unavailable.'
+    );
+  }
+
+  const data = await res.json();
+  return {
+    results: Array.isArray(data.results) ? data.results : [],
+    modelUsed: data.modelUsed || 'gemini-4-hydrogen',
   };
 }

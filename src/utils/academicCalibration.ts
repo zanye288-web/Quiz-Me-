@@ -343,6 +343,65 @@ export function verifyEmbeddedSimpleMath(
     }
   }
 
+  // Pattern 1b: Solve unit-coefficient linear equations "x + b = c", "b + x = c", or "ax = c"
+  const unitVarLeftMatch = text.match(/(?:^|[\s:])([a-z])\s*([+-])\s*(\d+(?:\.\d+)?)\s*=\s*([+-]?\d+(?:\.\d+)?)/i);
+  if (unitVarLeftMatch) {
+    const varName = unitVarLeftMatch[1];
+    const b = Number(unitVarLeftMatch[3]) * (unitVarLeftMatch[2] === '-' ? -1 : 1);
+    const c = Number(unitVarLeftMatch[4]);
+    if (Number.isFinite(b) && Number.isFinite(c)) {
+      const expected = Math.round((c - b) * 1e6) / 1e6;
+      const keyMatches = areMathAnswersEquivalent(correctAnswer, String(expected));
+      return {
+        checked: true,
+        valid: keyMatches,
+        expectedValue: String(expected),
+        note: keyMatches
+          ? `Linear equation solution ${varName} = ${expected} verified.`
+          : `Mismatch: ${unitVarLeftMatch[0].trim()} solves to ${expected}, not "${correctAnswer}".`,
+      };
+    }
+  }
+
+  const numPlusVarMatch = text.match(/(\d+(?:\.\d+)?)\s*([+-])\s*([a-z])\s*=\s*([+-]?\d+(?:\.\d+)?)/i);
+  if (numPlusVarMatch) {
+    const b = Number(numPlusVarMatch[1]);
+    const sign = numPlusVarMatch[2] === '-' ? -1 : 1;
+    const varName = numPlusVarMatch[3];
+    const c = Number(numPlusVarMatch[4]);
+    if (Number.isFinite(b) && Number.isFinite(c)) {
+      const expected = Math.round(((c - b) / sign) * 1e6) / 1e6;
+      const keyMatches = areMathAnswersEquivalent(correctAnswer, String(expected));
+      return {
+        checked: true,
+        valid: keyMatches,
+        expectedValue: String(expected),
+        note: keyMatches
+          ? `Linear equation solution ${varName} = ${expected} verified.`
+          : `Mismatch: ${numPlusVarMatch[0]} solves to ${expected}, not "${correctAnswer}".`,
+      };
+    }
+  }
+
+  const simpleCoeffMatch = text.match(/(?:^|[\s:])([+-]?\d+(?:\.\d+)?)\s*([a-z])\s*=\s*([+-]?\d+(?:\.\d+)?)(?:[.?,\s]|$)/i);
+  if (simpleCoeffMatch) {
+    const a = Number(simpleCoeffMatch[1]);
+    const varName = simpleCoeffMatch[2];
+    const c = Number(simpleCoeffMatch[3]);
+    if (Number.isFinite(a) && Math.abs(a) > 1e-9 && Number.isFinite(c)) {
+      const expected = Math.round((c / a) * 1e6) / 1e6;
+      const keyMatches = areMathAnswersEquivalent(correctAnswer, String(expected));
+      return {
+        checked: true,
+        valid: keyMatches,
+        expectedValue: String(expected),
+        note: keyMatches
+          ? `Linear equation solution ${varName} = ${expected} verified.`
+          : `Mismatch: ${simpleCoeffMatch[0].trim()} solves to ${expected}, not "${correctAnswer}".`,
+      };
+    }
+  }
+
   // Pattern 2: Direct arithmetic expression inside question, e.g. "Calculate 15 * 4 + 8"
   const exprMatch = text.match(/(?:what is|calculate|evaluate|simplify|find the value of)\s+([0-9+\-*/^().%\s×÷−]{3,35})/i);
   if (exprMatch) {

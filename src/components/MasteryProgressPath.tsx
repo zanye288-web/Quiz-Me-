@@ -35,6 +35,7 @@ import {
 import { QuizResponse, PersonaType } from '../types/quiz';
 import { useTheme, UI_THEME_CATALOG } from '../context/ThemeContext';
 import { soundFx } from '../utils/audio';
+import { QuizMeIcon } from './icons/QuizMeIcons';
 
 interface MasteryProgressPathProps {
   streakDays?: number;
@@ -213,15 +214,15 @@ export const MasteryProgressPath: React.FC<MasteryProgressPathProps> = ({
 
         {/* Equipped Loadout Card */}
         <div className="flex items-center gap-3.5 px-4 py-3 rounded-xl border border-indigo-200/80 dark:border-indigo-800/60 bg-indigo-50/70 dark:bg-indigo-950/30 shrink-0">
-          <div className="w-11 h-11 rounded-xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 flex items-center justify-center text-2xl shadow-2xs shrink-0">
-            {effectiveProfile.equippedAvatarId || '🦉'}
+          <div className="w-11 h-11 rounded-xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 flex items-center justify-center shadow-2xs shrink-0">
+            <QuizMeIcon name={effectiveProfile.equippedAvatarId || 'owl'} className="w-6 h-6" />
           </div>
           <div className="space-y-0.5">
             <div className="text-[10px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
               Active Mastery Loadout
             </div>
             <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
-              {effectiveProfile.equippedTitle || '🌱 Mistake Alchemist'}
+              {effectiveProfile.equippedTitle || 'Mistake Alchemist'}
             </div>
             <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 flex items-center gap-2 tabular-nums">
               <span>Theme: {effectiveProfile.equippedThemeBadge}</span>

@@ -11,6 +11,7 @@ import {
   verifyQuizBeforePublishAI,
   generateSummaryAndStudyGuideAI,
   organizeExamWithMarkSchemeAI,
+  synthesizeInfiniteRouletteSpinAI,
 } from '../geminiService';
 import {
   aiDailyUserBudgetMiddleware,
@@ -54,6 +55,11 @@ quizAiRoutes.post(
         intelligenceScope,
         language,
         languageName,
+        avoidTopics,
+        avoidStems,
+        quizArchetype,
+        varietySeed,
+        noveltyDirectives,
       } = req.body || {};
 
       let safeMediaUrl: string | undefined = undefined;
@@ -126,6 +132,15 @@ quizAiRoutes.post(
         intelligenceScope: sanitizedScope,
         language: language ? sanitizeString(language, 20) : undefined,
         languageName: languageName ? sanitizeString(languageName, 50) : undefined,
+        avoidTopics: Array.isArray(avoidTopics)
+          ? avoidTopics.slice(0, 25).map((t: unknown) => sanitizeString(String(t || ''), 120)).filter(Boolean)
+          : undefined,
+        avoidStems: Array.isArray(avoidStems)
+          ? avoidStems.slice(0, 20).map((s: unknown) => sanitizeString(String(s || ''), 160)).filter(Boolean)
+          : undefined,
+        quizArchetype: quizArchetype ? sanitizeString(quizArchetype, 120) : undefined,
+        varietySeed: varietySeed ? sanitizeString(varietySeed, 80) : undefined,
+        noveltyDirectives: noveltyDirectives ? sanitizeString(noveltyDirectives, 400) : undefined,
       });
 
       res.json({ success: true, quiz });
@@ -464,3 +479,54 @@ quizAiRoutes.post(
     }
   }
 );
+
+// 10. Infinite Variety Quiz Roulette Idea Synthesizer
+quizAiRoutes.post(
+  '/roulette/spin-idea',
+  requireAuthOrGuestPreview,
+  aiDailyUserBudgetMiddleware,
+  searchRateLimiter,
+  async (req: Request, res: Response) => {
+    try {
+      const {
+        wheelFilter,
+        customAnchor,
+        difficultyBias,
+        recentSpins,
+        academicProfile,
+        nonce,
+      } = req.body || {};
+
+      const validFilters = new Set(['all', 'stem', 'humanities', 'paradoxes', 'scenarios', 'crossover', 'pop_world']);
+      const safeFilter = validFilters.has(wheelFilter) ? wheelFilter : 'all';
+
+      const validDiffs = new Set(['random', 'Beginner', 'Easy', 'Intermediate', 'Advanced', 'Expert']);
+      const safeDiff = validDiffs.has(difficultyBias) ? difficultyBias : 'random';
+
+      const safeRecent = Array.isArray(recentSpins)
+        ? recentSpins.slice(0, 30).map((s: any) => ({
+            topic: sanitizeString(s?.topic || '', 140),
+            archetypeId: s?.archetypeId ? sanitizeString(s.archetypeId, 60) : undefined,
+            twist: s?.twist ? sanitizeString(s.twist, 200) : undefined,
+          }))
+        : [];
+
+      const slice = await synthesizeInfiniteRouletteSpinAI({
+        wheelFilter: safeFilter,
+        customAnchor: customAnchor ? sanitizeString(customAnchor, 120) : undefined,
+        difficultyBias: safeDiff,
+        recentSpins: safeRecent,
+        academicProfile: academicProfile && typeof academicProfile === 'object' ? academicProfile : null,
+        nonce: nonce ? sanitizeString(nonce, 60) : undefined,
+      });
+
+      res.json({ success: true, slice });
+    } catch (err) {
+      res.status(500).json({
+        success: false,
+        error: sanitizeErrorMessage(err, 'Unable to synthesize roulette quiz idea right now.'),
+      });
+    }
+  }
+);
+

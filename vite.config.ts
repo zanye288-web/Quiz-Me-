@@ -31,6 +31,10 @@ export default defineConfig({
       'firebase/auth',
       'firebase/firestore',
       '@supabase/supabase-js',
+      'jszip',
+      'katex',
+      'zod',
+      'pdfjs-dist/legacy/build/pdf.mjs',
     ],
   },
   server: {

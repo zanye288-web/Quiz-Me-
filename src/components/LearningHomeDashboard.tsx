@@ -59,6 +59,7 @@ import { MascotAvatar } from './MascotAvatar';
 import { triggerStandardConfetti } from '../utils/confetti';
 import { WorkspaceStateCard } from './WorkspaceStateCard';
 import { getWorldHeroArtwork } from '../utils/worldArtwork';
+import { QuizMeIcon } from './icons/QuizMeIcons';
 import {
   HOME_WIDGET_CATALOG,
   HomeWidgetId,
@@ -551,7 +552,7 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
   return (
     <div className="qol-font-dashboard max-w-7xl mx-auto py-1 sm:py-2 space-y-6 sm:space-y-7 pb-12">
       {/* Illustrated Visual World Hero Banner */}
-      <section className="qm-hero-banner text-white p-6 sm:p-8 space-y-4">
+      <section className="qm-hero-banner rounded-xl text-white p-5 sm:p-7 space-y-4">
         <img
           src={worldArtwork.imageSrc}
           alt=""
@@ -572,20 +573,21 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
             <motion.button
               type="button"
               onClick={handleMascotHighFive}
-              whileHover={canAnimate ? { scale: 1.06, rotate: -3 } : undefined}
-              whileTap={canAnimate ? { scale: 0.92, rotate: 6 } : undefined}
-              animate={isMascotCheering && canAnimate ? { y: [0, -8, 0, -4, 0] } : undefined}
+              whileHover={canAnimate ? { scale: 1.05, rotate: -2 } : undefined}
+              whileTap={canAnimate ? { scale: 0.94, rotate: 4 } : undefined}
+              animate={isMascotCheering && canAnimate ? { y: [0, -6, 0, -3, 0] } : undefined}
               transition={{ duration: 0.45 }}
               title="Tap your companion for a High-Five cheer!"
               aria-label="Tap your study mascot for a high-five cheer"
-              className="relative group p-2.5 rounded-2xl bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/30 shadow-lg shrink-0 cursor-pointer transition-colors"
+              className="group p-2.5 rounded-xl bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/25 shadow-md shrink-0 cursor-pointer transition-colors flex flex-col items-center gap-1"
             >
               <MascotAvatar
                 mood={isMascotCheering ? 'celebrate' : retentionState.streak.currentStreak >= 3 ? 'streak' : 'happy'}
                 size="md"
               />
-              <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-amber-300 text-slate-950 text-[10px] font-black shadow-sm whitespace-nowrap opacity-95 group-hover:scale-105 transition-transform">
-                {mascotCheerCount > 0 ? `✋ ×${mascotCheerCount}` : '✋ High Five'}
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-200 whitespace-nowrap tabular-nums">
+                <QuizMeIcon name="highFive" className="w-3 h-3 shrink-0" />
+                <span>{mascotCheerCount > 0 ? `×${mascotCheerCount}` : 'Cheer'}</span>
               </span>
             </motion.button>
             <div className="space-y-2 min-w-0">
@@ -614,7 +616,7 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <button
               type="button"
               disabled={isGeneratingQuiz}
@@ -626,15 +628,15 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                   questionCount: 8,
                 })
               }
-              className="qm-tactile-btn h-11 px-5 text-xs sm:text-sm cursor-pointer disabled:opacity-60 whitespace-nowrap"
+              className="qm-tactile-btn h-10 px-4 text-xs sm:text-sm cursor-pointer disabled:opacity-60 whitespace-nowrap"
             >
-              <Sparkles className="w-4 h-4 shrink-0" />
+              <QuizMeIcon name="bolt" className="w-4 h-4 shrink-0" />
               <span>{isGeneratingQuiz ? 'Preparing Quiz...' : 'Start Smart Practice'}</span>
             </button>
             <button
               type="button"
               onClick={() => onNavigateTab('studio')}
-              className="inline-flex items-center gap-1.5 h-11 px-4 rounded-xl border border-white/30 bg-white/15 hover:bg-white/25 backdrop-blur-md text-white text-xs sm:text-sm font-bold cursor-pointer whitespace-nowrap transition-colors"
+              className="inline-flex items-center gap-1.5 h-10 px-4 rounded-lg border border-white/30 bg-white/15 hover:bg-white/25 backdrop-blur-md text-white text-xs sm:text-sm font-bold cursor-pointer whitespace-nowrap transition-colors"
             >
               <span>Custom Quiz Maker</span>
               <ArrowRight className="w-4 h-4 shrink-0" />
@@ -643,7 +645,7 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
         </div>
 
         {rewardBanner && (
-          <div className="relative z-10 px-4 py-2.5 rounded-xl bg-emerald-950/80 border border-emerald-400/50 text-emerald-100 text-xs font-semibold flex items-center gap-2 backdrop-blur-md">
+          <div className="relative z-10 px-4 py-2.5 rounded-lg bg-emerald-950/80 border border-emerald-400/50 text-emerald-100 text-xs font-semibold flex items-center gap-2 backdrop-blur-md">
             <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-300" />
             <span>{rewardBanner}</span>
           </div>
@@ -678,7 +680,7 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                     void handleLoadCompanionBrief();
                   }
                 }}
-                className={`relative inline-flex items-center gap-2 h-9 px-3.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer z-0 whitespace-nowrap border ${
+                className={`relative inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer z-0 whitespace-nowrap border ${
                   isActive ? 'border-transparent' : 'hover:brightness-95'
                 }`}
                 style={
@@ -695,7 +697,7 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                   <motion.span
                     layoutId={canAnimate ? 'hub-subtab-pill' : undefined}
                     transition={getSpringTransition(animationStyle)}
-                    className="absolute inset-0 rounded-xl shadow-2xs -z-10"
+                    className="absolute inset-0 rounded-lg shadow-2xs -z-10"
                     style={{ backgroundColor: effectivePalette.button }}
                   />
                 )}
@@ -888,8 +890,8 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                     >
                       <div className="flex items-center justify-between text-xs font-semibold" style={{ color: 'var(--qm-text-secondary)' }}>
                         <span>Level &amp; Scholar XP</span>
-                        <span className="w-7 h-7 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 flex items-center justify-center text-sm">
-                          {levelProg.rank.badgeEmoji}
+                        <span className="w-7 h-7 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 flex items-center justify-center">
+                          <QuizMeIcon name={levelProg.rank.badgeEmoji} className="w-4 h-4" />
                         </span>
                       </div>
                       <div className="text-2xl font-extrabold tabular-nums">
@@ -2103,11 +2105,12 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                         : 'border-slate-200 dark:border-slate-800 opacity-70'
                     }`}
                   >
-                    <div className="flex items-center justify-between text-xs font-bold text-slate-900 dark:text-white">
-                      <span>
-                        {rank.badgeEmoji} {rank.title}
+                    <div className="flex items-center justify-between text-xs font-bold text-slate-900 dark:text-white gap-2">
+                      <span className="inline-flex items-center gap-1.5 min-w-0">
+                        <QuizMeIcon name={rank.badgeEmoji} className="w-3.5 h-3.5 shrink-0 text-indigo-600 dark:text-indigo-400" />
+                        <span className="truncate">{rank.title}</span>
                       </span>
-                      <span className="tabular-nums text-[11px] text-slate-500">Lv.{rank.minLevel}+</span>
+                      <span className="tabular-nums text-[11px] text-slate-500 shrink-0">Lv.{rank.minLevel}+</span>
                     </div>
                     <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1">
                       {rank.perkDescription}

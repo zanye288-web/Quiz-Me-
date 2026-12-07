@@ -71,21 +71,24 @@ export const PrintableCheatSheetModal: React.FC<PrintableCheatSheetModalProps> =
         <div className="px-5 py-2.5 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2 print:hidden text-xs">
           <span className="font-bold text-slate-500">Preset:</span>
           {[
-            { id: 'waec', label: '🇳🇬 WAEC (WASSCE) & NECO Senior Secondary Compendium' },
-            { id: 'cambridge', label: '🇬🇧 Cambridge IGCSE & A-Level Formula Sheet' },
-            { id: 'sat', label: '🇺🇸 Digital SAT & AP STEM Reference Guide' },
+            { id: 'waec', code: 'NG', label: 'WAEC (WASSCE) & NECO Senior Secondary Compendium' },
+            { id: 'cambridge', code: 'UK', label: 'Cambridge IGCSE & A-Level Formula Sheet' },
+            { id: 'sat', code: 'US', label: 'Digital SAT & AP STEM Reference Guide' },
           ].map((preset) => (
             <button
               key={preset.id}
               type="button"
               onClick={() => setSelectedSheet(preset.id as any)}
-              className={`px-3 py-1.5 rounded-xl font-semibold cursor-pointer ${
+              className={`px-3 py-1.5 rounded-xl font-semibold cursor-pointer inline-flex items-center gap-2 ${
                 selectedSheet === preset.id
                   ? 'bg-indigo-600 text-white shadow-2xs'
                   : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
               }`}
             >
-              {preset.label}
+              <span className="px-1.5 py-0.5 rounded bg-black/10 dark:bg-white/10 text-[10px] font-bold tracking-wider">
+                {preset.code}
+              </span>
+              <span>{preset.label}</span>
             </button>
           ))}
         </div>

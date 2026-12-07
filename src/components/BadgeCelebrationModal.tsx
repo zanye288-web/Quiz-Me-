@@ -106,7 +106,7 @@ export const BadgeCelebrationModal: React.FC<BadgeCelebrationModalProps> = ({
 
   const handleShare = () => {
     soundFx.playClick();
-    const text = `🏆 I just unlocked the "${badge.title}" (${badge.tier} Tier) Badge in Quiz Me!\n"${badge.description}"\nCheck out my learning progress!`;
+    const text = `I just unlocked the "${badge.title}" (${badge.tier} Tier) Badge in Quiz Me!\n"${badge.description}"\nCheck out my learning progress!`;
     navigator.clipboard.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);

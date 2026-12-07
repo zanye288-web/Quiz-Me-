@@ -354,5 +354,369 @@ service cloud.firestore {
                     );
       allow delete: if isAuthenticated() && (resource.data.hostId == request.auth.uid || isAdmin());
     }
+
+    // ===============================================================
+    // Phase 16: Advanced Teacher Workspace (Strict Student Privacy & RBAC)
+    // ===============================================================
+
+    function isClassTeacher(classId) {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/teacher_classes/$(classId)) &&
+        get(/databases/$(database)/documents/teacher_classes/$(classId)).data.teacherId == request.auth.uid;
+    }
+
+    function isEnrolledStudent(classId) {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/teacher_classes/$(classId)/enrollments/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/teacher_classes/$(classId)/enrollments/$(request.auth.uid)).data.status == 'active';
+    }
+
+    function isValidTeacherClass(data, classId) {
+      return isValidId(classId) &&
+        data.keys().hasAll(['id', 'name', 'subject', 'code', 'teacherId']) &&
+        data.keys().hasOnly([
+          'id', 'name', 'subject', 'examBoard', 'academicLevel', 'description', 'code',
+          'teacherId', 'teacherName', 'coTeacherIds', 'archived', 'maxStudents', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == classId &&
+        data.teacherId == request.auth.uid &&
+        data.name is string && data.name.size() > 0 && data.name.size() <= 120 &&
+        data.subject is string && data.subject.size() > 0 && data.subject.size() <= 80 &&
+        data.code is string && data.code.size() >= 4 && data.code.size() <= 32 &&
+        isValidOptionalString(data, 'description', 500) &&
+        (!('maxStudents' in data) || (data.maxStudents is number && data.maxStudents >= 1 && data.maxStudents <= 500));
+    }
+
+    // Invite Code Lookup Index (Zero Student PII — enables direct single-doc join by code)
+    match /class_invite_codes/{inviteCode} {
+      allow get: if isAuthenticated() && isValidId(inviteCode);
+      allow list: if false;
+      allow create, update: if isAuthenticated() &&
+                              isValidId(inviteCode) &&
+                              request.resource.data.code == inviteCode &&
+                              request.resource.data.teacherId == request.auth.uid &&
+                              request.resource.data.classId is string &&
+                              request.resource.data.classId.size() > 0 &&
+                              request.resource.data.classId.size() <= 128;
+      allow delete: if isAuthenticated() && (resource.data.teacherId == request.auth.uid || isAdmin());
+    }
+
+    // Teacher Classes & Scoped Classroom Subcollections
+    match /teacher_classes/{classId} {
+      allow get: if isAuthenticated() && (
+                     resource.data.teacherId == request.auth.uid ||
+                     isEnrolledStudent(classId) ||
+                     isAdmin()
+                   );
+      allow list: if isAuthenticated() && (
+                     resource.data.teacherId == request.auth.uid ||
+                     isAdmin()
+                   );
+      allow create: if isAuthenticated() && isValidTeacherClass(request.resource.data, classId);
+      allow update: if isAuthenticated() &&
+                      resource.data.teacherId == request.auth.uid &&
+                      request.resource.data.teacherId == resource.data.teacherId &&
+                      request.resource.data.id == resource.data.id &&
+                      request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                        'name', 'subject', 'examBoard', 'academicLevel', 'description', 'archived', 'maxStudents', 'updatedAt'
+                      ]);
+      allow delete: if isAuthenticated() && (resource.data.teacherId == request.auth.uid || isAdmin());
+
+      // Student Enrollments: strictly isolated to owning teacher and self student
+      match /enrollments/{studentId} {
+        allow get, list: if isClassTeacher(classId) || isOwner(studentId) || isAdmin();
+        allow create: if isValidId(studentId) &&
+                        request.resource.data.classId == classId &&
+                        request.resource.data.studentId == studentId &&
+                        request.resource.data.studentName is string &&
+                        request.resource.data.studentName.size() > 0 &&
+                        request.resource.data.studentName.size() <= 120 &&
+                        (
+                          isClassTeacher(classId) ||
+                          (isOwner(studentId) &&
+                           request.resource.data.enrolledVia == 'invite_code' &&
+                           request.resource.data.status == 'active')
+                        );
+        allow update: if isClassTeacher(classId) &&
+                        request.resource.data.classId == resource.data.classId &&
+                        request.resource.data.studentId == resource.data.studentId &&
+                        request.resource.data.status in ['active', 'invited', 'suspended', 'removed'] &&
+                        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                          'status', 'studentName', 'studentEmail', 'updatedAt'
+                        ]);
+        allow delete: if isClassTeacher(classId) || isAdmin();
+      }
+
+      // Scheduled Assignments: students only see published assignments targeted to them
+      match /assignments/{assignmentId} {
+        allow get, list: if isClassTeacher(classId) ||
+                           (isEnrolledStudent(classId) &&
+                            resource.data.get('statusOverride', 'published') != 'draft' &&
+                            resource.data.get('statusOverride', 'published') != 'cancelled' &&
+                            (resource.data.targetScope == 'entire_class' ||
+                             request.auth.uid in resource.data.assignedStudentIds)) ||
+                           isAdmin();
+        allow create: if isClassTeacher(classId) &&
+                        isValidId(assignmentId) &&
+                        request.resource.data.id == assignmentId &&
+                        request.resource.data.classId == classId &&
+                        request.resource.data.teacherId == request.auth.uid &&
+                        request.resource.data.title is string &&
+                        request.resource.data.title.size() > 0 &&
+                        request.resource.data.title.size() <= 200 &&
+                        request.resource.data.targetScope in ['entire_class', 'selected_students'];
+        allow update: if isClassTeacher(classId) &&
+                        request.resource.data.classId == resource.data.classId &&
+                        request.resource.data.teacherId == resource.data.teacherId &&
+                        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                          'title', 'subject', 'instructions', 'targetScope', 'assignedStudentIds',
+                          'openAt', 'dueAt', 'closeAt', 'latePolicy', 'latePenaltyPercent',
+                          'timeLimitMinutes', 'attemptLimit', 'autoReleaseGrades', 'statusOverride', 'updatedAt'
+                        ]);
+        allow delete: if isClassTeacher(classId) || isAdmin();
+      }
+
+      // Student Submissions: strictly scoped to owning teacher and submitting student (never peers)
+      match /submissions/{submissionId} {
+        allow get, list: if isClassTeacher(classId) ||
+                           (isAuthenticated() &&
+                            resource.data.studentId == request.auth.uid &&
+                            isEnrolledStudent(classId)) ||
+                           isAdmin();
+        allow create: if isAuthenticated() &&
+                        isValidId(submissionId) &&
+                        isEnrolledStudent(classId) &&
+                        request.resource.data.id == submissionId &&
+                        request.resource.data.classId == classId &&
+                        request.resource.data.studentId == request.auth.uid &&
+                        request.resource.data.status in ['submitted', 'auto_graded', 'needs_manual_marking', 'late'] &&
+                        request.resource.data.percentage is number &&
+                        request.resource.data.percentage >= 0 &&
+                        request.resource.data.percentage <= 100;
+        allow update: if isClassTeacher(classId) &&
+                        request.resource.data.classId == resource.data.classId &&
+                        request.resource.data.studentId == resource.data.studentId &&
+                        request.resource.data.assignmentId == resource.data.assignmentId &&
+                        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                          'status', 'rawTotalMarks', 'finalTotalMarks', 'percentage',
+                          'autoGradedMarks', 'manualGradedMarks', 'questionMarks',
+                          'overallFeedback', 'gradedByTeacherId', 'gradedByTeacherName',
+                          'gradedAt', 'gradesReleased', 'updatedAt'
+                        ]);
+        allow delete: if isClassTeacher(classId) || isAdmin();
+      }
+
+      // Classroom Question Moderation Queue
+      match /moderation_items/{itemId} {
+        allow get, list: if isClassTeacher(classId) ||
+                           (isAuthenticated() && resource.data.submittedById == request.auth.uid) ||
+                           isAdmin();
+        allow create: if isAuthenticated() &&
+                        isValidId(itemId) &&
+                        request.resource.data.id == itemId &&
+                        request.resource.data.submittedById == request.auth.uid &&
+                        request.resource.data.status == 'pending' &&
+                        (isClassTeacher(classId) || isEnrolledStudent(classId));
+        allow update: if isClassTeacher(classId) &&
+                        request.resource.data.submittedById == resource.data.submittedById &&
+                        request.resource.data.status in ['pending', 'approved', 'revision_requested', 'rejected'] &&
+                        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                          'question', 'status', 'qualityScore', 'qualityGrade',
+                          'moderatorNote', 'history', 'updatedAt'
+                        ]);
+        allow delete: if isClassTeacher(classId) || isAdmin();
+      }
+    }
+
+    // Curated Teacher Question Libraries
+    match /teacher_libraries/{libraryId} {
+      allow get, list: if isAuthenticated() && (
+                           resource.data.ownerId == request.auth.uid ||
+                           resource.data.visibility == 'department' ||
+                           isAdmin()
+                         );
+      allow create: if isAuthenticated() &&
+                      isValidId(libraryId) &&
+                      request.resource.data.id == libraryId &&
+                      request.resource.data.ownerId == request.auth.uid &&
+                      request.resource.data.name is string &&
+                      request.resource.data.name.size() > 0 &&
+                      request.resource.data.name.size() <= 120 &&
+                      request.resource.data.visibility in ['private', 'department', 'class_shared'];
+      allow update: if isAuthenticated() &&
+                      resource.data.ownerId == request.auth.uid &&
+                      request.resource.data.ownerId == resource.data.ownerId &&
+                      request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                        'name', 'subject', 'examBoard', 'description', 'visibility',
+                        'sharedClassIds', 'items', 'updatedAt'
+                      ]);
+      allow delete: if isAuthenticated() && (resource.data.ownerId == request.auth.uid || isAdmin());
+    }
+
+    // ===============================================================
+    // Phase 17: School & Institutional Learning System (Strict Multi-School Isolation)
+    // ===============================================================
+
+    function isSchoolMember(schoolId) {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/schools/$(schoolId)/members/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/schools/$(schoolId)/members/$(request.auth.uid)).data.status == 'active';
+    }
+
+    function schoolMemberRole(schoolId) {
+      return get(/databases/$(database)/documents/schools/$(schoolId)/members/$(request.auth.uid)).data.schoolRole;
+    }
+
+    function isSchoolAdmin(schoolId) {
+      return isSchoolMember(schoolId) && schoolMemberRole(schoolId) == 'school_admin';
+    }
+
+    function isCampusOrSchoolAdmin(schoolId) {
+      return isSchoolMember(schoolId) &&
+        schoolMemberRole(schoolId) in ['school_admin', 'campus_admin'];
+    }
+
+    function isSchoolStaff(schoolId) {
+      return isSchoolMember(schoolId) &&
+        schoolMemberRole(schoolId) in ['school_admin', 'campus_admin', 'department_head', 'teacher'];
+    }
+
+    match /schools/{schoolId} {
+      allow get: if isAuthenticated() && (
+                     resource.data.principalUid == request.auth.uid ||
+                     isSchoolMember(schoolId) ||
+                     isAdmin()
+                   );
+      allow list: if isAuthenticated() && (
+                     resource.data.principalUid == request.auth.uid ||
+                     isAdmin()
+                   );
+      allow create: if isAuthenticated() &&
+                      isValidId(schoolId) &&
+                      request.resource.data.id == schoolId &&
+                      request.resource.data.principalUid == request.auth.uid &&
+                      request.resource.data.name is string &&
+                      request.resource.data.name.size() > 0 &&
+                      request.resource.data.name.size() <= 120 &&
+                      request.resource.data.isolationMode == 'strict_school';
+      allow update: if isAuthenticated() &&
+                      (resource.data.principalUid == request.auth.uid || isSchoolAdmin(schoolId) || isAdmin()) &&
+                      request.resource.data.id == resource.data.id &&
+                      request.resource.data.principalUid == resource.data.principalUid &&
+                      request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                        'name', 'slug', 'academicYear', 'examBoard', 'status', 'branding', 'updatedAt'
+                      ]);
+      allow delete: if isAuthenticated() && (resource.data.principalUid == request.auth.uid || isAdmin());
+
+      match /campuses/{campusId} {
+        allow get, list: if isSchoolMember(schoolId) || isAdmin();
+        allow create: if (isSchoolAdmin(schoolId) ||
+                         (isAuthenticated() && get(/databases/$(database)/documents/schools/$(schoolId)).data.principalUid == request.auth.uid) ||
+                         isAdmin()) &&
+                        isValidId(campusId) &&
+                        request.resource.data.id == campusId &&
+                        request.resource.data.schoolId == schoolId;
+        allow update: if (isSchoolAdmin(schoolId) || isAdmin()) &&
+                        request.resource.data.schoolId == resource.data.schoolId &&
+                        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                          'name', 'code', 'location', 'timezone', 'campusLeadUid', 'status', 'maxCapacity', 'updatedAt'
+                        ]);
+        allow delete: if isSchoolAdmin(schoolId) || isAdmin();
+      }
+
+      match /departments/{departmentId} {
+        allow get, list: if isSchoolMember(schoolId) || isAdmin();
+        allow create: if (isCampusOrSchoolAdmin(schoolId) || isAdmin()) &&
+                        isValidId(departmentId) &&
+                        request.resource.data.id == departmentId &&
+                        request.resource.data.schoolId == schoolId;
+        allow update: if (isCampusOrSchoolAdmin(schoolId) || isAdmin()) &&
+                        request.resource.data.schoolId == resource.data.schoolId &&
+                        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                          'campusId', 'name', 'code', 'headTeacherUid', 'description', 'updatedAt'
+                        ]);
+        allow delete: if isCampusOrSchoolAdmin(schoolId) || isAdmin();
+      }
+
+      match /members/{memberUid} {
+        allow get, list: if isSchoolStaff(schoolId) || isOwner(memberUid) || isAdmin();
+        allow create: if isValidId(memberUid) &&
+                        request.resource.data.schoolId == schoolId &&
+                        request.resource.data.uid == memberUid &&
+                        request.resource.data.schoolRole in ['school_admin', 'campus_admin', 'department_head', 'teacher', 'student'] &&
+                        (
+                          (isAuthenticated() &&
+                           memberUid == request.auth.uid &&
+                           request.resource.data.schoolRole == 'school_admin' &&
+                           get(/databases/$(database)/documents/schools/$(schoolId)).data.principalUid == request.auth.uid) ||
+                          isCampusOrSchoolAdmin(schoolId) ||
+                          isAdmin()
+                        );
+        allow update: if (isCampusOrSchoolAdmin(schoolId) || isAdmin()) &&
+                        request.resource.data.schoolId == resource.data.schoolId &&
+                        request.resource.data.uid == resource.data.uid &&
+                        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                          'displayName', 'email', 'schoolRole', 'campusIds', 'departmentIds', 'status', 'updatedAt'
+                        ]);
+        allow delete: if isSchoolAdmin(schoolId) || isAdmin();
+      }
+
+      match /allocations/{allocationId} {
+        allow get, list: if isSchoolStaff(schoolId) ||
+                           (isSchoolMember(schoolId) && request.auth.uid in resource.data.studentUids) ||
+                           isAdmin();
+        allow create: if (isSchoolStaff(schoolId) || isAdmin()) &&
+                        isValidId(allocationId) &&
+                        request.resource.data.id == allocationId &&
+                        request.resource.data.schoolId == schoolId;
+        allow update: if (isSchoolStaff(schoolId) || isAdmin()) &&
+                        request.resource.data.schoolId == resource.data.schoolId;
+        allow delete: if isCampusOrSchoolAdmin(schoolId) || isAdmin();
+      }
+
+      match /assessments/{assessmentId} {
+        allow get, list: if isSchoolStaff(schoolId) ||
+                           (isSchoolMember(schoolId) && resource.data.status != 'draft') ||
+                           isAdmin();
+        allow create: if (isSchoolStaff(schoolId) || isAdmin()) &&
+                        isValidId(assessmentId) &&
+                        request.resource.data.id == assessmentId &&
+                        request.resource.data.schoolId == schoolId;
+        allow update: if (isSchoolStaff(schoolId) || isAdmin()) &&
+                        request.resource.data.schoolId == resource.data.schoolId;
+        allow delete: if isCampusOrSchoolAdmin(schoolId) || isAdmin();
+      }
+
+      match /results/{resultId} {
+        allow get, list: if isSchoolStaff(schoolId) ||
+                           (isSchoolMember(schoolId) && resource.data.studentUid == request.auth.uid) ||
+                           isAdmin();
+        allow create: if isSchoolMember(schoolId) &&
+                        isValidId(resultId) &&
+                        request.resource.data.id == resultId &&
+                        request.resource.data.schoolId == schoolId &&
+                        request.resource.data.studentUid == request.auth.uid &&
+                        request.resource.data.percentage is number &&
+                        request.resource.data.percentage >= 0 &&
+                        request.resource.data.percentage <= 100;
+        allow update, delete: if isSchoolAdmin(schoolId) || isAdmin();
+      }
+
+      match /calendar_events/{eventId} {
+        allow get, list: if isSchoolMember(schoolId) || isAdmin();
+        allow create, update, delete: if isCampusOrSchoolAdmin(schoolId) || isAdmin();
+      }
+
+      match /resources/{resourceId} {
+        allow get, list: if isSchoolStaff(schoolId) ||
+                           (isSchoolMember(schoolId) && resource.data.visibility != 'teacher_only') ||
+                           isAdmin();
+        allow create: if (isSchoolStaff(schoolId) || isAdmin()) &&
+                        isValidId(resourceId) &&
+                        request.resource.data.id == resourceId &&
+                        request.resource.data.schoolId == schoolId;
+        allow update, delete: if isSchoolStaff(schoolId) || isAdmin();
+      }
+    }
   }
 }

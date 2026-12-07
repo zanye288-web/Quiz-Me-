@@ -22,6 +22,7 @@ import {
   formatMathToPlainUnicode,
   formatMathToRichHtml,
 } from '../utils/mathNotation';
+import { QuizExportCenterModal } from './customization/QuizExportCenterModal';
 
 interface ExamWorksheetModalProps {
   quiz: QuizResponse;
@@ -60,6 +61,7 @@ export const ExamWorksheetModal: React.FC<ExamWorksheetModalProps> = ({
   const [includeExplanations, setIncludeExplanations] = useState(true);
   const [aiOrganizing, setAiOrganizing] = useState(false);
   const [organizedExam, setOrganizedExam] = useState<OrganizedExamData | null>(null);
+  const [showExportCenter, setShowExportCenter] = useState(false);
 
   const runAiExamOrganizer = async () => {
     setAiOrganizing(true);
@@ -353,6 +355,18 @@ export const ExamWorksheetModal: React.FC<ExamWorksheetModalProps> = ({
 
             <button
               type="button"
+              onClick={() => {
+                soundFx.playClick();
+                setShowExportCenter(true);
+              }}
+              className="px-3 py-2 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Export Center</span>
+            </button>
+
+            <button
+              type="button"
               onClick={onClose}
               className="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-800 cursor-pointer"
             >
@@ -558,6 +572,16 @@ export const ExamWorksheetModal: React.FC<ExamWorksheetModalProps> = ({
           </div>
         </div>
       </div>
+      <QuizExportCenterModal
+        isOpen={showExportCenter}
+        onClose={() => setShowExportCenter(false)}
+        quiz={quiz}
+        initialConfigOverride={{
+          institutionName,
+          includeAnswers: worksheetType !== 'student',
+          includeExplanations,
+        }}
+      />
     </div>
   );
 };

@@ -1660,3 +1660,352 @@ export async function fetchDigitalTwinFromFirestore(
     return null;
   }
 }
+
+// ============================================================================
+// Phase 16: Advanced Teacher Workspace Firestore Sync
+// ============================================================================
+
+export async function syncTeacherClassToFirestore(
+  cls: import('../types/teacherWorkspace').TeacherClass
+): Promise<boolean> {
+  const uid = auth.currentUser?.uid;
+  if (!uid || cls.teacherId !== uid) return false;
+  try {
+    const classRef = doc(db, 'teacher_classes', cls.id);
+    await setDoc(
+      classRef,
+      stripUndefinedDeep({
+        ...cls,
+        updatedAt: new Date().toISOString(),
+      }),
+      { merge: true }
+    );
+    const codeRef = doc(db, 'class_invite_codes', cls.code);
+    await setDoc(
+      codeRef,
+      {
+        code: cls.code,
+        classId: cls.id,
+        teacherId: cls.teacherId,
+        subject: cls.subject,
+        name: cls.name,
+        archived: cls.archived,
+      },
+      { merge: true }
+    );
+    return true;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `teacher_classes/${cls.id}`);
+    return false;
+  }
+}
+
+export async function syncClassEnrollmentToFirestore(
+  enrollment: import('../types/teacherWorkspace').ClassEnrollment
+): Promise<boolean> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) return false;
+  try {
+    const ref = doc(db, 'teacher_classes', enrollment.classId, 'enrollments', enrollment.studentId);
+    await setDoc(ref, stripUndefinedDeep(enrollment), { merge: true });
+    return true;
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.WRITE,
+      `teacher_classes/${enrollment.classId}/enrollments/${enrollment.studentId}`
+    );
+    return false;
+  }
+}
+
+export async function syncScheduledAssessmentToFirestore(
+  assignment: import('../types/teacherWorkspace').ScheduledAssessment
+): Promise<boolean> {
+  const uid = auth.currentUser?.uid;
+  if (!uid || assignment.teacherId !== uid) return false;
+  try {
+    const ref = doc(db, 'teacher_classes', assignment.classId, 'assignments', assignment.id);
+    await setDoc(ref, stripUndefinedDeep(assignment), { merge: true });
+    return true;
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.WRITE,
+      `teacher_classes/${assignment.classId}/assignments/${assignment.id}`
+    );
+    return false;
+  }
+}
+
+export async function syncAssessmentSubmissionToFirestore(
+  submission: import('../types/teacherWorkspace').AssessmentSubmission
+): Promise<boolean> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) return false;
+  try {
+    const ref = doc(db, 'teacher_classes', submission.classId, 'submissions', submission.id);
+    await setDoc(ref, stripUndefinedDeep(submission), { merge: true });
+    return true;
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.WRITE,
+      `teacher_classes/${submission.classId}/submissions/${submission.id}`
+    );
+    return false;
+  }
+}
+
+export async function syncModerationItemToFirestore(
+  item: import('../types/teacherWorkspace').ModerationQueueItem
+): Promise<boolean> {
+  const uid = auth.currentUser?.uid;
+  if (!uid || !item.classId) return false;
+  try {
+    const ref = doc(db, 'teacher_classes', item.classId, 'moderation_items', item.id);
+    await setDoc(ref, stripUndefinedDeep(item), { merge: true });
+    return true;
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.WRITE,
+      `teacher_classes/${item.classId}/moderation_items/${item.id}`
+    );
+    return false;
+  }
+}
+
+export async function syncTeacherLibraryToFirestore(
+  library: import('../types/teacherWorkspace').TeacherQuestionLibrary
+): Promise<boolean> {
+  const uid = auth.currentUser?.uid;
+  if (!uid || library.ownerId !== uid) return false;
+  try {
+    const ref = doc(db, 'teacher_libraries', library.id);
+    await setDoc(ref, stripUndefinedDeep(library), { merge: true });
+    return true;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `teacher_libraries/${library.id}`);
+    return false;
+  }
+}
+
+export async function joinClassByCodeFirestore(params: {
+  inviteCode: string;
+  studentName: string;
+  studentEmail?: string;
+}): Promise<{
+  classInfo: { classId: string; code: string; name: string; subject: string; teacherId: string };
+  enrollment: import('../types/teacherWorkspace').ClassEnrollment;
+} | null> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) return null;
+  const code = params.inviteCode.trim().toUpperCase();
+  if (!code) return null;
+  try {
+    const codeSnap = await getDoc(doc(db, 'class_invite_codes', code));
+    if (!codeSnap.exists()) return null;
+    const data = codeSnap.data() as {
+      classId: string;
+      code: string;
+      name: string;
+      subject: string;
+      teacherId: string;
+      archived?: boolean;
+    };
+    if (data.archived) return null;
+    const now = new Date().toISOString();
+    const enrollment: import('../types/teacherWorkspace').ClassEnrollment = {
+      id: `enr_${data.classId}_${uid}`,
+      classId: data.classId,
+      studentId: uid,
+      studentName: params.studentName.trim() || 'Scholar',
+      studentEmail: params.studentEmail,
+      status: 'active',
+      enrolledVia: 'invite_code',
+      enrolledAt: now,
+      updatedAt: now,
+    };
+    await setDoc(
+      doc(db, 'teacher_classes', data.classId, 'enrollments', uid),
+      stripUndefinedDeep(enrollment),
+      { merge: true }
+    );
+    return {
+      classInfo: {
+        classId: data.classId,
+        code: data.code,
+        name: data.name,
+        subject: data.subject,
+        teacherId: data.teacherId,
+      },
+      enrollment,
+    };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, `class_invite_codes/${code}`);
+    return null;
+  }
+}
+
+export async function loadTeacherWorkspaceFromFirestore(
+  userId: string
+): Promise<Partial<import('../types/teacherWorkspace').TeacherWorkspaceState> | null> {
+  if (!userId || !auth.currentUser || auth.currentUser.uid !== userId) return null;
+  try {
+    const classesSnap = await getDocs(
+      query(collection(db, 'teacher_classes'), where('teacherId', '==', userId), limit(50))
+    );
+    const classes = classesSnap.docs.map(
+      (d) => d.data() as import('../types/teacherWorkspace').TeacherClass
+    );
+    const enrollments: import('../types/teacherWorkspace').ClassEnrollment[] = [];
+    const assignments: import('../types/teacherWorkspace').ScheduledAssessment[] = [];
+    const submissions: import('../types/teacherWorkspace').AssessmentSubmission[] = [];
+    const moderationQueue: import('../types/teacherWorkspace').ModerationQueueItem[] = [];
+
+    for (const cls of classes) {
+      const [enrSnap, asgnSnap, subSnap, modSnap] = await Promise.all([
+        getDocs(query(collection(db, 'teacher_classes', cls.id, 'enrollments'), limit(200))),
+        getDocs(query(collection(db, 'teacher_classes', cls.id, 'assignments'), limit(100))),
+        getDocs(query(collection(db, 'teacher_classes', cls.id, 'submissions'), limit(300))),
+        getDocs(query(collection(db, 'teacher_classes', cls.id, 'moderation_items'), limit(100))),
+      ]);
+      enrSnap.docs.forEach((d) =>
+        enrollments.push(d.data() as import('../types/teacherWorkspace').ClassEnrollment)
+      );
+      asgnSnap.docs.forEach((d) =>
+        assignments.push(d.data() as import('../types/teacherWorkspace').ScheduledAssessment)
+      );
+      subSnap.docs.forEach((d) =>
+        submissions.push(d.data() as import('../types/teacherWorkspace').AssessmentSubmission)
+      );
+      modSnap.docs.forEach((d) =>
+        moderationQueue.push(d.data() as import('../types/teacherWorkspace').ModerationQueueItem)
+      );
+    }
+
+    const libSnap = await getDocs(
+      query(collection(db, 'teacher_libraries'), where('ownerId', '==', userId), limit(50))
+    );
+    const libraries = libSnap.docs.map(
+      (d) => d.data() as import('../types/teacherWorkspace').TeacherQuestionLibrary
+    );
+
+    return { classes, enrollments, assignments, submissions, moderationQueue, libraries };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'teacher_classes');
+    return null;
+  }
+}
+
+// ============================================================================
+// Phase 17: School & Institutional Learning System Firestore Sync
+// ============================================================================
+
+export async function syncSchoolWorkspaceToFirestore(
+  school: import('../types/schoolSystem').SchoolWorkspace
+): Promise<boolean> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) return false;
+  try {
+    await setDoc(doc(db, 'schools', school.id), stripUndefinedDeep(school), { merge: true });
+    return true;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `schools/${school.id}`);
+    return false;
+  }
+}
+
+export async function syncSchoolSubdocToFirestore(
+  schoolId: string,
+  subcollection:
+    | 'campuses'
+    | 'departments'
+    | 'members'
+    | 'allocations'
+    | 'assessments'
+    | 'results'
+    | 'calendar_events'
+    | 'resources',
+  docId: string,
+  payload: unknown
+): Promise<boolean> {
+  const uid = auth.currentUser?.uid;
+  if (!uid || !schoolId || !docId) return false;
+  try {
+    await setDoc(
+      doc(db, 'schools', schoolId, subcollection, docId),
+      stripUndefinedDeep(payload),
+      { merge: true }
+    );
+    return true;
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.WRITE,
+      `schools/${schoolId}/${subcollection}/${docId}`
+    );
+    return false;
+  }
+}
+
+export async function loadSchoolsFromFirestore(
+  userId: string
+): Promise<Partial<import('../types/schoolSystem').SchoolSystemState> | null> {
+  if (!userId || !auth.currentUser || auth.currentUser.uid !== userId) return null;
+  try {
+    const snap = await getDocs(
+      query(collection(db, 'schools'), where('principalUid', '==', userId), limit(25))
+    );
+    const schools = snap.docs.map(
+      (d) => d.data() as import('../types/schoolSystem').SchoolWorkspace
+    );
+    const campuses: import('../types/schoolSystem').SchoolCampus[] = [];
+    const departments: import('../types/schoolSystem').SchoolDepartment[] = [];
+    const members: import('../types/schoolSystem').SchoolMember[] = [];
+    const allocations: import('../types/schoolSystem').SchoolSubjectAllocation[] = [];
+    const assessments: import('../types/schoolSystem').SchoolAssessmentSchedule[] = [];
+    const results: import('../types/schoolSystem').SchoolAssessmentResult[] = [];
+    const calendarEvents: import('../types/schoolSystem').SchoolCalendarEvent[] = [];
+    const resources: import('../types/schoolSystem').SchoolResourceItem[] = [];
+
+    for (const s of schools) {
+      const [cSnap, dSnap, mSnap, aSnap, asSnap, rSnap, calSnap, resSnap] = await Promise.all([
+        getDocs(query(collection(db, 'schools', s.id, 'campuses'), limit(50))),
+        getDocs(query(collection(db, 'schools', s.id, 'departments'), limit(100))),
+        getDocs(query(collection(db, 'schools', s.id, 'members'), limit(300))),
+        getDocs(query(collection(db, 'schools', s.id, 'allocations'), limit(200))),
+        getDocs(query(collection(db, 'schools', s.id, 'assessments'), limit(100))),
+        getDocs(query(collection(db, 'schools', s.id, 'results'), limit(400))),
+        getDocs(query(collection(db, 'schools', s.id, 'calendar_events'), limit(100))),
+        getDocs(query(collection(db, 'schools', s.id, 'resources'), limit(150))),
+      ]);
+      cSnap.docs.forEach((d) => campuses.push(d.data() as any));
+      dSnap.docs.forEach((d) => departments.push(d.data() as any));
+      mSnap.docs.forEach((d) => members.push(d.data() as any));
+      aSnap.docs.forEach((d) => allocations.push(d.data() as any));
+      asSnap.docs.forEach((d) => assessments.push(d.data() as any));
+      rSnap.docs.forEach((d) => results.push(d.data() as any));
+      calSnap.docs.forEach((d) => calendarEvents.push(d.data() as any));
+      resSnap.docs.forEach((d) => resources.push(d.data() as any));
+    }
+
+    return {
+      schools,
+      campuses,
+      departments,
+      members,
+      allocations,
+      assessments,
+      results,
+      calendarEvents,
+      resources,
+    };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'schools');
+    return null;
+  }
+}
+
+

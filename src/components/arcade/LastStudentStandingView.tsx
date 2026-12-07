@@ -19,6 +19,7 @@ import {
   evaluateLastStandingRound,
   LastStandingState,
 } from '../../utils/arcadeModesEngine';
+import { QuizMeIcon } from '../icons/QuizMeIcons';
 
 interface LastStudentStandingViewProps {
   userStats: UserStats;
@@ -370,7 +371,7 @@ export const LastStudentStandingView: React.FC<LastStudentStandingViewProps> = (
               }`}
             >
               <div className="flex items-center justify-between gap-1">
-                <span className="text-lg">{comp.avatar}</span>
+                <QuizMeIcon name={comp.avatar} className="w-5 h-5 shrink-0" />
                 {comp.alive ? (
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                 ) : (
@@ -506,12 +507,24 @@ export const LastStudentStandingView: React.FC<LastStudentStandingViewProps> = (
             <div className="text-xs font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
               Round {match.lastRoundSummary.round} Resolution
             </div>
-            <h4 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">
-              {match.lastRoundSummary.suddenSaveTriggered
-                ? '⚡ Sudden Save! Everyone Missed — All Survivors Advance!'
-                : match.lastRoundSummary.eliminatedNames.length > 0
-                ? `💥 ${match.lastRoundSummary.eliminatedNames.length} Eliminated!`
-                : '🛡️ Clean Round! Nobody Eliminated'}
+            <h4 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white inline-flex items-center justify-center gap-2">
+              <QuizMeIcon
+                name={
+                  match.lastRoundSummary.suddenSaveTriggered
+                    ? 'bolt'
+                    : match.lastRoundSummary.eliminatedNames.length > 0
+                    ? 'alert'
+                    : 'shield'
+                }
+                className="w-5 h-5 shrink-0"
+              />
+              <span>
+                {match.lastRoundSummary.suddenSaveTriggered
+                  ? 'Sudden Save! Everyone Missed — All Survivors Advance!'
+                  : match.lastRoundSummary.eliminatedNames.length > 0
+                  ? `${match.lastRoundSummary.eliminatedNames.length} Eliminated!`
+                  : 'Clean Round! Nobody Eliminated'}
+              </span>
             </h4>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
               Correct answer: <strong className="text-emerald-600 dark:text-emerald-400">{match.lastRoundSummary.correctAnswer}</strong>
@@ -538,8 +551,8 @@ export const LastStudentStandingView: React.FC<LastStudentStandingViewProps> = (
       {match.phase === 'champion' && match.winner && (
         <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-xs space-y-6 text-center">
           <div className="space-y-2">
-            <div className="w-16 h-16 rounded-2xl bg-amber-100 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 flex items-center justify-center text-4xl mx-auto">
-              {match.winner.avatar}
+            <div className="w-16 h-16 rounded-2xl bg-amber-100 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 flex items-center justify-center mx-auto">
+              <QuizMeIcon name={match.winner.avatar} className="w-8 h-8" />
             </div>
             <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-amber-600 dark:text-amber-400">
               <Crown className="w-4 h-4" /> Last Student Standing Champion

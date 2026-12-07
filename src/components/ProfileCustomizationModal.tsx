@@ -25,6 +25,7 @@ import {
   getMascotIconDataUrl,
   downloadCustomMascotDesktopIcon,
 } from './MascotAvatar';
+import { QuizMeIcon } from './icons/QuizMeIcons';
 
 interface ProfileCustomizationModalProps {
   isOpen: boolean;
@@ -34,22 +35,22 @@ interface ProfileCustomizationModalProps {
 }
 
 export const SCHOLAR_AVATARS = [
-  { id: 'owl', emoji: '🦉', label: 'Owl' },
-  { id: 'rocket', emoji: '🚀', label: 'Rocket' },
-  { id: 'brain', emoji: '🧠', label: 'Brain' },
-  { id: 'atom', emoji: '⚛️', label: 'Atom' },
-  { id: 'dna', emoji: '🧬', label: 'DNA' },
-  { id: 'laptop', emoji: '💻', label: 'Coder' },
-  { id: 'microscope', emoji: '🔬', label: 'Lab' },
-  { id: 'books', emoji: '📚', label: 'Books' },
-  { id: 'globe', emoji: '🌍', label: 'World' },
-  { id: 'palette', emoji: '🎨', label: 'Artist' },
-  { id: 'crown', emoji: '👑', label: 'Royal' },
-  { id: 'lightning', emoji: '⚡', label: 'Spark' },
-  { id: 'dragon', emoji: '🐉', label: 'Dragon' },
-  { id: 'fox', emoji: '🦊', label: 'Fox' },
-  { id: 'astronaut', emoji: '🧑‍🚀', label: 'Astro' },
-  { id: 'wizard', emoji: '🧙', label: 'Mage' },
+  { id: 'owl', emoji: 'owl', label: 'Owl' },
+  { id: 'rocket', emoji: 'rocket', label: 'Rocket' },
+  { id: 'brain', emoji: 'brain', label: 'Brain' },
+  { id: 'atom', emoji: 'atom', label: 'Atom' },
+  { id: 'dna', emoji: 'dna', label: 'DNA' },
+  { id: 'laptop', emoji: 'code', label: 'Coder' },
+  { id: 'microscope', emoji: 'atom', label: 'Lab' },
+  { id: 'books', emoji: 'book', label: 'Books' },
+  { id: 'globe', emoji: 'globe', label: 'World' },
+  { id: 'palette', emoji: 'prism', label: 'Artist' },
+  { id: 'crown', emoji: 'crown', label: 'Royal' },
+  { id: 'lightning', emoji: 'bolt', label: 'Spark' },
+  { id: 'dragon', emoji: 'flame', label: 'Dragon' },
+  { id: 'fox', emoji: 'compass', label: 'Fox' },
+  { id: 'astronaut', emoji: 'rocket', label: 'Astro' },
+  { id: 'wizard', emoji: 'sparkles', label: 'Mage' },
 ];
 
 export const AVATAR_BG_GRADIENTS = [
@@ -143,7 +144,7 @@ export const ProfileCustomizationModal: React.FC<ProfileCustomizationModalProps>
   const [bio, setBio] = useState('');
   const [learningGoal, setLearningGoal] = useState('');
   const [avatarType, setAvatarType] = useState<'google' | 'icon' | 'custom' | 'mascot'>('mascot');
-  const [avatarIcon, setAvatarIcon] = useState('🦉');
+  const [avatarIcon, setAvatarIcon] = useState('owl');
   const [avatarBg, setAvatarBg] = useState(AVATAR_BG_GRADIENTS[0].id);
   const [role, setRole] = useState<PersonaType>('Student');
   const [isSaving, setIsSaving] = useState(false);
@@ -172,7 +173,7 @@ export const ProfileCustomizationModal: React.FC<ProfileCustomizationModalProps>
       setAvatarType(
         userProfile?.avatarType || (user?.photoURL ? 'google' : 'mascot')
       );
-      setAvatarIcon(userProfile?.avatarIcon || '🦉');
+      setAvatarIcon(userProfile?.avatarIcon || 'owl');
       setAvatarBg(userProfile?.avatarBg || AVATAR_BG_GRADIENTS[0].id);
       setRole(userProfile?.role || 'Student');
       setShopFeedback(null);
@@ -620,7 +621,7 @@ export const ProfileCustomizationModal: React.FC<ProfileCustomizationModalProps>
                           }`}
                         >
                           <div className="w-full flex items-center justify-between">
-                            <span className="text-base">{acc.previewEmoji}</span>
+                            <QuizMeIcon name={acc.previewEmoji} className="w-4 h-4 shrink-0" />
                             {!isUnlocked ? (
                               <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-black bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 tabular-nums">
                                 <Coins className="w-2.5 h-2.5 text-amber-500" />
@@ -709,14 +710,14 @@ export const ProfileCustomizationModal: React.FC<ProfileCustomizationModalProps>
               <>
                 <div className="grid grid-cols-4 sm:grid-cols-8 gap-2 p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 mb-3">
                   {SCHOLAR_AVATARS.map((av) => {
-                    const isSelected = avatarIcon === av.emoji;
+                    const isSelected = avatarIcon === av.emoji || avatarIcon === av.id;
                     return (
                       <button
                         key={av.id}
                         type="button"
                         onClick={() => {
                           soundFx.playClick();
-                          setAvatarIcon(av.emoji);
+                          setAvatarIcon(av.id);
                         }}
                         className={`flex flex-col items-center justify-center p-2 rounded-xl transition-all cursor-pointer border ${
                           isSelected
@@ -725,7 +726,7 @@ export const ProfileCustomizationModal: React.FC<ProfileCustomizationModalProps>
                         }`}
                         title={av.label}
                       >
-                        <span className="text-2xl">{av.emoji}</span>
+                        <QuizMeIcon name={av.emoji} className="w-6 h-6" />
                         <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 truncate max-w-full mt-0.5">
                           {av.label}
                         </span>
@@ -860,14 +861,14 @@ export const ProfileCustomizationModal: React.FC<ProfileCustomizationModalProps>
                 onChange={(e) => setRegion(e.target.value)}
                 className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500"
               >
-                <option value="United Kingdom">🇬🇧 United Kingdom</option>
-                <option value="North America">🇺🇸 North America</option>
-                <option value="Asia-Pacific">🇸🇬 Asia-Pacific</option>
-                <option value="West Africa">🇳🇬 West Africa</option>
-                <option value="East & South Africa">🇿🇦 East & South Africa</option>
-                <option value="Middle East & North Africa">🇦🇪 Middle East & North Africa</option>
-                <option value="Europe">🇪🇺 Continental Europe</option>
-                <option value="South Asia">🇮🇳 South Asia</option>
+                <option value="United Kingdom">United Kingdom</option>
+                <option value="North America">North America</option>
+                <option value="Asia-Pacific">Asia-Pacific</option>
+                <option value="West Africa">West Africa</option>
+                <option value="East & South Africa">East & South Africa</option>
+                <option value="Middle East & North Africa">Middle East & North Africa</option>
+                <option value="Europe">Continental Europe</option>
+                <option value="South Asia">South Asia</option>
               </select>
             </div>
           </div>
