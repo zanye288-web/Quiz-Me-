@@ -29,7 +29,7 @@ import {
   Lock,
 } from 'lucide-react';
 import type { UserStats, PersonaType } from '../types/quiz';
-import { apiFetch } from '../lib/apiClient';
+import { apiFetch, safeReadJsonResponse } from '../lib/apiClient';
 import type { AcademicProfile, DifficultyTier } from '../types/academicProfile';
 import type { StudentRetentionState, SmartRecommendationItem, CompetitionMode, TopicMasteryRecord } from '../types/retention';
 import type { QuizHistoryRecord } from './HistoryView';
@@ -53,13 +53,14 @@ import {
 import { getLevelProgress, PRESTIGE_RANKS } from '../utils/levelingSystem';
 import { loadSavedMistakes } from './MistakeNotebookView';
 import { soundFx } from '../utils/audioEngine';
-import { motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useTheme } from '../context/ThemeContext';
 import { MascotAvatar } from './MascotAvatar';
 import { triggerStandardConfetti } from '../utils/confetti';
 import { WorkspaceStateCard } from './WorkspaceStateCard';
 import { getWorldHeroArtwork } from '../utils/worldArtwork';
 import { QuizMeIcon } from './icons/QuizMeIcons';
+import { LottieBadge } from './animations/LottieBadge';
 import {
   HOME_WIDGET_CATALOG,
   HomeWidgetId,
@@ -74,8 +75,13 @@ import {
   getStaggerCardProps,
   getViewTransitionProps,
   getSpringTransition,
-  shouldAnimateUI,
+  useMotionConfig,
 } from '../utils/motionPresets';
+import {
+  AnimatedCounter,
+  TypingWaveIndicator,
+  playSyncedSound,
+} from './animations/MotionPrimitives';
 import {
   computeDailyStreakProgress,
   consumeFirstQuizTodayCelebration,
@@ -147,15 +153,13 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
     activeWorldMeta,
     resolvedTheme,
     effectivePalette,
-    reducedMotion,
     animationStyle,
-    graphicsMode,
   } = useTheme();
   const worldArtwork = getWorldHeroArtwork(activeWorldMeta.id);
-  const osReducedMotion = useReducedMotion();
-  const motionOpts = { reducedMotion, animationStyle, graphicsMode, osReducedMotion };
-  const canAnimate = shouldAnimateUI(motionOpts);
-  const subTabViewProps = getViewTransitionProps(motionOpts);
+  const motionCfg = useMotionConfig();
+  const motionOpts = motionCfg;
+  const canAnimate = motionCfg.canAnimate;
+  const subTabViewProps = getViewTransitionProps(motionCfg);
 
   const [subTab, setSubTab] = useState<HubSubTab>('overview');
   const [rewardBanner, setRewardBanner] = useState<string | null>(null);
@@ -386,7 +390,7 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
           persona,
         }),
       });
-      const data = await res.json();
+      const data = await safeReadJsonResponse<any>(res);
       if (!res.ok || !data.success) {
         throw new Error(data.error || 'Could not reach AI Learning Companion.');
       }
@@ -431,7 +435,7 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
           persona,
         }),
       });
-      const data = await res.json();
+      const data = await safeReadJsonResponse<any>(res);
       if (!res.ok || !data.success) {
         throw new Error(data.error || 'Companion response unavailable.');
       }
@@ -552,7 +556,7 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
   return (
     <div className="qol-font-dashboard max-w-7xl mx-auto py-1 sm:py-2 space-y-6 sm:space-y-7 pb-12">
       {/* Illustrated Visual World Hero Banner */}
-      <section className="qm-hero-banner rounded-xl text-white p-5 sm:p-7 space-y-4">
+      <section className="qm-hero-banner qm-ambient-glow-border rounded-3xl text-white p-5 sm:p-7 space-y-4">
         <img
           src={worldArtwork.imageSrc}
           alt=""
@@ -573,14 +577,29 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
             <motion.button
               type="button"
               onClick={handleMascotHighFive}
-              whileHover={canAnimate ? { scale: 1.05, rotate: -2 } : undefined}
+              whileHover={canAnimate ? { scale: 1.06, rotate: -2 } : undefined}
               whileTap={canAnimate ? { scale: 0.94, rotate: 4 } : undefined}
-              animate={isMascotCheering && canAnimate ? { y: [0, -6, 0, -3, 0] } : undefined}
-              transition={{ duration: 0.45 }}
+              animate={
+                isMascotCheering && canAnimate
+                  ? { y: [0, -8, 0, -4, 0], rotate: [0, -5, 5, 0] }
+                  : canAnimate
+                  ? { y: [0, -4, 0] }
+                  : undefined
+              }
+              transition={
+                isMascotCheering
+                  ? { duration: 0.45 }
+                  : { duration: 3.4, repeat: Infinity, ease: 'easeInOut' }
+              }
               title="Tap your companion for a High-Five cheer!"
               aria-label="Tap your study mascot for a high-five cheer"
-              className="group p-2.5 rounded-xl bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/25 shadow-md shrink-0 cursor-pointer transition-colors flex flex-col items-center gap-1"
+              className="relative group p-2.5 rounded-2xl bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/25 shadow-md shrink-0 cursor-pointer transition-colors flex flex-col items-center gap-1"
             >
+              {isMascotCheering && (
+                <span className="pointer-events-none absolute -top-3 -right-3 z-20" aria-hidden="true">
+                  <LottieBadge name="confetti" size={44} loop={false} />
+                </span>
+              )}
               <MascotAvatar
                 mood={isMascotCheering ? 'celebrate' : retentionState.streak.currentStreak >= 3 ? 'streak' : 'happy'}
                 size="md"
@@ -592,6 +611,13 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
             </motion.button>
             <div className="space-y-2 min-w-0">
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-bold text-white/90">
+                <span className="qm-lottie-medallion w-8 h-8 bg-white/15 border border-white/25 backdrop-blur-md shrink-0">
+                  <LottieBadge
+                    name={retentionState.streak.currentStreak >= 3 ? 'fire' : 'sparkles'}
+                    size={28}
+                    ariaLabel={activeWorldMeta.name}
+                  />
+                </span>
                 <span className="inline-flex items-center gap-1.5 text-amber-300">
                   <Compass className="w-4 h-4 shrink-0" />
                   <span>{activeWorldMeta.name}</span>
@@ -617,9 +643,11 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <button
+            <motion.button
               type="button"
               disabled={isGeneratingQuiz}
+              whileHover={canAnimate ? { scale: 1.03, y: -1 } : undefined}
+              whileTap={canAnimate ? { scale: 0.96 } : undefined}
               onClick={() =>
                 onLaunchCalibratedQuiz({
                   subject: academicProfile?.preferredSubjects?.[0] || subjectProgressList[0]?.subject || 'Mathematics',
@@ -628,37 +656,51 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                   questionCount: 8,
                 })
               }
-              className="qm-tactile-btn h-10 px-4 text-xs sm:text-sm cursor-pointer disabled:opacity-60 whitespace-nowrap"
+              className="qm-tactile-btn qm-cta-shimmer h-10 px-4 text-xs sm:text-sm cursor-pointer disabled:opacity-60 whitespace-nowrap"
             >
-              <QuizMeIcon name="bolt" className="w-4 h-4 shrink-0" />
+              <LottieBadge
+                name={isGeneratingQuiz ? 'rocket' : 'sparkles'}
+                size={18}
+                ariaLabel={isGeneratingQuiz ? 'Preparing quiz' : 'Smart practice'}
+              />
               <span>{isGeneratingQuiz ? 'Preparing Quiz...' : 'Start Smart Practice'}</span>
-            </button>
-            <button
+            </motion.button>
+            <motion.button
               type="button"
+              whileHover={canAnimate ? { scale: 1.03, y: -1 } : undefined}
+              whileTap={canAnimate ? { scale: 0.96 } : undefined}
               onClick={() => onNavigateTab('studio')}
               className="inline-flex items-center gap-1.5 h-10 px-4 rounded-lg border border-white/30 bg-white/15 hover:bg-white/25 backdrop-blur-md text-white text-xs sm:text-sm font-bold cursor-pointer whitespace-nowrap transition-colors"
             >
               <span>Custom Quiz Maker</span>
               <ArrowRight className="w-4 h-4 shrink-0" />
-            </button>
+            </motion.button>
           </div>
         </div>
 
-        {rewardBanner && (
-          <div className="relative z-10 px-4 py-2.5 rounded-lg bg-emerald-950/80 border border-emerald-400/50 text-emerald-100 text-xs font-semibold flex items-center gap-2 backdrop-blur-md">
-            <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-300" />
-            <span>{rewardBanner}</span>
-          </div>
-        )}
+        <AnimatePresence>
+          {rewardBanner && (
+            <motion.div
+              initial={canAnimate ? { opacity: 0, y: 10, scale: 0.97 } : false}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -6, scale: 0.97 }}
+              transition={getSpringTransition(animationStyle)}
+              className="relative z-10 px-4 py-2.5 rounded-lg bg-emerald-950/80 border border-emerald-400/50 text-emerald-100 text-xs font-semibold flex items-center gap-2 backdrop-blur-md"
+            >
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-300" />
+              <span>{rewardBanner}</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </section>
 
-      {/* Sub-Navigation + Unobtrusive Customize Action */}
+      {/* Editorial Underline Sub-Navigation + Unobtrusive Customize Action */}
       <nav
         aria-label="Learning Hub Sections"
-        className="flex flex-wrap items-center justify-between gap-2.5 border-b pb-3"
+        className="flex flex-wrap items-center justify-between gap-2.5 border-b"
         style={{ borderColor: 'var(--qm-border)' }}
       >
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex items-center gap-1 overflow-x-auto scrollbar-none -mb-px">
           {(
             [
               ['overview', 'Overview & Missions', Target],
@@ -674,47 +716,39 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                 key={id}
                 type="button"
                 onClick={() => {
-                  soundFx.playEvent('ui.tab');
+                  playSyncedSound('ui.tab', { soundSyncEnabled: motionCfg.soundSyncEnabled });
                   setSubTab(id);
                   if (id === 'companion' && !companionBrief && !companionLoading) {
                     void handleLoadCompanionBrief();
                   }
                 }}
-                className={`relative inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer z-0 whitespace-nowrap border ${
-                  isActive ? 'border-transparent' : 'hover:brightness-95'
-                }`}
-                style={
-                  isActive
-                    ? { color: 'var(--qm-button-ink)' }
-                    : {
-                        backgroundColor: 'var(--qm-card)',
-                        borderColor: 'var(--qm-border)',
-                        color: 'var(--qm-text)',
-                      }
-                }
+                className="relative inline-flex items-center gap-1.5 h-10 px-3.5 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap hover:opacity-90"
+                style={{
+                  color: isActive ? 'var(--qm-primary-text)' : 'var(--qm-text-secondary)',
+                }}
               >
-                {isActive && (
-                  <motion.span
-                    layoutId={canAnimate ? 'hub-subtab-pill' : undefined}
-                    transition={getSpringTransition(animationStyle)}
-                    className="absolute inset-0 rounded-lg shadow-2xs -z-10"
-                    style={{ backgroundColor: effectivePalette.button }}
-                  />
-                )}
                 <Icon className="w-3.5 h-3.5 shrink-0" />
                 <span>{label}</span>
+                {isActive && (
+                  <motion.span
+                    layoutId={canAnimate ? 'hub-subtab-underline' : undefined}
+                    transition={getSpringTransition(animationStyle)}
+                    className="absolute bottom-0 left-2 right-2 h-[2.5px] rounded-t-sm"
+                    style={{ backgroundColor: effectivePalette.primary }}
+                  />
+                )}
               </button>
             );
           })}
         </div>
 
         {subTab === 'overview' && (
-          <div className="flex items-center gap-2 ml-auto">
+          <div className="flex items-center gap-2 ml-auto pb-2">
             {widgetLayout.hidden.length > 0 && (
               <button
                 type="button"
                 onClick={handleResetWidgets}
-                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border text-xs font-semibold cursor-pointer transition-colors hover:brightness-95"
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border text-xs font-semibold cursor-pointer transition-colors hover:brightness-95"
                 style={{
                   backgroundColor: 'var(--qm-card)',
                   borderColor: 'var(--qm-border)',
@@ -731,7 +765,7 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                 soundFx.playClick();
                 setIsCustomizingWidgets((v) => !v);
               }}
-              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap hover:brightness-95"
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap hover:brightness-95"
               style={
                 isCustomizingWidgets
                   ? {
@@ -754,6 +788,7 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
       </nav>
 
       {/* TAB CONTENT WITH SPRING ENTRANCE */}
+      <AnimatePresence mode="wait">
       <motion.div key={subTab} {...subTabViewProps}>
       {/* TAB 1: OVERVIEW & MISSIONS */}
       {subTab === 'overview' && (
@@ -878,136 +913,158 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
             .map((widgetId) => {
               if (widgetId === 'kpi_strip') {
                 return (
-                  <div key={widgetId} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                  <div key={widgetId} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
                     <motion.div
                       {...getStaggerCardProps(0, motionOpts)}
-                      className="comic-panel rounded-2xl border p-5 space-y-3"
+                      className="qm-flagship-card comic-panel rounded-2xl border overflow-hidden min-w-0"
                       style={{
                         backgroundColor: 'var(--qm-card)',
                         borderColor: 'var(--qm-border)',
                         color: 'var(--qm-text)',
                       }}
                     >
-                      <div className="flex items-center justify-between text-xs font-semibold" style={{ color: 'var(--qm-text-secondary)' }}>
-                        <span>Level &amp; Scholar XP</span>
-                        <span className="w-7 h-7 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 flex items-center justify-center">
-                          <QuizMeIcon name={levelProg.rank.badgeEmoji} className="w-4 h-4" />
-                        </span>
-                      </div>
-                      <div className="text-2xl font-extrabold tabular-nums">
-                        Lv.{levelProg.level} · {stats.xp.toLocaleString()} XP
-                      </div>
-                      <div className="w-full h-2 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--qm-surface)' }}>
-                        <div
-                          className="h-full rounded-full transition-all"
-                          style={{
-                            width: `${Math.min(100, Math.max(2, levelProg.progressPercent))}%`,
-                            backgroundColor: 'var(--qm-primary)',
-                          }}
-                        />
-                      </div>
-                      <div className="text-[11px] font-medium tabular-nums" style={{ color: 'var(--qm-text-muted)' }}>
-                        {levelProg.rank.title} · {levelProg.xpToNextLevel} XP to Lv.{levelProg.level + 1}
+                      <div className="h-[3.5px] w-full bg-gradient-to-r from-indigo-500 via-violet-500 to-sky-500" />
+                      <div className="p-4 sm:p-5 space-y-3">
+                        <div className="flex items-center justify-between text-xs font-semibold" style={{ color: 'var(--qm-text-secondary)' }}>
+                          <span>Level &amp; Scholar XP</span>
+                          <span className="qm-lottie-medallion w-11 h-11 rounded-2xl bg-indigo-500/15 border border-indigo-500/25 text-indigo-600 dark:text-indigo-300 shrink-0">
+                            <LottieBadge name="gem" size={30} ariaLabel="Scholar XP" />
+                          </span>
+                        </div>
+                        <div className="text-xl sm:text-2xl font-extrabold tabular-nums">
+                          Lv.{levelProg.level} · <AnimatedCounter value={stats.xp} /> XP
+                        </div>
+                        <div className="w-full h-2.5 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--qm-surface)' }}>
+                          <motion.div
+                            className="progress-sheen-bar h-full rounded-full"
+                            initial={canAnimate ? { width: '0%' } : false}
+                            animate={{ width: `${Math.min(100, Math.max(2, levelProg.progressPercent))}%` }}
+                            transition={{ duration: 0.75, ease: [0.16, 1, 0.3, 1] }}
+                            style={{
+                              backgroundColor: 'var(--qm-primary)',
+                            }}
+                          />
+                        </div>
+                        <div className="text-[11px] font-medium tabular-nums" style={{ color: 'var(--qm-text-muted)' }}>
+                          {levelProg.rank.title} · {levelProg.xpToNextLevel} XP to Lv.{levelProg.level + 1}
+                        </div>
                       </div>
                     </motion.div>
 
                     <motion.div
                       {...getStaggerCardProps(1, motionOpts)}
-                      className="comic-panel rounded-2xl border p-5 space-y-3"
+                      className="qm-flagship-card comic-panel rounded-2xl border overflow-hidden min-w-0"
                       style={{
                         backgroundColor: 'var(--qm-card)',
                         borderColor: 'var(--qm-border)',
                         color: 'var(--qm-text)',
                       }}
                     >
-                      <div className="flex items-center justify-between text-xs font-semibold" style={{ color: 'var(--qm-text-secondary)' }}>
-                        <span>Verified Topic Mastery</span>
-                        <span className="w-7 h-7 rounded-lg bg-sky-500/15 text-sky-600 dark:text-sky-300 flex items-center justify-center">
-                          <Layers className="w-4 h-4" />
-                        </span>
-                      </div>
-                      <div className="text-2xl font-extrabold tabular-nums">
-                        {overallMasteryPercent}%
-                      </div>
-                      <div className="text-[11px] font-medium tabular-nums" style={{ color: 'var(--qm-text-muted)' }}>
-                        {topicRecords.length} topics tracked · {topicRecords.filter((t) => t.stage === 'mastered').length} Mastered
+                      <div className="h-[3.5px] w-full bg-gradient-to-r from-sky-500 via-cyan-400 to-indigo-500" />
+                      <div className="p-4 sm:p-5 space-y-3">
+                        <div className="flex items-center justify-between text-xs font-semibold" style={{ color: 'var(--qm-text-secondary)' }}>
+                          <span>Verified Topic Mastery</span>
+                          <span className="qm-lottie-medallion w-11 h-11 rounded-2xl bg-sky-500/15 border border-sky-500/25 text-sky-600 dark:text-sky-300 shrink-0">
+                            <LottieBadge name="brain" size={30} ariaLabel="Topic Mastery" />
+                          </span>
+                        </div>
+                        <div className="text-xl sm:text-2xl font-extrabold tabular-nums">
+                          <AnimatedCounter value={overallMasteryPercent} suffix="%" />
+                        </div>
+                        <div className="text-[11px] font-medium tabular-nums" style={{ color: 'var(--qm-text-muted)' }}>
+                          {topicRecords.length} topics tracked · {topicRecords.filter((t) => t.stage === 'mastered').length} Mastered
+                        </div>
                       </div>
                     </motion.div>
 
                     <motion.div
                       {...getStaggerCardProps(2, motionOpts)}
-                      className="comic-panel rounded-2xl border p-5 space-y-3"
+                      className="qm-flagship-card comic-panel rounded-2xl border overflow-hidden min-w-0"
                       style={{
                         backgroundColor: 'var(--qm-card)',
                         borderColor: 'var(--qm-border)',
                         color: 'var(--qm-text)',
                       }}
                     >
-                      <div className="flex items-center justify-between text-xs font-semibold" style={{ color: 'var(--qm-text-secondary)' }}>
-                        <span>Consistency Streak</span>
-                        <span className="w-7 h-7 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-300 flex items-center justify-center">
-                          <Flame className="w-4 h-4" />
-                        </span>
+                      <div className="h-[3.5px] w-full bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500" />
+                      <div className="p-4 sm:p-5 space-y-3">
+                        <div className="flex items-center justify-between text-xs font-semibold" style={{ color: 'var(--qm-text-secondary)' }}>
+                          <span>Consistency Streak</span>
+                          <span className="qm-lottie-medallion w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-500/25 text-amber-600 dark:text-amber-300 shrink-0">
+                            {retentionState.streak.currentStreak > 0 ? (
+                              <LottieBadge name="fire" size={30} ariaLabel="Consistency Streak" />
+                            ) : (
+                              <Flame className="w-5 h-5" />
+                            )}
+                          </span>
+                        </div>
+                        <div className="text-xl sm:text-2xl font-extrabold tabular-nums">
+                          <AnimatedCounter value={retentionState.streak.currentStreak} /> day{retentionState.streak.currentStreak === 1 ? '' : 's'}
+                        </div>
+                        <div className="flex items-center justify-between text-[11px] font-medium tabular-nums" style={{ color: 'var(--qm-text-muted)' }}>
+                          <span>
+                            Week goal: {weeklyDaysActiveThisWeek}/{retentionState.streak.weeklyGoalDays}d
+                          </span>
+                          <select
+                            aria-label="Weekly Consistency Goal Days"
+                            value={retentionState.streak.weeklyGoalDays}
+                            onChange={(e) => handleWeeklyGoalDaysChange(Number(e.target.value))}
+                            className="rounded px-1.5 py-0.5 text-[11px] font-bold border"
+                            style={{
+                              backgroundColor: 'var(--qm-surface)',
+                              borderColor: 'var(--qm-border)',
+                              color: 'var(--qm-text)',
+                            }}
+                          >
+                            {[3, 4, 5, 6, 7].map((d) => (
+                              <option key={d} value={d}>
+                                {d}d/wk
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        {retentionState.streak.recoveryOpportunity && !retentionState.streak.recoveryOpportunity.recovered && (
+                          <button
+                            type="button"
+                            onClick={handleRecoverStreak}
+                            className="w-full mt-1 px-2.5 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-700 dark:text-amber-300 text-[11px] font-semibold hover:brightness-95 cursor-pointer"
+                          >
+                            Gentle Streak Recovery Available
+                          </button>
+                        )}
                       </div>
-                      <div className="text-2xl font-extrabold tabular-nums">
-                        {retentionState.streak.currentStreak} day{retentionState.streak.currentStreak === 1 ? '' : 's'}
-                      </div>
-                      <div className="flex items-center justify-between text-[11px] font-medium tabular-nums" style={{ color: 'var(--qm-text-muted)' }}>
-                        <span>
-                          Week goal: {weeklyDaysActiveThisWeek}/{retentionState.streak.weeklyGoalDays}d
-                        </span>
-                        <select
-                          aria-label="Weekly Consistency Goal Days"
-                          value={retentionState.streak.weeklyGoalDays}
-                          onChange={(e) => handleWeeklyGoalDaysChange(Number(e.target.value))}
-                          className="rounded px-1.5 py-0.5 text-[11px] font-bold border"
-                          style={{
-                            backgroundColor: 'var(--qm-surface)',
-                            borderColor: 'var(--qm-border)',
-                            color: 'var(--qm-text)',
-                          }}
-                        >
-                          {[3, 4, 5, 6, 7].map((d) => (
-                            <option key={d} value={d}>
-                              {d}d/wk
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      {retentionState.streak.recoveryOpportunity && !retentionState.streak.recoveryOpportunity.recovered && (
-                        <button
-                          type="button"
-                          onClick={handleRecoverStreak}
-                          className="w-full mt-1 px-2.5 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-700 dark:text-amber-300 text-[11px] font-semibold hover:brightness-95 cursor-pointer"
-                        >
-                          Gentle Streak Recovery Available
-                        </button>
-                      )}
                     </motion.div>
 
                     <motion.div
                       {...getStaggerCardProps(3, motionOpts)}
-                      className="comic-panel rounded-2xl border p-5 space-y-3"
+                      className="qm-flagship-card comic-panel rounded-2xl border overflow-hidden min-w-0"
                       style={{
                         backgroundColor: 'var(--qm-card)',
                         borderColor: 'var(--qm-border)',
                         color: 'var(--qm-text)',
                       }}
                     >
-                      <div className="flex items-center justify-between text-xs font-semibold" style={{ color: 'var(--qm-text-secondary)' }}>
-                        <span>Last 7 Days Summary</span>
-                        <span className="w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 flex items-center justify-center">
-                          <Calendar className="w-4 h-4" />
-                        </span>
-                      </div>
-                      <div className="text-2xl font-extrabold tabular-nums">
-                        +{weeklyXpTotal} XP
-                      </div>
-                      <div className="text-[11px] font-medium tabular-nums" style={{ color: 'var(--qm-text-muted)' }}>
-                        {analyticsSummary.totalStudyMinutesLast7Days}m active study ·{' '}
-                        {analyticsSummary.averageVerifiedAccuracyLast7Days > 0
-                          ? `${analyticsSummary.averageVerifiedAccuracyLast7Days}% avg accuracy`
-                          : `${stats.quizzesCompleted} total quizzes`}
+                      <div className="h-[3.5px] w-full bg-gradient-to-r from-emerald-500 via-teal-400 to-sky-500" />
+                      <div className="p-4 sm:p-5 space-y-3">
+                        <div className="flex items-center justify-between text-xs font-semibold" style={{ color: 'var(--qm-text-secondary)' }}>
+                          <span>Last 7 Days Summary</span>
+                          <span className="qm-lottie-medallion w-11 h-11 rounded-2xl bg-emerald-500/15 border border-emerald-500/25 text-emerald-600 dark:text-emerald-300 shrink-0">
+                            <LottieBadge
+                              name={analyticsSummary.averageVerifiedAccuracyLast7Days >= 80 ? 'trophy' : 'target'}
+                              size={30}
+                              ariaLabel="Weekly summary"
+                            />
+                          </span>
+                        </div>
+                        <div className="text-xl sm:text-2xl font-extrabold tabular-nums">
+                          +<AnimatedCounter value={weeklyXpTotal} /> XP
+                        </div>
+                        <div className="text-[11px] font-medium tabular-nums" style={{ color: 'var(--qm-text-muted)' }}>
+                          {analyticsSummary.totalStudyMinutesLast7Days}m active study ·{' '}
+                          {analyticsSummary.averageVerifiedAccuracyLast7Days > 0
+                            ? `${analyticsSummary.averageVerifiedAccuracyLast7Days}% avg accuracy`
+                            : `${stats.quizzesCompleted} total quizzes`}
+                        </div>
                       </div>
                     </motion.div>
                   </div>
@@ -1026,7 +1083,7 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                     key={widgetId}
                     {...getStaggerCardProps(1, motionOpts)}
                     aria-label="Daily Learning Streak Progress Tracker"
-                    className="comic-panel rounded-2xl border p-5 sm:p-6 space-y-5"
+                    className="qm-flagship-card comic-panel rounded-2xl border p-4 sm:p-6 space-y-5 min-w-0"
                     style={{
                       backgroundColor: 'var(--qm-card)',
                       borderColor: justIgnitedStreakToday
@@ -1036,9 +1093,9 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                     }}
                   >
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                      <div className="flex items-center gap-4">
+                      <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
                         {/* Dynamic SVG Daily Completion Ring */}
-                        <div className="relative w-22 h-22 shrink-0 flex items-center justify-center">
+                        <div className="relative w-24 h-24 shrink-0 flex items-center justify-center">
                           <svg
                             className="w-full h-full -rotate-90"
                             viewBox="0 0 92 92"
@@ -1052,7 +1109,7 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                               strokeWidth="8"
                               style={{ stroke: 'var(--qm-surface)' }}
                             />
-                            <circle
+                            <motion.circle
                               cx="46"
                               cy="46"
                               r={ringRadius}
@@ -1060,8 +1117,9 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                               strokeWidth="8"
                               strokeLinecap="round"
                               strokeDasharray={ringCircumference}
-                              strokeDashoffset={ringOffset}
-                              className="transition-all duration-700 ease-out"
+                              initial={canAnimate ? { strokeDashoffset: ringCircumference } : false}
+                              animate={{ strokeDashoffset: ringOffset }}
+                              transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
                               style={{
                                 stroke: dailyStreakSnapshot.completedToday
                                   ? '#10b981'
@@ -1070,15 +1128,13 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                             />
                           </svg>
                           <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                            <Flame
-                              className={`w-5 h-5 ${
-                                dailyStreakSnapshot.completedToday
-                                  ? 'text-amber-500 fill-amber-500'
-                                  : 'text-slate-400 dark:text-slate-500'
-                              }`}
+                            <LottieBadge
+                              name={dailyStreakSnapshot.completedToday ? 'fire' : 'target'}
+                              size={32}
+                              ariaLabel={dailyStreakSnapshot.completedToday ? 'Streak completed today' : 'First quiz goal today'}
                             />
                             <span
-                              className="text-xs font-extrabold tabular-nums leading-none mt-0.5"
+                              className="text-[11px] font-extrabold tabular-nums leading-none mt-0.5"
                               style={{ color: 'var(--qm-text)' }}
                             >
                               {dailyStreakSnapshot.completedToday ? '1/1' : '0/1'}
@@ -1173,11 +1229,10 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                       </div>
                     </div>
 
-                    {/* 7-Day Visual Calendar Streak Track */}
+                    {/* 7-Day Visual Calendar Streak Track (Flattened Hairline Section) */}
                     <div
-                      className="p-4 rounded-xl border space-y-3"
+                      className="pt-4 border-t space-y-3"
                       style={{
-                        backgroundColor: 'var(--qm-surface)',
                         borderColor: 'var(--qm-border)',
                       }}
                     >
@@ -1193,14 +1248,17 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                       <div className="relative pt-1">
                         <div
                           aria-hidden="true"
-                          className="hidden sm:block absolute top-6 left-6 right-6 h-1 rounded-full"
+                          className="hidden sm:block absolute top-6 left-6 right-6 h-0.5"
                           style={{ backgroundColor: 'var(--qm-border)' }}
                         />
-                        <div className="grid grid-cols-7 gap-1.5 sm:gap-3 relative">
-                          {dailyStreakSnapshot.weekDays.map((day) => (
-                            <div
+                        <div className="grid grid-cols-7 gap-1 sm:gap-2.5 relative">
+                          {dailyStreakSnapshot.weekDays.map((day, dIdx) => (
+                            <motion.div
                               key={day.dateKey}
-                              className={`flex flex-col items-center gap-1.5 p-2 rounded-xl border transition-all ${
+                              {...getStaggerCardProps(dIdx, motionOpts, 0.04)}
+                              whileHover={canAnimate ? { y: -3, scale: 1.03 } : undefined}
+                              whileTap={canAnimate ? { scale: 0.97 } : undefined}
+                              className={`flex flex-col items-center gap-1 sm:gap-1.5 p-1 sm:p-2 rounded-xl border transition-all min-w-0 ${
                                 day.isToday && !day.isCompleted
                                   ? 'ring-2 ring-amber-400/70'
                                   : ''
@@ -1209,23 +1267,23 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                                 day.isCompleted
                                   ? {
                                       backgroundColor:
-                                        'color-mix(in srgb, #10b981 12%, var(--qm-card))',
+                                        'color-mix(in srgb, #10b981 12%, var(--qm-surface))',
                                       borderColor: 'rgba(16, 185, 129, 0.5)',
                                     }
                                   : day.isToday
                                   ? {
                                       backgroundColor:
-                                        'color-mix(in srgb, #f59e0b 12%, var(--qm-card))',
+                                        'color-mix(in srgb, #f59e0b 12%, var(--qm-surface))',
                                       borderColor: 'rgba(245, 158, 11, 0.6)',
                                     }
                                   : {
-                                      backgroundColor: 'var(--qm-card)',
+                                      backgroundColor: 'var(--qm-surface)',
                                       borderColor: 'var(--qm-border)',
                                     }
                               }
                             >
                               <span
-                                className="text-[11px] font-bold"
+                                className="text-[10px] sm:text-[11px] font-bold"
                                 style={{
                                   color: day.isToday
                                     ? 'var(--qm-primary-text)'
@@ -1235,7 +1293,7 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                                 {day.dayShort}
                               </span>
                               <div
-                                className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold border ${
+                                className={`w-6 h-6 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl flex items-center justify-center text-xs font-bold border ${
                                   day.isCompleted
                                     ? 'bg-emerald-600 text-white border-emerald-500'
                                     : day.isToday
@@ -1247,7 +1305,7 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                                 style={
                                   !day.isCompleted && !day.isToday
                                     ? {
-                                        backgroundColor: 'var(--qm-surface)',
+                                        backgroundColor: 'var(--qm-card)',
                                         borderColor: 'var(--qm-border)',
                                         color: 'var(--qm-text-muted)',
                                       }
@@ -1289,7 +1347,7 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                                   ? 'Soon'
                                   : 'Rest'}
                               </span>
-                            </div>
+                            </motion.div>
                           ))}
                         </div>
                       </div>
@@ -1310,13 +1368,17 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                         className="w-full h-2.5 rounded-full overflow-hidden"
                         style={{ backgroundColor: 'var(--qm-surface)' }}
                       >
-                        <div
-                          className="h-full rounded-full transition-all duration-700 ease-out"
-                          style={{
+                        <motion.div
+                          className="progress-sheen-bar h-full rounded-full"
+                          initial={canAnimate ? { width: '0%' } : false}
+                          animate={{
                             width: `${Math.max(
                               dailyStreakSnapshot.currentStreak > 0 ? 6 : 0,
                               dailyStreakSnapshot.milestoneProgressPercent
                             )}%`,
+                          }}
+                          transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+                          style={{
                             backgroundColor: dailyStreakSnapshot.completedToday
                               ? '#10b981'
                               : 'var(--qm-primary)',
@@ -1431,8 +1493,10 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                       />
                       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3.5 relative">
                         {stages.map((st, idx) => (
-                          <div
+                          <motion.div
                             key={st.id}
+                            {...getStaggerCardProps(idx, motionOpts, 0.08)}
+                            whileHover={canAnimate ? { y: -3, scale: 1.02 } : undefined}
                             className={`p-3.5 rounded-xl border text-left sm:text-center flex sm:flex-col items-center gap-2.5 sm:gap-1.5 transition-colors ${
                               st.done
                                 ? 'border-emerald-400/60 bg-emerald-500/10'
@@ -1455,7 +1519,7 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                             }
                           >
                             <div
-                              className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 border-2 ${
+                              className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-bold shrink-0 border-2 ${
                                 st.done
                                   ? 'bg-emerald-600 border-emerald-200 dark:border-emerald-900 text-white'
                                   : st.active
@@ -1490,7 +1554,7 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                                 {st.metric}
                               </div>
                             </div>
-                          </div>
+                          </motion.div>
                         ))}
                       </div>
                     </div>
@@ -1525,12 +1589,14 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                      {retentionState.dailyMissions.map((mission) => {
+                      {retentionState.dailyMissions.map((mission, mIdx) => {
                         const pct = Math.min(100, Math.round((mission.currentCount / Math.max(1, mission.targetCount)) * 100));
                         return (
-                          <div
+                          <motion.div
                             key={mission.id}
-                            className="p-4 rounded-xl border flex flex-col justify-between gap-3.5"
+                            {...getStaggerCardProps(mIdx, motionOpts, 0.06)}
+                            whileHover={canAnimate ? { y: -3 } : undefined}
+                            className="p-4 rounded-xl border flex flex-col justify-between gap-3.5 transition-colors"
                             style={{
                               backgroundColor: 'var(--qm-surface)',
                               borderColor: 'var(--qm-border)',
@@ -1556,15 +1622,17 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                             <div className="space-y-2.5">
                               <div className="flex items-center gap-3">
                                 <div className="flex-1 h-2 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--qm-card)' }}>
-                                  <div
-                                    className={`h-full rounded-full transition-all ${
+                                  <motion.div
+                                    className={`progress-sheen-bar h-full rounded-full ${
                                       mission.status === 'claimed'
                                         ? 'bg-emerald-600'
                                         : mission.status === 'completed'
                                         ? 'bg-indigo-600'
                                         : 'bg-sky-600'
                                     }`}
-                                    style={{ width: `${pct}%` }}
+                                    initial={canAnimate ? { width: '0%' } : false}
+                                    animate={{ width: `${pct}%` }}
+                                    transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
                                   />
                                 </div>
                                 <span className="text-[11px] font-mono tabular-nums" style={{ color: 'var(--qm-text-muted)' }}>
@@ -1575,9 +1643,11 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                               <div className="flex flex-wrap items-center gap-2">
                                 {mission.status === 'active' && (
                                   <>
-                                    <button
+                                    <motion.button
                                       type="button"
                                       disabled={isGeneratingQuiz}
+                                      whileHover={canAnimate ? { scale: 1.03 } : undefined}
+                                      whileTap={canAnimate ? { scale: 0.95 } : undefined}
                                       onClick={() => {
                                         if (mission.missionType === 'mistake_review') onNavigateTab('mistakes');
                                         else if (mission.missionType === 'vocabulary_notes') onNavigateTab('notes', mission.topic);
@@ -1597,7 +1667,7 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                                       }}
                                     >
                                       Launch
-                                    </button>
+                                    </motion.button>
                                     {mission.alternatives.length > 0 && (
                                       <button
                                         type="button"
@@ -1616,13 +1686,15 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                                   </>
                                 )}
                                 {mission.status === 'completed' && (
-                                  <button
+                                  <motion.button
                                     type="button"
+                                    whileHover={canAnimate ? { scale: 1.04 } : undefined}
+                                    whileTap={canAnimate ? { scale: 0.95 } : undefined}
                                     onClick={() => handleClaimMission(mission.id)}
-                                    className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
+                                    className="qm-cta-shimmer px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
                                   >
                                     Claim +{mission.xpReward} XP
-                                  </button>
+                                  </motion.button>
                                 )}
                                 {mission.status === 'claimed' && (
                                   <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
@@ -1632,7 +1704,7 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                                 )}
                               </div>
                             </div>
-                          </div>
+                          </motion.div>
                         );
                       })}
                     </div>
@@ -1662,10 +1734,12 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                       </div>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      {recommendations.map((rec) => (
-                        <div
+                      {recommendations.map((rec, rIdx) => (
+                        <motion.div
                           key={rec.id}
-                          className="p-4 rounded-xl border flex flex-col justify-between gap-3.5"
+                          {...getStaggerCardProps(rIdx, motionOpts, 0.08)}
+                          whileHover={canAnimate ? { y: -3 } : undefined}
+                          className="p-4 rounded-xl border flex flex-col justify-between gap-3.5 transition-colors"
                           style={{
                             backgroundColor: 'var(--qm-surface)',
                             borderColor: 'var(--qm-border)',
@@ -1682,11 +1756,13 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                               {rec.reason}
                             </p>
                           </div>
-                          <button
+                          <motion.button
                             type="button"
                             disabled={isGeneratingQuiz}
+                            whileHover={canAnimate ? { scale: 1.02 } : undefined}
+                            whileTap={canAnimate ? { scale: 0.96 } : undefined}
                             onClick={() => handleLaunchAction(rec)}
-                            className="inline-flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-semibold transition-all hover:brightness-110 cursor-pointer"
+                            className="qm-cta-shimmer inline-flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-semibold transition-all hover:brightness-110 cursor-pointer"
                             style={{
                               backgroundColor: 'var(--qm-button)',
                               color: 'var(--qm-button-ink)',
@@ -1694,8 +1770,8 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                           >
                             <span>Start Now</span>
                             <ArrowRight className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
+                          </motion.button>
+                        </motion.div>
                       ))}
                     </div>
                   </div>
@@ -1732,9 +1808,11 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                                 </span>
                               </div>
                               <div className="w-full h-2 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--qm-surface)' }}>
-                                <div
-                                  className="h-full bg-emerald-600 rounded-full"
-                                  style={{ width: `${Math.max(4, s.avgMastery)}%` }}
+                                <motion.div
+                                  className="progress-sheen-bar h-full bg-emerald-600 rounded-full"
+                                  initial={canAnimate ? { width: '0%' } : false}
+                                  animate={{ width: `${Math.max(4, s.avgMastery)}%` }}
+                                  transition={{ duration: 0.75, ease: [0.16, 1, 0.3, 1] }}
                                 />
                               </div>
                             </div>
@@ -2005,13 +2083,15 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
               />
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {topicRecords.map((rec) => {
+                {topicRecords.map((rec, tIdx) => {
                   const stageMeta = getMasteryStageLabel(rec.stage);
                   const dueDays = Math.round((new Date(rec.nextRevisionDueAt).getTime() - Date.now()) / 86400000);
                   return (
-                    <div
+                    <motion.div
                       key={rec.key}
-                      className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3"
+                      {...getStaggerCardProps(tIdx, motionOpts, 0.04)}
+                      whileHover={canAnimate ? { y: -2 } : undefined}
+                      className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3 transition-colors"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
@@ -2029,9 +2109,11 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
 
                       <div className="flex items-center gap-3">
                         <div className="flex-1 h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                          <div
-                            className="h-full bg-indigo-600"
-                            style={{ width: `${Math.max(4, rec.masteryPercent)}%` }}
+                          <motion.div
+                            className="progress-sheen-bar h-full bg-indigo-600"
+                            initial={canAnimate ? { width: '0%' } : false}
+                            animate={{ width: `${Math.max(4, rec.masteryPercent)}%` }}
+                            transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
                           />
                         </div>
                         <span className="text-xs font-bold tabular-nums text-slate-900 dark:text-white">
@@ -2081,7 +2163,7 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                           Practise {rec.topic} →
                         </button>
                       </div>
-                    </div>
+                    </motion.div>
                   );
                 })}
               </div>
@@ -2274,24 +2356,28 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                     Ask a question about your weak topics, upcoming assessment preparation, or what improved across your recent sessions.
                   </p>
                 ) : (
-                  chatMessages.map((msg) => (
-                    <div
-                      key={msg.id}
-                      className={`p-3 rounded-xl text-xs whitespace-pre-wrap leading-relaxed ${
-                        msg.sender === 'user'
-                          ? 'ml-4 sm:ml-8 bg-indigo-600 text-white'
-                          : 'mr-4 sm:mr-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200'
-                      }`}
-                    >
-                      <div>{msg.text}</div>
-                      <div className="text-[10px] opacity-70 mt-1">{msg.timestamp}</div>
-                    </div>
-                  ))
+                  <AnimatePresence initial={false}>
+                    {chatMessages.map((msg) => (
+                      <motion.div
+                        key={msg.id}
+                        initial={canAnimate ? { opacity: 0, y: 10, scale: 0.97 } : false}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={canAnimate ? { opacity: 0, scale: 0.97 } : undefined}
+                        transition={getSpringTransition('snappy', 0, motionCfg.intensity)}
+                        className={`p-3 rounded-xl text-xs whitespace-pre-wrap leading-relaxed ${
+                          msg.sender === 'user'
+                            ? 'ml-4 sm:ml-8 bg-indigo-600 text-white'
+                            : 'mr-4 sm:mr-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200'
+                        }`}
+                      >
+                        <div>{msg.text}</div>
+                        <div className="text-[10px] opacity-70 mt-1">{msg.timestamp}</div>
+                      </motion.div>
+                    ))}
+                  </AnimatePresence>
                 )}
                 {chatSending && (
-                  <div className="text-xs text-slate-500 dark:text-slate-400 italic">
-                    Reviewing your verified learning history...
-                  </div>
+                  <TypingWaveIndicator label="Reviewing your verified learning history..." />
                 )}
               </div>
 
@@ -2364,12 +2450,14 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {retentionState.weeklyChallenges.map((ch) => {
+            {retentionState.weeklyChallenges.map((ch, cIdx) => {
               const pct = Math.min(100, Math.round((ch.currentCount / Math.max(1, ch.targetCount)) * 100));
               return (
-                <div
+                <motion.div
                   key={ch.id}
-                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3"
+                  {...getStaggerCardProps(cIdx, motionOpts, 0.06)}
+                  whileHover={canAnimate ? { y: -3 } : undefined}
+                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3 transition-colors"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
@@ -2388,9 +2476,11 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
 
                   <div className="flex items-center gap-3">
                     <div className="flex-1 h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                      <div
-                        className="h-full bg-indigo-600"
-                        style={{ width: `${pct}%` }}
+                      <motion.div
+                        className="progress-sheen-bar h-full bg-indigo-600"
+                        initial={canAnimate ? { width: '0%' } : false}
+                        animate={{ width: `${pct}%` }}
+                        transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
                       />
                     </div>
                     <span className="text-xs font-mono tabular-nums text-slate-500">
@@ -2443,7 +2533,7 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                       </button>
                     )}
                   </div>
-                </div>
+                </motion.div>
               );
             })}
           </div>
@@ -2461,16 +2551,18 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
               ['Quiz Completion', `${analyticsSummary.quizCompletionRate}%`],
               ['Mission Rate', `${analyticsSummary.dailyMissionCompletionRate}%`],
               ['Companion Chats', String(analyticsSummary.companionInteractionsCount)],
-            ].map(([label, value]) => (
-              <div
+            ].map(([label, value], aIdx) => (
+              <motion.div
                 key={label}
-                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4"
+                {...getStaggerCardProps(aIdx, motionOpts, 0.05)}
+                whileHover={canAnimate ? { y: -2 } : undefined}
+                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 transition-colors"
               >
                 <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">{label}</div>
                 <div className="text-lg font-bold tabular-nums text-slate-900 dark:text-white mt-1">
                   {value}
                 </div>
-              </div>
+              </motion.div>
             ))}
           </div>
 
@@ -2481,7 +2573,7 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                 STUDY EFFORT (INPUT METRICS)
               </div>
               <div className="text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
-                {analyticsSummary.totalStudyMinutesLast7Days} minutes (Last 7 Days)
+                <AnimatedCounter value={analyticsSummary.totalStudyMinutesLast7Days} /> minutes (Last 7 Days)
               </div>
               <p className="text-xs text-slate-600 dark:text-slate-300 tabular-nums">
                 {analyticsSummary.quizStartsCount} quiz starts · {analyticsSummary.quizCompletionsCount} completions ·{' '}
@@ -2494,7 +2586,7 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
                 VERIFIED MASTERY GAINS (OUTCOME METRICS)
               </div>
               <div className="text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
-                {analyticsSummary.averageVerifiedAccuracyLast7Days}% 7d Avg Accuracy
+                <AnimatedCounter value={analyticsSummary.averageVerifiedAccuracyLast7Days} suffix="%" /> 7d Avg Accuracy
               </div>
               <p className="text-xs text-slate-600 dark:text-slate-300 tabular-nums">
                 Avg Topic Improvement Delta: {analyticsSummary.avgMasteryImprovementDelta >= 0 ? `+${analyticsSummary.avgMasteryImprovementDelta}%` : `${analyticsSummary.avgMasteryImprovementDelta}%`} ·{' '}
@@ -2528,6 +2620,7 @@ export const LearningHomeDashboard: React.FC<LearningHomeDashboardProps> = ({
         </div>
       )}
       </motion.div>
+      </AnimatePresence>
     </div>
   );
 };

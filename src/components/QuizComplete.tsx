@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Trophy,
   Sparkles,
@@ -60,6 +60,14 @@ import {
 import { apiFetch } from '../lib/apiClient';
 import { useTheme } from '../context/ThemeContext';
 import { MathText } from './ui/MathText';
+import { LottieBadge } from './animations/LottieBadge';
+import { useMotionConfig, getSpringTransition } from '../utils/motionPresets';
+import {
+  AnimatedCounter,
+  MotionAccordion,
+  MotionButton,
+  playSyncedSound,
+} from './animations/MotionPrimitives';
 
 interface QuizCompleteProps {
   quiz: QuizResponse;
@@ -141,11 +149,8 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
   const accuracy = Math.round((results.score / results.total) * 100);
   const isPerfectScore = accuracy === 100 && results.total > 0;
   const flaggedSet = new Set(results.flaggedIds || []);
-  const systemReducedMotion = useReducedMotion();
-  const { reducedMotion, graphicsMode } = useTheme();
-  const disableEntranceMotion = Boolean(
-    systemReducedMotion || reducedMotion || graphicsMode === 'simple'
-  );
+  const motionCfg = useMotionConfig();
+  const disableEntranceMotion = !motionCfg.canAnimate;
   const metricsAnimationKey = `${quiz.quiz_title}-${results.score}-${results.total}-${results.xpEarned ?? 0}-${results.timeSpentSeconds ?? 0}`;
 
   const getStatEntranceProps = (index: number) =>
@@ -323,16 +328,35 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
       )}
 
       {/* Quiz Summary Header Card */}
-      <div className="rounded-3xl p-6 sm:p-8 relative overflow-hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm transition-colors">
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative z-10">
-          <div className="flex items-center gap-4 max-w-2xl min-w-0">
-            <MascotAvatar
-              mood={isPerfectScore ? 'streak' : accuracy >= 70 ? 'happy' : 'encourage'}
-              size="md"
-            />
+      <div
+        className="qm-flagship-card rounded-2xl p-5 sm:p-8 relative overflow-hidden border transition-colors"
+        style={{
+          backgroundColor: 'var(--qm-card)',
+          borderColor: 'var(--qm-border)',
+          color: 'var(--qm-text)',
+        }}
+      >
+        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-5 sm:gap-6 relative z-10">
+          <div className="flex items-center gap-3.5 sm:gap-4 max-w-2xl min-w-0">
+            <motion.div
+              animate={!disableEntranceMotion ? { y: [0, -4, 0] } : undefined}
+              transition={{ duration: 3.4, repeat: Infinity, ease: 'easeInOut' }}
+              className="relative shrink-0"
+            >
+              <MascotAvatar
+                mood={isPerfectScore ? 'streak' : accuracy >= 70 ? 'happy' : 'encourage'}
+                size="md"
+              />
+              <span
+                className="qm-lottie-medallion absolute -bottom-1.5 -right-1.5 w-10 h-10 rounded-xl border border-black/10 dark:border-white/15 bg-white dark:bg-slate-900 shadow-sm flex items-center justify-center"
+                aria-hidden="true"
+              >
+                <LottieBadge name={isPerfectScore ? 'confetti' : 'trophy'} size={28} loop={!isPerfectScore} />
+              </span>
+            </motion.div>
             <div className="space-y-1.5 min-w-0">
               <div className="flex items-center gap-2 flex-wrap text-xs font-semibold">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-400/30 font-bold">
+                <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300 font-bold">
                   <Award className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                   <span>{isPerfectScore ? '100% Perfection' : accuracy >= 80 ? 'High Score' : 'Session Complete'}</span>
                 </span>
@@ -347,7 +371,7 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
                 })()}
               </div>
 
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight text-balance">
+              <h1 className="text-xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight text-balance">
                 {isPerfectScore
                   ? 'Phenomenal! Flawless Mastery!'
                   : accuracy >= 80
@@ -362,15 +386,15 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
-            <div className="flex items-center gap-5 bg-slate-50 dark:bg-slate-950/60 px-5 py-3.5 rounded-2xl border border-slate-200 dark:border-white/15">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0 w-full md:w-auto">
+            <div className="flex items-center justify-around sm:justify-start gap-5 bg-slate-50 dark:bg-slate-950/60 px-4 sm:px-5 py-3 rounded-2xl border border-slate-200 dark:border-white/15">
               <motion.div
                 key={`header-score-${metricsAnimationKey}`}
                 {...getStatEntranceProps(0)}
                 className="text-center"
               >
-                <div className="text-3xl font-black text-slate-900 dark:text-white tabular-nums">
-                  {results.score}/{results.total}
+                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tabular-nums">
+                  <AnimatedCounter value={results.score} />/{results.total}
                 </div>
                 <div className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-indigo-200">
                   Score
@@ -380,13 +404,41 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
               <motion.div
                 key={`header-accuracy-${metricsAnimationKey}`}
                 {...getStatEntranceProps(1)}
-                className="text-center"
+                className="flex items-center gap-2.5"
               >
-                <div className="text-3xl font-black text-emerald-600 dark:text-emerald-400 tabular-nums">
-                  {accuracy}%
+                <div className="relative w-11 h-11 shrink-0 flex items-center justify-center" aria-hidden="true">
+                  <svg className="w-full h-full -rotate-90" viewBox="0 0 44 44">
+                    <circle
+                      cx="22"
+                      cy="22"
+                      r="17"
+                      fill="transparent"
+                      stroke="currentColor"
+                      strokeWidth="4.5"
+                      className="text-slate-200 dark:text-slate-800"
+                    />
+                    <motion.circle
+                      cx="22"
+                      cy="22"
+                      r="17"
+                      fill="transparent"
+                      strokeWidth="4.5"
+                      strokeLinecap="round"
+                      strokeDasharray={2 * Math.PI * 17}
+                      initial={disableEntranceMotion ? false : { strokeDashoffset: 2 * Math.PI * 17 }}
+                      animate={{ strokeDashoffset: (2 * Math.PI * 17) * (1 - accuracy / 100) }}
+                      transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1], delay: 0.15 }}
+                      className={accuracy >= 70 ? 'stroke-emerald-500' : accuracy >= 50 ? 'stroke-amber-500' : 'stroke-rose-500'}
+                    />
+                  </svg>
                 </div>
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-indigo-200">
-                  Accuracy
+                <div className="text-left">
+                  <div className="text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400 tabular-nums">
+                    <AnimatedCounter value={accuracy} suffix="%" />
+                  </div>
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-indigo-200">
+                    Accuracy
+                  </div>
                 </div>
               </motion.div>
             </div>
@@ -413,34 +465,46 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
       >
         <motion.div
           {...getStatEntranceProps(0)}
-          className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs text-center space-y-1"
+          className="qm-flagship-card p-3.5 sm:p-4 rounded-2xl border text-center space-y-1 min-w-0"
+          style={{
+            backgroundColor: 'var(--qm-card)',
+            borderColor: 'var(--qm-border)',
+            color: 'var(--qm-text)',
+          }}
         >
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--qm-text-muted)' }}>
             Podium Rank
           </span>
           <motion.div
             {...getStatValueMotionProps(0)}
             className="text-2xl font-black text-indigo-600 dark:text-indigo-400 flex items-center justify-center gap-1.5"
           >
+            <LottieBadge name="trophy" size={22} ariaLabel="Podium rank" />
             <span>{accuracy >= 90 ? '1st' : accuracy >= 75 ? '2nd' : accuracy >= 55 ? '3rd' : 'Finisher'}</span>
           </motion.div>
           <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 font-mono tabular-nums">
-            {(results.score * 850 + (isPerfectScore ? 1500 : 0)).toLocaleString()} pts
+            <AnimatedCounter value={results.score * 850 + (isPerfectScore ? 1500 : 0)} suffix=" pts" />
           </p>
         </motion.div>
 
         <motion.div
           {...getStatEntranceProps(1)}
-          className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs text-center space-y-1"
+          className="qm-flagship-card p-3.5 sm:p-4 rounded-2xl border text-center space-y-1 min-w-0"
+          style={{
+            backgroundColor: 'var(--qm-card)',
+            borderColor: 'var(--qm-border)',
+            color: 'var(--qm-text)',
+          }}
         >
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--qm-text-muted)' }}>
             Questions Correct
           </span>
           <motion.div
             {...getStatValueMotionProps(1)}
-            className="text-2xl font-black text-slate-900 dark:text-white tabular-nums"
+            className="text-2xl font-black tabular-nums flex items-center justify-center gap-1.5"
           >
-            {results.score} / {results.total}
+            <LottieBadge name="target" size={22} ariaLabel="Questions correct" />
+            <span><AnimatedCounter value={results.score} /> / {results.total}</span>
           </motion.div>
           <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
             {accuracy >= 75 ? 'Passed' : 'Needs practice'}
@@ -449,43 +513,60 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
 
         <motion.div
           {...getStatEntranceProps(2)}
-          className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs text-center space-y-1"
+          className="qm-flagship-card p-3.5 sm:p-4 rounded-2xl border text-center space-y-1 min-w-0"
+          style={{
+            backgroundColor: 'var(--qm-card)',
+            borderColor: 'var(--qm-border)',
+            color: 'var(--qm-text)',
+          }}
         >
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--qm-text-muted)' }}>
             Verified XP Earned
           </span>
           <motion.div
             {...getStatValueMotionProps(2)}
-            className="text-2xl font-black text-indigo-600 dark:text-indigo-400 tabular-nums"
+            className="text-2xl font-black tabular-nums flex items-center justify-center gap-1.5"
+            style={{ color: 'var(--qm-primary-text)' }}
           >
-            +{results.xpEarned ?? 0} XP
+            <LottieBadge name="gem" size={22} ariaLabel="Verified XP" />
+            <span>+<AnimatedCounter value={results.xpEarned ?? 0} suffix=" XP" /></span>
           </motion.div>
-          <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+          <p className="text-xs font-semibold" style={{ color: 'var(--qm-text-muted)' }}>
             {(results.xpEarned ?? 0) > 0 ? 'Effort Verified' : 'Replay / 0 Score'}
           </p>
         </motion.div>
 
         <motion.div
           {...getStatEntranceProps(3)}
-          className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs text-center space-y-1"
+          className="qm-flagship-card p-3.5 sm:p-4 rounded-2xl border text-center space-y-1 min-w-0"
+          style={{
+            backgroundColor: 'var(--qm-card)',
+            borderColor: 'var(--qm-border)',
+            color: 'var(--qm-text)',
+          }}
         >
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--qm-text-muted)' }}>
             Time Taken
           </span>
           <motion.div
             {...getStatValueMotionProps(3)}
-            className="text-2xl font-black text-slate-900 dark:text-white font-mono tabular-nums"
+            className="text-2xl font-black font-mono tabular-nums"
           >
             {results.timeSpentSeconds ? `${Math.floor(results.timeSpentSeconds / 60)}m ${results.timeSpentSeconds % 60}s` : 'Self-Paced'}
           </motion.div>
-          <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Duration</p>
+          <p className="text-xs font-semibold" style={{ color: 'var(--qm-text-muted)' }}>Duration</p>
         </motion.div>
 
         <motion.div
           {...getStatEntranceProps(4)}
-          className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs text-center space-y-1"
+          className="col-span-2 sm:col-span-1 qm-flagship-card p-3.5 sm:p-4 rounded-2xl border text-center space-y-1 min-w-0"
+          style={{
+            backgroundColor: 'var(--qm-card)',
+            borderColor: 'var(--qm-border)',
+            color: 'var(--qm-text)',
+          }}
         >
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--qm-text-muted)' }}>
             Mascot Coins
           </span>
           <motion.div
@@ -494,7 +575,7 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
           >
             <Coins className="w-5 h-5 text-amber-500" />
             <span>
-              +{(results.xpEarned ?? 0) > 0 ? calculateQuizMascotCoinsEarned(results.score, results.total, quiz.difficulty, stats.streak).coins : 0}
+              +<AnimatedCounter value={(results.xpEarned ?? 0) > 0 ? calculateQuizMascotCoinsEarned(results.score, results.total, quiz.difficulty, stats.streak).coins : 0} />
             </span>
           </motion.div>
           <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
@@ -587,18 +668,19 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
       />
 
       {/* Personalized Study Plan & 1-on-1 AI Tutor Banner */}
-      <div className="rounded-3xl p-5 sm:p-6 border border-indigo-200 dark:border-indigo-900/60 bg-gradient-to-r from-indigo-50/90 via-purple-50/80 to-pink-50/70 dark:from-slate-900 dark:via-indigo-950/40 dark:to-purple-950/30 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-2xs">
-        <div className="flex items-center gap-3.5">
-          <div className="p-3 rounded-2xl bg-indigo-600 text-white shadow-sm shrink-0">
-            <Sparkles className="w-5 h-5" />
+      <div className="qm-flagship-card rounded-3xl p-4 sm:p-6 border border-indigo-200 dark:border-indigo-900/60 bg-gradient-to-r from-indigo-50/90 via-purple-50/80 to-pink-50/70 dark:from-slate-900 dark:via-indigo-950/40 dark:to-purple-950/30 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="p-2.5 rounded-2xl bg-indigo-600 text-white shadow-sm shrink-0 flex items-center justify-center">
+            <LottieBadge name="sparkles" size={24} ariaLabel="Personalized Study Pathway" />
           </div>
           <div className="space-y-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">
+            <div className="flex items-center gap-2 flex-wrap text-xs">
+              <span className="text-[10px] font-black uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
                 Personalized Learning Pathway
               </span>
-              <span className="text-xs font-bold text-slate-500">
-                Videos • Websites • Documents • 1-on-1 AI Tutor
+              <span className="text-slate-400">·</span>
+              <span className="font-semibold text-slate-500 dark:text-slate-400">
+                Videos · Websites · Documents · 1-on-1 AI Tutor
               </span>
             </div>
             <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
@@ -624,39 +706,60 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
       </div>
 
       {/* Tabs: Breakdown, Matrix, Study Guide, Flashcards, Recommendations */}
-      <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-xs space-y-6 transition-colors">
-        <div className="flex items-center justify-between flex-wrap gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
-          <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl overflow-x-auto">
+      <div
+        className="rounded-2xl p-5 sm:p-6 border shadow-xs space-y-6 transition-colors"
+        style={{
+          backgroundColor: 'var(--qm-card)',
+          borderColor: 'var(--qm-border)',
+          color: 'var(--qm-text)',
+        }}
+      >
+        <div className="flex items-center justify-between flex-wrap gap-3 pb-4 border-b" style={{ borderColor: 'var(--qm-border)' }}>
+          <div className="flex items-center gap-1.5 p-1 rounded-xl border overflow-x-auto" style={{ backgroundColor: 'var(--qm-surface)', borderColor: 'var(--qm-border)' }}>
             <button
               type="button"
               onClick={() => {
-                audioEngine.playEvent('ui.select');
+                playSyncedSound('ui.tab', { soundSyncEnabled: motionCfg.soundSyncEnabled });
                 setActiveTab('review');
               }}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+              className={`relative px-3.5 py-2 rounded-xl text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
                 activeTab === 'review'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs font-extrabold border border-slate-200 dark:border-slate-700'
+                  ? 'text-slate-900 dark:text-white font-extrabold'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >
-              Question Breakdown ({quiz.questions.length})
+              {activeTab === 'review' && (
+                <motion.span
+                  layoutId={!disableEntranceMotion ? 'quiz-complete-tab-pill' : undefined}
+                  transition={getSpringTransition(motionCfg.animationStyle, 0, motionCfg.intensity)}
+                  className="absolute inset-0 rounded-xl bg-white dark:bg-slate-900 shadow-xs border border-slate-200 dark:border-slate-700"
+                />
+              )}
+              <span className="relative z-10">Question Breakdown ({quiz.questions.length})</span>
             </button>
 
             <button
               type="button"
               onClick={() => {
-                audioEngine.playEvent('ui.click');
+                playSyncedSound('ui.tab', { soundSyncEnabled: motionCfg.soundSyncEnabled });
                 setActiveTab('recommendations');
               }}
-              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+              className={`relative flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
                 activeTab === 'recommendations'
-                  ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-xs font-extrabold'
+                  ? 'text-white font-extrabold'
                   : 'text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-200'
               }`}
             >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Study Sources & AI Tutor</span>
-              <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-extrabold">
+              {activeTab === 'recommendations' && (
+                <motion.span
+                  layoutId={!disableEntranceMotion ? 'quiz-complete-tab-pill' : undefined}
+                  transition={getSpringTransition(motionCfg.animationStyle, 0, motionCfg.intensity)}
+                  className="absolute inset-0 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 shadow-xs"
+                />
+              )}
+              <Sparkles className="relative z-10 w-3.5 h-3.5" />
+              <span className="relative z-10">Study Sources &amp; AI Tutor</span>
+              <span className="relative z-10 px-1.5 py-0.5 rounded-md text-[10px] bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-extrabold">
                 New
               </span>
             </button>
@@ -664,51 +767,71 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
             <button
               type="button"
               onClick={() => {
-                audioEngine.playEvent('ui.click');
+                playSyncedSound('ui.tab', { soundSyncEnabled: motionCfg.soundSyncEnabled });
                 setActiveTab('matrix');
               }}
-              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+              className={`relative flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
                 activeTab === 'matrix'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs font-extrabold border border-slate-200 dark:border-slate-700'
+                  ? 'text-slate-900 dark:text-white font-extrabold'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >
-              <BarChart3 className="w-3.5 h-3.5 text-indigo-500" />
-              <span>Topic Performance</span>
+              {activeTab === 'matrix' && (
+                <motion.span
+                  layoutId={!disableEntranceMotion ? 'quiz-complete-tab-pill' : undefined}
+                  transition={getSpringTransition(motionCfg.animationStyle, 0, motionCfg.intensity)}
+                  className="absolute inset-0 rounded-xl bg-white dark:bg-slate-900 shadow-xs border border-slate-200 dark:border-slate-700"
+                />
+              )}
+              <BarChart3 className="relative z-10 w-3.5 h-3.5 text-indigo-500" />
+              <span className="relative z-10">Topic Performance</span>
             </button>
-
 
             {quiz.study_guide && (
               <button
                 type="button"
                 onClick={() => {
-                  audioEngine.playEvent('ui.click');
+                  playSyncedSound('ui.tab', { soundSyncEnabled: motionCfg.soundSyncEnabled });
                   setActiveTab('study_guide');
                 }}
-                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+                className={`relative flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
                   activeTab === 'study_guide'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs font-extrabold border border-slate-200 dark:border-slate-700'
+                    ? 'text-slate-900 dark:text-white font-extrabold'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                 }`}
               >
-                <BookOpen className="w-3.5 h-3.5 text-emerald-500" />
-                <span>Study Guide</span>
+                {activeTab === 'study_guide' && (
+                  <motion.span
+                    layoutId={!disableEntranceMotion ? 'quiz-complete-tab-pill' : undefined}
+                    transition={getSpringTransition(motionCfg.animationStyle, 0, motionCfg.intensity)}
+                    className="absolute inset-0 rounded-xl bg-white dark:bg-slate-900 shadow-xs border border-slate-200 dark:border-slate-700"
+                  />
+                )}
+                <BookOpen className="relative z-10 w-3.5 h-3.5 text-emerald-500" />
+                <span className="relative z-10">Study Guide</span>
               </button>
             )}
 
             <button
               type="button"
               onClick={() => {
-                audioEngine.playEvent('ui.click');
+                playSyncedSound('ui.tab', { soundSyncEnabled: motionCfg.soundSyncEnabled });
                 setActiveTab('flashcards');
               }}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+              className={`relative px-3.5 py-2 rounded-xl text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
                 activeTab === 'flashcards'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs font-extrabold border border-slate-200 dark:border-slate-700'
+                  ? 'text-slate-900 dark:text-white font-extrabold'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >
-              Flashcards
+              {activeTab === 'flashcards' && (
+                <motion.span
+                  layoutId={!disableEntranceMotion ? 'quiz-complete-tab-pill' : undefined}
+                  transition={getSpringTransition(motionCfg.animationStyle, 0, motionCfg.intensity)}
+                  className="absolute inset-0 rounded-xl bg-white dark:bg-slate-900 shadow-xs border border-slate-200 dark:border-slate-700"
+                />
+              )}
+              <span className="relative z-10">Flashcards</span>
             </button>
 
             {/* Feature 1: AI Mistakes Diagnostics Tab */}
@@ -716,18 +839,25 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  audioEngine.playEvent('ui.click');
+                  playSyncedSound('ui.tab', { soundSyncEnabled: motionCfg.soundSyncEnabled });
                   setActiveTab('diagnostics');
                 }}
-                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+                className={`relative flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
                   activeTab === 'diagnostics'
-                    ? 'bg-amber-600 text-white shadow-xs font-extrabold'
+                    ? 'text-white font-extrabold'
                     : 'text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40'
                 }`}
               >
-                <AlertTriangle className="w-3.5 h-3.5" />
-                <span>Mistake Diagnostics</span>
-                {isLoadingMistakes && <RefreshCw className="w-3 h-3 animate-spin" />}
+                {activeTab === 'diagnostics' && (
+                  <motion.span
+                    layoutId={!disableEntranceMotion ? 'quiz-complete-tab-pill' : undefined}
+                    transition={getSpringTransition(motionCfg.animationStyle, 0, motionCfg.intensity)}
+                    className="absolute inset-0 rounded-xl bg-amber-600 shadow-xs"
+                  />
+                )}
+                <AlertTriangle className="relative z-10 w-3.5 h-3.5" />
+                <span className="relative z-10">Mistake Diagnostics</span>
+                {isLoadingMistakes && <RefreshCw className="relative z-10 w-3 h-3 animate-spin" />}
               </button>
             )}
 
@@ -736,17 +866,24 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  audioEngine.playEvent('ui.click');
+                  playSyncedSound('ui.tab', { soundSyncEnabled: motionCfg.soundSyncEnabled });
                   setActiveTab('notes');
                 }}
-                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+                className={`relative flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
                   activeTab === 'notes'
-                    ? 'bg-indigo-600 text-white shadow-xs font-extrabold'
+                    ? 'text-white font-extrabold'
                     : 'text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40'
                 }`}
               >
-                <BookOpen className="w-3.5 h-3.5" />
-                <span>Study Notes</span>
+                {activeTab === 'notes' && (
+                  <motion.span
+                    layoutId={!disableEntranceMotion ? 'quiz-complete-tab-pill' : undefined}
+                    transition={getSpringTransition(motionCfg.animationStyle, 0, motionCfg.intensity)}
+                    className="absolute inset-0 rounded-xl bg-indigo-600 shadow-xs"
+                  />
+                )}
+                <BookOpen className="relative z-10 w-3.5 h-3.5" />
+                <span className="relative z-10">Study Notes</span>
               </button>
             )}
           </div>
@@ -811,6 +948,15 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
           </div>
         </div>
 
+        {/* TAB CONTENT WITH SPRING ENTRANCE */}
+        <AnimatePresence mode="wait">
+        <motion.div
+          key={activeTab}
+          initial={disableEntranceMotion ? false : { opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.2 }}
+        >
         {/* TAB: Review */}
         {activeTab === 'review' && (
           <div className="space-y-4">
@@ -944,7 +1090,7 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
                       </div>
                     </div>
 
-                    {isExpanded && (
+                    <MotionAccordion isOpen={isExpanded}>
                       <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2 text-xs">
                         <div>
                           <span className="font-bold text-slate-500 dark:text-slate-400">Target Answer: </span>
@@ -1023,7 +1169,7 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
                           </button>
                         </div>
                       </div>
-                    )}
+                    </MotionAccordion>
 
                   </div>
                 );
@@ -1057,11 +1203,13 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
                         </span>
                       </div>
                       <div className="w-full bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
-                        <div
-                          className={`h-full rounded-full ${
+                        <motion.div
+                          className={`progress-sheen-bar h-full rounded-full ${
                             pct >= 80 ? 'bg-emerald-500' : pct >= 50 ? 'bg-amber-500' : 'bg-rose-500'
                           }`}
-                          style={{ width: `${pct}%` }}
+                          initial={disableEntranceMotion ? false : { width: '0%' }}
+                          animate={{ width: `${pct}%` }}
+                          transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
                         />
                       </div>
                     </div>
@@ -1092,11 +1240,13 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
                         </span>
                       </div>
                       <div className="w-full bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
-                        <div
-                          className={`h-full rounded-full ${
+                        <motion.div
+                          className={`progress-sheen-bar h-full rounded-full ${
                             pct >= 80 ? 'bg-emerald-500' : pct >= 50 ? 'bg-amber-500' : 'bg-rose-500'
                           }`}
-                          style={{ width: `${pct}%` }}
+                          initial={disableEntranceMotion ? false : { width: '0%' }}
+                          animate={{ width: `${pct}%` }}
+                          transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
                         />
                       </div>
                     </div>
@@ -1122,7 +1272,7 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
                     key={pIdx}
                     className="p-3.5 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/50 text-xs text-indigo-950 dark:text-indigo-200 flex items-start gap-2.5"
                   >
-                    <span className="w-5 h-5 rounded-full bg-indigo-600 text-white font-extrabold text-[10px] flex items-center justify-center shrink-0 mt-0.5">
+                    <span className="w-5 h-5 rounded-md bg-indigo-600 text-white font-extrabold text-[10px] flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
                       {pIdx + 1}
                     </span>
                     <p className="font-medium leading-relaxed"><MathText text={point} /></p>
@@ -1173,33 +1323,70 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
               Flashcard {flashcardIndex + 1} of {quiz.questions.length} • Click to flip
             </p>
 
-            <div
-              onClick={() => {
-                audioEngine.playEvent('ui.click');
-                setFlashcardFlipped(!flashcardFlipped);
-              }}
-              className="min-h-[220px] p-8 rounded-3xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 shadow-sm cursor-pointer transition-all flex flex-col items-center justify-center gap-3 select-none"
-            >
-              <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
-                {flashcardFlipped ? 'Target Answer & Concept' : 'Question Prompt'}
-              </span>
+            {disableEntranceMotion ? (
+              <div
+                onClick={() => {
+                  playSyncedSound('ui.card_flip', { soundSyncEnabled: motionCfg.soundSyncEnabled });
+                  setFlashcardFlipped(!flashcardFlipped);
+                }}
+                className="min-h-[220px] p-8 rounded-3xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 shadow-sm cursor-pointer transition-colors flex flex-col items-center justify-center gap-3 select-none"
+              >
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                  {flashcardFlipped ? 'Target Answer & Concept' : 'Question Prompt'}
+                </span>
 
-              <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white max-w-lg leading-relaxed">
-                <MathText
-                  text={
-                    flashcardFlipped
-                      ? quiz.questions[flashcardIndex].correct_answer
-                      : quiz.questions[flashcardIndex].question
-                  }
-                />
-              </h3>
+                <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white max-w-lg leading-relaxed">
+                  <MathText
+                    text={
+                      flashcardFlipped
+                        ? quiz.questions[flashcardIndex].correct_answer
+                        : quiz.questions[flashcardIndex].question
+                    }
+                  />
+                </h3>
 
-              {flashcardFlipped && (
-                <p className="text-xs text-slate-600 dark:text-slate-400 max-w-md mt-2 leading-relaxed">
-                  <MathText text={quiz.questions[flashcardIndex].explanation} />
-                </p>
-              )}
-            </div>
+                {flashcardFlipped && (
+                  <p className="text-xs text-slate-600 dark:text-slate-400 max-w-md mt-2 leading-relaxed">
+                    <MathText text={quiz.questions[flashcardIndex].explanation} />
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="qm-card-3d-scene min-h-[220px] w-full">
+                <motion.div
+                  key={flashcardIndex}
+                  onClick={() => {
+                    playSyncedSound('ui.card_flip', { soundSyncEnabled: motionCfg.soundSyncEnabled });
+                    setFlashcardFlipped(!flashcardFlipped);
+                  }}
+                  animate={{ rotateY: flashcardFlipped ? 180 : 0 }}
+                  transition={{ type: 'spring', stiffness: 260, damping: 24 }}
+                  whileHover={{ scale: 1.008 }}
+                  whileTap={{ scale: 0.99 }}
+                  className="qm-card-3d-inner relative w-full min-h-[220px] cursor-pointer select-none"
+                >
+                  <div className="qm-card-3d-face min-h-[220px] p-8 rounded-3xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 shadow-sm flex flex-col items-center justify-center gap-3">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                      Question Prompt
+                    </span>
+                    <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white max-w-lg leading-relaxed">
+                      <MathText text={quiz.questions[flashcardIndex].question} />
+                    </h3>
+                  </div>
+                  <div className="qm-card-3d-face qm-card-3d-back min-h-[220px] p-8 rounded-3xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/40 shadow-sm flex flex-col items-center justify-center gap-3">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                      Target Answer &amp; Concept
+                    </span>
+                    <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white max-w-lg leading-relaxed">
+                      <MathText text={quiz.questions[flashcardIndex].correct_answer} />
+                    </h3>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 max-w-md mt-1 leading-relaxed">
+                      <MathText text={quiz.questions[flashcardIndex].explanation} />
+                    </p>
+                  </div>
+                </motion.div>
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
               <button
@@ -1283,6 +1470,8 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
             }}
           />
         )}
+        </motion.div>
+        </AnimatePresence>
       </div>
 
 
@@ -1303,23 +1492,25 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
         </div>
 
         <div className="flex items-center gap-3 w-full sm:w-auto">
-          <button
+          <MotionButton
             type="button"
             onClick={onRestartQuiz}
             className="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-extrabold text-sm transition-colors cursor-pointer"
           >
             <RotateCcw className="w-4 h-4" />
             <span>Retake Assessment</span>
-          </button>
+          </MotionButton>
 
-          <button
+          <MotionButton
             type="button"
+            shimmer
+            magnetic
             onClick={onNewQuiz}
             className="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-8 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm shadow-md transition-all cursor-pointer"
           >
             <Sparkles className="w-4 h-4" />
             <span>New Assessment</span>
-          </button>
+          </MotionButton>
         </div>
       </div>
 

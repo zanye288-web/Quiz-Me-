@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
+import { motion, AnimatePresence } from 'motion/react';
 import {
   X,
   Sparkles,
@@ -18,7 +18,8 @@ import {
 } from 'lucide-react';
 import { BadgeDefinition, BADGE_TIER_CONFIG } from '../types/badges';
 import { soundFx } from '../utils/audio';
-import { useTheme } from '../context/ThemeContext';
+import { useMotionConfig, getModalBackdropProps, getModalPanelProps } from '../utils/motionPresets';
+import { AnimatedCounter, MotionButton, playSyncedSound } from './animations/MotionPrimitives';
 
 interface BadgeCelebrationModalProps {
   badge: BadgeDefinition | null;
@@ -59,20 +60,19 @@ export const BadgeCelebrationModal: React.FC<BadgeCelebrationModalProps> = ({
 }) => {
   const [particles, setParticles] = useState<ConfettiParticle[]>([]);
   const [copied, setCopied] = useState(false);
-  const osReducedMotion = useReducedMotion();
-  const { reducedMotion } = useTheme();
-  const disableMotion = Boolean(osReducedMotion || reducedMotion);
+  const motionCfg = useMotionConfig();
+  const disableMotion = !motionCfg.canAnimate;
 
   useEffect(() => {
     if (isOpen && badge) {
       soundFx.playBadgeUnlock();
 
-      if (disableMotion) {
+      if (disableMotion || !motionCfg.decorativeEffectsEnabled) {
         setParticles([]);
         return;
       }
 
-      // Generate 45 celebratory confetti particles
+      // Generate celebratory confetti particles
       const newParticles: ConfettiParticle[] = Array.from({ length: 45 }, (_, i) => {
         const angle = (Math.PI * 2 * i) / 45 + (Math.random() - 0.5) * 0.5;
         const distance = 140 + Math.random() * 220;
@@ -98,11 +98,11 @@ export const BadgeCelebrationModal: React.FC<BadgeCelebrationModalProps> = ({
     } else {
       setParticles([]);
     }
-  }, [isOpen, badge, disableMotion]);
+  }, [isOpen, badge, disableMotion, motionCfg.decorativeEffectsEnabled]);
 
-  if (!isOpen || !badge) return null;
-
-  const tierConfig = BADGE_TIER_CONFIG[badge.tier] || BADGE_TIER_CONFIG.Bronze;
+  const tierConfig = badge ? BADGE_TIER_CONFIG[badge.tier] || BADGE_TIER_CONFIG.Bronze : BADGE_TIER_CONFIG.Bronze;
+  const backdropProps = getModalBackdropProps(motionCfg);
+  const panelProps = getModalPanelProps(motionCfg);
 
   const handleShare = () => {
     soundFx.playClick();
@@ -140,89 +140,90 @@ export const BadgeCelebrationModal: React.FC<BadgeCelebrationModalProps> = ({
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
-        {/* Confetti Explosion Layer */}
-        {!disableMotion && (
-          <div className="absolute inset-0 pointer-events-none flex items-center justify-center overflow-hidden">
-            {particles.map((p) => (
-              <motion.div
-                key={p.id}
-                initial={{
-                  x: 0,
-                  y: 0,
-                  scale: 0,
-                  opacity: 1,
-                  rotate: 0,
-                }}
-                animate={{
-                  x: p.targetX,
-                  y: p.targetY,
-                  scale: [0, p.scale, p.scale * 0.8, 0],
-                  opacity: [1, 1, 0.8, 0],
-                  rotate: p.targetRotation,
-                }}
-                transition={{
-                  duration: p.duration,
-                  delay: p.delay,
-                  ease: [0.15, 0.9, 0.35, 1],
-                }}
-                className="absolute"
-                style={{
-                  width: p.shape === 'rect' ? '12px' : '9px',
-                  height: p.shape === 'rect' ? '6px' : '9px',
-                  backgroundColor: p.color,
-                  borderRadius: p.shape === 'circle' ? '9999px' : p.shape === 'star' ? '2px' : '1px',
-                }}
-              />
-            ))}
-          </div>
-        )}
-
-        {/* Main Card Modal */}
+      {isOpen && badge && (
         <motion.div
-          initial={disableMotion ? { opacity: 0 } : { opacity: 0, scale: 0.7, y: 30 }}
-          animate={disableMotion ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }}
-          exit={disableMotion ? { opacity: 0 } : { opacity: 0, scale: 0.8, y: 20 }}
-          transition={
-            disableMotion
-              ? { duration: 0.15 }
-              : {
-                  type: 'spring',
-                  stiffness: 300,
-                  damping: 22,
-                }
-          }
-          className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden text-center p-6 sm:p-8 space-y-6"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Achievement Unlocked: ${badge.title}`}
+          {...backdropProps}
+          onClick={() => {
+            playSyncedSound('ui.click', { soundSyncEnabled: motionCfg.soundSyncEnabled });
+            onClose();
+          }}
+          className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4"
         >
-          {/* Top Close Button */}
-          <button
-            type="button"
-            onClick={() => {
-              soundFx.playClick();
-              onClose();
-            }}
-            className="absolute top-4 right-4 p-2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer z-20"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          {/* Confetti Explosion Layer */}
+          {!disableMotion && motionCfg.decorativeEffectsEnabled && (
+            <div className="absolute inset-0 pointer-events-none flex items-center justify-center overflow-hidden">
+              {particles.map((p) => (
+                <motion.div
+                  key={p.id}
+                  initial={{
+                    x: 0,
+                    y: 0,
+                    scale: 0,
+                    opacity: 1,
+                    rotate: 0,
+                  }}
+                  animate={{
+                    x: p.targetX,
+                    y: p.targetY,
+                    scale: [0, p.scale, p.scale * 0.8, 0],
+                    opacity: [1, 1, 0.8, 0],
+                    rotate: p.targetRotation,
+                  }}
+                  transition={{
+                    duration: p.duration,
+                    delay: p.delay,
+                    ease: [0.15, 0.9, 0.35, 1],
+                  }}
+                  className="absolute"
+                  style={{
+                    width: p.shape === 'rect' ? '12px' : '9px',
+                    height: p.shape === 'rect' ? '6px' : '9px',
+                    backgroundColor: p.color,
+                    borderRadius: p.shape === 'circle' ? '9999px' : p.shape === 'star' ? '2px' : '1px',
+                  }}
+                />
+              ))}
+            </div>
+          )}
 
-          {/* Top Unlocked Ribbon */}
-          <div className="flex justify-center">
-            <motion.div
-              initial={disableMotion ? { opacity: 0 } : { scale: 0, y: -10 }}
-              animate={disableMotion ? { opacity: 1 } : { scale: 1, y: 0 }}
-              transition={disableMotion ? { duration: 0.12 } : { delay: 0.1, type: 'spring', stiffness: 400 }}
-              className="inline-flex items-center gap-1.5 px-4 py-1 rounded-full text-xs font-black uppercase tracking-widest text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/70 border border-indigo-200 dark:border-indigo-800 shadow-xs"
+          {/* Main Card Modal */}
+          <motion.div
+            {...panelProps}
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden text-center p-6 sm:p-8 space-y-6"
+          >
+            {/* Top Close Button */}
+            <button
+              type="button"
+              onClick={() => {
+                playSyncedSound('ui.click', { soundSyncEnabled: motionCfg.soundSyncEnabled });
+                onClose();
+              }}
+              className="absolute top-4 right-4 p-2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer z-20"
             >
-              <Sparkles className={`w-3.5 h-3.5 text-indigo-500 ${disableMotion ? '' : 'animate-spin'}`} />
-              <span>Achievement Unlocked!</span>
-            </motion.div>
-          </div>
+              <X className="w-5 h-5" />
+            </button>
+
+            {/* Top Unlocked Ribbon */}
+            <div className="flex justify-center">
+              <motion.div
+                initial={disableMotion ? false : { scale: 0.7, y: -8, opacity: 0 }}
+                animate={{ scale: 1, y: 0, opacity: 1 }}
+                transition={disableMotion ? { duration: 0.05 } : { delay: 0.08, type: 'spring', stiffness: 400, damping: 20 }}
+                className="inline-flex items-center gap-1.5 px-4 py-1 rounded-full text-xs font-black uppercase tracking-widest text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/70 border border-indigo-200 dark:border-indigo-800 shadow-xs"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-indigo-500" />
+                <span>Achievement Unlocked!</span>
+              </motion.div>
+            </div>
 
           {/* Center Glowing Emblem Container */}
           <div className="relative flex items-center justify-center py-4">
             {/* Pulsing Rotating Backdrop Rays */}
-            {disableMotion ? (
+            {disableMotion || !motionCfg.decorativeEffectsEnabled ? (
               <div
                 className="absolute w-44 h-44 rounded-full opacity-45 pointer-events-none"
                 style={{
@@ -241,7 +242,7 @@ export const BadgeCelebrationModal: React.FC<BadgeCelebrationModalProps> = ({
             )}
 
             {/* Glowing Ring */}
-            {disableMotion ? (
+            {disableMotion || !motionCfg.decorativeEffectsEnabled ? (
               <div
                 className="absolute w-32 h-32 rounded-3xl blur-xl opacity-70"
                 style={{ background: tierConfig.glowColor }}
@@ -293,61 +294,64 @@ export const BadgeCelebrationModal: React.FC<BadgeCelebrationModalProps> = ({
             </p>
           </div>
 
-          {/* XP & Category Bonus Card */}
-          <div className="grid grid-cols-2 gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 text-left">
-            <div>
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-                Reward Bonus
-              </span>
-              <div className="flex items-center gap-1.5 text-indigo-600 dark:text-indigo-400 font-black text-sm">
-                <Zap className="w-4 h-4 fill-indigo-500 text-indigo-500" />
-                <span>+{badge.xpBonus} XP Earned</span>
+            {/* XP & Category Bonus Card */}
+            <div className="grid grid-cols-2 gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 text-left">
+              <div>
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                  Reward Bonus
+                </span>
+                <div className="flex items-center gap-1.5 text-indigo-600 dark:text-indigo-400 font-black text-sm tabular-nums">
+                  <Zap className="w-4 h-4 fill-indigo-500 text-indigo-500" />
+                  <span>+<AnimatedCounter value={badge.xpBonus} /> XP Earned</span>
+                </div>
+              </div>
+
+              <div>
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                  Category
+                </span>
+                <div className="font-extrabold text-xs text-slate-800 dark:text-slate-200 mt-0.5">
+                  {badge.category} Mastery
+                </div>
               </div>
             </div>
 
-            <div>
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-                Category
-              </span>
-              <div className="font-extrabold text-xs text-slate-800 dark:text-slate-200 mt-0.5">
-                {badge.category} Mastery
-              </div>
+            {/* Action Buttons */}
+            <div className="flex items-center gap-3 pt-2">
+              <MotionButton
+                type="button"
+                onClick={handleShare}
+                className="flex-1 flex items-center justify-center gap-2 py-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+              >
+                {copied ? (
+                  <>
+                    <Check className="w-4 h-4 text-emerald-500" />
+                    <span>Copied!</span>
+                  </>
+                ) : (
+                  <>
+                    <Share2 className="w-4 h-4" />
+                    <span>Share Achievement</span>
+                  </>
+                )}
+              </MotionButton>
+
+              <MotionButton
+                type="button"
+                shimmer
+                magnetic
+                onClick={() => {
+                  playSyncedSound('ui.click', { soundSyncEnabled: motionCfg.soundSyncEnabled });
+                  onClose();
+                }}
+                className="flex-1 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-md shadow-indigo-600/25 transition-all cursor-pointer"
+              >
+                Claim & Continue
+              </MotionButton>
             </div>
-          </div>
-
-          {/* Action Buttons */}
-          <div className="flex items-center gap-3 pt-2">
-            <button
-              type="button"
-              onClick={handleShare}
-              className="flex-1 flex items-center justify-center gap-2 py-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer"
-            >
-              {copied ? (
-                <>
-                  <Check className="w-4 h-4 text-emerald-500" />
-                  <span>Copied!</span>
-                </>
-              ) : (
-                <>
-                  <Share2 className="w-4 h-4" />
-                  <span>Share Achievement</span>
-                </>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                soundFx.playClick();
-                onClose();
-              }}
-              className="flex-1 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-md shadow-indigo-600/25 transition-all cursor-pointer"
-            >
-              Claim & Continue
-            </button>
-          </div>
+          </motion.div>
         </motion.div>
-      </div>
+      )}
     </AnimatePresence>
   );
 };

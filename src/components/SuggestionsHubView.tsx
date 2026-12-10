@@ -418,7 +418,7 @@ export const SuggestionsHubView: React.FC<SuggestionsHubViewProps> = ({
     <div className="max-w-7xl mx-auto py-1 sm:py-2 space-y-5 pb-10 animate-in fade-in duration-200">
       {/* Toast Notification */}
       {submitBanner && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 px-4 py-3 rounded-2xl bg-emerald-600 text-white shadow-2xl border border-emerald-400 animate-in slide-in-from-bottom-4 duration-200">
+        <div className="fixed bottom-20 md:bottom-6 right-3 left-3 sm:left-auto sm:right-6 z-50 flex items-center gap-3 px-4 py-3 rounded-2xl bg-emerald-600 text-white shadow-2xl border border-emerald-400 animate-in slide-in-from-bottom-4 duration-200">
           <CheckCircle2 className="w-5 h-5 shrink-0" />
           <span className="text-xs font-extrabold">{submitBanner}</span>
         </div>

@@ -59,6 +59,7 @@ export function createRateLimiter(options: {
   maxRequests: number;
   name: string;
 }) {
+  const MAX_RATE_LIMIT_CLIENTS = 10_000;
   const clientStore = new Map<string, RateLimitRecord>();
 
   setInterval(() => {
@@ -77,6 +78,10 @@ export function createRateLimiter(options: {
     let record = clientStore.get(clientKey);
 
     if (!record) {
+      if (clientStore.size >= MAX_RATE_LIMIT_CLIENTS) {
+        const oldestKey = clientStore.keys().next().value;
+        if (oldestKey) clientStore.delete(oldestKey);
+      }
       record = { timestamps: [] };
       clientStore.set(clientKey, record);
     }
@@ -321,7 +326,26 @@ export function neutralizePromptInjection(text: string): string {
 // --- 5. Error Sanitization & Key Leakage Prevention ---
 export function sanitizeErrorMessage(err: unknown, defaultMessage = 'An unexpected server error occurred'): string {
   if (!err) return defaultMessage;
-  const raw = err instanceof Error ? err.message : String(err);
+  let raw = err instanceof Error ? err.message : String(err);
+
+  // Unwrap nested Gemini JSON payloads ({"error":{"code":503,"message":"...","status":"UNAVAILABLE"}})
+  const jsonStart = raw.indexOf('{');
+  if (jsonStart !== -1) {
+    try {
+      const parsed = JSON.parse(raw.slice(jsonStart)) as Record<string, any>;
+      const nested = parsed?.error && typeof parsed.error === 'object' ? parsed.error : parsed;
+      if (typeof nested?.message === 'string' && nested.message.trim()) {
+        const prefix = raw.slice(0, jsonStart).replace(/Last error:\s*$/i, '').trim();
+        raw = prefix ? `${prefix} ${nested.message.trim()}` : nested.message.trim();
+      }
+    } catch {
+      const msgMatch = raw.slice(jsonStart).match(/"message"\s*:\s*"([^"]+)"/);
+      if (msgMatch?.[1]) {
+        const prefix = raw.slice(0, jsonStart).replace(/Last error:\s*$/i, '').trim();
+        raw = prefix ? `${prefix} ${msgMatch[1].trim()}` : msgMatch[1].trim();
+      }
+    }
+  }
 
   return raw
     .replace(/AIza[0-9A-Za-z-_]{20,}/g, '[REDACTED_API_KEY]')

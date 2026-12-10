@@ -48,9 +48,12 @@ import {
   saveAssistantStateToFirestore,
 } from '../../services/firestore';
 import { useAuth } from '../../context/AuthContext';
+import { AnimatePresence, motion } from 'motion/react';
 import { GroundingSafetyBanner } from './GroundingSafetyBanner';
 import { ConceptLabPanel, ExplainAndReadingPanel, MasteryDiscoveryPanel } from './AssistantKnowledgePanels';
 import { DiagramInterpreterPanel, SimulationAndDebatePanel, VoiceCompanionPanel } from './AssistantInteractiveLabs';
+import { MotionAccordion, TypingWaveIndicator, playSyncedSound } from '../animations/MotionPrimitives';
+import { getSpringTransition, useMotionConfig } from '../../utils/motionPresets';
 
 interface AILearningAssistantHubProps {
   stats: UserStats;
@@ -77,6 +80,7 @@ export const AILearningAssistantHub: React.FC<AILearningAssistantHubProps> = ({
   onOpenStudyWorkspace,
 }) => {
   const { user } = useAuth();
+  const motionCfg = useMotionConfig();
   const [assistantState, setAssistantState] = useState<AIAssistantWorkspaceState>(() =>
     loadAssistantState()
   );
@@ -459,7 +463,7 @@ export const AILearningAssistantHub: React.FC<AILearningAssistantHubProps> = ({
         </div>
 
         {/* Approved & Private Materials Governance Drawer */}
-        {showSourcesDrawer && (
+        <MotionAccordion isOpen={showSourcesDrawer}>
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 p-3.5 space-y-2.5">
             <div className="flex items-center justify-between">
               <p className="text-xs font-bold text-slate-900 dark:text-white">
@@ -514,7 +518,7 @@ export const AILearningAssistantHub: React.FC<AILearningAssistantHubProps> = ({
               </div>
             )}
           </div>
-        )}
+        </MotionAccordion>
       </header>
 
       {/* Studio Capability Navigation Bar */}
@@ -526,13 +530,23 @@ export const AILearningAssistantHub: React.FC<AILearningAssistantHubProps> = ({
             <button
               key={item.id}
               type="button"
-              onClick={() => setActiveTab(item.id)}
-              className={`inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[42px] rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+              onClick={() => {
+                playSyncedSound('ui.tab', { soundSyncEnabled: motionCfg.soundSyncEnabled });
+                setActiveTab(item.id);
+              }}
+              className={`relative inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[42px] rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap z-0 ${
                 active
-                  ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs'
+                  ? 'border-indigo-600 text-white'
                   : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:border-indigo-400'
               }`}
             >
+              {active && (
+                <motion.span
+                  layoutId="ai-hub-nav-pill"
+                  transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+                  className="absolute inset-0 rounded-xl bg-indigo-600 shadow-xs -z-10"
+                />
+              )}
               <Icon className="w-4 h-4 shrink-0" />
               <span>{item.label}</span>
             </button>
@@ -547,25 +561,45 @@ export const AILearningAssistantHub: React.FC<AILearningAssistantHubProps> = ({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setSocraticMode('socratic')}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap ${
+                onClick={() => {
+                  playSyncedSound('ui.tab', { soundSyncEnabled: motionCfg.soundSyncEnabled });
+                  setSocraticMode('socratic');
+                }}
+                className={`relative inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap z-0 ${
                   socraticMode === 'socratic'
-                    ? 'bg-indigo-600 text-white'
+                    ? 'text-white'
                     : 'border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200'
                 }`}
               >
+                {socraticMode === 'socratic' && (
+                  <motion.span
+                    layoutId="ai-hub-socratic-mode"
+                    transition={{ type: 'spring', stiffness: 420, damping: 30 }}
+                    className="absolute inset-0 rounded-lg bg-indigo-600 -z-10"
+                  />
+                )}
                 <HelpCircle className="w-4 h-4" />
                 <span>AI Socratic Tutor</span>
               </button>
               <button
                 type="button"
-                onClick={() => setSocraticMode('conversation')}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap ${
+                onClick={() => {
+                  playSyncedSound('ui.tab', { soundSyncEnabled: motionCfg.soundSyncEnabled });
+                  setSocraticMode('conversation');
+                }}
+                className={`relative inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap z-0 ${
                   socraticMode === 'conversation'
-                    ? 'bg-indigo-600 text-white'
+                    ? 'text-white'
                     : 'border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200'
                 }`}
               >
+                {socraticMode === 'conversation' && (
+                  <motion.span
+                    layoutId="ai-hub-socratic-mode"
+                    transition={{ type: 'spring', stiffness: 420, damping: 30 }}
+                    className="absolute inset-0 rounded-lg bg-indigo-600 -z-10"
+                  />
+                )}
                 <MessageSquare className="w-4 h-4" />
                 <span>AI Learning Conversation</span>
               </button>
@@ -721,9 +755,13 @@ export const AILearningAssistantHub: React.FC<AILearningAssistantHubProps> = ({
                     Start a multi-turn study dialogue grounded in your approved Study Workspace materials.
                   </p>
                 ) : (
-                  activeThread.messages.map((m) => (
-                    <div
+                  <AnimatePresence initial={false}>
+                  {activeThread.messages.map((m) => (
+                    <motion.div
                       key={m.id}
+                      initial={motionCfg.canAnimate ? { opacity: 0, y: 10, scale: 0.98 } : false}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      transition={getSpringTransition(motionCfg.animationStyle, 0, motionCfg.intensity)}
                       className={`rounded-lg p-3 text-xs space-y-1 ${
                         m.sender === 'learner'
                           ? 'bg-indigo-600 text-white ml-10'
@@ -739,8 +777,14 @@ export const AILearningAssistantHub: React.FC<AILearningAssistantHubProps> = ({
                         )}
                       </div>
                       <p className="leading-relaxed whitespace-pre-wrap">{m.text}</p>
-                    </div>
-                  ))
+                    </motion.div>
+                  ))}
+                  </AnimatePresence>
+                )}
+                {chatLoading && (
+                  <div className="pt-1">
+                    <TypingWaveIndicator label="Synthesizing grounded response..." />
+                  </div>
                 )}
               </div>
 

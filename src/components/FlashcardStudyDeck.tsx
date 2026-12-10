@@ -19,6 +19,7 @@ import {
   Maximize2,
   Minimize2,
 } from 'lucide-react';
+import { motion } from 'motion/react';
 import { Question, QuizResponse, PersonaType } from '../types/quiz';
 import { soundFx } from '../utils/audio';
 import { speechEngine } from '../utils/speech';
@@ -29,6 +30,8 @@ import {
   recordDailyPracticeMinutesAndQuestions,
 } from '../utils/adaptiveLearningEngine';
 import { MathText } from './ui/MathText';
+import { AnimatedProgressBar, MotionModalShell, playSyncedSound } from './animations/MotionPrimitives';
+import { getSpringTransition, useMotionConfig } from '../utils/motionPresets';
 
 interface FlashcardStudyDeckProps {
   isOpen: boolean;
@@ -52,6 +55,8 @@ export const FlashcardStudyDeck: React.FC<FlashcardStudyDeckProps> = ({
     loadSpacedRepetitionSchedule()
   );
   const [srFeedbackBanner, setSrFeedbackBanner] = useState<string | null>(null);
+
+  const motionCfg = useMotionConfig();
 
   // Initialize cards on open
   useEffect(() => {
@@ -89,15 +94,18 @@ export const FlashcardStudyDeck: React.FC<FlashcardStudyDeckProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, currentIndex, isFlipped, cards]);
 
-  if (!isOpen || cards.length === 0) return null;
+  // Stop speaking when card flips or changes or closes
+  useEffect(() => {
+    speechEngine.stop();
+  }, [currentIndex, isFlipped, isOpen]);
 
-  const currentCard = cards[currentIndex];
-  const isMastered = masteredIds.has(currentCard.id);
-  const isLearning = learningIds.has(currentCard.id);
+  const currentCard = cards[currentIndex] || cards[0];
+  const isMastered = currentCard ? masteredIds.has(currentCard.id) : false;
+  const isLearning = currentCard ? learningIds.has(currentCard.id) : false;
 
   const handleFlip = () => {
-    soundFx.playClick();
-    setIsFlipped(!isFlipped);
+    playSyncedSound('ui.card_flip', { soundSyncEnabled: motionCfg.soundSyncEnabled });
+    setIsFlipped((prev) => !prev);
   };
 
   const handleNext = () => {
@@ -187,21 +195,23 @@ export const FlashcardStudyDeck: React.FC<FlashcardStudyDeckProps> = ({
     setIsFlipped(false);
   };
 
-  // Stop speaking when card flips or changes or closes
-  useEffect(() => {
-    speechEngine.stop();
-  }, [currentIndex, isFlipped, isOpen]);
-
   const handleSpeak = (text: string) => {
     soundFx.playClick();
-    speechEngine.speak(text, { id: `card_${currentCard.id}_${isFlipped ? 'ans' : 'q'}` });
+    speechEngine.speak(text, { id: `card_${currentCard?.id}_${isFlipped ? 'ans' : 'q'}` });
   };
 
-  const progressPercent = Math.round((masteredIds.size / cards.length) * 100);
+  const progressPercent = cards.length > 0 ? Math.round((masteredIds.size / cards.length) * 100) : 0;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 animate-in fade-in duration-200">
-      <div className="relative w-full max-w-3xl bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col max-h-[90vh] overflow-hidden">
+    <MotionModalShell
+      isOpen={isOpen && cards.length > 0}
+      onClose={onClose}
+      maxWidthClass="max-w-3xl"
+      backdropClassName="bg-slate-950/80 backdrop-blur-sm"
+      ariaLabel="Interactive Study Deck"
+    >
+      {currentCard && (
+      <div className="relative w-full bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col max-h-[90vh] overflow-hidden">
         {/* Header */}
         <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/80 dark:bg-slate-900/90">
           <div className="flex items-center gap-3">
@@ -271,13 +281,13 @@ export const FlashcardStudyDeck: React.FC<FlashcardStudyDeckProps> = ({
           </div>
 
           <div className="hidden sm:flex items-center gap-2 w-44">
-            <div className="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-1.5 overflow-hidden">
-              <div
-                className="h-full bg-emerald-500 transition-all duration-300 rounded-full"
-                style={{ width: `${progressPercent}%` }}
-              />
-            </div>
-            <span className="font-mono text-[10px] text-slate-500">{progressPercent}%</span>
+            <AnimatedProgressBar
+              percent={progressPercent}
+              trackClassName="bg-slate-200 dark:bg-slate-700"
+              fillClassName="bg-emerald-500"
+              heightClassName="h-1.5"
+            />
+            <span className="font-mono text-[10px] text-slate-500 tabular-nums">{progressPercent}%</span>
           </div>
         </div>
 
@@ -291,61 +301,103 @@ export const FlashcardStudyDeck: React.FC<FlashcardStudyDeckProps> = ({
           </div>
         )}
         <div className="flex-1 p-6 sm:p-8 overflow-y-auto flex flex-col items-center justify-center min-h-[360px]">
-          <div
-            onClick={handleFlip}
-            className="w-full max-w-xl min-h-[300px] p-6 sm:p-8 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800/70 hover:border-indigo-400 dark:hover:border-indigo-500 shadow-xs cursor-pointer transition-colors flex flex-col justify-between select-none relative group"
-          >
-            {/* Top metadata row on card */}
-            <div className="flex items-center justify-between text-xs text-slate-400 pb-3 border-b border-slate-100 dark:border-slate-800">
-              <div className="flex items-center gap-2">
-                <span className="font-mono font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                  {currentCard.domain || 'Core Concept'}
-                </span>
-                {currentCard.bloom_level && (
-                  <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300">
-                    {currentCard.bloom_level}
-                  </span>
-                )}
-              </div>
+          <div className="w-full max-w-xl qm-card-3d-scene">
+            <motion.div
+              onClick={handleFlip}
+              animate={motionCfg.canAnimate ? { rotateY: isFlipped ? 180 : 0 } : undefined}
+              transition={getSpringTransition(motionCfg.animationStyle, 0, motionCfg.intensity)}
+              className="qm-card-3d-inner relative w-full min-h-[310px] cursor-pointer select-none group"
+            >
+              {/* FRONT FACE */}
+              <div
+                className={`qm-card-3d-face w-full min-h-[310px] p-6 sm:p-8 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800/90 hover:border-indigo-400 dark:hover:border-indigo-500 shadow-xs transition-colors flex flex-col justify-between ${
+                  !motionCfg.canAnimate && isFlipped ? 'hidden' : ''
+                }`}
+              >
+                <div className="flex items-center justify-between text-xs text-slate-400 pb-3 border-b border-slate-100 dark:border-slate-800">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                      {currentCard.domain || 'Core Concept'}
+                    </span>
+                    {currentCard.bloom_level && (
+                      <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300">
+                        {currentCard.bloom_level}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleSpeak(currentCard.question);
+                      }}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                      title="Read aloud"
+                    >
+                      <Volume2 className="w-4 h-4" />
+                    </button>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 flex items-center gap-1">
+                      <RotateCw className="w-3 h-3 group-hover:rotate-180 transition-transform duration-500" />
+                      Question
+                    </span>
+                  </div>
+                </div>
 
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleSpeak(isFlipped ? currentCard.explanation : currentCard.question);
-                  }}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                  title="Read aloud"
-                >
-                  <Volume2 className="w-4 h-4" />
-                </button>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 flex items-center gap-1">
-                  <RotateCw className="w-3 h-3 group-hover:rotate-180 transition-transform duration-500" />
-                  {isFlipped ? 'Answer' : 'Question'}
-                </span>
-              </div>
-            </div>
-
-            {/* Main Question / Answer Body */}
-            <div className="py-6 flex-1 flex flex-col justify-center">
-              {!isFlipped ? (
-                <div className="space-y-4">
+                <div className="py-6 flex-1 flex flex-col justify-center space-y-4">
                   <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
                     Question Prompt
                   </span>
                   <p className="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-relaxed">
                     <MathText text={currentCard.question} />
                   </p>
-
                   {currentCard.code_snippet && (
                     <div className="p-3 rounded-2xl bg-slate-900 text-slate-200 font-mono text-xs overflow-x-auto border border-slate-800">
                       <code>{currentCard.code_snippet}</code>
                     </div>
                   )}
                 </div>
-              ) : (
-                <div className="space-y-4">
+
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
+                  <span>Click card or press <kbd className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-[10px] text-slate-700 dark:text-slate-300">Space</kbd> to flip</span>
+                  <span className="font-semibold text-indigo-600 dark:text-indigo-400">
+                    Tap to reveal answer
+                  </span>
+                </div>
+              </div>
+
+              {/* BACK FACE */}
+              <div
+                className={`qm-card-3d-face ${
+                  motionCfg.canAnimate ? 'qm-card-3d-back absolute inset-0' : isFlipped ? '' : 'hidden'
+                } w-full min-h-[310px] p-6 sm:p-8 rounded-2xl border border-emerald-300/80 dark:border-emerald-800/80 bg-white dark:bg-slate-800/95 shadow-sm transition-colors flex flex-col justify-between overflow-y-auto`}
+              >
+                <div className="flex items-center justify-between text-xs text-slate-400 pb-3 border-b border-slate-100 dark:border-slate-800">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono font-bold px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+                      {currentCard.domain || 'Core Concept'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleSpeak(currentCard.explanation);
+                      }}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                      title="Read aloud"
+                    >
+                      <Volume2 className="w-4 h-4" />
+                    </button>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                      <RotateCw className="w-3 h-3" />
+                      Answer
+                    </span>
+                  </div>
+                </div>
+
+                <div className="py-5 flex-1 flex flex-col justify-center space-y-4">
                   <div className="space-y-1">
                     <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
                       Verified Target Answer
@@ -364,16 +416,15 @@ export const FlashcardStudyDeck: React.FC<FlashcardStudyDeckProps> = ({
                     </p>
                   </div>
                 </div>
-              )}
-            </div>
 
-            {/* Card Footer Hint */}
-            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
-              <span>Click card or press <kbd className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-[10px] text-slate-700 dark:text-slate-300">Space</kbd> to flip</span>
-              <span className="font-semibold text-indigo-600 dark:text-indigo-400">
-                {isFlipped ? 'Tap to view question' : 'Tap to reveal answer'}
-              </span>
-            </div>
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
+                  <span>Click card or press <kbd className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-[10px] text-slate-700 dark:text-slate-300">Space</kbd> to flip</span>
+                  <span className="font-semibold text-indigo-600 dark:text-indigo-400">
+                    Tap to view question
+                  </span>
+                </div>
+              </div>
+            </motion.div>
           </div>
         </div>
 
@@ -430,6 +481,7 @@ export const FlashcardStudyDeck: React.FC<FlashcardStudyDeckProps> = ({
           </div>
         </div>
       </div>
-    </div>
+      )}
+    </MotionModalShell>
   );
 };

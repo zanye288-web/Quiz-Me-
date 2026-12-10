@@ -2,13 +2,11 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   X,
   Send,
-  RefreshCw,
   Sparkles,
   BookOpen,
   Search,
   MapPin,
   Mic,
-  MicOff,
   Volume2,
   VolumeX,
   Compass,
@@ -21,6 +19,7 @@ import {
   Globe,
   SlidersHorizontal,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Question, PersonaType } from '../types/quiz';
 import type { AcademicProfile, TutorExplanationMode } from '../types/academicProfile';
 import { TUTOR_EXPLANATION_MODES } from '../data/academicCatalog';
@@ -32,6 +31,14 @@ import { MascotAvatar } from './MascotAvatar';
 import { consumeAiSseStream } from '../utils/aiStream';
 import { apiFetch } from '../lib/apiClient';
 import { QuizMeIcon } from './icons/QuizMeIcons';
+import { formatFriendlyErrorMessage } from '../utils/friendlyErrors';
+import {
+  MotionAccordion,
+  MotionDrawerShell,
+  TypingWaveIndicator,
+  VoiceWaveformPulse,
+} from './animations/MotionPrimitives';
+import { getSpringTransition, useMotionConfig } from '../utils/motionPresets';
 
 interface GroundingSource {
   title: string;
@@ -110,6 +117,8 @@ export const IntelligentTutorDrawer: React.FC<IntelligentTutorDrawerProps> = ({
   const [showSettings, setShowSettings] = useState(false);
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
 
+  const motionCfg = useMotionConfig();
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
 
@@ -118,21 +127,12 @@ export const IntelligentTutorDrawer: React.FC<IntelligentTutorDrawerProps> = ({
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isLoading]);
 
-  // Play drawer open sound on mount
-  useEffect(() => {
-    if (isOpen) {
-      soundFx.playEvent('ui.drawer_open');
-    }
-  }, [isOpen]);
-
   // Initial query trigger if drawer opens with prompt
   useEffect(() => {
     if (isOpen && initialQuery && initialQuery.trim()) {
       handleSendMessage(initialQuery);
     }
   }, [isOpen, initialQuery]);
-
-  if (!isOpen) return null;
 
   const handleSendMessage = async (textToSend: string) => {
     const trimmed = textToSend.trim();
@@ -229,7 +229,23 @@ export const IntelligentTutorDrawer: React.FC<IntelligentTutorDrawerProps> = ({
         throw new Error('Empty stream response');
       }
       soundFx.playEvent('tutor.response_ready');
-    } catch {
+    } catch (streamErr: unknown) {
+      const status = (streamErr as { status?: number })?.status;
+      if (status && [400, 401, 403, 429].includes(status)) {
+        soundFx.playIncorrect();
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === tutorMsgId
+              ? {
+                  ...m,
+                  text: formatFriendlyErrorMessage(streamErr, 'AI Tutor'),
+                }
+              : m
+          )
+        );
+        return;
+      }
+
       try {
         const personalCtx = buildCompactLearningContextForAI();
         const response = await apiFetch('/api/gemini/chatbot', {
@@ -275,14 +291,13 @@ export const IntelligentTutorDrawer: React.FC<IntelligentTutorDrawerProps> = ({
         );
         soundFx.playEvent('tutor.response_ready');
       } catch (err: unknown) {
-        const errMsg = err instanceof Error ? err.message : 'Unable to reach AI Tutor.';
         soundFx.playIncorrect();
         setMessages((prev) =>
           prev.map((m) =>
             m.id === tutorMsgId
               ? {
                   ...m,
-                  text: `AI Tutor unavailable: ${errMsg} Please verify connectivity or GEMINI_API_KEY configuration and retry.`,
+                  text: formatFriendlyErrorMessage(err, 'AI Tutor'),
                 }
               : m
           )
@@ -399,8 +414,15 @@ export const IntelligentTutorDrawer: React.FC<IntelligentTutorDrawerProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden bg-slate-950/65 backdrop-blur-xs flex justify-end animate-in fade-in duration-200">
-      <div className="w-full max-w-md sm:max-w-xl bg-white dark:bg-slate-900 h-full shadow-2xl flex flex-col justify-between border-l border-slate-200 dark:border-slate-800 animate-in slide-in-from-right duration-300 transition-colors">
+    <MotionDrawerShell
+      side="right"
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel="Intelligent Academic Tutor"
+      backdropClassName="bg-slate-950/65 backdrop-blur-xs"
+      panelClassName="w-full max-w-md sm:max-w-xl bg-white dark:bg-slate-900 h-full shadow-2xl flex flex-col justify-between border-l border-slate-200 dark:border-slate-800 transition-colors"
+    >
+      <div className="flex flex-col justify-between h-full">
         {/* Header */}
         <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-gradient-to-r from-indigo-50/80 via-sky-50/40 to-white dark:from-slate-900 dark:via-indigo-950/30 dark:to-slate-900">
           <div className="flex items-center gap-3">
@@ -474,6 +496,7 @@ export const IntelligentTutorDrawer: React.FC<IntelligentTutorDrawerProps> = ({
         <div className="px-3.5 py-2 bg-slate-50 dark:bg-slate-950/70 border-b border-slate-200 dark:border-slate-800 flex items-center gap-1.5 overflow-x-auto">
           {TUTOR_EXPLANATION_MODES.map((m) => {
             const active = explanationMode === m.id;
+            const iconKey = m.id === 'step_by_step' ? 'sliders' : m.icon;
             return (
               <button
                 key={m.id}
@@ -482,14 +505,21 @@ export const IntelligentTutorDrawer: React.FC<IntelligentTutorDrawerProps> = ({
                   soundFx.playSelect();
                   setExplanationMode(m.id);
                 }}
-                className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border whitespace-nowrap transition-all cursor-pointer flex items-center gap-1 ${
+                className={`relative px-2.5 py-1 rounded-xl text-[11px] font-bold border whitespace-nowrap transition-colors cursor-pointer flex items-center gap-1.5 z-0 ${
                   active
-                    ? 'bg-indigo-600 text-white border-indigo-700 shadow-2xs'
+                    ? 'text-white border-indigo-700'
                     : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
                 }`}
                 title={m.description}
               >
-                <QuizMeIcon name={m.icon} className="w-3.5 h-3.5 shrink-0" />
+                {active && (
+                  <motion.span
+                    layoutId="intel-tutor-mode-pill"
+                    transition={{ type: 'spring', stiffness: 420, damping: 30 }}
+                    className="absolute inset-0 rounded-xl bg-indigo-600 shadow-2xs -z-10"
+                  />
+                )}
+                <QuizMeIcon name={iconKey} className="w-3.5 h-3.5 shrink-0" />
                 <span>{m.label}</span>
               </button>
             );
@@ -497,8 +527,8 @@ export const IntelligentTutorDrawer: React.FC<IntelligentTutorDrawerProps> = ({
         </div>
 
         {/* Collapsible Intelligence & Grounding Controls Panel */}
-        {showSettings && (
-          <div className="p-3.5 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 space-y-3 animate-in slide-in-from-top-2 duration-150">
+        <MotionAccordion isOpen={showSettings} className="border-b border-slate-200 dark:border-slate-800">
+          <div className="p-3.5 bg-slate-50 dark:bg-slate-800/70 space-y-3">
             {/* Pedagogical Role Preset */}
             <div>
               <span className="block text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1.5">
@@ -615,7 +645,7 @@ export const IntelligentTutorDrawer: React.FC<IntelligentTutorDrawerProps> = ({
               </button>
             </div>
           </div>
-        )}
+        </MotionAccordion>
 
         {/* Question Context Banner */}
         {question && (
@@ -663,9 +693,13 @@ export const IntelligentTutorDrawer: React.FC<IntelligentTutorDrawerProps> = ({
 
         {/* Chat History */}
         <div className="flex-1 p-4 sm:p-5 overflow-y-auto space-y-4">
+          <AnimatePresence initial={false}>
           {messages.map((msg) => (
-            <div
+            <motion.div
               key={msg.id}
+              initial={motionCfg.canAnimate ? { opacity: 0, y: 10, scale: 0.98 } : false}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={getSpringTransition(motionCfg.animationStyle, 0, motionCfg.intensity)}
               className={`flex items-start gap-2.5 ${
                 msg.sender === 'user' ? 'justify-end' : 'justify-start'
               }`}
@@ -761,19 +795,19 @@ export const IntelligentTutorDrawer: React.FC<IntelligentTutorDrawerProps> = ({
                   </div>
                 )}
               </div>
-            </div>
+            </motion.div>
           ))}
+          </AnimatePresence>
 
           {isLoading && (
-            <div className="flex items-center gap-2 text-xs text-slate-400 italic pt-1">
-              <RefreshCw className="w-3.5 h-3.5 animate-spin text-indigo-500" />
-              <span>Preparing explanation...</span>
+            <div className="pt-1">
+              <TypingWaveIndicator label="Preparing explanation..." />
             </div>
           )}
 
           {isTranscribing && (
-            <div className="flex items-center gap-2 text-xs text-amber-500 italic pt-1">
-              <Mic className="w-3.5 h-3.5 text-amber-500" />
+            <div className="flex items-center gap-2 text-xs text-amber-500 pt-1">
+              <VoiceWaveformPulse active />
               <span>Transcribing your spoken voice query...</span>
             </div>
           )}
@@ -800,14 +834,14 @@ export const IntelligentTutorDrawer: React.FC<IntelligentTutorDrawerProps> = ({
               type="button"
               onClick={handleToggleVoiceRecord}
               disabled={isTranscribing}
-              className={`p-3 rounded-2xl border transition-colors cursor-pointer shrink-0 ${
+              className={`p-3 rounded-2xl border transition-colors cursor-pointer shrink-0 flex items-center justify-center ${
                 isRecording
                   ? 'border-rose-600 bg-rose-600 text-white'
                   : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:border-indigo-400'
               }`}
               title={isRecording ? 'Stop recording & transcribe' : 'Record question with microphone'}
             >
-              {isRecording ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+              {isRecording ? <VoiceWaveformPulse active /> : <Mic className="w-4 h-4" />}
             </button>
 
             <input
@@ -828,6 +862,6 @@ export const IntelligentTutorDrawer: React.FC<IntelligentTutorDrawerProps> = ({
           </form>
         </div>
       </div>
-    </div>
+    </MotionDrawerShell>
   );
 };

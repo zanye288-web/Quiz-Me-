@@ -19,7 +19,9 @@ export default defineConfig({
       'react/jsx-runtime',
       'react/jsx-dev-runtime',
       'lucide-react',
+      'motion',
       'motion/react',
+      'lottie-web/build/player/lottie_svg',
       'recharts',
       'three',
       'three/examples/jsm/controls/OrbitControls.js',
@@ -53,7 +55,9 @@ export default defineConfig({
             if (id.includes('pptxgenjs') || id.includes('jspdf') || id.includes('html2canvas')) {
               return 'vendor-export';
             }
-            if (id.includes('lucide-react') || id.includes('motion')) return 'vendor-ui';
+            if (id.includes('lucide-react') || id.includes('motion') || id.includes('lottie-web')) {
+              return 'vendor-ui';
+            }
             if (id.includes('@supabase')) return 'vendor-supabase';
           }
         },

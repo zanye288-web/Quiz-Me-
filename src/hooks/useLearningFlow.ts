@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AcademicProfile, DifficultyTier } from '../types/academicProfile';
 import type { PersonaType, QuizResponse } from '../types/quiz';
 import type { StudentRetentionState } from '../types/retention';
-import { apiFetch } from '../lib/apiClient';
+import { apiFetch, safeReadJsonResponse } from '../lib/apiClient';
 import {
   fetchRetentionStateFromFirestore,
   saveRetentionStateToFirestore,
@@ -150,6 +150,16 @@ export function useLearningFlow({
     };
   }, [userId, academicProfile, updateAndSyncRetentionState]);
 
+  const lastTargetedRequestRef = useRef<{
+    params: {
+      subject: string;
+      topic: string;
+      difficulty?: DifficultyTier;
+      questionCount?: number;
+    };
+    onQuizReady: (quiz: QuizResponse) => void;
+  } | null>(null);
+
   const launchTargetedCalibratedQuiz = useCallback(
     async (
       params: {
@@ -160,6 +170,7 @@ export function useLearningFlow({
       },
       onQuizReady: (quiz: QuizResponse) => void
     ) => {
+      lastTargetedRequestRef.current = { params, onQuizReady };
       setTargetedQuizNotice(null);
       setIsGeneratingTargetedQuiz(true);
       try {
@@ -175,7 +186,7 @@ export function useLearningFlow({
             enableQualityAssurance: true,
           }),
         });
-        const data = await res.json();
+        const data = await safeReadJsonResponse<any>(res);
         if (!res.ok || !data.success || !data.quiz) {
           throw new Error(data.error || 'Could not generate targeted practice quiz right now.');
         }
@@ -192,6 +203,12 @@ export function useLearningFlow({
     [persona, academicProfile]
   );
 
+  const retryLastTargetedQuiz = useCallback(() => {
+    const last = lastTargetedRequestRef.current;
+    if (!last || isGeneratingTargetedQuiz) return;
+    void launchTargetedCalibratedQuiz(last.params, last.onQuizReady);
+  }, [isGeneratingTargetedQuiz, launchTargetedCalibratedQuiz]);
+
   return {
     retentionState,
     retentionStateRef,
@@ -200,5 +217,6 @@ export function useLearningFlow({
     targetedQuizNotice,
     setTargetedQuizNotice,
     launchTargetedCalibratedQuiz,
+    retryLastTargetedQuiz,
   };
 }

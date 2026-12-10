@@ -16,6 +16,7 @@ import {
   researchTopicAI,
   researchTopicStreamAI,
 } from '../../server/geminiService';
+import { parseFriendlyError, formatFriendlyErrorMessage } from '../utils/friendlyErrors';
 
 export async function runAiEngineTests(): Promise<{ passed: number; failed: number }> {
   console.log('\n--- Running Gemini 4 Central AI Engine Test Suite ---');
@@ -58,8 +59,20 @@ export async function runAiEngineTests(): Promise<{ passed: number; failed: numb
 
   const deepPlan = resolveModelPlan('deep', false);
   assert(
-    deepPlan[0].model === AI_MODELS.PRIMARY_FAST && deepPlan[0].thinkingLevel === ThinkingLevel.HIGH,
-    'Deep research profile routes to gemini-4-hydrogen with HIGH thinking'
+    deepPlan[0].model === AI_MODELS.PRIMARY_FAST &&
+      deepPlan[0].thinkingLevel === ThinkingLevel.HIGH &&
+      deepPlan.some((step) => step.model === AI_MODELS.ULTRA_LITE),
+    'Deep research profile routes to gemini-4-hydrogen HIGH with ULTRA_LITE cross-model fallback'
+  );
+
+  const geniusPlan = resolveModelPlan('genius', false);
+  assert(
+    geniusPlan[0].model === AI_MODELS.PRIMARY_FAST &&
+      geniusPlan[0].thinkingLevel === ThinkingLevel.XHIGH &&
+      geniusPlan[1].model === AI_MODELS.PRIMARY_FAST &&
+      geniusPlan[1].thinkingLevel === ThinkingLevel.HIGH &&
+      geniusPlan[2]?.model === AI_MODELS.ULTRA_LITE,
+    'Genius profile keeps XHIGH/HIGH on PRIMARY_FAST and includes ULTRA_LITE cross-model backup'
   );
 
   const toolPlan = resolveModelPlan('instant', true);
@@ -161,6 +174,31 @@ export async function runAiEngineTests(): Promise<{ passed: number; failed: numb
     timedOut = (err as Error).message === 'Expected fast timeout';
   }
   assert(timedOut, 'withTimeout rejects with clean timeout message on hung promise');
+
+  // 9. Friendly error unwrapping for raw 503 JSON, 429, network, and timeout payloads
+  const raw503 =
+    'AI quiz generation failed: All Gemini AI model tiers failed. Last error: {"error":{"code":503,"message":"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.","status":"UNAVAILABLE"}}';
+  const parsed503 = parseFriendlyError(raw503, 'Quiz generation');
+  assert(
+    parsed503.code === 'SERVICE_BUSY' &&
+      parsed503.retryable === true &&
+      !parsed503.title.includes('{') &&
+      !parsed503.summary.includes('{') &&
+      !parsed503.summary.includes('UNAVAILABLE'),
+    'parseFriendlyError translates raw 503 JSON error into clean human-friendly copy'
+  );
+  assert(
+    !formatFriendlyErrorMessage(raw503).includes('{"error"'),
+    'formatFriendlyErrorMessage strips raw JSON payloads for tutor chat bubbles'
+  );
+  assert(
+    parseFriendlyError('Failed to fetch').code === 'OFFLINE',
+    'parseFriendlyError classifies Failed to fetch as OFFLINE'
+  );
+  assert(
+    parseFriendlyError('429 RESOURCE_EXHAUSTED quota').code === 'RATE_LIMITED',
+    'parseFriendlyError classifies quota errors as RATE_LIMITED'
+  );
 
   return { passed, failed };
 }

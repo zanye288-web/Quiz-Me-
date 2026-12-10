@@ -18,6 +18,7 @@ import { classifyPedagogicalTopic } from '../src/utils/pedagogicalClassifier';
 import { neutralizePromptInjection, sanitizeString } from './securityMiddleware';
 import {
   AI_MODELS,
+  AICallPriority,
   AILatencyProfile,
   getCentralGenAI,
   isModelInCooldown,
@@ -25,10 +26,12 @@ import {
   streamCentralGeminiCall,
   getCachedAIResponse,
   setCachedAIResponse,
+  withAISmartCache,
   safeParseJsonResponse,
   withTimeout,
   extractUrlsFromText,
   extractGroundingMetadata,
+  formatReadableAIError,
   GroundingSourceItem,
   GroundingMetadataResult,
 } from './services/AIService';
@@ -61,6 +64,8 @@ async function callGeminiWithFallback(params: {
   profile?: AILatencyProfile;
   enableSearch?: boolean;
   enableUrlContext?: boolean;
+  operationName?: string;
+  priority?: AICallPriority;
 }) {
   const result = await executeCentralGeminiCall({
     contents: params.contents,
@@ -69,6 +74,8 @@ async function callGeminiWithFallback(params: {
     profile: params.profile || 'fast',
     enableSearch: params.enableSearch,
     enableUrlContext: params.enableUrlContext,
+    operationName: params.operationName,
+    priority: params.priority,
   });
   return result.response;
 }
@@ -131,16 +138,25 @@ function selectQuizThinkingProfile(params: {
     'scenario',
   ]);
   const hasHighRigorStyle = params.activeStyles.some((s) => highRigorStyles.has(s));
-  const isAdvancedTier = params.difficulty === 'Advanced' || params.difficulty === 'Expert';
-  const isDeepScope =
-    params.intelligenceScope === 'deep_first_principles' ||
-    params.intelligenceScope === 'exam_olympiad_rigor' ||
-    params.intelligenceScope === 'cross_disciplinary';
 
-  if (isAdvancedTier || hasHighRigorStyle || isDeepScope) {
+  if (
+    params.difficulty === 'Expert' ||
+    params.intelligenceScope === 'exam_olympiad_rigor' ||
+    params.intelligenceScope === 'deep_first_principles'
+  ) {
     return 'genius';
   }
-  return 'deep';
+
+  if (
+    params.difficulty === 'Advanced' ||
+    hasHighRigorStyle ||
+    params.intelligenceScope === 'cross_disciplinary'
+  ) {
+    return 'deep';
+  }
+
+  // Fast, high-accuracy MEDIUM reasoning for standard Beginner/Easy/Intermediate quizzes
+  return 'balanced';
 }
 
 export async function generateQuizFromAI(params: GenerateQuizParams): Promise<QuizResponse> {
@@ -243,9 +259,11 @@ export async function generateQuizFromAI(params: GenerateQuizParams): Promise<Qu
 
   const detectedUrls = extractUrlsFromText(`${mediaUrl || ''} ${inputText || ''} ${focusSubtopics || ''}`);
   const hasUrlContext = detectedUrls.length > 0;
+  const searchCandidateText = `${inputText} ${focusSubtopics}`
+    .replace(/\b(electric|alternating|direct|ocean|eddy|jet|convection|drift|ion|dark)\s+current\b/gi, '');
   const wantsWebResearch =
     intelligenceScope === 'live_web_research' ||
-    /\b(latest|recent|2025|2026|current|breakthrough|news|update)\b/i.test(`${inputText} ${focusSubtopics}`);
+    /\b(latest|recent news|recent research|2025|2026|current events|current affairs|currently|state of the art|breakthrough|news update)\b/i.test(searchCandidateText);
 
   // When live web research is indicated, enable Google Search directly on primary & chunk calls
   // (eliminates an entire sequential 2-4s blocking pre-call round-trip)
@@ -323,9 +341,9 @@ Provide "image_search_query" ONLY when an authentic diagram, map, historical pho
 
 Respond strictly in valid raw JSON conforming to the response schema. Target relative difficulty: "${relDifficulty}". Total questions: ${targetCount}.`;
 
-  // Split into parallel chunks of max 15 questions per batch for high speed & zero truncation
-  const MAX_PER_CHUNK = 15;
-  const numChunks = targetCount > MAX_PER_CHUNK ? Math.ceil(targetCount / MAX_PER_CHUNK) : 1;
+  // Split larger quizzes (>10 questions) into parallel chunks of max 8 for 2x throughput & zero truncation
+  const MAX_PER_CHUNK = 8;
+  const numChunks = targetCount > 10 ? Math.ceil(targetCount / MAX_PER_CHUNK) : 1;
   const chunkSizes: number[] = [];
   let remaining = targetCount;
   for (let c = 0; c < numChunks; c++) {
@@ -470,6 +488,8 @@ ${numChunks > 1 ? `BATCH 1 OF ${numChunks}: Focus on Foundational Concepts, Prim
 
     const primaryPromise = callGeminiWithFallback({
       profile: quizThinkingProfile,
+      operationName: 'generate_quiz_primary',
+      priority: 'standard',
       enableSearch: wantsWebResearch,
       enableUrlContext: hasUrlContext,
       contents: { parts: primaryParts },
@@ -538,7 +558,10 @@ ${numChunks > 1 ? `BATCH 1 OF ${numChunks}: Focus on Foundational Concepts, Prim
       'Pillar 7 — Cross-Disciplinary Systems Synthesis, Second-Order Effects & Capstone Evaluation',
     ];
 
-    const secondaryPromises = chunkSizes.slice(1).map(async (chunkCount, idx) => {
+    // Run secondary chunks with bounded local concurrency (max 3 simultaneous chunks per quiz)
+    // so multi-user traffic stays snappy while preventing upstream burst spikes
+    const secondaryChunks = chunkSizes.slice(1);
+    const runSecondaryChunk = async (chunkCount: number, idx: number) => {
       const chunkNumber = idx + 2;
       const theme = secondaryFocusThemes[idx % secondaryFocusThemes.length];
       const chunkPromptText = `Generate EXACTLY ${chunkCount} UNIQUE questions for ${persona} persona at ${difficulty} difficulty.\nAllowed question types to mix: [${allowedTypesStr}]\nBATCH ${chunkNumber} OF ${numChunks}: Curriculum Scope Focus: ${theme}.\nEvery question MUST be completely distinct from other batches, test a unique sub-concept or scenario, and include detailed explanations.\n${baseTextContent}\nOutput the JSON object containing all ${chunkCount} questions now.`;
@@ -548,6 +571,8 @@ ${numChunks > 1 ? `BATCH 1 OF ${numChunks}: Focus on Foundational Concepts, Prim
       try {
         const chunkResponse = await callGeminiWithFallback({
           profile: quizThinkingProfile,
+          operationName: 'generate_quiz_chunk',
+          priority: 'standard',
           enableSearch: wantsWebResearch,
           enableUrlContext: hasUrlContext,
           contents: { parts: chunkParts },
@@ -574,12 +599,28 @@ ${numChunks > 1 ? `BATCH 1 OF ${numChunks}: Focus on Foundational Concepts, Prim
         console.warn(`[Gemini Engine] Secondary chunk ${chunkNumber} generation warning:`, err);
         return [];
       }
-    });
+    };
 
-    // Execute primary and all secondary chunks in parallel
-    const [primaryResponse, ...secondaryResults] = await Promise.all([
+    const runBoundedSecondaryChunks = async (): Promise<any[][]> => {
+      if (secondaryChunks.length === 0) return [];
+      const results: any[][] = new Array(secondaryChunks.length);
+      let cursor = 0;
+      const workerCount = Math.min(3, secondaryChunks.length);
+      await Promise.all(
+        Array.from({ length: workerCount }, async () => {
+          while (cursor < secondaryChunks.length) {
+            const currentIdx = cursor++;
+            results[currentIdx] = await runSecondaryChunk(secondaryChunks[currentIdx], currentIdx);
+          }
+        })
+      );
+      return results;
+    };
+
+    // Execute primary and bounded secondary chunk workers concurrently
+    const [primaryResponse, secondaryResults] = await Promise.all([
       primaryPromise,
-      ...secondaryPromises,
+      runBoundedSecondaryChunks(),
     ]);
 
     const rawJson = primaryResponse.text || '';
@@ -799,7 +840,7 @@ ${baseTextContent}`;
 
     return parsed;
   } catch (err: unknown) {
-    const errorMsg = err instanceof Error ? err.message : String(err);
+    const errorMsg = formatReadableAIError(err);
     console.error('[Gemini Engine] Quiz generation failed honestly without fake fallback:', errorMsg);
     throw new Error(`AI quiz generation failed: ${errorMsg}`);
   }
@@ -871,35 +912,38 @@ Return JSON with:
     p: params.persona,
     lvl: params.academicProfile?.subLevel,
   };
-  const cachedEval = getCachedAIResponse<{ isCorrect: boolean; score: number; feedback: string }>(
+
+  return withAISmartCache<{ isCorrect: boolean; score: number; feedback: string }>(
     'evaluateAnswer',
-    evalCacheKey
-  );
-  if (cachedEval) return cachedEval;
-
-  const response = await callGeminiWithFallback({
-    profile: 'balanced',
-    contents: prompt,
-    config: {
-      responseMimeType: 'application/json',
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          isCorrect: { type: Type.BOOLEAN },
-          score: { type: Type.NUMBER },
-          feedback: { type: Type.STRING },
+    evalCacheKey,
+    async () => {
+      const response = await callGeminiWithFallback({
+        profile: 'balanced',
+        operationName: 'evaluate_answer',
+        priority: 'interactive',
+        contents: prompt,
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              isCorrect: { type: Type.BOOLEAN },
+              score: { type: Type.NUMBER },
+              feedback: { type: Type.STRING },
+            },
+            required: ['isCorrect', 'score', 'feedback'],
+          },
         },
-        required: ['isCorrect', 'score', 'feedback'],
-      },
-    },
-  });
+      });
 
-  const result = safeParseJsonResponse<any>(response.text, {});
-  if (result && typeof result.score === 'number') {
-    setCachedAIResponse('evaluateAnswer', evalCacheKey, result, 10 * 60 * 1000);
-    return result;
-  }
-  throw new Error('Evaluation returned malformed AI response.');
+      const result = safeParseJsonResponse<any>(response.text, {});
+      if (result && typeof result.score === 'number') {
+        return result;
+      }
+      throw new Error('Evaluation returned malformed AI response.');
+    },
+    10 * 60 * 1000
+  );
 }
 
 export interface TutorMessage {
@@ -1025,6 +1069,8 @@ export async function askTutorAI(params: {
 
   const response = await callGeminiWithFallback({
     profile: wantsDeepReasoning ? 'deep' : 'balanced',
+    operationName: 'ask_tutor',
+    priority: 'interactive',
     enableUrlContext: detectedUrls.length > 0,
     contents: prompt,
   });
@@ -1077,6 +1123,8 @@ export async function* askTutorStreamAI(params: {
 
   yield* streamCentralGeminiCall({
     profile: wantsDeepReasoning ? 'deep' : 'balanced',
+    operationName: 'ask_tutor_stream',
+    priority: 'interactive',
     enableUrlContext: detectedUrls.length > 0,
     contents: prompt,
   });
@@ -1152,39 +1200,44 @@ Return a JSON object with:
     checked: Boolean(params.isAnswerChecked),
     persona: params.persona,
   };
-  const cachedConcept = getCachedAIResponse<ExplainConceptResult>('explainConcept', conceptCacheKey);
-  if (cachedConcept) return cachedConcept;
 
-  const response = await callGeminiWithFallback({
-    profile: 'balanced',
-    contents: prompt,
-    config: {
-      responseMimeType: 'application/json',
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          conceptTitle: { type: Type.STRING },
-          simplifiedSummary: { type: Type.STRING },
-          realWorldAnalogy: { type: Type.STRING },
-          keyPrinciple: { type: Type.STRING },
+  return withAISmartCache<ExplainConceptResult>(
+    'explainConcept',
+    conceptCacheKey,
+    async () => {
+      const response = await callGeminiWithFallback({
+        profile: 'balanced',
+        operationName: 'explain_concept',
+        priority: 'interactive',
+        contents: prompt,
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              conceptTitle: { type: Type.STRING },
+              simplifiedSummary: { type: Type.STRING },
+              realWorldAnalogy: { type: Type.STRING },
+              keyPrinciple: { type: Type.STRING },
+            },
+            required: ['conceptTitle', 'simplifiedSummary', 'realWorldAnalogy', 'keyPrinciple'],
+          },
         },
-        required: ['conceptTitle', 'simplifiedSummary', 'realWorldAnalogy', 'keyPrinciple'],
-      },
-    },
-  });
+      });
 
-  const parsed = safeParseJsonResponse<any>(response.text, {});
-  if (!parsed.simplifiedSummary) {
-    throw new Error('Concept explanation returned empty output.');
-  }
-  const result: ExplainConceptResult = {
-    conceptTitle: parsed.conceptTitle || `${topicLabel} — Concept Summary`,
-    simplifiedSummary: parsed.simplifiedSummary,
-    realWorldAnalogy: parsed.realWorldAnalogy || '',
-    keyPrinciple: parsed.keyPrinciple || '',
-  };
-  setCachedAIResponse('explainConcept', conceptCacheKey, result, 30 * 60 * 1000);
-  return result;
+      const parsed = safeParseJsonResponse<any>(response.text, {});
+      if (!parsed.simplifiedSummary) {
+        throw new Error('Concept explanation returned empty output.');
+      }
+      return {
+        conceptTitle: parsed.conceptTitle || `${topicLabel} — Concept Summary`,
+        simplifiedSummary: parsed.simplifiedSummary,
+        realWorldAnalogy: parsed.realWorldAnalogy || '',
+        keyPrinciple: parsed.keyPrinciple || '',
+      };
+    },
+    30 * 60 * 1000
+  );
 }
 
 

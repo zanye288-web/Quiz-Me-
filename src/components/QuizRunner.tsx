@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
-import { apiFetch } from '../lib/apiClient';
+import { AnimatePresence, motion } from 'motion/react';
+import { apiFetch, safeReadJsonResponse } from '../lib/apiClient';
 import { triggerStandardConfetti } from '../utils/confetti';
 import { addMascotCoinsGlobal } from './MascotAvatar';
 import {
@@ -51,6 +51,7 @@ import {
   ListChecks,
 } from 'lucide-react';
 import { QuizMeIcon } from './icons/QuizMeIcons';
+import { LottieBadge } from './animations/LottieBadge';
 import { useFoundation } from '../context/FoundationContext';
 import {
   Question,
@@ -90,8 +91,15 @@ import {
   getQuestionStageProps,
   getStaggerCardProps,
   getInteractiveTileProps,
-  shouldAnimateUI,
+  getPopoverSpringProps,
+  getCategoryTransition,
+  useMotionConfig,
 } from '../utils/motionPresets';
+import {
+  AnimatedCounter,
+  MotionAccordion,
+  VoiceWaveformPulse,
+} from './animations/MotionPrimitives';
 import {
   loadQuizAppearance,
   resolveAppearanceClasses,
@@ -213,17 +221,14 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
   const {
     fontFamily,
     setFontFamily,
-    reducedMotion,
-    animationStyle,
-    graphicsMode,
     autoReadQuestions,
     setAutoReadQuestions,
   } = useTheme();
-  const osReducedMotion = useReducedMotion();
-  const motionOpts = { reducedMotion, animationStyle, graphicsMode, osReducedMotion };
-  const animateUI = shouldAnimateUI(motionOpts);
-  const questionStageProps = getQuestionStageProps(motionOpts);
-  const interactiveTileProps = getInteractiveTileProps(motionOpts);
+  const motionCfg = useMotionConfig();
+  const motionOpts = motionCfg;
+  const animateUI = motionCfg.canAnimate;
+  const questionStageProps = getQuestionStageProps(motionCfg);
+  const interactiveTileProps = getInteractiveTileProps(motionCfg);
 
   const updateFontSizeScale = (nextSize: 'normal' | 'large' | 'xlarge') => {
     setFontSizeScale(nextSize);
@@ -685,7 +690,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
           persona,
         }),
       });
-      const data = await response.json();
+      const data = await safeReadJsonResponse<any>(response);
       if (response.ok && data.success && data.concept) {
         setConceptSummaries((prev) => ({
           ...prev,
@@ -1067,7 +1072,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                   question: currentQuestion.question,
                 }),
               });
-              const data = await res.json();
+              const data = await safeReadJsonResponse<any>(res);
               if (data.success && data.transcript) {
                 applySpokenAnswer(data.transcript, data.matchedOption);
               } else {
@@ -1422,7 +1427,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
               questionStyle: currentQuestion.question_style,
             }),
           });
-          const evalData = await res.json();
+          const evalData = await safeReadJsonResponse<any>(res);
           if (!res.ok || evalData.success === false) {
             throw new Error(evalData.error || 'Answer evaluation failed');
           }
@@ -1850,14 +1855,22 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
   const isDistractionFree = isZenMode || isFocusMode;
 
   return (
-    <div className={`${isFocusMode ? 'max-w-3xl' : 'max-w-7xl'} mx-auto px-3 sm:px-6 py-3 sm:py-4 space-y-5 sm:space-y-6 transition-all duration-300`}>
+    <div className={`${isFocusMode ? 'max-w-3xl' : 'max-w-7xl'} mx-auto px-2.5 sm:px-6 py-2.5 sm:py-4 space-y-4 sm:space-y-6 transition-all duration-300 min-w-0`}>
       {/* Gamified Coin Collection Floating Popup */}
+      <AnimatePresence>
       {showCoinPopup && (
-        <div className="fixed top-20 right-8 z-50 animate-spring-pop flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-300 via-amber-400 to-orange-400 text-slate-950 font-black text-sm shadow-2xl border-2 border-amber-600">
-          <QuizMeIcon name="gem" className="w-5 h-5 shrink-0" />
+        <motion.div
+          initial={animateUI ? { opacity: 0, y: -12, scale: 0.88 } : false}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: -12, scale: 0.9 }}
+          transition={{ type: 'spring', stiffness: 360, damping: 22 }}
+          className="fixed top-16 sm:top-20 right-3 sm:right-8 z-50 flex items-center gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-2xl bg-gradient-to-r from-amber-300 via-amber-400 to-orange-400 text-slate-950 font-black text-xs sm:text-sm shadow-2xl border-2 border-amber-600 max-w-[calc(100vw-1.5rem)]"
+        >
+          <LottieBadge name="gem" size={22} ariaLabel="Coins earned" />
           <span>+{coinPopupAmount} Mascot Coins!</span>
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       {/* Top Assessment Bar: Minimalist Focus HUD when in Focus Mode, or Full Control Bar */}
       {isFocusMode ? (
@@ -1881,9 +1894,11 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
               Question {currentIndex + 1} of {quiz.questions.length}
             </span>
             <div className="w-24 sm:w-40 h-2 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--qm-surface)' }}>
-              <div
-                className="h-full rounded-full transition-all duration-300"
-                style={{ width: `${progressPercent}%`, backgroundColor: 'var(--qm-primary)' }}
+              <motion.div
+                className="progress-sheen-bar h-full rounded-full"
+                animate={{ width: `${progressPercent}%` }}
+                transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+                style={{ backgroundColor: 'var(--qm-primary)' }}
               />
             </div>
             <span className="text-xs font-mono font-bold hidden sm:inline tabular-nums" style={{ color: 'var(--qm-text-muted)' }}>
@@ -1933,7 +1948,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
         </div>
       ) : (
         <div
-          className="border shadow-xs rounded-3xl p-3.5 sm:p-5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 sm:gap-4 transition-colors"
+          className="qm-flagship-card border rounded-2xl sm:rounded-3xl p-3 sm:p-5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5 sm:gap-4 transition-colors min-w-0"
           style={{
             backgroundColor: 'var(--qm-card)',
             borderColor: 'var(--qm-border)',
@@ -2101,78 +2116,81 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
               <span className="hidden xl:inline">{fontFamily === 'sans' ? 'Default' : FONT_CATALOG.find((f) => f.id === fontFamily)?.name.split(' ')[0] || fontFamily}</span>
             </button>
 
-            {showFontPopover && (
-              <div
-                className="fixed sm:absolute right-3 sm:right-0 left-3 sm:left-auto top-20 sm:top-10 z-50 w-auto sm:w-64 max-h-[calc(100dvh-6rem)] overflow-y-auto p-2.5 rounded-2xl border shadow-2xl space-y-1.5 animate-in fade-in duration-150"
-                style={{
-                  backgroundColor: 'var(--qm-card)',
-                  borderColor: 'var(--qm-border)',
-                  color: 'var(--qm-text)',
-                }}
-              >
-                <div
-                  className="flex items-center justify-between px-2 py-1 border-b"
-                  style={{ borderColor: 'var(--qm-border)' }}
+            <AnimatePresence>
+              {showFontPopover && (
+                <motion.div
+                  {...getPopoverSpringProps(motionCfg)}
+                  className="fixed sm:absolute right-3 sm:right-0 left-3 sm:left-auto top-20 sm:top-10 z-50 w-auto sm:w-64 max-h-[calc(100dvh-6rem)] overflow-y-auto p-2.5 rounded-2xl border shadow-2xl space-y-1.5"
+                  style={{
+                    backgroundColor: 'var(--qm-card)',
+                    borderColor: 'var(--qm-border)',
+                    color: 'var(--qm-text)',
+                  }}
                 >
-                  <span className="text-[10px] font-black uppercase tracking-wider" style={{ color: 'var(--qm-text-muted)' }}>
-                    Study Font ({FONT_CATALOG.length} Styles)
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setShowFontPopover(false)}
-                    className="opacity-65 hover:opacity-100 cursor-pointer"
+                  <div
+                    className="flex items-center justify-between px-2 py-1 border-b"
+                    style={{ borderColor: 'var(--qm-border)' }}
                   >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-                <div className="max-h-60 overflow-y-auto space-y-1 pr-1">
-                  {FONT_CATALOG.map((f) => {
-                    const isSelectedFont = fontFamily === f.id;
-                    return (
-                      <button
-                        key={f.id}
-                        type="button"
-                        onClick={() => {
-                          audioEngine.playEvent('ui.select');
-                          setFontFamily(f.id);
-                          setShowFontPopover(false);
-                        }}
-                        style={{
-                          fontFamily: f.cssFamily,
-                          ...(isSelectedFont
-                            ? {
-                                backgroundColor: 'color-mix(in srgb, var(--qm-primary) 12%, var(--qm-surface))',
-                                borderColor: 'var(--qm-primary)',
-                                color: 'var(--qm-primary-text)',
-                              }
-                            : {
-                                borderColor: 'transparent',
-                                color: 'var(--qm-text)',
-                              }),
-                        }}
-                        className="w-full px-2.5 py-1.5 rounded-xl text-left text-xs flex items-center justify-between transition-colors cursor-pointer border hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
-                      >
-                        <div className="truncate">
-                          <span className="block font-bold">{f.name}</span>
-                          <span className="block text-[10px]" style={{ color: 'var(--qm-text-muted)' }}>{f.style}</span>
-                        </div>
-                        {f.badge && (
-                          <span
-                            className="text-[9px] px-1.5 py-0.5 rounded font-bold shrink-0"
-                            style={{
-                              backgroundColor: 'var(--qm-button)',
-                              color: 'var(--qm-button-ink)',
-                            }}
-                          >
-                            {f.badge}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
+                    <span className="text-[10px] font-black uppercase tracking-wider" style={{ color: 'var(--qm-text-muted)' }}>
+                      Study Font ({FONT_CATALOG.length} Styles)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowFontPopover(false)}
+                      className="opacity-65 hover:opacity-100 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="max-h-60 overflow-y-auto space-y-1 pr-1">
+                    {FONT_CATALOG.map((f) => {
+                      const isSelectedFont = fontFamily === f.id;
+                      return (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => {
+                            audioEngine.playEvent('ui.select');
+                            setFontFamily(f.id);
+                            setShowFontPopover(false);
+                          }}
+                          style={{
+                            fontFamily: f.cssFamily,
+                            ...(isSelectedFont
+                              ? {
+                                  backgroundColor: 'color-mix(in srgb, var(--qm-primary) 12%, var(--qm-surface))',
+                                  borderColor: 'var(--qm-primary)',
+                                  color: 'var(--qm-primary-text)',
+                                }
+                              : {
+                                  borderColor: 'transparent',
+                                  color: 'var(--qm-text)',
+                                }),
+                          }}
+                          className="w-full px-2.5 py-1.5 rounded-xl text-left text-xs flex items-center justify-between transition-colors cursor-pointer border hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
+                        >
+                          <div className="truncate">
+                            <span className="block font-bold">{f.name}</span>
+                            <span className="block text-[10px]" style={{ color: 'var(--qm-text-muted)' }}>{f.style}</span>
+                          </div>
+                          {f.badge && (
+                            <span
+                              className="text-[9px] px-1.5 py-0.5 rounded font-bold shrink-0"
+                              style={{
+                                backgroundColor: 'var(--qm-button)',
+                                color: 'var(--qm-button-ink)',
+                              }}
+                            >
+                              {f.badge}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
 
           {/* Auto-Next on Correct QoL Toggle */}
@@ -2328,8 +2346,12 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
               )}
             </button>
 
-            {showTimeRangePopover && (
-              <div className="fixed sm:absolute right-3 sm:right-0 left-3 sm:left-auto top-20 sm:top-11 z-50 w-auto sm:w-72 max-h-[calc(100dvh-6rem)] overflow-y-auto p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl space-y-2.5 animate-in fade-in zoom-in-95 duration-150">
+            <AnimatePresence>
+              {showTimeRangePopover && (
+                <motion.div
+                  {...getPopoverSpringProps(motionCfg)}
+                  className="fixed sm:absolute right-3 sm:right-0 left-3 sm:left-auto top-20 sm:top-11 z-50 w-auto sm:w-72 max-h-[calc(100dvh-6rem)] overflow-y-auto p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl space-y-2.5"
+                >
                 <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
                   <div>
                     <div className="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
@@ -2444,8 +2466,9 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                     Close
                   </button>
                 </div>
-              </div>
-            )}
+              </motion.div>
+              )}
+            </AnimatePresence>
           </div>
 
           {/* Progress Indicator */}
@@ -2598,9 +2621,10 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
 
               {/* Progress Bar */}
               <div className="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
-                <div
-                  className="bg-emerald-500 h-full rounded-full transition-all duration-300"
-                  style={{ width: `${progressPercent}%` }}
+                <motion.div
+                  className="progress-sheen-bar bg-emerald-500 h-full rounded-full"
+                  animate={{ width: `${progressPercent}%` }}
+                  transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
                 />
               </div>
 
@@ -2701,8 +2725,8 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
             </div>
 
             {/* Scratchpad Card when open */}
-            {showScratchpad && (
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs rounded-3xl p-4 space-y-2 animate-in fade-in duration-200">
+            <MotionAccordion isOpen={showScratchpad}>
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs rounded-3xl p-4 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-extrabold text-indigo-900 dark:text-indigo-300 flex items-center gap-1.5">
                     <Edit3 className="w-3.5 h-3.5" />
@@ -2724,7 +2748,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                   className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono text-slate-800 dark:text-slate-200 focus:outline-none resize-none"
                 />
               </div>
-            )}
+            </MotionAccordion>
           </div>
         )}
 
@@ -2886,23 +2910,32 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
           )}
 
           {/* Adaptive Difficulty Step-Up / Step-Down Notification Banner */}
-          {adaptiveStepBanner && (
-            <div className="rounded-2xl p-3.5 border border-indigo-200 dark:border-indigo-800 bg-indigo-50/80 dark:bg-indigo-950/40 shadow-xs flex items-center justify-between gap-3 animate-in fade-in duration-200">
-              <div className="flex items-center gap-2.5 text-xs font-bold text-slate-900 dark:text-white">
-                <span className="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-bold uppercase tracking-wider shrink-0">
-                  70–80% Sweet Spot
-                </span>
-                <span>{adaptiveStepBanner}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setAdaptiveStepBanner(null)}
-                className="text-xs font-bold text-slate-400 hover:text-slate-600 cursor-pointer shrink-0"
+          <AnimatePresence>
+            {adaptiveStepBanner && (
+              <motion.div
+                initial={animateUI ? { opacity: 0, y: -8, scale: 0.98 } : false}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={animateUI ? { opacity: 0, y: -6, scale: 0.98 } : undefined}
+                transition={getCategoryTransition('subtle', motionCfg)}
+                className="rounded-2xl p-3.5 border border-indigo-200 dark:border-indigo-800 bg-indigo-50/80 dark:bg-indigo-950/40 shadow-xs flex items-center justify-between gap-3"
               >
-                Dismiss ✕
-              </button>
-            </div>
-          )}
+                <div className="flex items-center gap-2.5 text-xs font-bold text-slate-900 dark:text-white">
+                  <span className="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-bold uppercase tracking-wider shrink-0">
+                    70–80% Sweet Spot
+                  </span>
+                  <span>{adaptiveStepBanner}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAdaptiveStepBanner(null)}
+                  className="inline-flex items-center gap-1 text-xs font-bold text-slate-400 hover:text-slate-600 cursor-pointer shrink-0"
+                >
+                  <span>Dismiss</span>
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {/* Resurfaced Review Pile Stage (Collects missed questions & resurfaces them later in the session) */}
           {isReviewingPileMode && reviewPile.length > 0 && (
@@ -3039,60 +3072,64 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
           )}
 
           {/* Collapsible AI Study Guide & Core Vocabulary Panel */}
-          {showStudyGuidePanel && quiz.study_guide && (
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs rounded-2xl p-5 space-y-4 animate-in fade-in duration-200">
-              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-                <div className="flex items-center gap-2">
-                  <BookOpen className="w-4 h-4 text-emerald-500" />
-                  <h4 className="font-black text-sm text-slate-900 dark:text-white">
-                    AI Study Guide & Core Vocabulary — {quiz.quiz_title}
-                  </h4>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowStudyGuidePanel(false)}
-                  className="text-xs font-bold text-slate-400 hover:text-slate-600 cursor-pointer"
-                >
-                  Close ✕
-                </button>
-              </div>
-
-              {quiz.study_guide.key_takeaways && quiz.study_guide.key_takeaways.length > 0 && (
-                <div className="space-y-1.5">
-                  <span className="text-[11px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                    Key Takeaways
-                  </span>
-                  <ul className="space-y-1.5">
-                    {quiz.study_guide.key_takeaways.map((kt, idx) => (
-                      <li key={idx} className="text-xs text-slate-700 dark:text-slate-300 flex items-start gap-2">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
-                        <span>{kt}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {quiz.study_guide.core_vocabulary && quiz.study_guide.core_vocabulary.length > 0 && (
-                <div className="space-y-2 pt-1">
-                  <span className="text-[11px] font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                    Essential Vocabulary
-                  </span>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {quiz.study_guide.core_vocabulary.map((v, idx) => (
-                      <div
-                        key={idx}
-                        className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 text-xs"
-                      >
-                        <span className="font-black text-indigo-600 dark:text-indigo-400 block">{v.term}</span>
-                        <span className="text-slate-600 dark:text-slate-300">{v.definition}</span>
-                      </div>
-                    ))}
+          <MotionAccordion isOpen={Boolean(showStudyGuidePanel && quiz.study_guide)}>
+            {quiz.study_guide && (
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs rounded-2xl p-5 space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                  <div className="flex items-center gap-2">
+                    <BookOpen className="w-4 h-4 text-emerald-500" />
+                    <h4 className="font-black text-sm text-slate-900 dark:text-white">
+                      AI Study Guide & Core Vocabulary — {quiz.quiz_title}
+                    </h4>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowStudyGuidePanel(false)}
+                    className="inline-flex items-center gap-1 text-xs font-bold text-slate-400 hover:text-slate-600 cursor-pointer"
+                  >
+                    <span>Close</span>
+                    <X className="w-3.5 h-3.5" />
+                  </button>
                 </div>
-              )}
-            </div>
-          )}
+
+                {quiz.study_guide.key_takeaways && quiz.study_guide.key_takeaways.length > 0 && (
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                      Key Takeaways
+                    </span>
+                    <ul className="space-y-1.5">
+                      {quiz.study_guide.key_takeaways.map((kt, idx) => (
+                        <li key={idx} className="text-xs text-slate-700 dark:text-slate-300 flex items-start gap-2">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
+                          <span>{kt}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {quiz.study_guide.core_vocabulary && quiz.study_guide.core_vocabulary.length > 0 && (
+                  <div className="space-y-2 pt-1">
+                    <span className="text-[11px] font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                      Essential Vocabulary
+                    </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {quiz.study_guide.core_vocabulary.map((v, idx) => (
+                        <div
+                          key={idx}
+                          className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 text-xs"
+                        >
+                          <span className="font-black text-indigo-600 dark:text-indigo-400 block">{v.term}</span>
+                          <span className="text-slate-600 dark:text-slate-300">{v.definition}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </MotionAccordion>
+          <AnimatePresence mode="wait">
           <motion.div
             key={`stage-${currentQuestion.id}`}
             {...questionStageProps}
@@ -3124,9 +3161,9 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
 
                     {/* Speed multiplier preview or achieved */}
                     {isAnswerChecked && lastSpeedMultiplier && lastSpeedMultiplier > 1.0 && (
-                      <span className="text-xs font-black text-white bg-gradient-to-r from-amber-500 to-orange-500 px-3 py-0.5 rounded-full shadow-xs flex items-center gap-1">
-                        <Zap className="w-3.5 h-3.5 fill-white" />
-                        <span>{lastSpeedMultiplier}x Speed Bonus!</span>
+                      <span className="text-xs font-black text-amber-600 dark:text-amber-400 flex items-center gap-1 tabular-nums">
+                        <Zap className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                        <span>{lastSpeedMultiplier}x Speed Bonus</span>
                       </span>
                     )}
                   </div>
@@ -3134,17 +3171,18 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
 
                 {/* Animated countdown meter */}
                 <div className="w-full bg-slate-200 dark:bg-slate-800 h-2.5 rounded-full overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-all duration-1000 ${
+                  <motion.div
+                    className={`h-full rounded-full ${
                       questionTimeRemaining <= 4
                         ? 'bg-rose-500'
                         : questionTimeRemaining <= 8
                         ? 'bg-amber-500'
                         : 'bg-emerald-500'
                     }`}
-                    style={{
+                    animate={{
                       width: `${isAnswerChecked ? 100 : (questionTimeRemaining / questionTimeLimit) * 100}%`,
                     }}
+                    transition={{ duration: animateUI ? 0.35 : 0, ease: 'linear' }}
                   />
                 </div>
               </div>
@@ -3212,11 +3250,11 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                 </span>
                 <span aria-hidden="true">·</span>
                 <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400 tabular-nums">
-                  {kahootArcadePoints.toLocaleString()} Score
+                  <AnimatedCounter value={kahootArcadePoints} /> Score
                 </span>
                 {kahootStreak >= 2 && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[11px] font-bold tabular-nums animate-24fps-pop">
-                    <Flame className="w-3 h-3 text-amber-500 animate-streak-flame" />
+                    <LottieBadge name="fire" size={18} ariaLabel="Streak flame" />
                     <span>{kahootStreak}x Streak</span>
                   </span>
                 )}
@@ -3264,6 +3302,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                       {isListeningVoice ? (
                         <>
                           <MicOff className="w-3.5 h-3.5" />
+                          <VoiceWaveformPulse active />
                           <span className="text-[11px] font-semibold">Listening...</span>
                         </>
                       ) : (
@@ -3609,7 +3648,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                             key={idx}
                             className="flex items-start gap-2 p-2 rounded-lg bg-amber-50/60 dark:bg-slate-900/60 border border-amber-200/60 dark:border-slate-800"
                           >
-                            <span className="w-5 h-5 rounded-full bg-amber-400 text-slate-950 font-black text-[10px] flex items-center justify-center shrink-0">
+                            <span className="w-5 h-5 rounded-md bg-amber-400 text-slate-950 font-black text-[10px] flex items-center justify-center shrink-0 tabular-nums">
                               {idx + 1}
                             </span>
                             <span className="text-[11px] font-medium text-slate-800 dark:text-slate-200 leading-snug">
@@ -3826,7 +3865,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                   <div className="min-w-0 flex-1">
                     {isListeningVoice ? (
                       <p className="text-xs font-bold text-rose-600 dark:text-rose-400 truncate flex items-center gap-1.5">
-                        <QuizMeIcon name="mic" className="w-3.5 h-3.5 shrink-0" />
+                        <VoiceWaveformPulse active />
                         <span>{voiceTranscript ? `Hearing: "${voiceTranscript}"` : 'Listening... Speak the answer or say "Option A / B / C / D"'}</span>
                       </p>
                     ) : voiceFeedbackMsg ? (
@@ -3949,17 +3988,19 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                     }
 
                     return (
-                      <button
+                      <motion.button
                         key={`${currentQuestion.id}-ms-${idx}`}
                         type="button"
                         disabled={isAnswerChecked}
+                        whileHover={animateUI && !isAnswerChecked ? { scale: 1.02 } : undefined}
+                        whileTap={animateUI && !isAnswerChecked ? { scale: 0.96 } : undefined}
                         onClick={() => {
                           audioEngine.playEvent('ui.click');
                           setMultiSelectAnswers((prev) =>
                             prev.includes(option) ? prev.filter((item) => item !== option) : [...prev, option]
                           );
                         }}
-                        className={`p-4 rounded-2xl text-left transition-all flex items-center gap-3 cursor-pointer ${tileStyle}`}
+                        className={`p-3.5 sm:p-4 rounded-2xl text-left transition-all flex items-center gap-3 cursor-pointer min-w-0 ${tileStyle}`}
                       >
                         <span
                           className={`w-6 h-6 rounded-lg border-2 flex items-center justify-center text-xs font-black shrink-0 ${
@@ -3968,12 +4009,12 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                               : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900'
                           }`}
                         >
-                          {isChecked ? '✓' : ''}
+                          {isChecked ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : null}
                         </span>
-                        <span className="qol-font-answer text-xs sm:text-sm font-bold flex-1 leading-snug">
+                        <span className="qol-font-answer text-xs sm:text-sm font-bold flex-1 min-w-0 break-words leading-snug">
                           <MathText text={option} />
                         </span>
-                      </button>
+                      </motion.button>
                     );
                   })}
                 </div>
@@ -4159,10 +4200,12 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                     {buildRatingScaleOptions(currentQuestion.rating_scale).map((val) => {
                       const isPicked = selectedRating === val;
                       return (
-                        <button
+                        <motion.button
                           key={val}
                           type="button"
                           disabled={isAnswerChecked}
+                          whileHover={animateUI && !isAnswerChecked ? { scale: 1.06 } : undefined}
+                          whileTap={animateUI && !isAnswerChecked ? { scale: 0.93 } : undefined}
                           onClick={() => {
                             audioEngine.playEvent('ui.select');
                             setSelectedRating(val);
@@ -4174,7 +4217,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                           }`}
                         >
                           {val}
-                        </button>
+                        </motion.button>
                       );
                     })}
                   </div>
@@ -4254,7 +4297,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
 
                   let optionStyle = `qm-track-node border-2 border-b-4 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/95 ${
                     hoverBorders[idx % 4]
-                  } text-slate-900 dark:text-white shadow-xs active:translate-y-[1px] active:border-b-2`;
+                  } text-slate-900 dark:text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.65),0_2px_6px_-2px_rgba(15,23,42,0.08)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_4px_12px_-4px_rgba(0,0,0,0.45)] active:translate-y-[1px] active:border-b-2`;
 
                   if (isEliminated && !isAnswerChecked) {
                     optionStyle =
@@ -4287,11 +4330,32 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                       ? 'text-sm sm:text-base'
                       : 'text-xs sm:text-sm';
 
+                  const isOptionRight =
+                    isAnswerChecked &&
+                    option.trim().toLowerCase() ===
+                      currentQuestion.correct_answer.trim().toLowerCase();
+                  const isOptionWrongSelected =
+                    isAnswerChecked && isSelected && !isCurrentCorrect;
+
                   return (
                     <motion.div
                       key={`${currentQuestion.id}-${idx}`}
                       {...getStaggerCardProps(idx, motionOpts, 0.16)}
                       {...(!isAnswerChecked && !isEliminated ? interactiveTileProps : {})}
+                      animate={
+                        animateUI && isAnswerChecked
+                          ? isOptionRight
+                            ? { opacity: 1, y: 0, scale: [1, 1.035, 1] }
+                            : isOptionWrongSelected
+                            ? { opacity: 1, y: 0, x: [0, -7, 7, -4, 4, 0] }
+                            : { opacity: 0.45, y: 0 }
+                          : { opacity: 1, y: 0 }
+                      }
+                      transition={
+                        isOptionRight || isOptionWrongSelected
+                          ? { duration: 0.36 }
+                          : undefined
+                      }
                       onClick={() => {
                         if (isAnswerChecked || isEliminated) return;
                         audioEngine.playEvent('ui.click');
@@ -4308,10 +4372,10 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                         ...(quizAppearance.useCustomColors && !isAnswerChecked ? { color: quizAppearance.answerColorHex } : {}),
                       }}
                       title="Click to select, or Double-Tap / Double-Click to lock in as your answer"
-                      className={`p-4 ${resolvedAppearance.cornerClass} text-left transition-all flex items-center gap-3.5 cursor-pointer ${optionStyle}`}
+                      className={`p-3.5 sm:p-4 ${resolvedAppearance.cornerClass} text-left transition-all flex items-center gap-3 sm:gap-3.5 cursor-pointer min-w-0 ${optionStyle}`}
                     >
                       <span
-                        className={`w-10 h-10 rounded-xl font-mono font-black text-xs flex flex-col items-center justify-center shrink-0 border-b-2 transition-transform duration-200 ${
+                        className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl font-mono font-black text-xs flex flex-col items-center justify-center shrink-0 border-b-2 transition-transform duration-200 ${
                           isSelected
                             ? `${animateUI ? 'scale-110 -rotate-2 shadow-sm' : ''}`
                             : badgeColors[idx % 4]
@@ -4329,7 +4393,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                         <span className="text-[10px] leading-none opacity-85" aria-hidden="true">{geoShape}</span>
                         <span className="leading-none mt-0.5">{letter}</span>
                       </span>
-                      <span className={`qol-font-answer ${optSizeClass} font-bold flex-1 leading-snug`}>
+                      <span className={`qol-font-answer ${optSizeClass} font-bold flex-1 min-w-0 break-words leading-snug`}>
                         <MathText text={option} />
                       </span>
                       {!isAnswerChecked && (
@@ -4490,11 +4554,27 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                         }
                       }
 
+                      const isCodeRight =
+                        isAnswerChecked &&
+                        option.trim().toLowerCase() ===
+                          currentQuestion.correct_answer.trim().toLowerCase();
+                      const isCodeWrongSelected =
+                        isAnswerChecked && isSelected && !isCurrentCorrect;
+
                       return (
                         <motion.button
                           key={`${currentQuestion.id}-code-${idx}`}
                           {...getStaggerCardProps(idx, motionOpts, 0.16)}
                           {...(!isAnswerChecked ? interactiveTileProps : {})}
+                          animate={
+                            animateUI && isAnswerChecked
+                              ? isCodeRight
+                                ? { opacity: 1, y: 0, scale: [1, 1.035, 1] }
+                                : isCodeWrongSelected
+                                ? { opacity: 1, y: 0, x: [0, -7, 7, -4, 4, 0] }
+                                : { opacity: 0.45, y: 0 }
+                              : { opacity: 1, y: 0 }
+                          }
                           type="button"
                           disabled={isAnswerChecked}
                           onClick={() => {
@@ -4507,7 +4587,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                             setSelectedOption(option);
                             handleVoiceDirectCheck(option);
                           }}
-                          className={`p-4 rounded-2xl border text-left transition-all flex items-center gap-3 cursor-pointer ${optionStyle}`}
+                          className={`p-4 rounded-2xl border text-left transition-all flex items-center gap-3 cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.6)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] ${optionStyle}`}
                         >
                           <span className={`w-8 h-8 rounded-xl font-bold text-xs flex items-center justify-center shrink-0 border transition-transform duration-200 ${
                             isSelected
@@ -4537,79 +4617,81 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
             )}
 
             {/* 2-Step Hints with a Cost Accordion (Up to 2 Hints/Question, Slight Point Reduction, Never Blocks Mastery) */}
-            {showHint && (() => {
-              const twoStep = generateTwoStepHintsForQuestion(currentQuestion);
-              const usage = currentHintUsage || getHintUsageForQuestion(currentQuestion);
-              return (
-                <div className="p-4 rounded-2xl bg-amber-50/80 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/80 text-amber-950 dark:text-amber-100 text-xs space-y-3 animate-stagger-pop">
-                  <div className="flex items-center justify-between flex-wrap gap-2 border-b border-amber-200/80 dark:border-amber-800/60 pb-2">
-                    <div className="flex items-center gap-2">
-                      <Lightbulb className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                      <span className="font-bold uppercase tracking-wider text-[11px] text-amber-900 dark:text-amber-200 tabular-nums">
-                        Hints ({usage.hintsUsedCount}/2 Used)
+            <MotionAccordion isOpen={showHint}>
+              {(() => {
+                const twoStep = generateTwoStepHintsForQuestion(currentQuestion);
+                const usage = currentHintUsage || getHintUsageForQuestion(currentQuestion);
+                return (
+                  <div className="p-4 rounded-2xl bg-amber-50/80 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/80 text-amber-950 dark:text-amber-100 text-xs space-y-3">
+                    <div className="flex items-center justify-between flex-wrap gap-2 border-b border-amber-200/80 dark:border-amber-800/60 pb-2">
+                      <div className="flex items-center gap-2">
+                        <Lightbulb className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                        <span className="font-bold uppercase tracking-wider text-[11px] text-amber-900 dark:text-amber-200 tabular-nums">
+                          Hints ({usage.hintsUsedCount}/2 Used)
+                        </span>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-bold tabular-nums">
+                        Mastery Safe · {Math.round(usage.pointMultiplier * 100)}% Points
                       </span>
                     </div>
-                    <span className="px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-bold tabular-nums">
-                      Mastery Safe · {Math.round(usage.pointMultiplier * 100)}% Points
-                    </span>
-                  </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {/* Hint #1 Card: First Letter & Concept Clue */}
-                    <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800/80 space-y-1.5">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
-                          Hint #1: First Letter & Clue
-                        </span>
-                        <span className="text-[10px] font-mono font-bold text-slate-500 tabular-nums">
-                          -15% pts
-                        </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {/* Hint #1 Card: First Letter & Concept Clue */}
+                      <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800/80 space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                            Hint #1: First Letter & Clue
+                          </span>
+                          <span className="text-[10px] font-mono font-bold text-slate-500 tabular-nums">
+                            -15% pts
+                          </span>
+                        </div>
+                        {usage.hint1Used ? (
+                          <p className="font-semibold text-slate-800 dark:text-slate-100 leading-relaxed">
+                            <MathText text={twoStep.hint1Text} />
+                          </p>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={isAnswerChecked}
+                            onClick={() => handleUnlockHintTier(1)}
+                            className="w-full py-1.5 px-3 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs transition-colors cursor-pointer disabled:opacity-40"
+                          >
+                            Unlock Hint #1 (First Letter Clue)
+                          </button>
+                        )}
                       </div>
-                      {usage.hint1Used ? (
-                        <p className="font-semibold text-slate-800 dark:text-slate-100 leading-relaxed">
-                          <MathText text={twoStep.hint1Text} />
-                        </p>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={isAnswerChecked}
-                          onClick={() => handleUnlockHintTier(1)}
-                          className="w-full py-1.5 px-3 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs transition-colors cursor-pointer disabled:opacity-40"
-                        >
-                          Unlock Hint #1 (First Letter Clue)
-                        </button>
-                      )}
-                    </div>
 
-                    {/* Hint #2 Card: Remove 2 Wrong Options / Structural Pattern */}
-                    <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800/80 space-y-1.5">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
-                          Hint #2: Remove 2 Wrong Options
-                        </span>
-                        <span className="text-[10px] font-mono font-bold text-slate-500 tabular-nums">
-                          -30% pts total
-                        </span>
+                      {/* Hint #2 Card: Remove 2 Wrong Options / Structural Pattern */}
+                      <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800/80 space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                            Hint #2: Remove 2 Wrong Options
+                          </span>
+                          <span className="text-[10px] font-mono font-bold text-slate-500 tabular-nums">
+                            -30% pts total
+                          </span>
+                        </div>
+                        {usage.hint2Used ? (
+                          <p className="font-semibold text-slate-800 dark:text-slate-100 leading-relaxed">
+                            <MathText text={twoStep.hint2Text} />
+                          </p>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={isAnswerChecked}
+                            onClick={() => handleUnlockHintTier(2)}
+                            className="w-full py-1.5 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition-colors cursor-pointer disabled:opacity-40"
+                          >
+                            Unlock Hint #2 (Eliminate 2 Options)
+                          </button>
+                        )}
                       </div>
-                      {usage.hint2Used ? (
-                        <p className="font-semibold text-slate-800 dark:text-slate-100 leading-relaxed">
-                          <MathText text={twoStep.hint2Text} />
-                        </p>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={isAnswerChecked}
-                          onClick={() => handleUnlockHintTier(2)}
-                          className="w-full py-1.5 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition-colors cursor-pointer disabled:opacity-40"
-                        >
-                          Unlock Hint #2 (Eliminate 2 Options)
-                        </button>
-                      )}
                     </div>
                   </div>
-                </div>
-              );
-            })()}
+                );
+              })()}
+            </MotionAccordion>
 
             {/* Checked Rationale Box with Encouraging Learning Moments, Distractor Breakdown & Follow-Up Question */}
             {isAnswerChecked && (() => {
@@ -4622,25 +4704,39 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
               const encouragingCopy = getEncouragingFeedbackCopy(currentQuestion.id);
 
               return (
-                <div
-                  className={`p-5 rounded-3xl border animate-stagger-pop space-y-4 ${
+                <motion.div
+                  initial={animateUI ? { opacity: 0, y: 14, scale: 0.98 } : false}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={getCategoryTransition('expressive', motionCfg)}
+                  className={`p-5 rounded-3xl border space-y-4 ${
                     isCurrentCorrect
                       ? 'bg-emerald-50/75 dark:bg-emerald-950/35 border-emerald-200 dark:border-emerald-800/80 text-emerald-950 dark:text-emerald-100'
                       : 'bg-amber-50/75 dark:bg-indigo-950/35 border-amber-200 dark:border-indigo-800/80 text-slate-900 dark:text-slate-100'
                   }`}
                 >
                   <div className="flex items-start gap-3.5">
-                    <MascotAvatar
-                      mood={isCurrentCorrect ? (stats.streak > 2 ? 'streak' : 'happy') : 'encourage'}
-                      size="sm"
-                    />
+                    <div className={animateUI ? 'qm-float-gentle shrink-0' : 'shrink-0'}>
+                      <MascotAvatar
+                        mood={isCurrentCorrect ? (stats.streak > 2 ? 'streak' : 'happy') : 'encourage'}
+                        size="sm"
+                      />
+                    </div>
                     <div className="flex-1 space-y-2 min-w-0">
-                      <div className="flex items-center flex-wrap gap-2">
-                        {isCurrentCorrect ? (
-                          <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 animate-24fps-pop" />
-                        ) : (
-                          <Sparkles className="w-5 h-5 text-amber-500 shrink-0 animate-sparkle-twinkle" />
-                        )}
+                      <div className="flex items-center flex-wrap gap-2.5">
+                        <span
+                          className={`qm-lottie-medallion w-10 h-10 rounded-xl border shrink-0 ${
+                            isCurrentCorrect
+                              ? 'bg-emerald-500/15 border-emerald-500/30'
+                              : 'bg-amber-500/15 border-amber-500/30'
+                          }`}
+                          aria-hidden="true"
+                        >
+                          <LottieBadge
+                            name={isCurrentCorrect ? 'confetti' : 'bulb'}
+                            size={30}
+                            loop={!isCurrentCorrect}
+                          />
+                        </span>
                         <h4 className="font-bold text-sm sm:text-base tracking-tight">
                           {isCurrentCorrect
                             ? currentQuestion.gamified_feedback?.success_quote ||
@@ -4648,18 +4744,18 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                             : encouragingCopy.headline}
                         </h4>
                         {isCurrentCorrect && lastPointsEarned > 0 && (
-                          <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-emerald-600 text-white tabular-nums animate-24fps-pop">
+                          <span className="px-2 py-0.5 rounded-md text-xs font-mono font-bold bg-emerald-600 text-white tabular-nums animate-24fps-pop">
                             +{lastPointsEarned.toLocaleString()} pts
                           </span>
                         )}
                         {!isCurrentCorrect && (
-                          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                            Added to Review Pile
+                          <span className="text-[11px] font-bold text-amber-700 dark:text-amber-300">
+                            · Added to Review Pile
                           </span>
                         )}
                         {streakSavedBanner && (
-                          <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500 text-white">
-                            Streak Shield Saved Your {kahootStreak}x Streak
+                          <span className="text-xs font-bold text-amber-600 dark:text-amber-400 tabular-nums">
+                            · Streak Shield Saved Your {kahootStreak}x Streak
                           </span>
                         )}
                       </div>
@@ -4742,7 +4838,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                           </span>
                         </div>
                         {followUpChecked && followUpCorrect && (
-                          <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 text-[11px] font-bold">
+                          <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
                             Concept Redeemed (+1 Fixed Mistake)
                           </span>
                         )}
@@ -4848,15 +4944,23 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                               : 'bg-indigo-600 hover:bg-indigo-500 text-white'
                           }`}
                         >
-                          {ownWordsSaved ? '✓ Saved to My Notes' : 'Save Reflection'}
+                          {ownWordsSaved ? (
+                            <span className="inline-flex items-center gap-1.5">
+                              <Check className="w-3.5 h-3.5 shrink-0" />
+                              <span>Saved to My Notes</span>
+                            </span>
+                          ) : (
+                            'Save Reflection'
+                          )}
                         </button>
                       </div>
                     </div>
                   )}
-                </div>
+                </motion.div>
               );
             })()}
           </motion.div>
+          </AnimatePresence>
 
           {/* Bottom Assessment Control Deck */}
           <div className="bg-white dark:bg-slate-900 rounded-3xl p-3.5 sm:p-5 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4 transition-colors">
@@ -4940,11 +5044,13 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
               </button>
 
               {!isAnswerChecked ? (
-                <button
+                <motion.button
                   type="button"
                   disabled={!canCheckAnswer() || isEvaluatingOpen}
+                  whileHover={animateUI && canCheckAnswer() ? { scale: 1.03, y: -1 } : undefined}
+                  whileTap={animateUI && canCheckAnswer() ? { scale: 0.96 } : undefined}
                   onClick={handleCheckOrSaveAnswer}
-                  className="arcade-btn glint-hover flex-1 sm:flex-initial min-h-[44px] py-2.5 px-5 sm:px-6 rounded-xl bg-[#58CC02] hover:bg-[#4cb400] border-b-[3px] border-[#46A302] active:border-b active:translate-y-[1px] text-white font-extrabold text-xs sm:text-sm shadow-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+                  className="qm-cta-shimmer arcade-btn glint-hover flex-1 sm:flex-initial min-h-[44px] py-2.5 px-5 sm:px-6 rounded-xl bg-[#58CC02] hover:bg-[#4cb400] border-b-[3px] border-[#46A302] active:border-b active:translate-y-[1px] text-white font-extrabold text-xs sm:text-sm shadow-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
                 >
                   {isEvaluatingOpen ? (
                     <>
@@ -4954,18 +5060,20 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                   ) : (
                     <span>Check Answer</span>
                   )}
-                </button>
+                </motion.button>
               ) : (
-                <button
+                <motion.button
                   type="button"
+                  whileHover={animateUI ? { scale: 1.03, y: -1 } : undefined}
+                  whileTap={animateUI ? { scale: 0.96 } : undefined}
                   onClick={handleNext}
-                  className="arcade-btn glint-hover flex-1 sm:flex-initial min-h-[44px] py-2.5 px-5 sm:px-6 rounded-xl bg-slate-900 dark:bg-white border-b-[3px] border-slate-700 dark:border-slate-300 active:border-b active:translate-y-[1px] text-white dark:text-slate-950 font-extrabold text-xs sm:text-sm shadow-md hover:bg-slate-800 dark:hover:bg-slate-100 transition-all flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap group"
+                  className="qm-cta-shimmer arcade-btn glint-hover flex-1 sm:flex-initial min-h-[44px] py-2.5 px-5 sm:px-6 rounded-xl bg-slate-900 dark:bg-white border-b-[3px] border-slate-700 dark:border-slate-300 active:border-b active:translate-y-[1px] text-white dark:text-slate-950 font-extrabold text-xs sm:text-sm shadow-md hover:bg-slate-800 dark:hover:bg-slate-100 transition-all flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap group"
                 >
                   <span>
                     {currentIndex + 1 < sessionQuestions.length ? 'Next Question' : 'Finish Quiz'}
                   </span>
                   <ChevronRight className="w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
-                </button>
+                </motion.button>
               )}
             </div>
           </div>

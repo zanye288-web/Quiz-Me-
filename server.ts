@@ -1,4 +1,5 @@
 import express from 'express';
+import compression from 'compression';
 import path from 'path';
 import fs from 'fs';
 import dotenv from 'dotenv';
@@ -19,6 +20,21 @@ async function startServer() {
 
   // Security response headers across all routes
   app.use(securityHeadersMiddleware);
+
+  // Compress JSON, HTML, JS, and Lottie assets while bypassing SSE streams so tokens flush immediately
+  app.use(
+    compression({
+      threshold: 1024,
+      filter: (req, res) => {
+        const accept = String(req.headers.accept || '');
+        const contentType = String(res.getHeader('Content-Type') || '');
+        if (accept.includes('text/event-stream') || contentType.includes('text/event-stream') || req.path.includes('stream')) {
+          return false;
+        }
+        return compression.filter(req, res);
+      },
+    })
+  );
 
   // Body parser with size limits to prevent memory exhaustion
   app.use(express.json({ limit: '25mb' }));
@@ -64,6 +80,10 @@ async function startServer() {
   const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`Quiz Me! server running on http://0.0.0.0:${PORT}`);
   });
+
+  // High-concurrency reverse-proxy socket stability (prevents spurious 502 resets behind Cloud Run / Envoy)
+  server.keepAliveTimeout = 65_000;
+  server.headersTimeout = 66_000;
 
   // Graceful shutdown handler: close server on SIGTERM/SIGINT to prevent dangling connections
   function gracefulShutdown(signal: string) {

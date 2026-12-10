@@ -715,66 +715,119 @@ html.dark .atelier-canvas-bg {
   }
 }
 
-/* Lively Mascot & Fun Micro-Interaction Keyframes (Compositor-Only) */
+/* Lively Mascot & Fun Micro-Interaction Keyframes (Compositor-Only, Grounded Pivot) */
 @keyframes mascotIdleBob {
-  0%, 100% { transform: translateY(0px) scaleY(1) scaleX(1); }
-  50% { transform: translateY(-3.5px) scaleY(1.02) scaleX(0.985); }
+  0%, 100% { transform: translate3d(0, 0px, 0) scale(1, 1); }
+  50% { transform: translate3d(0, -2.4px, 0) scale(0.992, 1.015); }
+}
+
+@keyframes mascotHappyBounce {
+  0%, 100% { transform: translate3d(0, 0px, 0) scale(1, 1) rotate(0deg); }
+  25% { transform: translate3d(0, -4.5px, 0) scale(0.982, 1.028) rotate(-1.5deg); }
+  50% { transform: translate3d(0, 0px, 0) scale(1.02, 0.975) rotate(0deg); }
+  75% { transform: translate3d(0, -3.6px, 0) scale(0.985, 1.022) rotate(1.5deg); }
 }
 
 @keyframes mascotCelebrateJump {
-  0%, 100% { transform: translateY(0px) scale(1) rotate(0deg); }
-  30% { transform: translateY(-7px) scale(1.05, 0.96) rotate(-3deg); }
-  60% { transform: translateY(-2px) scale(0.98, 1.03) rotate(3deg); }
+  0%, 100% { transform: translate3d(0, 0px, 0) scale(1, 1) rotate(0deg); }
+  14% { transform: translate3d(0, 1.5px, 0) scale(1.055, 0.93) rotate(0deg); }
+  42% { transform: translate3d(0, -7.5px, 0) scale(0.96, 1.045) rotate(-3deg); }
+  66% { transform: translate3d(0, -2px, 0) scale(1.01, 0.99) rotate(2.8deg); }
+  84% { transform: translate3d(0, 0.6px, 0) scale(1.025, 0.97) rotate(0deg); }
 }
 
 @keyframes mascotHighFive {
-  0% { transform: translateY(0) scale(1) rotate(0deg); }
-  25% { transform: translateY(-10px) scale(1.1, 0.94) rotate(-8deg); }
-  55% { transform: translateY(-4px) scale(0.95, 1.06) rotate(7deg); }
-  80% { transform: translateY(-2px) scale(1.03) rotate(-2deg); }
-  100% { transform: translateY(0) scale(1) rotate(0deg); }
+  0% { transform: translate3d(0, 0px, 0) scale(1, 1) rotate(0deg); }
+  16% { transform: translate3d(0, 2px, 0) scale(1.075, 0.91) rotate(0deg); }
+  45% { transform: translate3d(0, -9.5px, 0) scale(0.95, 1.065) rotate(-5.5deg); }
+  72% { transform: translate3d(0, -2.5px, 0) scale(1.02, 0.985) rotate(3.8deg); }
+  88% { transform: translate3d(0, 0.8px, 0) scale(1.02, 0.975) rotate(-1deg); }
+  100% { transform: translate3d(0, 0px, 0) scale(1, 1) rotate(0deg); }
 }
 
 @keyframes mascotThinkingTilt {
-  0%, 100% { transform: rotate(-2deg) translateY(0px); }
-  50% { transform: rotate(4deg) translateY(-2px); }
+  0%, 100% { transform: rotate(-2.5deg) translate3d(0, 0px, 0); }
+  50% { transform: rotate(3deg) translate3d(0, -1.6px, 0); }
+}
+
+@keyframes mascotConfusedWobble {
+  0%, 100% { transform: rotate(-3.5deg) translate3d(0, 0px, 0); }
+  50% { transform: rotate(2.5deg) translate3d(0, -1.2px, 0); }
 }
 
 @keyframes mascotEncourageSway {
-  0%, 100% { transform: rotate(-2.5deg) translateY(0px); }
-  50% { transform: rotate(2.5deg) translateY(-2.5px); }
+  0%, 100% { transform: rotate(-2deg) translate3d(0, 0px, 0); }
+  50% { transform: rotate(2deg) translate3d(0, -2px, 0); }
 }
 
 @keyframes mascotEyeBlink {
-  0%, 92%, 100% { transform: scaleY(1); }
-  95% { transform: scaleY(0.1); }
+  0%, 89%, 100% { transform: scaleY(1); }
+  93.5% { transform: scaleY(0.06); }
+  97% { transform: scaleY(1); }
+}
+
+@keyframes mascotShadowBreath {
+  0%, 100% { transform: scaleX(1); opacity: 0.22; }
+  50% { transform: scaleX(0.91); opacity: 0.15; }
+}
+
+@keyframes mascotShadowJump {
+  0%, 100% { transform: scaleX(1); opacity: 0.24; }
+  14% { transform: scaleX(1.06); opacity: 0.28; }
+  42% { transform: scaleX(0.76); opacity: 0.11; }
+  84% { transform: scaleX(1.03); opacity: 0.25; }
+}
+
+@keyframes mascotWingFlutterLeft {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-7deg) translateY(-1px); }
+}
+
+@keyframes mascotWingFlutterRight {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(7deg) translateY(-1px); }
+}
+
+@keyframes mascotTailWag {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(6deg); }
+}
+
+@keyframes mascotOrbitFloat {
+  0%, 100% { transform: translate3d(0, 0px, 0) scale(1); }
+  50% { transform: translate3d(0, -3px, 0) scale(1.06); }
+}
+
+@keyframes mascotThoughtBubble {
+  0%, 100% { transform: translateY(0px) scale(0.94); opacity: 0.78; }
+  50% { transform: translateY(-2.5px) scale(1.08); opacity: 1; }
 }
 
 @keyframes mascotHeartBurst {
   0% {
     opacity: 0;
-    transform: translateY(4px) scale(0.4) rotate(-10deg);
+    transform: translate3d(0, 6px, 0) scale(0.45) rotate(-8deg);
   }
-  25% {
+  24% {
     opacity: 1;
-    transform: translateY(-10px) scale(1.15) rotate(8deg);
+    transform: translate3d(0, -8px, 0) scale(1.12) rotate(6deg);
   }
   100% {
     opacity: 0;
-    transform: translateY(-32px) scale(0.85) rotate(-6deg);
+    transform: translate3d(0, -28px, 0) scale(0.85) rotate(-4deg);
   }
 }
 
 @keyframes streakFlameDance {
-  0%, 100% { transform: scale(1) rotate(-4deg) translateY(0px); }
-  25% { transform: scale(1.09) rotate(3deg) translateY(-1px); }
-  50% { transform: scale(0.97) rotate(-2deg) translateY(0px); }
-  75% { transform: scale(1.12) rotate(5deg) translateY(-1.5px); }
+  0%, 100% { transform: scale(1) rotate(-3deg) translateY(0px); }
+  25% { transform: scale(1.07) rotate(2.5deg) translateY(-1px); }
+  50% { transform: scale(0.98) rotate(-2deg) translateY(0px); }
+  75% { transform: scale(1.09) rotate(4deg) translateY(-1.2px); }
 }
 
 @keyframes sparkleTwinkle {
-  0%, 100% { transform: scale(1) rotate(0deg); opacity: 0.85; }
-  50% { transform: scale(1.18) rotate(12deg); opacity: 1; }
+  0%, 100% { transform: scale(0.92) rotate(0deg); opacity: 0.78; }
+  50% { transform: scale(1.15) rotate(14deg); opacity: 1; }
 }
 
 @keyframes progressSheenMove {
@@ -827,30 +880,165 @@ html.dark .atelier-canvas-bg {
   animation: sparkleTwinkle 2.4s ease-in-out infinite;
 }
 
+/* Precision Grounded Mascot Rig Classes */
+.qm-mascot-rig {
+  transform-box: view-box;
+  transform-origin: 60px 108px;
+}
+
+.qm-mascot-rig-idle,
 .animate-mascot-idle {
-  animation: mascotIdleBob 3.4s ease-in-out infinite;
+  transform-box: view-box;
+  transform-origin: 60px 108px;
+  animation: mascotIdleBob 3.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 
+.qm-mascot-rig-happy {
+  transform-box: view-box;
+  transform-origin: 60px 108px;
+  animation: mascotHappyBounce 2.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+.qm-mascot-rig-celebrate,
 .animate-mascot-celebrate {
-  animation: mascotCelebrateJump 1.4s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+  transform-box: view-box;
+  transform-origin: 60px 108px;
+  animation: mascotCelebrateJump 1.45s cubic-bezier(0.36, 0, 0.64, 1) infinite;
 }
 
+.qm-mascot-rig-highfive,
 .animate-mascot-highfive {
-  animation: mascotHighFive 0.58s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  transform-box: view-box;
+  transform-origin: 60px 108px;
+  animation: mascotHighFive 0.62s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+.qm-mascot-rig-thinking,
 .animate-mascot-thinking {
-  animation: mascotThinkingTilt 2.8s ease-in-out infinite;
+  transform-box: view-box;
+  transform-origin: 60px 108px;
+  animation: mascotThinkingTilt 2.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 
+.qm-mascot-rig-confused {
+  transform-box: view-box;
+  transform-origin: 60px 108px;
+  animation: mascotConfusedWobble 2.5s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+.qm-mascot-rig-encourage,
 .animate-mascot-encourage {
-  animation: mascotEncourageSway 2.6s ease-in-out infinite;
+  transform-box: view-box;
+  transform-origin: 60px 108px;
+  animation: mascotEncourageSway 2.7s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 
+.qm-mascot-eye-blink,
 .animate-mascot-blink {
   transform-box: fill-box;
-  transform-origin: center;
-  animation: mascotEyeBlink 4.6s ease-in-out infinite;
+  transform-origin: center center;
+  animation: mascotEyeBlink 4.4s ease-in-out infinite;
+}
+
+.qm-mascot-shadow {
+  transform-box: fill-box;
+  transform-origin: center center;
+  animation: mascotShadowBreath 3.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+.qm-mascot-shadow-jump {
+  transform-box: fill-box;
+  transform-origin: center center;
+  animation: mascotShadowJump 1.45s cubic-bezier(0.36, 0, 0.64, 1) infinite;
+}
+
+.qm-mascot-limb-l {
+  transform-box: fill-box;
+  transform-origin: right center;
+  animation: mascotWingFlutterLeft 2.8s ease-in-out infinite;
+}
+
+.qm-mascot-limb-r {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: mascotWingFlutterRight 2.8s ease-in-out infinite;
+}
+
+.qm-mascot-tail {
+  transform-box: fill-box;
+  transform-origin: left bottom;
+  animation: mascotTailWag 2.6s ease-in-out infinite;
+}
+
+.qm-mascot-float {
+  transform-box: fill-box;
+  transform-origin: center center;
+  animation: mascotOrbitFloat 2.6s ease-in-out infinite;
+}
+
+.qm-mascot-flame {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: streakFlameDance 1.35s ease-in-out infinite;
+}
+
+.qm-mascot-sparkle-a {
+  transform-box: fill-box;
+  transform-origin: center center;
+  animation: sparkleTwinkle 2.1s ease-in-out infinite;
+}
+
+.qm-mascot-sparkle-b {
+  transform-box: fill-box;
+  transform-origin: center center;
+  animation: sparkleTwinkle 2.1s ease-in-out 0.7s infinite;
+}
+
+.qm-mascot-thought-1 {
+  transform-box: fill-box;
+  transform-origin: center center;
+  animation: mascotThoughtBubble 2.2s ease-in-out 0s infinite;
+}
+
+.qm-mascot-thought-2 {
+  transform-box: fill-box;
+  transform-origin: center center;
+  animation: mascotThoughtBubble 2.2s ease-in-out 0.25s infinite;
+}
+
+.qm-mascot-thought-3 {
+  transform-box: fill-box;
+  transform-origin: center center;
+  animation: mascotThoughtBubble 2.2s ease-in-out 0.5s infinite;
+}
+
+@keyframes mascotSleepZ {
+  0% {
+    transform: translate3d(0, 4px, 0) scale(0.7);
+    opacity: 0;
+  }
+  28% {
+    opacity: 0.92;
+  }
+  80% {
+    opacity: 0.72;
+  }
+  100% {
+    transform: translate3d(6px, -16px, 0) scale(1.1);
+    opacity: 0;
+  }
+}
+
+.qm-mascot-z-1 {
+  transform-box: fill-box;
+  transform-origin: center center;
+  animation: mascotSleepZ 2.6s ease-out 0s infinite;
+}
+
+.qm-mascot-z-2 {
+  transform-box: fill-box;
+  transform-origin: center center;
+  animation: mascotSleepZ 2.6s ease-out 1.15s infinite;
 }
 
 .animate-mascot-heart {
@@ -2340,33 +2528,7 @@ html.dark:not([data-card-decorations="off"]):not(.low-spec-mode):not([data-graph
     );
 }
 
-/* Reduced-Motion, Simple Graphics & Low-Spec Animation Disable Safeguard */
-@media (prefers-reduced-motion: reduce) {
-  .comic-panel[data-card-pattern]::before,
-  .pattern-halftone,
-  .pattern-speed-stripes,
-  .pattern-blueprint-grid,
-  .pattern-polka-pop,
-  .pattern-stripes-amber,
-  .pattern-circuit-blue,
-  .pattern-diamond-violet,
-  .animate-24fps-float,
-  .animate-24fps-flame,
-  .animate-streak-flame,
-  .animate-sparkle-twinkle,
-  .animate-mascot-idle,
-  .animate-mascot-celebrate,
-  .animate-mascot-highfive,
-  .animate-mascot-thinking,
-  .animate-mascot-encourage,
-  .animate-mascot-blink,
-  .animate-mascot-heart,
-  .animate-stagger-pop,
-  .animate-badge-halo,
-  .progress-sheen-bar::after {
-    animation: none !important;
-  }
-}
+/* Explicit In-App Reduced-Motion, Simple Graphics & Low-Spec Animation Safeguard */
 
 html[data-motion="reduced"] .pattern-halftone,
 html[data-motion="reduced"] .pattern-speed-stripes,
@@ -2410,6 +2572,7 @@ html[data-motion="reduced"] .animate-mascot-highfive,
 html[data-motion="reduced"] .animate-mascot-thinking,
 html[data-motion="reduced"] .animate-mascot-encourage,
 html[data-motion="reduced"] .animate-mascot-blink,
+html[data-motion="reduced"] [class*="qm-mascot-"],
 html[data-motion="reduced"] .animate-badge-halo,
 html[data-motion="reduced"] .progress-sheen-bar::after,
 html[data-animation-style="minimal"] .animate-24fps-float,
@@ -2422,6 +2585,7 @@ html[data-animation-style="minimal"] .animate-mascot-highfive,
 html[data-animation-style="minimal"] .animate-mascot-thinking,
 html[data-animation-style="minimal"] .animate-mascot-encourage,
 html[data-animation-style="minimal"] .animate-mascot-blink,
+html[data-animation-style="minimal"] [class*="qm-mascot-"],
 html[data-animation-style="minimal"] .animate-badge-halo,
 html[data-animation-style="minimal"] .progress-sheen-bar::after,
 html.low-spec-mode .animate-24fps-float,
@@ -2434,6 +2598,7 @@ html.low-spec-mode .animate-mascot-highfive,
 html.low-spec-mode .animate-mascot-thinking,
 html.low-spec-mode .animate-mascot-encourage,
 html.low-spec-mode .animate-mascot-blink,
+html.low-spec-mode [class*="qm-mascot-"],
 html.low-spec-mode .animate-badge-halo,
 html.low-spec-mode .progress-sheen-bar::after,
 html[data-graphics-mode="simple"] .animate-24fps-float,
@@ -2446,6 +2611,7 @@ html[data-graphics-mode="simple"] .animate-mascot-highfive,
 html[data-graphics-mode="simple"] .animate-mascot-thinking,
 html[data-graphics-mode="simple"] .animate-mascot-encourage,
 html[data-graphics-mode="simple"] .animate-mascot-blink,
+html[data-graphics-mode="simple"] [class*="qm-mascot-"],
 html[data-graphics-mode="simple"] .animate-badge-halo,
 html[data-graphics-mode="simple"] .progress-sheen-bar::after {
   animation: none !important;
@@ -2508,11 +2674,13 @@ html:not([data-motion="reduced"]):not([data-animation-style="minimal"]):not(.low
   transform: scale(0.985);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .nav-item-scale:hover,
-  .nav-item-scale:active {
-    transform: none !important;
-  }
+html[data-motion="reduced"] .nav-item-scale:hover,
+html[data-motion="reduced"] .nav-item-scale:active,
+html[data-animation-style="minimal"] .nav-item-scale:hover,
+html[data-animation-style="minimal"] .nav-item-scale:active,
+html.low-spec-mode .nav-item-scale:hover,
+html.low-spec-mode .nav-item-scale:active {
+  transform: none !important;
 }
 
 /* ==========================================================================
@@ -3189,12 +3357,6 @@ html[data-bg-pattern="paper"] .atelier-canvas-bg {
   animation: qmPetalDrift 12s ease-in-out infinite;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .animate-qm-world-sweep,
-  .animate-qm-ambient-drift {
-    animation: none !important;
-  }
-}
 
 html[data-motion="reduced"] .animate-qm-world-sweep,
 html[data-motion="reduced"] .animate-qm-ambient-drift,
@@ -3299,9 +3461,40 @@ html[data-world] ::-webkit-scrollbar-thumb:hover {
   border-radius: calc(var(--qm-radius, 18px) + 6px);
   border: 1px solid color-mix(in srgb, var(--qm-primary) 34%, var(--qm-border));
   box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
     0 24px 48px -18px rgba(var(--qm-primary-rgb), 0.34),
     0 10px 20px -10px rgba(15, 23, 42, 0.25);
   background: var(--qm-hero-bg);
+}
+
+.qm-workbench-card {
+  background-color: var(--qm-card);
+  color: var(--qm-text);
+  border: var(--qm-ds-border-w, var(--qm-border-w, 1px)) solid var(--qm-border);
+  border-radius: var(--qm-ds-radius, var(--qm-radius, 16px));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    var(--qm-ds-shadow, var(--qm-shadow));
+}
+
+@keyframes qmClackerTick {
+  0% {
+    transform: translateX(-50%) rotate(0deg);
+  }
+  28% {
+    transform: translateX(-50%) rotate(-18deg);
+  }
+  70% {
+    transform: translateX(-50%) rotate(5deg);
+  }
+  100% {
+    transform: translateX(-50%) rotate(0deg);
+  }
+}
+
+.animate-qm-clacker-tick {
+  transform-origin: 50% 8px;
+  animation: qmClackerTick 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .qm-tactile-btn {
@@ -3564,17 +3757,392 @@ html[data-color-blind="monochrome_patterns"] {
   }
 }
 
+/* ============================================================================
+ * Flagship UI Polish, Specular Surfaces & Device-Wide Responsive Fit Guards
+ * ============================================================================ */
 
+.scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
 
+.qm-flagship-card {
+  position: relative;
+  background-color: var(--qm-card);
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.55) 0%,
+    rgba(255, 255, 255, 0.08) 42%,
+    transparent 100%
+  );
+  color: var(--qm-text);
+  border: 1px solid color-mix(in srgb, var(--qm-border) 88%, var(--qm-primary));
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.85),
+    0 1px 3px rgba(15, 23, 42, 0.05),
+    0 12px 26px -14px rgba(15, 23, 42, 0.16);
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+html.dark .qm-flagship-card {
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.055) 0%,
+    rgba(255, 255, 255, 0.01) 45%,
+    transparent 100%
+  );
+  border-color: color-mix(in srgb, var(--qm-border) 86%, rgba(129, 140, 248, 0.45));
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.12),
+    0 14px 32px -12px rgba(0, 0, 0, 0.65);
+}
+.qm-flagship-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--qm-primary) 54%, var(--qm-border));
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.9),
+    0 18px 36px -14px rgba(var(--qm-primary-rgb), 0.24),
+    0 6px 14px -6px rgba(15, 23, 42, 0.1);
+}
+html.dark .qm-flagship-card:hover {
+  border-color: color-mix(in srgb, var(--qm-primary) 62%, var(--qm-border));
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.18),
+    0 20px 42px -12px rgba(0, 0, 0, 0.78),
+    0 0 24px -10px rgba(var(--qm-primary-rgb), 0.38);
+}
 
+.qm-spotlight-shell {
+  position: relative;
+  border-color: color-mix(in srgb, var(--qm-primary) 28%, var(--qm-border));
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.85),
+    0 20px 48px -18px rgba(var(--qm-primary-rgb), 0.24),
+    0 6px 16px -8px rgba(15, 23, 42, 0.08);
+}
+html.dark .qm-spotlight-shell {
+  border-color: color-mix(in srgb, var(--qm-primary) 38%, var(--qm-border));
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.12),
+    0 24px 56px -16px rgba(0, 0, 0, 0.72),
+    0 0 36px -14px rgba(var(--qm-primary-rgb), 0.3);
+}
 
+.qm-lottie-medallion {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.95rem;
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.65),
+    0 4px 12px -4px rgba(15, 23, 42, 0.14);
+}
+html.dark .qm-lottie-medallion {
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.18),
+    0 6px 16px -4px rgba(0, 0, 0, 0.5);
+}
 
+.qm-ambient-glow-border {
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.75),
+    0 0 0 1px color-mix(in srgb, var(--qm-primary) 22%, transparent),
+    0 18px 40px -16px rgba(var(--qm-primary-rgb), 0.28);
+}
+html.dark .qm-ambient-glow-border {
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.14),
+    0 0 0 1px color-mix(in srgb, var(--qm-primary) 34%, transparent),
+    0 22px 48px -16px rgba(0, 0, 0, 0.72);
+}
 
+/* Prevent wide code blocks, KaTeX formulas, images & tables from forcing horizontal scroll on mobile */
+main img,
+main svg,
+main video,
+main canvas {
+  max-width: 100%;
+}
+main pre {
+  max-width: 100%;
+  overflow-x: auto;
+}
+main .katex-display {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-block: 0.25rem;
+}
 
+@media (hover: none) {
+  .qm-flagship-card:hover {
+    transform: none;
+  }
+}
 
+html[data-motion="reduced"] .qm-flagship-card,
+html[data-animation-style="minimal"] .qm-flagship-card {
+  transition: none;
+}
+html[data-motion="reduced"] .qm-flagship-card:hover,
+html[data-animation-style="minimal"] .qm-flagship-card:hover {
+  transform: none;
+}
 
+/* ============================================================================
+ * Living UI Animation System (60fps Compositor-Only · Mobile & Desktop)
+ * ============================================================================ */
 
+/* Ensure Lottie SVG canvases always expand cleanly inside flex medallions */
+.qm-lottie-host {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.qm-lottie-host > svg {
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+}
 
+@keyframes qmCtaShimmerSweep {
+  0% {
+    transform: translate3d(-140%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.72;
+  }
+  38% {
+    transform: translate3d(260%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(260%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+}
 
+.qm-cta-shimmer {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.qm-cta-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 48%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.34) 50%,
+    transparent 100%
+  );
+  pointer-events: none;
+  animation: qmCtaShimmerSweep 4.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
 
+@keyframes qmFloatGentle {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0);
+  }
+  50% {
+    transform: translate3d(0, -4.5px, 0);
+  }
+}
+.qm-float-gentle {
+  animation: qmFloatGentle 3.6s ease-in-out infinite;
+}
 
+@keyframes qmIconAlive {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0) scale(1) rotate(0deg);
+  }
+  45% {
+    transform: translate3d(0, -1.6px, 0) scale(1.07) rotate(-4deg);
+  }
+  75% {
+    transform: translate3d(0, 0px, 0) scale(1.02) rotate(3deg);
+  }
+}
+.qm-icon-alive {
+  display: inline-flex;
+  transform-origin: center;
+  animation: qmIconAlive 3.1s ease-in-out infinite;
+}
+
+@keyframes qmIconTwinkle {
+  0%, 100% {
+    transform: scale(0.95) rotate(0deg);
+    opacity: 0.88;
+  }
+  50% {
+    transform: scale(1.14) rotate(12deg);
+    opacity: 1;
+  }
+}
+.qm-icon-twinkle {
+  display: inline-flex;
+  transform-origin: center;
+  animation: qmIconTwinkle 2.6s ease-in-out infinite;
+}
+
+@keyframes qmIconFlame {
+  0%, 100% {
+    transform: scale(1) rotate(-3deg) translate3d(0, 0px, 0);
+  }
+  33% {
+    transform: scale(1.09, 1.13) rotate(3deg) translate3d(0, -1.5px, 0);
+  }
+  66% {
+    transform: scale(0.98, 1.05) rotate(-2deg) translate3d(0, -0.5px, 0);
+  }
+}
+.qm-icon-flame {
+  display: inline-flex;
+  transform-origin: bottom center;
+  animation: qmIconFlame 1.5s ease-in-out infinite;
+}
+
+@keyframes qmIconRocket {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(1.5px, -2.5px, 0) rotate(-3deg);
+  }
+}
+.qm-icon-rocket {
+  display: inline-flex;
+  transform-origin: center;
+  animation: qmIconRocket 2.2s ease-in-out infinite;
+}
+
+@keyframes qmIconSpinSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+.qm-icon-spin-slow {
+  display: inline-flex;
+  transform-origin: center;
+  animation: qmIconSpinSlow 14s linear infinite;
+}
+
+@keyframes qmAmbientOrbA {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(28px, 18px, 0) scale(1.08);
+  }
+}
+@keyframes qmAmbientOrbB {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-26px, -20px, 0) scale(1.09);
+  }
+}
+.qm-ambient-orb-a {
+  animation: qmAmbientOrbA 15s ease-in-out infinite;
+}
+.qm-ambient-orb-b {
+  animation: qmAmbientOrbB 18s ease-in-out infinite;
+}
+
+html[data-motion="reduced"] .qm-cta-shimmer::after,
+html[data-motion="reduced"] .qm-float-gentle,
+html[data-motion="reduced"] .qm-icon-alive,
+html[data-motion="reduced"] .qm-icon-twinkle,
+html[data-motion="reduced"] .qm-icon-flame,
+html[data-motion="reduced"] .qm-icon-rocket,
+html[data-motion="reduced"] .qm-icon-spin-slow,
+html[data-motion="reduced"] .qm-ambient-orb-a,
+html[data-motion="reduced"] .qm-ambient-orb-b,
+html[data-animation-style="minimal"] .qm-cta-shimmer::after,
+html[data-animation-style="minimal"] .qm-float-gentle,
+html[data-animation-style="minimal"] .qm-icon-alive,
+html[data-animation-style="minimal"] .qm-icon-twinkle,
+html[data-animation-style="minimal"] .qm-icon-flame,
+html[data-animation-style="minimal"] .qm-icon-rocket,
+html[data-animation-style="minimal"] .qm-icon-spin-slow,
+html[data-animation-style="minimal"] .qm-ambient-orb-a,
+html[data-animation-style="minimal"] .qm-ambient-orb-b,
+html[data-graphics-mode="simple"] .qm-cta-shimmer::after,
+html[data-graphics-mode="simple"] .qm-ambient-orb-a,
+html[data-graphics-mode="simple"] .qm-ambient-orb-b {
+  animation: none !important;
+}
+
+/* Granular Motion & Visual Effects User Toggles */
+html[data-mascot-motion="off"] [class*="qm-mascot-"],
+html[data-mascot-motion="off"] .animate-mascot-idle,
+html[data-mascot-motion="off"] .animate-mascot-celebrate,
+html[data-mascot-motion="off"] .animate-mascot-highfive,
+html[data-mascot-motion="off"] .animate-mascot-thinking,
+html[data-mascot-motion="off"] .animate-mascot-encourage,
+html[data-mascot-motion="off"] .animate-mascot-blink {
+  animation: none !important;
+}
+
+html[data-animated-bg="off"] .qm-ambient-orb-a,
+html[data-animated-bg="off"] .qm-ambient-orb-b {
+  animation: none !important;
+}
+
+html[data-decorative-fx="off"] .qm-cta-shimmer::after,
+html[data-decorative-fx="off"] .qm-icon-alive,
+html[data-decorative-fx="off"] .qm-icon-twinkle,
+html[data-decorative-fx="off"] .qm-icon-flame,
+html[data-decorative-fx="off"] .qm-icon-rocket,
+html[data-decorative-fx="off"] .qm-icon-spin-slow,
+html[data-decorative-fx="off"] .qm-ambient-orb-a,
+html[data-decorative-fx="off"] .qm-ambient-orb-b,
+html[data-decorative-fx="off"] .animate-badge-halo {
+  animation: none !important;
+}
+html[data-decorative-fx="off"] .qm-ambient-orb-a,
+html[data-decorative-fx="off"] .qm-ambient-orb-b {
+  opacity: 0 !important;
+}
+
+/* True 3D Flashcard Flip Mechanics */
+.qm-card-3d-scene {
+  perspective: 1200px;
+}
+.qm-card-3d-inner {
+  transform-style: preserve-3d;
+}
+.qm-card-3d-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.qm-card-3d-back {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: rotateY(180deg);
+}
+
+/* Tactile Focus Micro-Transitions on Form Inputs */
+input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
+textarea,
+select {
+  transition:
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease;
+}

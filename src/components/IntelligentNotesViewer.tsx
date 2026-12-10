@@ -23,10 +23,13 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { IntelligentNote, SelfCheckQuestion, CommonMistakeItem } from '../types/learningSystem';
 import { soundFx } from '../utils/audio';
 import { speechEngine } from '../utils/speech';
 import { MathText } from './ui/MathText';
+import { MotionAccordion, MotionInteractiveCard, playSyncedSound } from './animations/MotionPrimitives';
+import { getViewTransitionProps, useMotionConfig } from '../utils/motionPresets';
 
 interface IntelligentNotesViewerProps {
   note: IntelligentNote;
@@ -49,6 +52,15 @@ export const IntelligentNotesViewer: React.FC<IntelligentNotesViewerProps> = ({
   const [userSelectedAnswers, setUserSelectedAnswers] = useState<Record<number, string>>({});
   const [checkedResults, setCheckedResults] = useState<Record<number, boolean>>({});
   const [isSpeakingNote, setIsSpeakingNote] = useState(false);
+  const motionCfg = useMotionConfig();
+  const tabTransition = getViewTransitionProps({
+    reducedMotion: motionCfg.reducedMotion,
+    animationStyle: motionCfg.animationStyle,
+    graphicsMode: motionCfg.graphicsMode,
+    intensity: motionCfg.intensity,
+    osReducedMotion: motionCfg.osReducedMotion,
+    respectOsReducedMotion: motionCfg.respectOsReducedMotion,
+  });
 
   const noteSpeechId = `note_${note.id || note.title}`;
 
@@ -224,74 +236,51 @@ ${note.selfCheckQuestions.map((q, i) => `### Question ${i + 1}: ${q.question}\n*
 
         {/* Note Nav Tabs */}
         <div className="flex items-center gap-2 mt-6 overflow-x-auto pb-1">
-          <button
-            type="button"
-            onClick={() => {
-              soundFx.playClick();
-              setActiveTab('study');
-            }}
-            className={`flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              activeTab === 'study'
-                ? 'bg-indigo-600 text-white'
-                : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700'
-            }`}
-          >
-            <FileText className="w-3.5 h-3.5" />
-            <span>Concepts & Explanations</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              soundFx.playClick();
-              setActiveTab('mistakes');
-            }}
-            className={`flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-xl text-xs font-semibold tabular-nums transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              activeTab === 'mistakes'
-                ? 'bg-amber-600 text-white'
-                : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700'
-            }`}
-          >
-            <AlertTriangle className="w-3.5 h-3.5" />
-            <span>Common Mistakes ({note.commonMistakes.length})</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              soundFx.playClick();
-              setActiveTab('revision');
-            }}
-            className={`flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              activeTab === 'revision'
-                ? 'bg-purple-600 text-white'
-                : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700'
-            }`}
-          >
-            <Lightbulb className="w-3.5 h-3.5" />
-            <span>Quick Revision & Facts</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              soundFx.playClick();
-              setActiveTab('self_check');
-            }}
-            className={`flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-xl text-xs font-semibold tabular-nums transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              activeTab === 'self_check'
-                ? 'bg-emerald-600 text-white'
-                : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700'
-            }`}
-          >
-            <HelpCircle className="w-3.5 h-3.5" />
-            <span>Self-Check ({note.selfCheckQuestions.length})</span>
-          </button>
+          {(
+            [
+              { id: 'study', label: 'Concepts & Explanations', icon: FileText, activeBg: 'bg-indigo-600' },
+              { id: 'mistakes', label: `Common Mistakes (${note.commonMistakes.length})`, icon: AlertTriangle, activeBg: 'bg-amber-600' },
+              { id: 'revision', label: 'Quick Revision & Facts', icon: Lightbulb, activeBg: 'bg-purple-600' },
+              { id: 'self_check', label: `Self-Check (${note.selfCheckQuestions.length})`, icon: HelpCircle, activeBg: 'bg-emerald-600' },
+            ] as const
+          ).map((tab) => {
+            const TabIcon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  playSyncedSound('ui.tab', { soundSyncEnabled: motionCfg.soundSyncEnabled });
+                  setActiveTab(tab.id);
+                }}
+                className={`relative flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-xl text-xs font-semibold tabular-nums transition-colors whitespace-nowrap shrink-0 cursor-pointer z-0 ${
+                  active
+                    ? 'text-white'
+                    : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="notes-viewer-tab-pill"
+                    transition={{ type: 'spring', stiffness: 420, damping: 30 }}
+                    className={`absolute inset-0 rounded-xl ${tab.activeBg} -z-10`}
+                  />
+                )}
+                <TabIcon className="w-3.5 h-3.5" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
       {/* Main Tab Content */}
       <div className="p-6 sm:p-7 space-y-6">
+        <AnimatePresence mode="wait">
         {/* TAB 1: STUDY & CONCEPTS */}
         {activeTab === 'study' && (
-          <div className="space-y-6 animate-in fade-in duration-200">
+          <motion.div key="notes-tab-study" {...tabTransition} className="space-y-6">
             {/* Visual Asset if present */}
             {note.visualAsset && note.visualAsset.url && (
               <div className="rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-900 shadow-sm">
@@ -319,8 +308,9 @@ ${note.selfCheckQuestions.map((q, i) => `### Question ${i + 1}: ${q.question}\n*
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {note.keyConcepts.map((kc, i) => (
-                  <div
+                  <MotionInteractiveCard
                     key={i}
+                    staggerIndex={i}
                     className="p-4 rounded-2xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200/60 dark:border-indigo-800/50 space-y-2 hover:border-indigo-400 transition-colors"
                   >
                     <div className="flex items-center justify-between">
@@ -344,7 +334,7 @@ ${note.selfCheckQuestions.map((q, i) => `### Question ${i + 1}: ${q.question}\n*
                     <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                       <MathText text={kc.explanation} />
                     </p>
-                  </div>
+                  </MotionInteractiveCard>
                 ))}
               </div>
             </div>
@@ -396,12 +386,12 @@ ${note.selfCheckQuestions.map((q, i) => `### Question ${i + 1}: ${q.question}\n*
                 </div>
               </div>
             )}
-          </div>
+          </motion.div>
         )}
 
         {/* TAB 2: COMMON MISTAKES */}
         {activeTab === 'mistakes' && (
-          <div className="space-y-4 animate-in fade-in duration-200">
+          <motion.div key="notes-tab-mistakes" {...tabTransition} className="space-y-4">
             <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 flex items-start gap-3">
               <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
               <div>
@@ -452,12 +442,12 @@ ${note.selfCheckQuestions.map((q, i) => `### Question ${i + 1}: ${q.question}\n*
                 </div>
               ))}
             </div>
-          </div>
+          </motion.div>
         )}
 
         {/* TAB 3: QUICK REVISION & REMEMBER THIS */}
         {activeTab === 'revision' && (
-          <div className="space-y-6 animate-in fade-in duration-200">
+          <motion.div key="notes-tab-revision" {...tabTransition} className="space-y-6">
             {/* Remember This: High Value Facts */}
             <div className="p-5 rounded-2xl bg-gradient-to-r from-indigo-500/10 via-purple-500/10 to-pink-500/10 border border-indigo-200 dark:border-indigo-800/60 space-y-3">
               <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
@@ -486,8 +476,8 @@ ${note.selfCheckQuestions.map((q, i) => `### Question ${i + 1}: ${q.question}\n*
                     key={i}
                     className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 flex items-start gap-2.5 text-xs"
                   >
-                    <div className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 font-bold text-[10px] mt-0.5">
-                      ✓
+                    <div className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
+                      <Check className="w-3 h-3" />
                     </div>
                     <p className="text-slate-700 dark:text-slate-300 font-medium leading-relaxed">
                       <MathText text={point} />
@@ -509,12 +499,12 @@ ${note.selfCheckQuestions.map((q, i) => `### Question ${i + 1}: ${q.question}\n*
                 </span>
               ))}
             </div>
-          </div>
+          </motion.div>
         )}
 
         {/* TAB 4: INTERACTIVE SELF-CHECK QUESTIONS */}
         {activeTab === 'self_check' && (
-          <div className="space-y-4 animate-in fade-in duration-200">
+          <motion.div key="notes-tab-selfcheck" {...tabTransition} className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-black text-slate-900 dark:text-white">
@@ -573,11 +563,20 @@ ${note.selfCheckQuestions.map((q, i) => `### Question ${i + 1}: ${q.question}\n*
                         {q.options.map((opt, optIdx) => {
                           const isSelected = userChoice === opt;
                           return (
-                            <button
+                            <motion.button
                               key={optIdx}
                               type="button"
+                              whileTap={motionCfg.canAnimate ? { scale: 0.985 } : undefined}
+                              animate={
+                                isSelected && motionCfg.canAnimate
+                                  ? isCorrect
+                                    ? { scale: [1, 1.02, 1] }
+                                    : { x: [0, -5, 5, -3, 0] }
+                                  : undefined
+                              }
+                              transition={{ duration: 0.28 }}
                               onClick={() => handleSelectOption(qIdx, opt, q.answer)}
-                              className={`w-full text-left p-3 rounded-xl text-xs font-medium transition-all flex items-center justify-between cursor-pointer border ${
+                              className={`w-full text-left p-3 rounded-xl text-xs font-medium transition-colors flex items-center justify-between cursor-pointer border ${
                                 isSelected
                                   ? isCorrect
                                     ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500 text-emerald-900 dark:text-emerald-200'
@@ -587,19 +586,29 @@ ${note.selfCheckQuestions.map((q, i) => `### Question ${i + 1}: ${q.question}\n*
                             >
                               <span><MathText text={opt} /></span>
                               {isSelected && (
-                                <span className="font-extrabold text-[10px]">
-                                  {isCorrect ? '✓ Correct' : '✗ Incorrect'}
+                                <span className="inline-flex items-center gap-1 font-extrabold text-[10px]">
+                                  {isCorrect ? (
+                                    <>
+                                      <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                                      <span>Correct</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <X className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+                                      <span>Incorrect</span>
+                                    </>
+                                  )}
                                 </span>
                               )}
-                            </button>
+                            </motion.button>
                           );
                         })}
                       </div>
                     )}
 
                     {/* Reveal Box */}
-                    {(isRevealed || isEvaluated) && (
-                      <div className="p-4 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1.5 text-xs animate-in fade-in duration-200">
+                    <MotionAccordion isOpen={isRevealed || isEvaluated}>
+                      <div className="p-4 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1.5 text-xs">
                         <div className="font-black text-slate-900 dark:text-white flex items-center gap-1.5">
                           <CheckCircle2 className="w-4 h-4 text-emerald-500" />
                           <span>Correct Answer: <MathText text={q.answer} /></span>
@@ -608,13 +617,14 @@ ${note.selfCheckQuestions.map((q, i) => `### Question ${i + 1}: ${q.question}\n*
                           <MathText text={q.explanation} />
                         </p>
                       </div>
-                    )}
+                    </MotionAccordion>
                   </div>
                 );
               })}
             </div>
-          </div>
+          </motion.div>
         )}
+        </AnimatePresence>
       </div>
 
       {/* Footer Actions */}

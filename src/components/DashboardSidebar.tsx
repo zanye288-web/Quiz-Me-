@@ -1,4 +1,6 @@
 import React from 'react';
+import { motion } from 'motion/react';
+import { MotionAccordion } from './animations/MotionPrimitives';
 import {
   Sparkles,
   BookOpen,
@@ -703,72 +705,78 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                 <div className="my-2 border-t" style={{ borderColor: 'var(--qm-border)' }} />
               ) : null}
 
-              {isGroupOpen && (
-                <>
-                  {visibleItems.map((item) => {
-                    const Icon = item.icon;
-                    const isActive = activeTab === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        id={`nav-tab-${item.id}`}
-                        onClick={() => handleTabClick(item.id)}
-                        className={`w-full flex items-center ${isCollapsed ? 'justify-center px-1.5' : 'gap-2.5 px-2.5'} py-1.5 rounded-lg text-left cursor-pointer group relative border transition-all ${
-                          isActive
-                            ? designSystem === 'futuristic_cyber'
-                              ? 'font-mono font-semibold shadow-2xs'
-                              : 'font-semibold shadow-2xs'
-                            : 'border-transparent hover:bg-black/[0.04] dark:hover:bg-white/[0.05] font-medium'
-                        }`}
-                        style={
-                          isActive
-                            ? {
-                                backgroundColor: 'var(--qm-button)',
-                                borderColor: 'color-mix(in srgb, var(--qm-button) 80%, var(--qm-border))',
-                                color: 'var(--qm-button-ink)',
-                              }
-                            : { color: 'var(--qm-text)' }
-                        }
-                        title={`${item.label} — ${item.description}`}
-                      >
-                        <Icon
-                          className={`w-4 h-4 shrink-0 transition-opacity ${
-                            isActive ? 'opacity-100' : 'opacity-70 group-hover:opacity-100'
-                          }`}
-                        />
-
-                        {!isCollapsed && (
-                          <div className="flex-1 min-w-0 flex items-center justify-between gap-2">
-                            <span className="text-xs truncate">{item.label}</span>
-                            {item.badge && (
-                              <span className="text-[11px] font-mono font-semibold tabular-nums shrink-0 opacity-85">
-                                {item.badge}
-                              </span>
-                            )}
-                          </div>
-                        )}
-                      </button>
-                    );
-                  })}
-
-                  {hasOverflow && (
-                    <button
+              <MotionAccordion isOpen={isGroupOpen} className="space-y-1">
+                {visibleItems.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = activeTab === item.id;
+                  return (
+                    <motion.button
+                      key={item.id}
                       type="button"
-                      onClick={() => toggleGroupMore(sec.title)}
-                      className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-[11px] font-medium opacity-75 hover:opacity-100 hover:bg-black/[0.03] dark:hover:bg-white/[0.04] transition-colors cursor-pointer"
-                      style={{ color: 'var(--qm-text-secondary)' }}
+                      id={`nav-tab-${item.id}`}
+                      whileTap={{ scale: 0.97 }}
+                      onClick={() => handleTabClick(item.id)}
+                      className={`w-full flex items-center ${isCollapsed ? 'justify-center px-1.5' : 'gap-2.5 px-2.5'} py-1.5 rounded-lg text-left cursor-pointer group relative border transition-colors z-0 ${
+                        isActive
+                          ? designSystem === 'futuristic_cyber'
+                            ? 'font-mono font-semibold shadow-2xs'
+                            : 'font-semibold shadow-2xs'
+                          : 'border-transparent hover:bg-black/[0.04] dark:hover:bg-white/[0.05] font-medium'
+                      }`}
+                      style={
+                        isActive
+                          ? {
+                              borderColor: 'color-mix(in srgb, var(--qm-button) 80%, var(--qm-border))',
+                              color: 'var(--qm-button-ink)',
+                            }
+                          : { color: 'var(--qm-text)' }
+                      }
+                      title={`${item.label} — ${item.description}`}
                     >
-                      <span>{showAllInGroup ? 'Show fewer' : `More tools (${overflowCount})`}</span>
-                      <ChevronDown
-                        className={`w-3 h-3 transition-transform duration-150 ${
-                          showAllInGroup ? 'rotate-180' : ''
+                      {isActive && (
+                        <motion.span
+                          layoutId="sidebar-active-item-bg"
+                          transition={{ type: 'spring', stiffness: 380, damping: 28 }}
+                          className="absolute inset-0 rounded-lg -z-10"
+                          style={{ backgroundColor: 'var(--qm-button)' }}
+                        />
+                      )}
+                      <Icon
+                        className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
+                          isActive ? 'opacity-100 scale-105' : 'opacity-70 group-hover:opacity-100 group-hover:scale-105'
                         }`}
                       />
-                    </button>
-                  )}
-                </>
-              )}
+
+                      {!isCollapsed && (
+                        <div className="flex-1 min-w-0 flex items-center justify-between gap-2">
+                          <span className="text-xs truncate">{item.label}</span>
+                          {item.badge && (
+                            <span className="text-[11px] font-mono font-semibold tabular-nums shrink-0 opacity-85">
+                              {item.badge}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </motion.button>
+                  );
+                })}
+
+                {hasOverflow && (
+                  <button
+                    type="button"
+                    onClick={() => toggleGroupMore(sec.title)}
+                    className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-[11px] font-medium opacity-75 hover:opacity-100 hover:bg-black/[0.03] dark:hover:bg-white/[0.04] transition-colors cursor-pointer"
+                    style={{ color: 'var(--qm-text-secondary)' }}
+                  >
+                    <span>{showAllInGroup ? 'Show fewer' : `More tools (${overflowCount})`}</span>
+                    <ChevronDown
+                      className={`w-3 h-3 transition-transform duration-150 ${
+                        showAllInGroup ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+                )}
+              </MotionAccordion>
             </div>
           );
         })}

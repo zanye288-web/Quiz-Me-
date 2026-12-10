@@ -43,6 +43,7 @@ import {
   revertVerificationHistoryChange,
   summarizeBatchQuality,
 } from '../utils/questionQualityEngine';
+import { FriendlyErrorAlert } from './ui/FriendlyErrorAlert';
 import { verifyQuestionBatchWithAI } from '../services/examinerService';
 import { soundFx } from '../utils/audio';
 import { MathText } from './ui/MathText';
@@ -1011,26 +1012,12 @@ export const QuestionIntelligenceView: React.FC<QuestionIntelligenceViewProps> =
 
       {/* Inline AI Error / Status Banners */}
       {aiErrorBanner && (
-        <div
-          role="alert"
-          className="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 flex items-start justify-between gap-3 text-xs text-rose-800 dark:text-rose-200"
-        >
-          <div className="flex items-start gap-2.5">
-            <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
-            <div>
-              <p className="font-bold">AI Fact-Check Unavailable</p>
-              <p className="mt-0.5">{aiErrorBanner}</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setAiErrorBanner(null)}
-            aria-label="Dismiss error banner"
-            className="text-rose-600 hover:text-rose-800 dark:text-rose-300"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+        <FriendlyErrorAlert
+          error={aiErrorBanner}
+          contextLabel="AI Fact-Check"
+          compact
+          onDismiss={() => setAiErrorBanner(null)}
+        />
       )}
 
       {statusNotice && (

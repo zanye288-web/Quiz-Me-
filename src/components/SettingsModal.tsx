@@ -11,6 +11,7 @@ import {
   useMascotPreferences,
 } from './MascotAvatar';
 import { QuizMeIcon } from './icons/QuizMeIcons';
+import { MotionModalShell } from './animations/MotionPrimitives';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -48,6 +49,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setGlowEnabled,
     fpsCounterEnabled,
     setFpsCounterEnabled,
+    mascotAnimationsEnabled,
+    setMascotAnimationsEnabled,
+    animatedBackgroundsEnabled,
+    setAnimatedBackgroundsEnabled,
+    decorativeEffectsEnabled,
+    setDecorativeEffectsEnabled,
+    soundSyncEnabled,
+    setSoundSyncEnabled,
+    respectOsReducedMotion,
+    setRespectOsReducedMotion,
   } = useTheme();
   const [showVoiceSettings, setShowVoiceSettings] = useState<boolean>(false);
   const [savedNotice, setSavedNotice] = useState<boolean>(false);
@@ -59,14 +70,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setMascotTheme,
   } = useMascotPreferences();
 
-  if (!isOpen) return null;
-
   const isChallengeMode = assessmentConfig.challengeMode ?? false;
   const challengeTimer = assessmentConfig.challengeTimerSeconds ?? 15;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4 animate-in fade-in duration-200">
-      <div className="w-full max-w-md max-h-[90dvh] flex flex-col bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden animate-in zoom-in-95 duration-200">
+    <>
+    <MotionModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      maxWidthClass="max-w-md"
+      ariaLabel="Quick Preferences"
+      panelClassName="max-h-[90dvh] flex flex-col bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden"
+    >
         {/* Header */}
         <div className="shrink-0 p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/60 dark:bg-slate-900/60">
           <div className="flex items-center gap-2.5">
@@ -286,7 +301,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400'
                   }`}
                 >
-                  <div className="text-base">{gm.icon}</div>
+                  <div className="flex justify-center">
+                    <QuizMeIcon name={gm.icon} className="w-4 h-4 shrink-0" />
+                  </div>
                   <div className="text-[10px] font-extrabold truncate mt-0.5">{gm.shortName}</div>
                 </button>
               ))}
@@ -374,7 +391,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
                       }`}
                     >
-                      <span className="text-sm">{p.icon}</span>
+                      <QuizMeIcon name={p.icon} className="w-4 h-4 shrink-0" />
                       <span className="text-[10px] font-bold truncate max-w-full">
                         {p.name.split(' ')[0]}
                       </span>
@@ -413,11 +430,59 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     }`}
                     title={anim.tagline}
                   >
-                    <span className="text-base">{anim.icon}</span>
+                    <QuizMeIcon name={anim.icon} className="w-4 h-4 shrink-0" />
                     <span className="text-[10px] font-bold capitalize">{anim.id}</span>
                   </button>
                 );
               })}
+            </div>
+
+            {/* Granular Motion & Effect Controls */}
+            <div className="grid grid-cols-2 gap-1.5 pt-1">
+              {[
+                {
+                  label: 'Mascot Motion',
+                  enabled: mascotAnimationsEnabled,
+                  toggle: () => setMascotAnimationsEnabled(!mascotAnimationsEnabled),
+                },
+                {
+                  label: 'Animated BG',
+                  enabled: animatedBackgroundsEnabled,
+                  toggle: () => setAnimatedBackgroundsEnabled(!animatedBackgroundsEnabled),
+                },
+                {
+                  label: 'Decorative FX',
+                  enabled: decorativeEffectsEnabled,
+                  toggle: () => setDecorativeEffectsEnabled(!decorativeEffectsEnabled),
+                },
+                {
+                  label: 'Sound Sync',
+                  enabled: soundSyncEnabled,
+                  toggle: () => setSoundSyncEnabled(!soundSyncEnabled),
+                },
+                {
+                  label: 'Respect OS Reduce',
+                  enabled: respectOsReducedMotion,
+                  toggle: () => setRespectOsReducedMotion(!respectOsReducedMotion),
+                },
+              ].map((item) => (
+                <button
+                  key={item.label}
+                  type="button"
+                  onClick={() => {
+                    soundFx.playClick();
+                    item.toggle();
+                  }}
+                  className={`px-2.5 py-2 rounded-xl border text-[11px] font-bold flex items-center justify-between cursor-pointer transition-colors ${
+                    item.enabled
+                      ? 'border-emerald-500/50 bg-emerald-50/60 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200'
+                      : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  <span className="truncate">{item.label}</span>
+                  <span className="text-[10px] font-black ml-1">{item.enabled ? 'ON' : 'OFF'}</span>
+                </button>
+              ))}
             </div>
           </div>
 
@@ -570,7 +635,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                 : 'bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-650'
                             }`}
                           >
-                            <span>{p.icon}</span>
+                            <QuizMeIcon name={p.icon} className="w-3.5 h-3.5 shrink-0" />
                             <span className="truncate">{p.name.split(' ')[0]}</span>
                           </button>
                         );
@@ -786,13 +851,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </button>
           </div>
         </div>
-      </div>
+    </MotionModalShell>
 
       {/* Voice Settings Submodal */}
       <VoiceSettingsModal
         isOpen={showVoiceSettings}
         onClose={() => setShowVoiceSettings(false)}
       />
-    </div>
+    </>
   );
 };

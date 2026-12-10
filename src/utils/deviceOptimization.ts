@@ -36,11 +36,10 @@ export function detectDeviceCapabilities(): DeviceSpecs {
     navigator.userAgent
   );
 
-  // Consider low-end if <= 4 CPU threads, <= 4GB RAM, or mobile device with low thread count
+  // Auto-enable low-spec mode ONLY on genuinely ultra-constrained hardware
+  // (e.g., <= 2 CPU threads with <= 1GB RAM) so modern phones & laptops retain full animations.
   const isLowEnd =
-    concurrency <= 4 ||
-    (deviceMemoryGb !== null && deviceMemoryGb <= 4) ||
-    (isMobile && concurrency <= 6);
+    concurrency <= 2 && deviceMemoryGb !== null && deviceMemoryGb <= 1;
 
   return {
     isLowEnd,
@@ -60,7 +59,7 @@ export function isPerformanceModeActive(): boolean {
   if (saved !== null) {
     return saved === 'true';
   }
-  // Auto-enable by default on low-end hardware for smooth 60fps operation
+  // Default to full animations unless hardware is genuinely ultra-constrained
   const specs = detectDeviceCapabilities();
   return specs.isLowEnd;
 }

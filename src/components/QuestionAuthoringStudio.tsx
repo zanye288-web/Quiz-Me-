@@ -91,6 +91,7 @@ import {
   MathEditorModal,
   MathInsertButton,
 } from './ui';
+import { FriendlyErrorAlert } from './ui/FriendlyErrorAlert';
 import { formatMathToPlainUnicode } from '../utils/mathNotation';
 import {
   analyzeQuizMathMigration,
@@ -190,6 +191,7 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
   const [aiDifficulty, setAiDifficulty] = useState<DifficultyType>('Intermediate');
   const [isGeneratingWithAi, setIsGeneratingWithAi] = useState(false);
   const [aiStatusMessage, setAiStatusMessage] = useState<string | null>(null);
+  const [aiError, setAiError] = useState<string | null>(null);
 
   // Bulk Paste Importer Modal State
   const [isBulkPasteOpen, setIsBulkPasteOpen] = useState(false);
@@ -942,22 +944,25 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
   const handleExecuteAiGeneration = async () => {
     if (!aiPromptTopic.trim()) return;
     setIsGeneratingWithAi(true);
+    setAiError(null);
     setAiStatusMessage('Connecting to Gemini AI Engine...');
 
     try {
       const response = await apiFetch('/api/generate-quiz', {
         method: 'POST',
         body: JSON.stringify({
-          topic: aiPromptTopic,
-          count: aiQuestionCount,
+          inputText: aiPromptTopic.trim(),
+          questionCount: aiQuestionCount,
           difficulty: aiDifficulty,
           persona,
         }),
       });
 
-      if (!response.ok) throw new Error('AI generation endpoint failed');
-
       const data = await response.json();
+      if (!response.ok || !data.success || !data.quiz) {
+        throw new Error(data.error || 'AI generation could not complete right now.');
+      }
+
       const generatedQuiz: QuizResponse = data.quiz;
 
       if (generatedQuiz && generatedQuiz.questions && generatedQuiz.questions.length > 0) {
@@ -974,48 +979,21 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
         setQuestions((prev) => [...prev, ...newQuestions]);
         setQuizTitle(generatedQuiz.quiz_title || quizTitle);
         if (generatedQuiz.summary) setQuizDescription(generatedQuiz.summary);
-        setTopicSubject(aiPromptTopic);
+        setTopicSubject(aiPromptTopic.trim());
         setIsAiModalOpen(false);
         setAiPromptTopic('');
+        setAiError(null);
         soundFx.playComplete();
       } else {
-        throw new Error('Empty quiz returned');
+        throw new Error('The AI engine returned an empty question set.');
       }
-    } catch {
-      // Offline fallback: generate structured questions
-      setAiStatusMessage('Using offline pedagogical engine...');
-      const startId = (questions[questions.length - 1]?.id || 0) + 1;
-      const offlineBatch: ExtendedFormQuestion[] = [];
-
-      for (let i = 0; i < aiQuestionCount; i++) {
-        offlineBatch.push({
-          id: startId + i,
-          type: 'multiple_choice',
-          sectionId: 1,
-          question: `In ${aiPromptTopic}, what is key principle #${i + 1}?`,
-          options: [
-            `Primary governing law of ${aiPromptTopic}`,
-            `Secondary empirical constraint`,
-            `Inverse equilibrium balancing ratio`,
-            `Boundary disturbance factor`,
-          ],
-          correct_answer: `Primary governing law of ${aiPromptTopic}`,
-          explanation: `In ${aiPromptTopic}, first-principles govern this relationship.`,
-          points: 5,
-          required: true,
-          bloomLevel: 'Understand',
-          gamified_feedback: {
-            success_quote: 'Concept verified!',
-            hint: `Review core ${aiPromptTopic} foundational axioms.`,
-          },
-        });
-      }
-
-      setQuestions((prev) => [...prev, ...offlineBatch]);
-      setTopicSubject(aiPromptTopic);
-      setIsAiModalOpen(false);
-      setAiPromptTopic('');
-      soundFx.playComplete();
+    } catch (err: unknown) {
+      soundFx.playIncorrect();
+      setAiError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to generate questions right now. Please try again.'
+      );
     } finally {
       setIsGeneratingWithAi(false);
       setAiStatusMessage(null);
@@ -1562,7 +1540,7 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
       {/* Undo Toast Notification */}
       {deletedQuestionUndo && (
         <div
-          className="fixed bottom-6 right-6 z-50 flex items-center gap-3 p-3.5 rounded-2xl shadow-2xl border-2 animate-slideUp"
+          className="fixed bottom-20 md:bottom-6 right-3 left-3 sm:left-auto sm:right-6 z-50 flex items-center justify-between sm:justify-start gap-3 p-3.5 rounded-2xl shadow-2xl border-2 animate-slideUp"
           style={{
             backgroundColor: 'var(--qm-card)',
             borderColor: 'var(--qm-primary)',
@@ -4847,6 +4825,17 @@ export const QuestionAuthoringStudio: React.FC<QuestionAuthoringStudioProps> = (
                 <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs font-medium">
                   {aiStatusMessage}
                 </div>
+              )}
+
+              {aiError && (
+                <FriendlyErrorAlert
+                  error={aiError}
+                  contextLabel="AI Co-Pilot"
+                  compact
+                  isRetrying={isGeneratingWithAi}
+                  onRetry={() => void handleExecuteAiGeneration()}
+                  onDismiss={() => setAiError(null)}
+                />
               )}
             </div>
 

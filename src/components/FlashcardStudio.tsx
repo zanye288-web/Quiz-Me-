@@ -36,6 +36,8 @@ import {
 } from '../utils/adaptiveLearningEngine';
 import { apiFetch } from '../lib/apiClient';
 import { QuizMeIcon } from './icons/QuizMeIcons';
+import { playSyncedSound } from './animations/MotionPrimitives';
+import { getSpringTransition, useMotionConfig } from '../utils/motionPresets';
 
 export interface FlashcardItem {
   id: number;
@@ -216,10 +218,11 @@ export const FlashcardStudio: React.FC<FlashcardStudioProps> = ({
     return true;
   });
 
+  const motionCfg = useMotionConfig();
   const currentCard = displayedCards[currentIndex] || displayedCards[0] || cards[0];
 
   const handleFlip = () => {
-    soundFx.playClick();
+    playSyncedSound('ui.card_flip', { soundSyncEnabled: motionCfg.soundSyncEnabled });
     if (!isFlipped) {
       setHasFlippedCurrent(true);
     }
@@ -708,116 +711,140 @@ export const FlashcardStudio: React.FC<FlashcardStudioProps> = ({
               </button>
             </div>
           ) : (
-            <div
-              onClick={handleFlip}
-              className="relative min-h-[340px] sm:min-h-[380px] rounded-3xl bg-white dark:bg-slate-900 border-2 border-slate-200/80 dark:border-slate-800 shadow-md p-8 flex flex-col justify-between cursor-pointer select-none transition-all hover:border-indigo-400 dark:hover:border-indigo-600 overflow-hidden"
-            >
-              {/* Category & Status Badges */}
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                    {currentCard?.category || 'General'}
-                  </span>
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">
-                    {currentCard?.difficulty}
-                  </span>
+            <div className="qm-card-3d-scene">
+              <motion.div
+                onClick={handleFlip}
+                animate={motionCfg.canAnimate ? { rotateY: isFlipped ? 180 : 0 } : undefined}
+                transition={getSpringTransition(motionCfg.animationStyle, 0, motionCfg.intensity)}
+                className="qm-card-3d-inner relative min-h-[340px] sm:min-h-[380px] cursor-pointer select-none"
+              >
+                {/* FRONT FACE */}
+                <div
+                  className={`qm-card-3d-face min-h-[340px] sm:min-h-[380px] rounded-3xl bg-white dark:bg-slate-900 border-2 border-slate-200/80 dark:border-slate-800 shadow-md p-8 flex flex-col justify-between transition-colors hover:border-indigo-400 dark:hover:border-indigo-600 ${
+                    !motionCfg.canAnimate && isFlipped ? 'hidden' : ''
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                        {currentCard?.category || 'General'}
+                      </span>
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">
+                        {currentCard?.difficulty}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      {masteredIds.has(currentCard?.id) && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
+                          <Check className="w-3 h-3" /> Mastered
+                        </span>
+                      )}
+                      {learningIds.has(currentCard?.id) && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30">
+                          Still Learning
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleSpeakText(currentCard.front);
+                        }}
+                        className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-indigo-600"
+                        title="Read Aloud"
+                      >
+                        <Volume2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="my-auto py-6 text-center space-y-2 max-w-xl mx-auto">
+                    <span className="text-[11px] font-black uppercase tracking-widest text-indigo-600 dark:text-indigo-400">
+                      Prompt / Question
+                    </span>
+                    <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white leading-snug">
+                      {currentCard?.front}
+                    </h3>
+                    <p className="text-xs text-slate-400 italic pt-2">
+                      Click card or press Space to reveal answer
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 border-t border-slate-100 dark:border-slate-800 pt-4">
+                    <span className="flex items-center gap-1.5">
+                      <RotateCw className="w-3.5 h-3.5" />
+                      <QuizMeIcon name={hasFlippedCurrent || isFlipped ? 'check' : 'lock'} className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        {hasFlippedCurrent || isFlipped
+                          ? 'Answer Reviewed (Eligible for Verified XP)'
+                          : 'Flip card to verify recall before marking Mastered'}
+                      </span>
+                    </span>
+                    <span className="hidden sm:inline-block">Shortcuts: Space (Flip) &bull; 1 (Learning) &bull; 2 (Mastered)</span>
+                  </div>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  {masteredIds.has(currentCard?.id) && (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
-                      <Check className="w-3 h-3" /> Mastered
-                    </span>
-                  )}
-                  {learningIds.has(currentCard?.id) && (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30">
-                      Still Learning
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleSpeakText(isFlipped ? currentCard.back : currentCard.front);
-                    }}
-                    className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-indigo-600"
-                    title="Read Aloud"
-                  >
-                    <Volume2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
+                {/* BACK FACE */}
+                <div
+                  className={`qm-card-3d-face ${
+                    motionCfg.canAnimate ? 'qm-card-3d-back absolute inset-0' : isFlipped ? '' : 'hidden'
+                  } min-h-[340px] sm:min-h-[380px] rounded-3xl bg-white dark:bg-slate-900 border-2 border-emerald-400/70 dark:border-emerald-700/80 shadow-md p-8 flex flex-col justify-between overflow-y-auto`}
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                        {currentCard?.category || 'General'} · Answer
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleSpeakText(currentCard.back);
+                      }}
+                      className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-indigo-600"
+                      title="Read Aloud"
+                    >
+                      <Volume2 className="w-4 h-4" />
+                    </button>
+                  </div>
 
-              {/* Card Center Content */}
-              <div className="my-auto py-6 text-center space-y-4">
-                <AnimatePresence mode="wait">
-                  {!isFlipped ? (
-                    <motion.div
-                      key="front"
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -8 }}
-                      className="space-y-2 max-w-xl mx-auto"
-                    >
-                      <span className="text-[11px] font-black uppercase tracking-widest text-indigo-600 dark:text-indigo-400">
-                        Prompt / Question
-                      </span>
-                      <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white leading-snug">
-                        {currentCard?.front}
-                      </h3>
-                      <p className="text-xs text-slate-400 italic pt-2">
-                        Click card or press Space to reveal answer
-                      </p>
-                    </motion.div>
-                  ) : (
-                    <motion.div
-                      key="back"
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -8 }}
-                      className="space-y-4 max-w-xl mx-auto"
-                    >
-                      <span className="text-[11px] font-black uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
-                        Answer & Key Takeaway
-                      </span>
-                      <div className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white leading-snug">
-                        {currentCard?.back}
+                  <div className="my-auto py-5 text-center space-y-4 max-w-xl mx-auto">
+                    <span className="text-[11px] font-black uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
+                      Answer &amp; Key Takeaway
+                    </span>
+                    <div className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white leading-snug">
+                      {currentCard?.back}
+                    </div>
+
+                    {currentCard?.mnemonic && (
+                      <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs text-left flex items-start gap-2">
+                        <QuizMeIcon name="bulb" className="w-4 h-4 shrink-0 mt-0.5" />
+                        <div>
+                          <span className="font-black">Memory Hook: </span>
+                          <span>{currentCard.mnemonic}</span>
+                        </div>
                       </div>
+                    )}
 
-                      {currentCard?.mnemonic && (
-                        <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs text-left flex items-start gap-2">
-                          <QuizMeIcon name="bulb" className="w-4 h-4 shrink-0 mt-0.5" />
-                          <div>
-                            <span className="font-black">Memory Hook: </span>
-                            <span>{currentCard.mnemonic}</span>
-                          </div>
-                        </div>
-                      )}
+                    {currentCard?.detailedExplanation && (
+                      <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 text-xs text-left leading-relaxed">
+                        <span className="font-bold text-slate-800 dark:text-slate-200">Mechanism: </span>
+                        <span>{currentCard.detailedExplanation}</span>
+                      </div>
+                    )}
+                  </div>
 
-                      {currentCard?.detailedExplanation && (
-                        <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 text-xs text-left leading-relaxed">
-                          <span className="font-bold text-slate-800 dark:text-slate-200">Mechanism: </span>
-                          <span>{currentCard.detailedExplanation}</span>
-                        </div>
-                      )}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-
-              {/* Bottom Flip & Active-Recall Verification Indicator */}
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 border-t border-slate-100 dark:border-slate-800 pt-4">
-                <span className="flex items-center gap-1.5">
-                  <RotateCw className="w-3.5 h-3.5" />
-                  <QuizMeIcon name={hasFlippedCurrent || isFlipped ? 'check' : 'lock'} className="w-3.5 h-3.5 shrink-0" />
-                  <span>
-                    {hasFlippedCurrent || isFlipped
-                      ? 'Answer Reviewed (Eligible for Verified XP)'
-                      : 'Flip card to verify recall before marking Mastered'}
-                  </span>
-                </span>
-                <span className="hidden sm:inline-block">Shortcuts: Space (Flip) &bull; 1 (Learning) &bull; 2 (Mastered)</span>
-              </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 border-t border-slate-100 dark:border-slate-800 pt-4">
+                    <span className="flex items-center gap-1.5">
+                      <RotateCw className="w-3.5 h-3.5" />
+                      <span>Click to flip back to prompt</span>
+                    </span>
+                    <span className="hidden sm:inline-block">Shortcuts: Space (Flip) &bull; 1 (Learning) &bull; 2 (Mastered)</span>
+                  </div>
+                </div>
+              </motion.div>
             </div>
           )}
 

@@ -1309,6 +1309,16 @@ interface ThemeContextType {
   cardDecorationsEnabled: boolean;
   setCardDecorationsEnabled: (val: boolean) => void;
   shuffleCardDecorations: () => void;
+  mascotAnimationsEnabled: boolean;
+  setMascotAnimationsEnabled: (val: boolean) => void;
+  animatedBackgroundsEnabled: boolean;
+  setAnimatedBackgroundsEnabled: (val: boolean) => void;
+  decorativeEffectsEnabled: boolean;
+  setDecorativeEffectsEnabled: (val: boolean) => void;
+  soundSyncEnabled: boolean;
+  setSoundSyncEnabled: (val: boolean) => void;
+  respectOsReducedMotion: boolean;
+  setRespectOsReducedMotion: (val: boolean) => void;
   confettiEnabled: boolean;
   setConfettiEnabled: (val: boolean) => void;
   particlesEnabled: boolean;
@@ -1427,6 +1437,11 @@ const ANIM_INTENSITY_KEY = 'quizme_animation_intensity_v1';
 const BTN_BOUNCE_KEY = 'quizme_btn_bounce_v1';
 const CARD_LIFT_KEY = 'quizme_card_lift_v1';
 const CARD_DECORATIONS_KEY = 'quizme_card_decorations_v1';
+const MASCOT_ANIM_KEY = 'quizme_mascot_animations_v1';
+const ANIMATED_BG_KEY = 'quizme_animated_bg_v1';
+const DECORATIVE_FX_KEY = 'quizme_decorative_fx_v1';
+const SOUND_SYNC_KEY = 'quizme_sound_sync_v1';
+const RESPECT_OS_MOTION_KEY = 'quizme_respect_os_motion_v1';
 const CONFETTI_KEY = 'quizme_confetti_enabled_v1';
 const PARTICLES_ENABLED_KEY = 'quizme_particles_enabled_v1';
 const PARTICLE_PRESET_KEY = 'quizme_particle_preset_v1';
@@ -1672,6 +1687,26 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return safeGetStorage(CARD_DECORATIONS_KEY) !== 'false';
   });
 
+  const [mascotAnimationsEnabled, setMascotAnimationsEnabledState] = useState<boolean>(() => {
+    return safeGetStorage(MASCOT_ANIM_KEY) !== 'false';
+  });
+
+  const [animatedBackgroundsEnabled, setAnimatedBackgroundsEnabledState] = useState<boolean>(() => {
+    return safeGetStorage(ANIMATED_BG_KEY) !== 'false';
+  });
+
+  const [decorativeEffectsEnabled, setDecorativeEffectsEnabledState] = useState<boolean>(() => {
+    return safeGetStorage(DECORATIVE_FX_KEY) !== 'false';
+  });
+
+  const [soundSyncEnabled, setSoundSyncEnabledState] = useState<boolean>(() => {
+    return safeGetStorage(SOUND_SYNC_KEY) !== 'false';
+  });
+
+  const [respectOsReducedMotion, setRespectOsReducedMotionState] = useState<boolean>(() => {
+    return safeGetStorage(RESPECT_OS_MOTION_KEY) !== 'false';
+  });
+
   const [confettiEnabled, setConfettiEnabledState] = useState<boolean>(() => {
     return safeGetStorage(CONFETTI_KEY) !== 'false';
   });
@@ -1855,6 +1890,11 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     root.setAttribute('data-button-bounce', isBtnBounce && effectiveStyle !== 'minimal' ? 'true' : 'false');
     root.setAttribute('data-card-lift', isCardLift && effectiveStyle !== 'minimal' ? 'true' : 'false');
     root.setAttribute('data-card-decorations', cardDecorationsEnabled ? 'on' : 'off');
+    root.setAttribute('data-mascot-motion', mascotAnimationsEnabled && effectiveStyle !== 'minimal' ? 'on' : 'off');
+    root.setAttribute('data-animated-bg', animatedBackgroundsEnabled && effectiveStyle !== 'minimal' ? 'on' : 'off');
+    root.setAttribute('data-decorative-fx', decorativeEffectsEnabled && effectiveStyle !== 'minimal' ? 'on' : 'off');
+    root.setAttribute('data-sound-sync', soundSyncEnabled ? 'on' : 'off');
+    root.setAttribute('data-respect-os-motion', respectOsReducedMotion ? 'true' : 'false');
     root.setAttribute('data-graphics-mode', currentGfx);
     root.setAttribute('data-rtx', effectiveRtxGlow.rtx ? 'true' : 'false');
     root.setAttribute('data-rtx-gi', effectiveRtxGlow.rtxGi ? 'true' : 'false');
@@ -2081,6 +2121,11 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     buttonBounceEnabled,
     cardHoverLiftEnabled,
     cardDecorationsEnabled,
+    mascotAnimationsEnabled,
+    animatedBackgroundsEnabled,
+    decorativeEffectsEnabled,
+    soundSyncEnabled,
+    respectOsReducedMotion,
     graphicsMode,
     rtxEnabled,
     rtxGlobalIllumination,
@@ -2133,6 +2178,11 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     buttonBounceEnabled,
     cardHoverLiftEnabled,
     cardDecorationsEnabled,
+    mascotAnimationsEnabled,
+    animatedBackgroundsEnabled,
+    decorativeEffectsEnabled,
+    soundSyncEnabled,
+    respectOsReducedMotion,
     confettiEnabled,
     particlesEnabled,
     particlePreset,
@@ -2646,6 +2696,31 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const shuffleCardDecorations = () => {
     reshuffleCardDecorations();
+  };
+
+  const setMascotAnimationsEnabled = (val: boolean) => {
+    setMascotAnimationsEnabledState(val);
+    safeSetStorage(MASCOT_ANIM_KEY, String(val));
+  };
+
+  const setAnimatedBackgroundsEnabled = (val: boolean) => {
+    setAnimatedBackgroundsEnabledState(val);
+    safeSetStorage(ANIMATED_BG_KEY, String(val));
+  };
+
+  const setDecorativeEffectsEnabled = (val: boolean) => {
+    setDecorativeEffectsEnabledState(val);
+    safeSetStorage(DECORATIVE_FX_KEY, String(val));
+  };
+
+  const setSoundSyncEnabled = (val: boolean) => {
+    setSoundSyncEnabledState(val);
+    safeSetStorage(SOUND_SYNC_KEY, String(val));
+  };
+
+  const setRespectOsReducedMotion = (val: boolean) => {
+    setRespectOsReducedMotionState(val);
+    safeSetStorage(RESPECT_OS_MOTION_KEY, String(val));
   };
 
   const setConfettiEnabled = (val: boolean) => {
@@ -3216,6 +3291,11 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     buttonBounceEnabled,
     cardHoverLiftEnabled,
     cardDecorationsEnabled,
+    mascotAnimationsEnabled,
+    animatedBackgroundsEnabled,
+    decorativeEffectsEnabled,
+    soundSyncEnabled,
+    respectOsReducedMotion,
     confettiEnabled,
     particlesEnabled,
     particlePreset,
@@ -3352,6 +3432,26 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setCardDecorationsEnabledState(savedSettings.cardDecorationsEnabled);
       safeSetStorage(CARD_DECORATIONS_KEY, String(savedSettings.cardDecorationsEnabled));
     }
+    if (typeof savedSettings.mascotAnimationsEnabled === 'boolean') {
+      setMascotAnimationsEnabledState(savedSettings.mascotAnimationsEnabled);
+      safeSetStorage(MASCOT_ANIM_KEY, String(savedSettings.mascotAnimationsEnabled));
+    }
+    if (typeof savedSettings.animatedBackgroundsEnabled === 'boolean') {
+      setAnimatedBackgroundsEnabledState(savedSettings.animatedBackgroundsEnabled);
+      safeSetStorage(ANIMATED_BG_KEY, String(savedSettings.animatedBackgroundsEnabled));
+    }
+    if (typeof savedSettings.decorativeEffectsEnabled === 'boolean') {
+      setDecorativeEffectsEnabledState(savedSettings.decorativeEffectsEnabled);
+      safeSetStorage(DECORATIVE_FX_KEY, String(savedSettings.decorativeEffectsEnabled));
+    }
+    if (typeof savedSettings.soundSyncEnabled === 'boolean') {
+      setSoundSyncEnabledState(savedSettings.soundSyncEnabled);
+      safeSetStorage(SOUND_SYNC_KEY, String(savedSettings.soundSyncEnabled));
+    }
+    if (typeof savedSettings.respectOsReducedMotion === 'boolean') {
+      setRespectOsReducedMotionState(savedSettings.respectOsReducedMotion);
+      safeSetStorage(RESPECT_OS_MOTION_KEY, String(savedSettings.respectOsReducedMotion));
+    }
     if (typeof savedSettings.confettiEnabled === 'boolean') {
       setConfettiEnabledState(savedSettings.confettiEnabled);
       safeSetStorage(CONFETTI_KEY, String(savedSettings.confettiEnabled));
@@ -3455,6 +3555,11 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setButtonBounceEnabled(true);
     setCardHoverLiftEnabled(true);
     setCardDecorationsEnabled(true);
+    setMascotAnimationsEnabled(true);
+    setAnimatedBackgroundsEnabled(true);
+    setDecorativeEffectsEnabled(true);
+    setSoundSyncEnabled(true);
+    setRespectOsReducedMotion(true);
     setConfettiEnabled(true);
     setParticlesEnabled(true);
     setParticlePreset('constellation');
@@ -3552,6 +3657,16 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         cardDecorationsEnabled,
         setCardDecorationsEnabled,
         shuffleCardDecorations,
+        mascotAnimationsEnabled,
+        setMascotAnimationsEnabled,
+        animatedBackgroundsEnabled,
+        setAnimatedBackgroundsEnabled,
+        decorativeEffectsEnabled,
+        setDecorativeEffectsEnabled,
+        soundSyncEnabled,
+        setSoundSyncEnabled,
+        respectOsReducedMotion,
+        setRespectOsReducedMotion,
         confettiEnabled,
         setConfettiEnabled,
         particlesEnabled,

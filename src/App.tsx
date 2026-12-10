@@ -7,6 +7,7 @@ import { QuizComplete } from './components/QuizComplete';
 import { AskTutorDrawer } from './components/AskTutorDrawer';
 import { LoginGate } from './components/LoginGate';
 import { QuizzieCompanionWidget } from './components/QuizzieCompanionWidget';
+import { FriendlyErrorAlert } from './components/ui/FriendlyErrorAlert';
 import {
   addMascotCoinsGlobal,
   getSavedMascotPreferences,
@@ -61,75 +62,92 @@ import {
   saveLocalSettingsSnapshot,
 } from './utils/settingsSync';
 
+function lazyWithRetry<T extends React.ComponentType<any>>(
+  factory: () => Promise<{ default: T }>
+): React.LazyExoticComponent<T> {
+  return lazy(async () => {
+    try {
+      return await factory();
+    } catch (firstErr) {
+      await new Promise((r) => setTimeout(r, 280));
+      try {
+        return await factory();
+      } catch {
+        throw firstErr;
+      }
+    }
+  });
+}
+
 // Code-split heavy views and on-demand modals so initial bundle stays lean and fast
-const CurriculumCatalog = lazy(() => import('./components/CurriculumCatalog').then((m) => ({ default: m.CurriculumCatalog })));
-const CommunityFeed = lazy(() => import('./components/CommunityFeed').then((m) => ({ default: m.CommunityFeed })));
-const AnalyticsDashboard = lazy(() => import('./components/AnalyticsDashboard').then((m) => ({ default: m.AnalyticsDashboard })));
-const HistoryView = lazy(() => import('./components/HistoryView').then((m) => ({ default: m.HistoryView })));
-const QuestionAuthoringStudio = lazy(() => import('./components/QuestionAuthoringStudio').then((m) => ({ default: m.QuestionAuthoringStudio })));
-const RawJsonModal = lazy(() => import('./components/RawJsonModal').then((m) => ({ default: m.RawJsonModal })));
-const SettingsModal = lazy(() => import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal })));
-const VoiceSettingsModal = lazy(() => import('./components/VoiceSettingsModal').then((m) => ({ default: m.VoiceSettingsModal })));
-const SettingsView = lazy(() => import('./components/SettingsView').then((m) => ({ default: m.SettingsView })));
-const BadgeCelebrationModal = lazy(() => import('./components/BadgeCelebrationModal').then((m) => ({ default: m.BadgeCelebrationModal })));
-const CommandPalette = lazy(() => import('./components/CommandPalette').then((m) => ({ default: m.CommandPalette })));
-const KeyboardShortcutsModal = lazy(() => import('./components/KeyboardShortcutsModal').then((m) => ({ default: m.KeyboardShortcutsModal })));
-const ExamWorksheetModal = lazy(() => import('./components/ExamWorksheetModal').then((m) => ({ default: m.ExamWorksheetModal })));
-const ProfileCustomizationModal = lazy(() => import('./components/ProfileCustomizationModal').then((m) => ({ default: m.ProfileCustomizationModal })));
-const FlashcardStudio = lazy(() => import('./components/FlashcardStudio').then((m) => ({ default: m.FlashcardStudio })));
-const GammaWorkspace = lazy(() => import('./components/GammaWorkspace').then((m) => ({ default: m.GammaWorkspace })));
-const AchievementsView = lazy(() => import('./components/AchievementsView').then((m) => ({ default: m.AchievementsView })));
-const GlobalScholarsLeaderboard = lazy(() => import('./components/GlobalScholarsLeaderboard').then((m) => ({ default: m.GlobalScholarsLeaderboard })));
-const QuizUploadModal = lazy(() => import('./components/QuizUploadModal').then((m) => ({ default: m.QuizUploadModal })));
-const LiveSessionHub = lazy(() => import('./components/live/LiveSessionHub').then((m) => ({ default: m.LiveSessionHub })));
-const LiveSessionRoom = lazy(() => import('./components/live/LiveSessionRoom').then((m) => ({ default: m.LiveSessionRoom })));
-const PomodoroTimerOverlay = lazy(() => import('./components/PomodoroTimerOverlay').then((m) => ({ default: m.PomodoroTimerOverlay })));
-const IntelligentNotesHubView = lazy(() => import('./components/IntelligentNotesHubView').then((m) => ({ default: m.IntelligentNotesHubView })));
-const ExamModeHubView = lazy(() => import('./components/ExamModeHubView').then((m) => ({ default: m.ExamModeHubView })));
-const PastPapersHubView = lazy(() => import('./components/PastPapersHubView').then((m) => ({ default: m.PastPapersHubView })));
-const SuggestionsHubView = lazy(() => import('./components/SuggestionsHubView').then((m) => ({ default: m.SuggestionsHubView })));
-const MusicStudioView = lazy(() => import('./components/MusicStudioView').then((m) => ({ default: m.MusicStudioView })));
-const QuizSearcherView = lazy(() => import('./components/QuizSearcherView').then((m) => ({ default: m.QuizSearcherView })));
-const GamesArenaView = lazy(() => import('./components/GamesArenaView').then((m) => ({ default: m.GamesArenaView })));
-const StarterTutorialModal = lazy(() => import('./components/StarterTutorialModal').then((m) => ({ default: m.StarterTutorialModal })));
-const LevelRoadmapModal = lazy(() => import('./components/LevelRoadmapModal').then((m) => ({ default: m.LevelRoadmapModal })));
-const AcademicProfileModal = lazy(() => import('./components/AcademicProfileModal').then((m) => ({ default: m.AcademicProfileModal })));
-const ExamToolboxModal = lazy(() => import('./components/superpowers/ExamToolboxModal').then((m) => ({ default: m.ExamToolboxModal })));
-const DiagnosticMasteryHeatmapModal = lazy(() => import('./components/superpowers/DiagnosticMasteryHeatmapModal').then((m) => ({ default: m.DiagnosticMasteryHeatmapModal })));
-const AudioRevisionPodcastPlayer = lazy(() => import('./components/superpowers/AudioRevisionPodcastPlayer').then((m) => ({ default: m.AudioRevisionPodcastPlayer })));
-const PrintableCheatSheetModal = lazy(() => import('./components/superpowers/PrintableCheatSheetModal').then((m) => ({ default: m.PrintableCheatSheetModal })));
-const DataBackupSyncModal = lazy(() => import('./components/superpowers/DataBackupSyncModal').then((m) => ({ default: m.DataBackupSyncModal })));
-const STEMLaboratoryModal = lazy(() => import('./components/superpowers/STEMLaboratoryModal').then((m) => ({ default: m.STEMLaboratoryModal })));
-const HumanitiesLiteratureModal = lazy(() => import('./components/superpowers/HumanitiesLiteratureModal').then((m) => ({ default: m.HumanitiesLiteratureModal })));
-const MathematicsSandboxModal = lazy(() => import('./components/superpowers/MathematicsSandboxModal').then((m) => ({ default: m.MathematicsSandboxModal })));
-const ExamSimulationSuiteModal = lazy(() => import('./components/superpowers/ExamSimulationSuiteModal').then((m) => ({ default: m.ExamSimulationSuiteModal })));
-const CandidateWellnessModal = lazy(() => import('./components/superpowers/CandidateWellnessModal').then((m) => ({ default: m.CandidateWellnessModal })));
-const MnemonicsMemoryVaultModal = lazy(() => import('./components/superpowers/MnemonicsMemoryVaultModal').then((m) => ({ default: m.MnemonicsMemoryVaultModal })));
-const LearningIntelligenceHubView = lazy(() => import('./components/LearningIntelligenceHubView').then((m) => ({ default: m.LearningIntelligenceHubView })));
-const AdaptiveStudyPlannerView = lazy(() => import('./components/AdaptiveStudyPlannerView').then((m) => ({ default: m.AdaptiveStudyPlannerView })));
-const SmartWorksheetScannerView = lazy(() => import('./components/SmartWorksheetScannerView').then((m) => ({ default: m.SmartWorksheetScannerView })));
-const InteractiveLearningLabView = lazy(() => import('./components/InteractiveLearningLabView').then((m) => ({ default: m.InteractiveLearningLabView })));
-const SyllabusTrackerView = lazy(() => import('./components/SyllabusTrackerView').then((m) => ({ default: m.SyllabusTrackerView })));
-const WrittenAnswerExaminer = lazy(() => import('./components/WrittenAnswerExaminer').then((m) => ({ default: m.WrittenAnswerExaminer })));
-const KnowledgeDependencyGraphView = lazy(() => import('./components/KnowledgeDependencyGraphView').then((m) => ({ default: m.KnowledgeDependencyGraphView })));
-const ClassroomWorkspaceView = lazy(() => import('./components/ClassroomWorkspaceView').then((m) => ({ default: m.ClassroomWorkspaceView })));
-const OralExaminationStudio = lazy(() => import('./components/OralExaminationStudio').then((m) => ({ default: m.OralExaminationStudio })));
-const QuestionIntelligenceView = lazy(() => import('./components/QuestionIntelligenceView').then((m) => ({ default: m.QuestionIntelligenceView })));
-const LearningTimelineView = lazy(() => import('./components/LearningTimelineView').then((m) => ({ default: m.LearningTimelineView })));
-const FoundationExplorerModal = lazy(() => import('./components/superpowers/FoundationExplorerModal').then((m) => ({ default: m.FoundationExplorerModal })));
-const SupabaseSyncModal = lazy(() => import('./components/SupabaseSyncModal').then((m) => ({ default: m.SupabaseSyncModal })));
-const AscensionDashboardView = lazy(() => import('./components/ascension/AscensionDashboardView').then((m) => ({ default: m.AscensionDashboardView })));
-const GoogleWorkspaceHub = lazy(() => import('./components/GoogleWorkspaceHub').then((m) => ({ default: m.GoogleWorkspaceHub })));
-const FunArcadeHub = lazy(() => import('./components/FunArcadeHub').then((m) => ({ default: m.FunArcadeHub })));
-const QuestionBankAdminView = lazy(() => import('./components/QuestionBankAdminView').then((m) => ({ default: m.QuestionBankAdminView })));
-const SystemOperationsDashboard = lazy(() => import('./components/infra/SystemOperationsDashboard').then((m) => ({ default: m.SystemOperationsDashboard })));
-const AILearningAssistantHub = lazy(() => import('./components/assistant/AILearningAssistantHub').then((m) => ({ default: m.AILearningAssistantHub })));
-const DataAndIntegrationsHubView = lazy(() => import('./components/integrations/DataAndIntegrationsHubView').then((m) => ({ default: m.DataAndIntegrationsHubView })));
-const LearningMuseumAndChallengesView = lazy(() => import('./components/engagement/LearningMuseumAndChallengesView').then((m) => ({ default: m.LearningMuseumAndChallengesView })));
-const CreatorPublishingHubView = lazy(() => import('./components/publishing/CreatorPublishingHubView').then((m) => ({ default: m.CreatorPublishingHubView })));
-const CustomizationAndFilesHubView = lazy(() => import('./components/customization/CustomizationAndFilesHubView').then((m) => ({ default: m.CustomizationAndFilesHubView })));
-const ExamIntelligenceHubView = lazy(() => import('./components/exam-intel/ExamIntelligenceHubView').then((m) => ({ default: m.ExamIntelligenceHubView })));
-const SchoolWorkspaceView = lazy(() => import('./components/SchoolWorkspaceView').then((m) => ({ default: m.SchoolWorkspaceView })));
+const CurriculumCatalog = lazyWithRetry(() => import('./components/CurriculumCatalog').then((m) => ({ default: m.CurriculumCatalog })));
+const CommunityFeed = lazyWithRetry(() => import('./components/CommunityFeed').then((m) => ({ default: m.CommunityFeed })));
+const AnalyticsDashboard = lazyWithRetry(() => import('./components/AnalyticsDashboard').then((m) => ({ default: m.AnalyticsDashboard })));
+const HistoryView = lazyWithRetry(() => import('./components/HistoryView').then((m) => ({ default: m.HistoryView })));
+const QuestionAuthoringStudio = lazyWithRetry(() => import('./components/QuestionAuthoringStudio').then((m) => ({ default: m.QuestionAuthoringStudio })));
+const RawJsonModal = lazyWithRetry(() => import('./components/RawJsonModal').then((m) => ({ default: m.RawJsonModal })));
+const SettingsModal = lazyWithRetry(() => import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal })));
+const VoiceSettingsModal = lazyWithRetry(() => import('./components/VoiceSettingsModal').then((m) => ({ default: m.VoiceSettingsModal })));
+const SettingsView = lazyWithRetry(() => import('./components/SettingsView').then((m) => ({ default: m.SettingsView })));
+const BadgeCelebrationModal = lazyWithRetry(() => import('./components/BadgeCelebrationModal').then((m) => ({ default: m.BadgeCelebrationModal })));
+const CommandPalette = lazyWithRetry(() => import('./components/CommandPalette').then((m) => ({ default: m.CommandPalette })));
+const KeyboardShortcutsModal = lazyWithRetry(() => import('./components/KeyboardShortcutsModal').then((m) => ({ default: m.KeyboardShortcutsModal })));
+const ExamWorksheetModal = lazyWithRetry(() => import('./components/ExamWorksheetModal').then((m) => ({ default: m.ExamWorksheetModal })));
+const ProfileCustomizationModal = lazyWithRetry(() => import('./components/ProfileCustomizationModal').then((m) => ({ default: m.ProfileCustomizationModal })));
+const FlashcardStudio = lazyWithRetry(() => import('./components/FlashcardStudio').then((m) => ({ default: m.FlashcardStudio })));
+const GammaWorkspace = lazyWithRetry(() => import('./components/GammaWorkspace').then((m) => ({ default: m.GammaWorkspace })));
+const AchievementsView = lazyWithRetry(() => import('./components/AchievementsView').then((m) => ({ default: m.AchievementsView })));
+const GlobalScholarsLeaderboard = lazyWithRetry(() => import('./components/GlobalScholarsLeaderboard').then((m) => ({ default: m.GlobalScholarsLeaderboard })));
+const QuizUploadModal = lazyWithRetry(() => import('./components/QuizUploadModal').then((m) => ({ default: m.QuizUploadModal })));
+const LiveSessionHub = lazyWithRetry(() => import('./components/live/LiveSessionHub').then((m) => ({ default: m.LiveSessionHub })));
+const LiveSessionRoom = lazyWithRetry(() => import('./components/live/LiveSessionRoom').then((m) => ({ default: m.LiveSessionRoom })));
+const PomodoroTimerOverlay = lazyWithRetry(() => import('./components/PomodoroTimerOverlay').then((m) => ({ default: m.PomodoroTimerOverlay })));
+const IntelligentNotesHubView = lazyWithRetry(() => import('./components/IntelligentNotesHubView').then((m) => ({ default: m.IntelligentNotesHubView })));
+const ExamModeHubView = lazyWithRetry(() => import('./components/ExamModeHubView').then((m) => ({ default: m.ExamModeHubView })));
+const PastPapersHubView = lazyWithRetry(() => import('./components/PastPapersHubView').then((m) => ({ default: m.PastPapersHubView })));
+const SuggestionsHubView = lazyWithRetry(() => import('./components/SuggestionsHubView').then((m) => ({ default: m.SuggestionsHubView })));
+const MusicStudioView = lazyWithRetry(() => import('./components/MusicStudioView').then((m) => ({ default: m.MusicStudioView })));
+const QuizSearcherView = lazyWithRetry(() => import('./components/QuizSearcherView').then((m) => ({ default: m.QuizSearcherView })));
+const GamesArenaView = lazyWithRetry(() => import('./components/GamesArenaView').then((m) => ({ default: m.GamesArenaView })));
+const StarterTutorialModal = lazyWithRetry(() => import('./components/StarterTutorialModal').then((m) => ({ default: m.StarterTutorialModal })));
+const LevelRoadmapModal = lazyWithRetry(() => import('./components/LevelRoadmapModal').then((m) => ({ default: m.LevelRoadmapModal })));
+const AcademicProfileModal = lazyWithRetry(() => import('./components/AcademicProfileModal').then((m) => ({ default: m.AcademicProfileModal })));
+const ExamToolboxModal = lazyWithRetry(() => import('./components/superpowers/ExamToolboxModal').then((m) => ({ default: m.ExamToolboxModal })));
+const DiagnosticMasteryHeatmapModal = lazyWithRetry(() => import('./components/superpowers/DiagnosticMasteryHeatmapModal').then((m) => ({ default: m.DiagnosticMasteryHeatmapModal })));
+const AudioRevisionPodcastPlayer = lazyWithRetry(() => import('./components/superpowers/AudioRevisionPodcastPlayer').then((m) => ({ default: m.AudioRevisionPodcastPlayer })));
+const PrintableCheatSheetModal = lazyWithRetry(() => import('./components/superpowers/PrintableCheatSheetModal').then((m) => ({ default: m.PrintableCheatSheetModal })));
+const DataBackupSyncModal = lazyWithRetry(() => import('./components/superpowers/DataBackupSyncModal').then((m) => ({ default: m.DataBackupSyncModal })));
+const STEMLaboratoryModal = lazyWithRetry(() => import('./components/superpowers/STEMLaboratoryModal').then((m) => ({ default: m.STEMLaboratoryModal })));
+const HumanitiesLiteratureModal = lazyWithRetry(() => import('./components/superpowers/HumanitiesLiteratureModal').then((m) => ({ default: m.HumanitiesLiteratureModal })));
+const MathematicsSandboxModal = lazyWithRetry(() => import('./components/superpowers/MathematicsSandboxModal').then((m) => ({ default: m.MathematicsSandboxModal })));
+const ExamSimulationSuiteModal = lazyWithRetry(() => import('./components/superpowers/ExamSimulationSuiteModal').then((m) => ({ default: m.ExamSimulationSuiteModal })));
+const CandidateWellnessModal = lazyWithRetry(() => import('./components/superpowers/CandidateWellnessModal').then((m) => ({ default: m.CandidateWellnessModal })));
+const MnemonicsMemoryVaultModal = lazyWithRetry(() => import('./components/superpowers/MnemonicsMemoryVaultModal').then((m) => ({ default: m.MnemonicsMemoryVaultModal })));
+const LearningIntelligenceHubView = lazyWithRetry(() => import('./components/LearningIntelligenceHubView').then((m) => ({ default: m.LearningIntelligenceHubView })));
+const AdaptiveStudyPlannerView = lazyWithRetry(() => import('./components/AdaptiveStudyPlannerView').then((m) => ({ default: m.AdaptiveStudyPlannerView })));
+const SmartWorksheetScannerView = lazyWithRetry(() => import('./components/SmartWorksheetScannerView').then((m) => ({ default: m.SmartWorksheetScannerView })));
+const InteractiveLearningLabView = lazyWithRetry(() => import('./components/InteractiveLearningLabView').then((m) => ({ default: m.InteractiveLearningLabView })));
+const SyllabusTrackerView = lazyWithRetry(() => import('./components/SyllabusTrackerView').then((m) => ({ default: m.SyllabusTrackerView })));
+const WrittenAnswerExaminer = lazyWithRetry(() => import('./components/WrittenAnswerExaminer').then((m) => ({ default: m.WrittenAnswerExaminer })));
+const KnowledgeDependencyGraphView = lazyWithRetry(() => import('./components/KnowledgeDependencyGraphView').then((m) => ({ default: m.KnowledgeDependencyGraphView })));
+const ClassroomWorkspaceView = lazyWithRetry(() => import('./components/ClassroomWorkspaceView').then((m) => ({ default: m.ClassroomWorkspaceView })));
+const OralExaminationStudio = lazyWithRetry(() => import('./components/OralExaminationStudio').then((m) => ({ default: m.OralExaminationStudio })));
+const QuestionIntelligenceView = lazyWithRetry(() => import('./components/QuestionIntelligenceView').then((m) => ({ default: m.QuestionIntelligenceView })));
+const LearningTimelineView = lazyWithRetry(() => import('./components/LearningTimelineView').then((m) => ({ default: m.LearningTimelineView })));
+const FoundationExplorerModal = lazyWithRetry(() => import('./components/superpowers/FoundationExplorerModal').then((m) => ({ default: m.FoundationExplorerModal })));
+const SupabaseSyncModal = lazyWithRetry(() => import('./components/SupabaseSyncModal').then((m) => ({ default: m.SupabaseSyncModal })));
+const AscensionDashboardView = lazyWithRetry(() => import('./components/ascension/AscensionDashboardView').then((m) => ({ default: m.AscensionDashboardView })));
+const GoogleWorkspaceHub = lazyWithRetry(() => import('./components/GoogleWorkspaceHub').then((m) => ({ default: m.GoogleWorkspaceHub })));
+const FunArcadeHub = lazyWithRetry(() => import('./components/FunArcadeHub').then((m) => ({ default: m.FunArcadeHub })));
+const QuestionBankAdminView = lazyWithRetry(() => import('./components/QuestionBankAdminView').then((m) => ({ default: m.QuestionBankAdminView })));
+const SystemOperationsDashboard = lazyWithRetry(() => import('./components/infra/SystemOperationsDashboard').then((m) => ({ default: m.SystemOperationsDashboard })));
+const AILearningAssistantHub = lazyWithRetry(() => import('./components/assistant/AILearningAssistantHub').then((m) => ({ default: m.AILearningAssistantHub })));
+const DataAndIntegrationsHubView = lazyWithRetry(() => import('./components/integrations/DataAndIntegrationsHubView').then((m) => ({ default: m.DataAndIntegrationsHubView })));
+const LearningMuseumAndChallengesView = lazyWithRetry(() => import('./components/engagement/LearningMuseumAndChallengesView').then((m) => ({ default: m.LearningMuseumAndChallengesView })));
+const CreatorPublishingHubView = lazyWithRetry(() => import('./components/publishing/CreatorPublishingHubView').then((m) => ({ default: m.CreatorPublishingHubView })));
+const CustomizationAndFilesHubView = lazyWithRetry(() => import('./components/customization/CustomizationAndFilesHubView').then((m) => ({ default: m.CustomizationAndFilesHubView })));
+const ExamIntelligenceHubView = lazyWithRetry(() => import('./components/exam-intel/ExamIntelligenceHubView').then((m) => ({ default: m.ExamIntelligenceHubView })));
+const SchoolWorkspaceView = lazyWithRetry(() => import('./components/SchoolWorkspaceView').then((m) => ({ default: m.SchoolWorkspaceView })));
 
 const LazyViewFallback: React.FC = () => (
   <div className="min-h-[45vh] w-full flex flex-col items-center justify-center gap-3 text-slate-500 dark:text-slate-400">
@@ -213,8 +231,9 @@ import {
   getPendingSyncItems,
   XpUpdateSyncItem,
 } from './services/backgroundSyncService';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion, AnimatePresence, MotionConfig, useReducedMotion } from 'motion/react';
 import { getViewTransitionProps, getSpringTransition, shouldAnimateUI } from './utils/motionPresets';
+import { MotionDrawerShell, MotionModalShell } from './components/animations/MotionPrimitives';
 
 const STATS_STORAGE_KEY = 'quizme_assessment_stats_v3_revamped';
 const CONFIG_STORAGE_KEY = 'quizme_assessment_config_v1';
@@ -232,29 +251,37 @@ export default function App() {
   } = useAuth();
   const {
     ambientOrbsEnabled,
+    animatedBackgroundsEnabled,
+    decorativeEffectsEnabled,
+    respectOsReducedMotion,
     glowEnabled,
     rtxEnabled,
     fpsCounterEnabled,
     graphicsMode,
     reducedMotion,
     animationStyle,
+    animationIntensity,
     currentDesignSystemMeta,
     applyCloudThemeSettings,
     exportThemeCloudPayload,
   } = useTheme();
-  const osReducedMotion = useReducedMotion();
+  const osReducedMotion = Boolean(useReducedMotion());
   const [isPerfMode, setIsPerfMode] = useState<boolean>(() => isPerformanceModeActive());
   const canAnimate = shouldAnimateUI({
     reducedMotion: reducedMotion || isPerfMode,
     animationStyle,
     graphicsMode,
+    intensity: animationIntensity,
     osReducedMotion,
+    respectOsReducedMotion,
   });
   const viewTransitionProps = getViewTransitionProps({
     reducedMotion: reducedMotion || isPerfMode,
     animationStyle,
     graphicsMode,
+    intensity: animationIntensity,
     osReducedMotion,
+    respectOsReducedMotion,
   });
   const [academicProfile, setAcademicProfile] = useState<AcademicProfile | null>(() =>
     getSavedAcademicProfile()
@@ -303,6 +330,7 @@ export default function App() {
     targetedQuizNotice,
     setTargetedQuizNotice,
     launchTargetedCalibratedQuiz,
+    retryLastTargetedQuiz,
   } = useLearningFlow({
     userId: user?.uid,
     persona,
@@ -413,13 +441,17 @@ export default function App() {
   // User Performance Diagnostics & Benchmark Metrics (V3 Revamped Progression)
   const [stats, setStats] = useState<UserStats>(() => {
     if (typeof window !== 'undefined') {
-      const hasResetV3 = localStorage.getItem(LEVEL_RESET_STORAGE_KEY) === 'true';
-      if (!hasResetV3) {
-        localStorage.setItem(LEVEL_RESET_STORAGE_KEY, 'true');
-        localStorage.removeItem('quizme_assessment_stats_v2');
-        const fresh = createFreshResetStats();
-        localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(fresh));
-        return fresh;
+      try {
+        const hasResetV3 = localStorage.getItem(LEVEL_RESET_STORAGE_KEY) === 'true';
+        if (!hasResetV3) {
+          localStorage.setItem(LEVEL_RESET_STORAGE_KEY, 'true');
+          localStorage.removeItem('quizme_assessment_stats_v2');
+          const fresh = createFreshResetStats();
+          localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(fresh));
+          return fresh;
+        }
+      } catch {
+        // ignore storage quota errors on init
       }
       const saved = localStorage.getItem(STATS_STORAGE_KEY);
       if (saved) {
@@ -558,12 +590,20 @@ export default function App() {
 
   // Persistence effects
   useEffect(() => {
-    localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(stats));
+    try {
+      localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(stats));
+    } catch {
+      // ignore storage quota errors
+    }
   }, [stats]);
 
   const didMountConfigRef = React.useRef<boolean>(false);
   useEffect(() => {
-    localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(assessmentConfig));
+    try {
+      localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(assessmentConfig));
+    } catch {
+      // ignore storage quota errors
+    }
     if (!didMountConfigRef.current) {
       didMountConfigRef.current = true;
       return;
@@ -740,18 +780,26 @@ export default function App() {
     );
   }
 
+  const rootMotionMode =
+    reducedMotion || isPerfMode || animationStyle === 'minimal' || graphicsMode === 'simple'
+      ? 'always'
+      : respectOsReducedMotion
+      ? 'user'
+      : 'never';
+
   // Authentication or explicit Guest Preview gate
   if (!user && !isGuestMode) {
     return (
-      <>
+      <MotionConfig reducedMotion={rootMotionMode}>
         {!isPerfMode && <ParticleBackgroundCanvas />}
         {(!isPerfMode || rtxEnabled || glowEnabled || fpsCounterEnabled) && <RtxLightingOverlay />}
         <LoginGate />
-      </>
+      </MotionConfig>
     );
   }
 
   return (
+    <MotionConfig reducedMotion={rootMotionMode}>
     <FoundationProvider>
       <div className="relative h-dvh atelier-canvas-bg text-slate-900 dark:text-slate-100 flex flex-row transition-colors duration-200 antialiased selection:bg-violet-600 selection:text-white overflow-hidden">
         {/* Interactive Particle Visual Effects, World Environment & RTX/Glow Lighting Layers */}
@@ -760,64 +808,67 @@ export default function App() {
         {(!isPerfMode || rtxEnabled || glowEnabled || fpsCounterEnabled) && <RtxLightingOverlay />}
         <ThemeTransitionOverlay />
 
-      {/* Vibrant Aurora Ambient Illumination (Off by default; controlled via Glow / Ambient Orbs in Settings) */}
-      {(ambientOrbsEnabled || glowEnabled) && graphicsMode !== 'simple' && !isPerfMode && (
-        <div className="fixed inset-0 pointer-events-none overflow-hidden z-0" aria-hidden="true">
-          <div className="absolute -top-32 -left-24 w-72 h-72 sm:w-[520px] sm:h-[520px] bg-gradient-to-br from-violet-500/18 via-fuchsia-500/12 to-transparent rounded-full blur-3xl animate-24fps-float" />
-          <div className="absolute top-1/4 -right-24 w-72 h-72 sm:w-[520px] sm:h-[520px] bg-gradient-to-bl from-cyan-500/18 via-indigo-500/12 to-emerald-400/10 rounded-full blur-3xl animate-24fps-float" />
+      {/* Vibrant Aurora Ambient Illumination (subtle drift on by default; intensified when Glow/Ambient Orbs are enabled) */}
+      {graphicsMode !== 'simple' && !isPerfMode && animatedBackgroundsEnabled && decorativeEffectsEnabled && canAnimate && (
+        <div
+          className={`fixed inset-0 pointer-events-none overflow-hidden z-0 transition-opacity duration-500 ${
+            ambientOrbsEnabled || glowEnabled ? 'opacity-100' : 'opacity-65'
+          }`}
+          aria-hidden="true"
+        >
+          <div className="absolute -top-32 -left-24 w-72 h-72 sm:w-[520px] sm:h-[520px] bg-gradient-to-br from-violet-500/18 via-fuchsia-500/12 to-transparent rounded-full blur-3xl qm-ambient-orb-a" />
+          <div className="absolute top-1/4 -right-24 w-72 h-72 sm:w-[520px] sm:h-[520px] bg-gradient-to-bl from-cyan-500/18 via-indigo-500/12 to-emerald-400/10 rounded-full blur-3xl qm-ambient-orb-b" />
           <div className="absolute -bottom-28 left-1/4 w-80 h-80 sm:w-[580px] sm:h-[580px] bg-gradient-to-tr from-indigo-500/16 via-amber-400/10 to-transparent rounded-full blur-3xl animate-24fps-float" />
         </div>
       )}
 
       {/* On-Demand Slide-Over Quiz Modes Drawer (Full-Canvas Center-Stage Quiz Lounge Architecture) */}
-      {!isFocusModeActive && isMobileSidebarOpen && (
-        <div className="fixed inset-0 z-50 flex">
-          <div
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity"
-            onClick={() => setIsMobileSidebarOpen(false)}
-          />
-          <div className="relative w-80 max-w-[85vw] h-full bg-white dark:bg-slate-950 shadow-2xl z-10 border-r border-slate-200 dark:border-slate-800">
-            <DashboardSidebar
-              activeTab={activeTab}
-              onSelectTab={(tab) => {
-                setIsFocusMode(false);
-                setActiveTab(tab);
-                setIsMobileSidebarOpen(false);
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              persona={persona}
-              onPersonaChange={(p) => {
-                setPersona(p);
-                if (activeQuiz) {
-                  setActiveQuiz({ ...activeQuiz, persona: p });
-                }
-              }}
-              stats={stats}
-              activeQuiz={activeQuiz}
-              hasCompletedResults={!!quizResults}
-              onOpenSettings={() => {
-                setIsMobileSidebarOpen(false);
-                setIsSettingsOpen(true);
-              }}
-              onOpenProfileModal={() => {
-                setIsMobileSidebarOpen(false);
-                setIsOptionalOnboarding(false);
-                setIsProfileModalOpen(true);
-              }}
-              onOpenUploadQuiz={() => {
-                setIsMobileSidebarOpen(false);
-                setIsUploadModalOpen(true);
-              }}
-              isCollapsed={false}
-              onToggleCollapse={() => {
-                setIsMobileSidebarOpen(false);
-                setIsSidebarCollapsed((prev) => !prev);
-              }}
-              historyCount={historyRecords.length}
-            />
-          </div>
-        </div>
-      )}
+      <MotionDrawerShell
+        side="left"
+        isOpen={!isFocusModeActive && isMobileSidebarOpen}
+        onClose={() => setIsMobileSidebarOpen(false)}
+        ariaLabel="Navigation Menu"
+        panelClassName="w-80 max-w-[85vw] h-full bg-white dark:bg-slate-950 shadow-2xl border-r border-slate-200 dark:border-slate-800"
+      >
+        <DashboardSidebar
+          activeTab={activeTab}
+          onSelectTab={(tab) => {
+            setIsFocusMode(false);
+            setActiveTab(tab);
+            setIsMobileSidebarOpen(false);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          persona={persona}
+          onPersonaChange={(p) => {
+            setPersona(p);
+            if (activeQuiz) {
+              setActiveQuiz({ ...activeQuiz, persona: p });
+            }
+          }}
+          stats={stats}
+          activeQuiz={activeQuiz}
+          hasCompletedResults={!!quizResults}
+          onOpenSettings={() => {
+            setIsMobileSidebarOpen(false);
+            setIsSettingsOpen(true);
+          }}
+          onOpenProfileModal={() => {
+            setIsMobileSidebarOpen(false);
+            setIsOptionalOnboarding(false);
+            setIsProfileModalOpen(true);
+          }}
+          onOpenUploadQuiz={() => {
+            setIsMobileSidebarOpen(false);
+            setIsUploadModalOpen(true);
+          }}
+          isCollapsed={false}
+          onToggleCollapse={() => {
+            setIsMobileSidebarOpen(false);
+            setIsSidebarCollapsed((prev) => !prev);
+          }}
+          historyCount={historyRecords.length}
+        />
+      </MotionDrawerShell>
 
       {/* Persistent Desktop Sidebar for Rail / Document / Cyber Design Systems */}
       {!isFocusModeActive &&
@@ -901,24 +952,24 @@ export default function App() {
           className={
             isFocusModeActive
               ? 'flex-1 w-full min-h-dvh p-0'
-              : 'flex-1 w-full max-w-full px-4 sm:px-6 lg:px-8 pt-5 pb-24 md:pb-12 overflow-x-hidden'
+              : 'flex-1 w-full max-w-full px-3 sm:px-6 lg:px-8 pt-4 sm:pt-5 pb-24 md:pb-12 overflow-x-hidden'
           }
         >
           {targetedQuizNotice && (
-            <div className="max-w-7xl mx-auto mb-4 px-4 py-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs font-semibold flex items-center justify-between gap-3">
-              <span>{targetedQuizNotice}</span>
-              <button
-                type="button"
-                onClick={() => setTargetedQuizNotice(null)}
-                className="text-rose-600 dark:text-rose-300 underline cursor-pointer shrink-0"
-              >
-                Dismiss
-              </button>
+            <div className="max-w-7xl mx-auto mb-5">
+              <FriendlyErrorAlert
+                error={targetedQuizNotice}
+                contextLabel="Quiz generation"
+                isRetrying={isGeneratingTargetedQuiz}
+                onRetry={retryLastTargetedQuiz}
+                onDismiss={() => setTargetedQuizNotice(null)}
+              />
             </div>
           )}
 
           <LazyChunkErrorBoundary resetKey={activeTab}>
           <Suspense fallback={<LazyViewFallback />}>
+          <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}
             {...viewTransitionProps}
@@ -1878,6 +1929,7 @@ export default function App() {
             </div>
           )}
           </motion.div>
+          </AnimatePresence>
           </Suspense>
           </LazyChunkErrorBoundary>
         </main>
@@ -2121,13 +2173,14 @@ export default function App() {
       </LazyChunkErrorBoundary>
 
       {/* Received Peer Shared Quiz Dialog */}
-      {receivedSharedQuiz && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div
-            className="relative w-full max-w-lg max-h-[90dvh] overflow-y-auto bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-indigo-200 dark:border-indigo-800/80 p-5 sm:p-7 space-y-5"
-            role="dialog"
-            aria-modal="true"
-          >
+      <MotionModalShell
+        isOpen={Boolean(receivedSharedQuiz)}
+        onClose={() => setReceivedSharedQuiz(null)}
+        maxWidthClass="max-w-lg"
+        ariaLabel="Shared Quiz from Peer"
+      >
+        {receivedSharedQuiz && (
+          <div className="relative w-full max-h-[90dvh] overflow-y-auto bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-indigo-200 dark:border-indigo-800/80 p-5 sm:p-7 space-y-5">
             <div className="flex items-center justify-between">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-black bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
                 <Share2 className="w-3.5 h-3.5 text-indigo-500" />
@@ -2196,8 +2249,8 @@ export default function App() {
               </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </MotionModalShell>
 
       {/* Floating Quizzie Companion Widget (hidden during focus mode) */}
       {!isFocusModeActive && (
@@ -2349,5 +2402,6 @@ export default function App() {
       </Suspense>
       </div>
     </FoundationProvider>
+    </MotionConfig>
   );
 }

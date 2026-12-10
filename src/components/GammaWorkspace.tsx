@@ -43,6 +43,7 @@ import { Question, QuizResponse, PersonaType, DifficultyType, DeckTheme, Cogniti
 import { soundFx } from '../utils/audio';
 import { THEMATIC_VISUAL_ASSETS, resolveThematicVisual } from '../utils/thematicImages';
 import { MediaAttributionBadge } from './MediaAttributionBadge';
+import { FriendlyErrorAlert } from './ui/FriendlyErrorAlert';
 import {
   PresentationDeck,
   PresentationSlide,
@@ -1528,7 +1529,16 @@ export const GammaWorkspace: React.FC<GammaWorkspaceProps> = ({
                   </>
                 )}
               </button>
-              {aiError && <p className="text-[11px] text-rose-400">{aiError}</p>}
+              {aiError && (
+                <FriendlyErrorAlert
+                  error={aiError}
+                  contextLabel="Deck generation"
+                  compact
+                  isRetrying={isGeneratingDeck}
+                  onRetry={() => void handleGenerateDeckAI()}
+                  onDismiss={() => setAiError(null)}
+                />
+              )}
             </div>
           </aside>
 

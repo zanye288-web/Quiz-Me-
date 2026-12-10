@@ -19,6 +19,7 @@ import { ExamSimTab, CandidateSlipData } from '../../types/extendedSuperpowers';
 import { EXAM_PACKING_LIST } from '../../data/extendedExaminationData';
 import { apiFetch } from '../../lib/apiClient';
 import { MathText } from '../ui/MathText';
+import { FriendlyErrorAlert } from '../ui/FriendlyErrorAlert';
 
 interface ExamSimulationSuiteModalProps {
   isOpen: boolean;
@@ -343,16 +344,16 @@ export const ExamSimulationSuiteModal: React.FC<ExamSimulationSuiteModalProps> =
               </div>
 
               {cbtError && (
-                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-semibold flex flex-wrap items-center justify-between gap-2">
-                  <span>{cbtError}</span>
-                  <button
-                    type="button"
-                    onClick={handleLoadOfflineCbtPack}
-                    className="px-3 py-1 rounded-lg bg-rose-600 text-white font-bold text-[11px] cursor-pointer"
-                  >
-                    Load Offline Curated 10-Q Practice Pack
-                  </button>
-                </div>
+                <FriendlyErrorAlert
+                  error={cbtError}
+                  contextLabel="CBT exam generation"
+                  compact
+                  secondaryAction={{
+                    label: 'Offline 10-Q Pack',
+                    onClick: handleLoadOfflineCbtPack,
+                  }}
+                  onDismiss={() => setCbtError(null)}
+                />
               )}
 
               {cbtQuestions.length === 0 ? (

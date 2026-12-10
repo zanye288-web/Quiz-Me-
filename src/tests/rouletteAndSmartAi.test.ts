@@ -10,6 +10,7 @@ import {
   clearSpinHistory,
   createCombinatorialRouletteSlice,
   generateDynamicWheelSlices,
+  getSpinHistoryStats,
   loadSpinHistory,
   markSpinPlayedInHistory,
   normalizeSpinFingerprint,
@@ -17,6 +18,7 @@ import {
   recordSpinToHistory,
   removeSpinFromHistory,
   sliceToSpinHistoryEntry,
+  togglePinSpinInHistory,
 } from '../utils/rouletteEngine';
 
 export async function runRouletteAndSmartAiTests(): Promise<{
@@ -121,6 +123,27 @@ export async function runRouletteAndSmartAiTests(): Promise<{
   assert(
     afterPlayed[0].wasPlayed === true && afterPlayed[0].generatedQuizTitle === 'Quantum Paradox Quiz',
     'markSpinPlayedInHistory marks spin as played and stores generated quiz title'
+  );
+
+  const afterPinned = togglePinSpinInHistory(firstId);
+  assert(afterPinned[0].isPinned === true, 'togglePinSpinInHistory pins target spin');
+  const statsSummary = getSpinHistoryStats(afterPinned);
+  assert(
+    statsSummary.totalSpins === 20 && statsSummary.playedCount === 1 && statsSummary.pinnedCount === 1,
+    'getSpinHistoryStats computes accurate totals, played, and pinned counts'
+  );
+  const afterUnpinned = togglePinSpinInHistory(firstId);
+  assert(afterUnpinned[0].isPinned === false, 'togglePinSpinInHistory unpins target spin on second toggle');
+
+  const lockedWheel = generateDynamicWheelSlices(6, {
+    lockedDomain: 'Astrophysics',
+    lockedArchetypeId: 'paradox_thought_experiment',
+  });
+  assert(
+    lockedWheel.every(
+      (s) => s.domain.includes('Astrophysics') && s.archetype.id === 'paradox_thought_experiment'
+    ),
+    'generateDynamicWheelSlices respects lockedDomain and lockedArchetypeId constraints'
   );
 
   const afterDelete = removeSpinFromHistory(firstId);

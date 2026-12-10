@@ -58,6 +58,7 @@ export interface SpinHistoryEntry {
   fingerprint: string;
   source: 'combinatorial' | 'ai_synthesized';
   wasPlayed?: boolean;
+  isPinned?: boolean;
   generatedQuizTitle?: string;
 }
 
@@ -421,6 +422,8 @@ export function createCombinatorialRouletteSlice(options: {
   filter?: RouletteWheelFilter;
   customAnchor?: string;
   difficultyBias?: DifficultyType | 'random';
+  lockedDomain?: string;
+  lockedArchetypeId?: string;
   excludeTopics?: Set<string>;
   excludeFingerprints?: Set<string>;
   excludeArchetypeIds?: string[];
@@ -432,10 +435,15 @@ export function createCombinatorialRouletteSlice(options: {
   const excludeTopics = options.excludeTopics || new Set<string>();
   const excludeFingerprints = options.excludeFingerprints || new Set<string>();
   const anchorClean = String(options.customAnchor || '').trim();
+  const lockedDomainClean = String(options.lockedDomain || '').trim();
+  const lockedArchObj = options.lockedArchetypeId
+    ? ROULETTE_ARCHETYPES.find((a) => a.id === options.lockedArchetypeId)
+    : undefined;
 
   const candidateDomains = getCandidateDomains(filter);
   const shuffledArchetypes = shuffleWithRandom(ROULETTE_ARCHETYPES, rng);
   const preferredArchetype =
+    lockedArchObj ||
     shuffledArchetypes.find((a) => !(options.excludeArchetypeIds || []).includes(a.id)) ||
     shuffledArchetypes[0];
 
@@ -449,24 +457,30 @@ export function createCombinatorialRouletteSlice(options: {
   for (let attempt = 0; attempt < 28; attempt++) {
     const twist = pickRandom(ROULETTE_LENS_TWISTS, rng);
     const era = pickRandom(ROULETTE_ERAS_AND_MODES, rng);
-    const arch = attempt < 5 ? preferredArchetype : pickRandom(ROULETTE_ARCHETYPES, rng);
+    const arch = lockedArchObj
+      ? lockedArchObj
+      : attempt < 5
+      ? preferredArchetype
+      : pickRandom(ROULETTE_ARCHETYPES, rng);
 
     let topic = '';
     let domain = '';
     let label = '';
     let icon: QuizMeIconName = arch.icon;
 
-    if (anchorClean) {
+    const effectiveAnchor = anchorClean || lockedDomainClean;
+
+    if (effectiveAnchor) {
       const companion = pickRandom(candidateDomains, rng);
       const anchorPatterns = [
-        `${anchorClean}: ${era}`,
-        `${anchorClean} × ${companion.shortLabel}`,
-        `${anchorClean} — ${arch.shortTag} Edition`,
-        `Hidden Mechanics of ${anchorClean} (${era})`,
-        `${anchorClean} Through the Lens of ${companion.domain}`,
+        `${effectiveAnchor}: ${era}`,
+        `${effectiveAnchor} × ${companion.shortLabel}`,
+        `${effectiveAnchor} — ${arch.shortTag} Edition`,
+        `Hidden Mechanics of ${effectiveAnchor} (${era})`,
+        `${effectiveAnchor} Through the Lens of ${companion.domain}`,
       ];
       topic = anchorPatterns[(attempt + Math.floor(rng() * anchorPatterns.length)) % anchorPatterns.length];
-      domain = `${anchorClean} · ${companion.domain}`;
+      domain = `${effectiveAnchor} · ${companion.domain}`;
       label = buildShortLabel(topic);
       icon = companion.icon;
     } else if (filter === 'crossover' || (filter === 'all' && rng() < 0.34)) {
@@ -549,6 +563,8 @@ export function generateDynamicWheelSlices(
     filter?: RouletteWheelFilter;
     customAnchor?: string;
     difficultyBias?: DifficultyType | 'random';
+    lockedDomain?: string;
+    lockedArchetypeId?: string;
     spinHistory?: SpinHistoryEntry[];
     randomFn?: () => number;
   } = {}
@@ -564,9 +580,15 @@ export function generateDynamicWheelSlices(
       filter: options.filter,
       customAnchor: options.customAnchor,
       difficultyBias: options.difficultyBias,
+      lockedDomain: options.lockedDomain,
+      lockedArchetypeId: options.lockedArchetypeId,
       excludeTopics,
       excludeFingerprints,
-      excludeArchetypeIds: i === 0 ? recentArchetypes : [slices[i - 1]?.archetype.id, ...recentArchetypes.slice(0, 2)],
+      excludeArchetypeIds: options.lockedArchetypeId
+        ? []
+        : i === 0
+        ? recentArchetypes
+        : [slices[i - 1]?.archetype.id, ...recentArchetypes.slice(0, 2)],
       colorIndex: i,
       randomFn: options.randomFn,
     });
@@ -718,6 +740,14 @@ export function markSpinPlayedInHistory(
   return saveSpinHistory(next);
 }
 
+export function togglePinSpinInHistory(spinId: string): SpinHistoryEntry[] {
+  const current = loadSpinHistory();
+  const next = current.map((item) =>
+    item.id === spinId ? { ...item, isPinned: !item.isPinned } : item
+  );
+  return saveSpinHistory(next);
+}
+
 export function removeSpinFromHistory(spinId: string): SpinHistoryEntry[] {
   const current = loadSpinHistory();
   return saveSpinHistory(current.filter((item) => item.id !== spinId));
@@ -726,3 +756,30 @@ export function removeSpinFromHistory(spinId: string): SpinHistoryEntry[] {
 export function clearSpinHistory(): SpinHistoryEntry[] {
   return saveSpinHistory([]);
 }
+
+export function getSpinHistoryStats(history: SpinHistoryEntry[]): {
+  totalSpins: number;
+  playedCount: number;
+  pinnedCount: number;
+  uniqueDomains: number;
+  uniqueArchetypes: number;
+} {
+  const domains = new Set<string>();
+  const archetypes = new Set<string>();
+  let playedCount = 0;
+  let pinnedCount = 0;
+  for (const h of history) {
+    if (h.wasPlayed) playedCount++;
+    if (h.isPinned) pinnedCount++;
+    if (h.domain) domains.add(h.domain.toLowerCase());
+    if (h.archetypeId) archetypes.add(h.archetypeId);
+  }
+  return {
+    totalSpins: history.length,
+    playedCount,
+    pinnedCount,
+    uniqueDomains: domains.size,
+    uniqueArchetypes: archetypes.size,
+  };
+}
+

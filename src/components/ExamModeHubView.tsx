@@ -33,6 +33,7 @@ import {
 import { soundFx } from '../utils/audio';
 import { apiFetch } from '../lib/apiClient';
 import { QuizMeIcon } from './icons/QuizMeIcons';
+import { FriendlyErrorAlert } from './ui/FriendlyErrorAlert';
 
 interface ExamModeHubViewProps {
   persona: PersonaType;
@@ -519,19 +520,13 @@ export const ExamModeHubView: React.FC<ExamModeHubViewProps> = ({
           </div>
 
           {errorMsg && (
-            <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs font-bold flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <HelpCircle className="w-4 h-4 text-amber-600 shrink-0" />
-                <span>{errorMsg}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setErrorMsg(null)}
-                className="p-1 text-amber-700 hover:text-amber-950 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+            <FriendlyErrorAlert
+              error={errorMsg}
+              contextLabel="Exam generation"
+              isRetrying={isGeneratingExam}
+              onRetry={() => void handleGenerateCustomAiExam()}
+              onDismiss={() => setErrorMsg(null)}
+            />
           )}
 
           {/* Subject / Syllabus Topic Input */}

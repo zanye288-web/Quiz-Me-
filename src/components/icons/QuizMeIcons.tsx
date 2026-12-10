@@ -283,22 +283,66 @@ export function resolveQuizMeIconName(input?: string | null): QuizMeIconName {
   return 'sparkles';
 }
 
+export type QuizMeIconAnimation =
+  | 'auto'
+  | 'none'
+  | 'alive'
+  | 'twinkle'
+  | 'flame'
+  | 'rocket'
+  | 'float'
+  | 'spin';
+
 interface QuizMeIconProps {
   name?: string | null;
   className?: string;
+  animate?: QuizMeIconAnimation;
 }
+
+const AUTO_ANIMATE_MAP: Partial<Record<QuizMeIconName, Exclude<QuizMeIconAnimation, 'auto' | 'none'>>> = {
+  sparkles: 'twinkle',
+  flame: 'flame',
+  rocket: 'rocket',
+  bolt: 'alive',
+  gem: 'float',
+  trophy: 'float',
+  crown: 'float',
+  roulette: 'spin',
+  atom: 'spin',
+  bulb: 'alive',
+  target: 'alive',
+  brain: 'alive',
+  confetti: 'alive',
+} as Partial<Record<QuizMeIconName, Exclude<QuizMeIconAnimation, 'auto' | 'none'>>>;
+
+const ICON_ANIM_CLASS: Record<Exclude<QuizMeIconAnimation, 'auto' | 'none'>, string> = {
+  alive: 'qm-icon-alive',
+  twinkle: 'qm-icon-twinkle',
+  flame: 'qm-icon-flame',
+  rocket: 'qm-icon-rocket',
+  float: 'qm-float-gentle',
+  spin: 'qm-icon-spin-slow',
+};
 
 /**
  * Bespoke geometric SVG icon library crafted specifically for the QuizMe UI,
  * matching the AppLogo lightning emblem visual language (no system emojis).
  */
-export const QuizMeIcon: React.FC<QuizMeIconProps> = ({ name, className = 'w-4 h-4' }) => {
+export const QuizMeIcon: React.FC<QuizMeIconProps> = ({
+  name,
+  className = 'w-4 h-4',
+  animate = 'auto',
+}) => {
   const icon = resolveQuizMeIconName(name);
+  const resolvedAnim = animate === 'auto' ? AUTO_ANIMATE_MAP[icon] || 'none' : animate;
+  const animClass = resolvedAnim !== 'none' ? ICON_ANIM_CLASS[resolvedAnim] : '';
+  const mergedClassName = animClass ? `${className} ${animClass}`.trim() : className;
 
-  switch (icon) {
-    case 'bolt':
-      return (
-        <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+  const renderSvg = (svgClass: string) => {
+    switch (icon) {
+      case 'bolt':
+        return (
+          <svg viewBox="0 0 24 24" fill="none" className={svgClass} aria-hidden="true">
           <path
             d="M13.8 2.5L5.5 13.2H11.8L10.2 21.5L18.5 10.8H12.2L13.8 2.5Z"
             fill="currentColor"
@@ -836,7 +880,7 @@ export const QuizMeIcon: React.FC<QuizMeIconProps> = ({ name, className = 'w-4 h
     case 'sparkles':
     default:
       return (
-        <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" className={svgClass} aria-hidden="true">
           <path
             d="M12 3L13.9 8.6L19.5 10.5L13.9 12.4L12 18L10.1 12.4L4.5 10.5L10.1 8.6L12 3Z"
             fill="currentColor"
@@ -849,7 +893,10 @@ export const QuizMeIcon: React.FC<QuizMeIconProps> = ({ name, className = 'w-4 h
           <circle cx="5.5" cy="18" r="1" fill="currentColor" />
         </svg>
       );
-  }
+    }
+  };
+
+  return renderSvg(mergedClassName);
 };
 
 export default QuizMeIcon;

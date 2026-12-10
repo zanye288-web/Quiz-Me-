@@ -47,6 +47,7 @@ import {
 } from '../context/ThemeContext';
 import { getPopoverSpringProps, shouldAnimateUI } from '../utils/motionPresets';
 import { QuizMeIcon } from './icons/QuizMeIcons';
+import { AnimatedProgressBar } from './animations/MotionPrimitives';
 
 interface QuizzieCompanionWidgetProps {
   stats: UserStatsType;
@@ -599,12 +600,12 @@ export const QuizzieCompanionWidget: React.FC<QuizzieCompanionWidgetProps> = ({
                     {xpProgress.currentLevelXp}/{xpProgress.xpNeededForNextLevel} ({xpProgress.progressPercent}%)
                   </span>
                 </div>
-                <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
-                  <div
-                    className="h-full bg-indigo-600 rounded-full transition-all duration-500"
-                    style={{ width: `${Math.max(8, xpProgress.progressPercent)}%` }}
-                  />
-                </div>
+                <AnimatedProgressBar
+                  percent={Math.max(8, xpProgress.progressPercent)}
+                  trackClassName="bg-slate-200 dark:bg-slate-700"
+                  fillClassName="bg-indigo-600"
+                  heightClassName="h-2"
+                />
                 <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
                   <span>Target: Lv. {milestoneMeta.nextTarget}</span>
                   <span>{stats.streak}d Streak</span>
@@ -682,7 +683,7 @@ export const QuizzieCompanionWidget: React.FC<QuizzieCompanionWidgetProps> = ({
           {/* Card Top Header */}
           <div className="p-4 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
             <div className="flex items-center gap-2.5 min-w-0">
-              <MascotAvatar mood={mascotMood} size="sm" onClick={handlePetMascot} />
+              <MascotAvatar mood={mascotMood} size="sm" enableAutoSleep onClick={handlePetMascot} />
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
                   <h3 className="font-bold text-sm tracking-tight text-slate-900 dark:text-white truncate">
@@ -729,48 +730,39 @@ export const QuizzieCompanionWidget: React.FC<QuizzieCompanionWidgetProps> = ({
 
           {/* Sub-navigation Tabs */}
           <div className="grid grid-cols-3 p-1.5 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 text-xs font-semibold gap-1 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                soundFx.playClick();
-                setActiveSubTab('mascots');
-              }}
-              className={`py-2 rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-                activeSubTab === 'mascots'
-                  ? 'bg-indigo-600 text-white'
-                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-              }`}
-            >
-              Mascots (10)
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                soundFx.playClick();
-                setActiveSubTab('accessories');
-              }}
-              className={`py-2 rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-                activeSubTab === 'accessories'
-                  ? 'bg-indigo-600 text-white'
-                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-              }`}
-            >
-              Accessories
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                soundFx.playClick();
-                setActiveSubTab('tools');
-              }}
-              className={`py-2 rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-                activeSubTab === 'tools'
-                  ? 'bg-indigo-600 text-white'
-                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-              }`}
-            >
-              Coach
-            </button>
+            {(
+              [
+                { id: 'mascots', label: 'Mascots (10)' },
+                { id: 'accessories', label: 'Accessories' },
+                { id: 'tools', label: 'Coach' },
+              ] as const
+            ).map((tab) => {
+              const isSelectedTab = activeSubTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    soundFx.playClick();
+                    setActiveSubTab(tab.id);
+                  }}
+                  className={`relative py-2 rounded-lg transition-colors cursor-pointer whitespace-nowrap z-0 ${
+                    isSelectedTab
+                      ? 'text-white'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  {isSelectedTab && (
+                    <motion.span
+                      layoutId="companion-subtab-pill"
+                      transition={{ type: 'spring', stiffness: 420, damping: 30 }}
+                      className="absolute inset-0 rounded-lg bg-indigo-600 -z-10"
+                    />
+                  )}
+                  <span className="relative z-10">{tab.label}</span>
+                </button>
+              );
+            })}
           </div>
 
           {/* Card Body */}

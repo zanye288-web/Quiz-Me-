@@ -13,6 +13,7 @@ import { loadRetentionState } from '../../services/retentionEngine';
 import { loadSavedMistakes } from '../MistakeNotebookView';
 import { getSavedAcademicProfile } from '../../utils/personalLearningIntelligence';
 import { apiFetch } from '../../lib/apiClient';
+import { FriendlyErrorAlert } from '../ui/FriendlyErrorAlert';
 
 interface DiagnosticMasteryHeatmapModalProps {
   isOpen: boolean;
@@ -207,9 +208,13 @@ export const DiagnosticMasteryHeatmapModal: React.FC<DiagnosticMasteryHeatmapMod
         </div>
 
         {drillError && (
-          <div className="mx-5 mt-3 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-xs font-semibold text-rose-700 dark:text-rose-300 flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{drillError}</span>
+          <div className="mx-5 mt-3">
+            <FriendlyErrorAlert
+              error={drillError}
+              contextLabel="Targeted drill"
+              compact
+              onDismiss={() => setDrillError(null)}
+            />
           </div>
         )}
 

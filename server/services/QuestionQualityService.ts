@@ -17,7 +17,7 @@ import {
   runLocalQuestionSanityChecks,
   verifyEmbeddedSimpleMath,
 } from '../../src/utils/academicCalibration';
-import { AI_MODELS, executeCentralGeminiCall, safeParseJsonResponse } from './AIService';
+import { AI_MODELS, executeCentralGeminiCall, safeParseJsonResponse, withTimeout } from './AIService';
 import { neutralizePromptInjection, sanitizeString } from '../securityMiddleware';
 
 export interface QAReportSummary {
@@ -131,7 +131,7 @@ export async function qaAndVerifyQuizQuestions(params: {
     process.env.GEMINI_API_KEY &&
     itemsNeedingAudit.length > 0
   ) {
-    const batchToAudit = itemsNeedingAudit.slice(0, 12);
+    const batchToAudit = itemsNeedingAudit.slice(0, 8);
 
     try {
       aiAuditRan = true;
@@ -164,33 +164,39 @@ ${JSON.stringify(compactPayload)}
 
 Return JSON audits array. Only mark isValid=false if fatally flawed, ambiguous (multiple valid options), wrong key, or wildly mismatched academic stage. If correct_answer needs a minor fix or clarification, provide fixedCorrectAnswer.`;
 
-      const res = await executeCentralGeminiCall({
-        profile: 'balanced',
-        contents: [{ role: 'user', parts: [{ text: auditPrompt }] }],
-        config: {
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              audits: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    idx: { type: Type.INTEGER },
-                    isValid: { type: Type.BOOLEAN },
-                    issue: { type: Type.STRING },
-                    fixedCorrectAnswer: { type: Type.STRING },
-                    fixedExplanation: { type: Type.STRING },
+      const res = await withTimeout(
+        executeCentralGeminiCall({
+          profile: 'fast',
+          operationName: 'qa_semantic_audit',
+          priority: 'background',
+          contents: [{ role: 'user', parts: [{ text: auditPrompt }] }],
+          config: {
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                audits: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      idx: { type: Type.INTEGER },
+                      isValid: { type: Type.BOOLEAN },
+                      issue: { type: Type.STRING },
+                      fixedCorrectAnswer: { type: Type.STRING },
+                      fixedExplanation: { type: Type.STRING },
+                    },
+                    required: ['idx', 'isValid'],
                   },
-                  required: ['idx', 'isValid'],
                 },
               },
+              required: ['audits'],
             },
-            required: ['audits'],
           },
-        },
-      });
+        }),
+        8_000,
+        'QA semantic cross-check skipped due to timeout budget'
+      );
 
       const parsedAudit = safeParseJsonResponse<{
         audits?: Array<{

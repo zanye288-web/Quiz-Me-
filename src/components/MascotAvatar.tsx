@@ -1,4 +1,6 @@
-import React, { useId, useState, useEffect } from 'react';
+import React, { useId, useState, useEffect, useRef } from 'react';
+import { useMotionConfig } from '../utils/motionPresets';
+import { playSyncedSound } from './animations/MotionPrimitives';
 
 export type MascotMood =
   | 'idle'
@@ -10,7 +12,26 @@ export type MascotMood =
   | 'comforting'
   | 'streak'
   | 'teacher'
-  | 'trophy';
+  | 'trophy'
+  | 'sleepy';
+
+/**
+ * Computes clamped SVG eye-pupil offset for smooth desktop cursor tracking.
+ */
+export function computeClampedPupilOffset(
+  dx: number,
+  dy: number,
+  maxRadius = 2.6
+): { x: number; y: number } {
+  const dist = Math.hypot(dx, dy);
+  if (!Number.isFinite(dist) || dist < 4) return { x: 0, y: 0 };
+  // Ease into full gaze deflection across ~180px distance
+  const strength = Math.min(1, dist / 180) * maxRadius;
+  return {
+    x: Number(((dx / dist) * strength).toFixed(2)),
+    y: Number(((dy / dist) * strength).toFixed(2)),
+  };
+}
 
 export type MascotCharacter =
   | 'quizzie'
@@ -246,64 +267,64 @@ export const MASCOT_CATALOG: MascotCharacterMeta[] = [
 
 export const MASCOT_ANCHOR_MAPS: Record<MascotCharacter, MascotCharacterAnchors> = {
   quizzie: {
-    headwear: { x: 0, y: 0, scale: 1, rotate: 0 },
-    eyewear: { x: 0, y: 0, scale: 1, rotate: 0 },
-    neckwear: { x: 0, y: -1, scale: 0.96, rotate: 0 },
-    aura: { x: 0, y: -1, scale: 1, rotate: 0 },
+    headwear: { x: 0, y: -1, scale: 0.98, rotate: 0 },
+    eyewear: { x: 0, y: -1, scale: 1, rotate: 0 },
+    neckwear: { x: 0, y: -2, scale: 0.95, rotate: 0 },
+    aura: { x: 0, y: -2, scale: 1, rotate: 0 },
   },
   foxy: {
-    headwear: { x: 0, y: 2, scale: 0.9, rotate: 0 },
-    eyewear: { x: 0, y: 0, scale: 1, rotate: 0 },
+    headwear: { x: 0, y: 1, scale: 0.9, rotate: 0 },
+    eyewear: { x: 0, y: -1, scale: 1, rotate: 0 },
     neckwear: { x: 0, y: -2, scale: 0.92, rotate: 0 },
-    aura: { x: 0, y: -2, scale: 1, rotate: 0 },
+    aura: { x: 0, y: -3, scale: 1, rotate: 0 },
   },
   astro: {
-    headwear: { x: -1, y: 1, scale: 0.92, rotate: -3 },
-    eyewear: { x: 0, y: 0, scale: 0.99, rotate: -1 },
-    neckwear: { x: 0, y: -2, scale: 0.94, rotate: -2 },
-    aura: { x: -1, y: -2, scale: 1, rotate: -2 },
+    headwear: { x: 0, y: 0, scale: 0.92, rotate: -2 },
+    eyewear: { x: 0, y: -1, scale: 0.98, rotate: 0 },
+    neckwear: { x: 0, y: -2, scale: 0.94, rotate: 0 },
+    aura: { x: 0, y: -3, scale: 1, rotate: -2 },
   },
   boba: {
-    headwear: { x: 0, y: 1, scale: 0.94, rotate: 0 },
-    eyewear: { x: 0, y: 0, scale: 1.01, rotate: 0 },
-    neckwear: { x: 0, y: -7, scale: 0.85, rotate: 0 },
-    aura: { x: 0, y: -2, scale: 1, rotate: 0 },
+    headwear: { x: 0, y: 0, scale: 0.94, rotate: 0 },
+    eyewear: { x: 0, y: -1, scale: 1.01, rotate: 0 },
+    neckwear: { x: 0, y: -8, scale: 0.82, rotate: 0 },
+    aura: { x: 0, y: -3, scale: 1, rotate: 0 },
   },
   sparky: {
-    headwear: { x: 0, y: 1, scale: 0.88, rotate: 0 },
-    eyewear: { x: 0, y: 1, scale: 0.98, rotate: 0 },
+    headwear: { x: 0, y: 0, scale: 0.88, rotate: 0 },
+    eyewear: { x: 0, y: 0, scale: 0.98, rotate: 0 },
     neckwear: { x: 0, y: -2, scale: 0.94, rotate: 0 },
-    aura: { x: 0, y: -4, scale: 0.98, rotate: 0 },
+    aura: { x: 0, y: -5, scale: 0.98, rotate: 0 },
   },
   pixel: {
-    headwear: { x: 0, y: 3, scale: 0.94, rotate: 0 },
-    eyewear: { x: 0, y: 1, scale: 0.98, rotate: 0 },
+    headwear: { x: 0, y: 2, scale: 0.94, rotate: 0 },
+    eyewear: { x: 0, y: 0, scale: 0.98, rotate: 0 },
     neckwear: { x: 0, y: -2, scale: 0.94, rotate: 0 },
-    aura: { x: 0, y: -1, scale: 1, rotate: 0 },
+    aura: { x: 0, y: -2, scale: 1, rotate: 0 },
   },
   zeno: {
-    headwear: { x: 0, y: 1, scale: 0.92, rotate: 0 },
-    eyewear: { x: 0, y: 0, scale: 1, rotate: 0 },
-    neckwear: { x: 0, y: -4, scale: 0.88, rotate: 0 },
-    aura: { x: 0, y: -2, scale: 1, rotate: 0 },
+    headwear: { x: 0, y: 0, scale: 0.92, rotate: 0 },
+    eyewear: { x: 0, y: -1, scale: 1, rotate: 0 },
+    neckwear: { x: 0, y: -5, scale: 0.86, rotate: 0 },
+    aura: { x: 0, y: -3, scale: 1, rotate: 0 },
   },
   nova: {
     headwear: { x: 0, y: -3, scale: 0.88, rotate: 0 },
-    eyewear: { x: 0, y: 1, scale: 0.98, rotate: 0 },
+    eyewear: { x: 0, y: 0, scale: 0.98, rotate: 0 },
     neckwear: { x: 0, y: -2, scale: 0.94, rotate: 0 },
     aura: { x: 0, y: -7, scale: 0.95, rotate: 0 },
   },
   atlas: {
-    headwear: { x: 0, y: 1, scale: 0.96, rotate: 0 },
-    eyewear: { x: 0, y: 0, scale: 1, rotate: 0 },
+    headwear: { x: 0, y: 0, scale: 0.96, rotate: 0 },
+    eyewear: { x: 0, y: -1, scale: 1, rotate: 0 },
     neckwear: { x: 0, y: -3, scale: 0.95, rotate: 0 },
-    aura: { x: 0, y: -1, scale: 1, rotate: 0 },
+    aura: { x: 0, y: -2, scale: 1, rotate: 0 },
   },
   solaris: {
-    headwear: { x: 0, y: -1, scale: 0.88, rotate: 0 },
-    eyewear: { x: 0, y: 1, scale: 0.98, rotate: 0 },
+    headwear: { x: 0, y: -2, scale: 0.88, rotate: 0 },
+    eyewear: { x: 0, y: 0, scale: 0.98, rotate: 0 },
     neckwear: { x: 0, y: -3, scale: 0.92, rotate: 0 },
-    aura: { x: 0, y: -6, scale: 0.96, rotate: 0 },
+    aura: { x: 0, y: -7, scale: 0.96, rotate: 0 },
   },
 };
 
@@ -350,7 +371,7 @@ export function getSvgAnchorTransform(
   const a = getAccessoryAnchorForCharacter(character, accessory);
   const slot = getAccessorySlot(accessory);
   const pivotX = 60;
-  const pivotY = slot === 'eyewear' ? 64 : slot === 'neckwear' ? 86 : 34;
+  const pivotY = slot === 'eyewear' ? 62 : slot === 'neckwear' ? 86 : 34;
   const parts: string[] = [];
   if (a.x !== 0 || a.y !== 0) {
     parts.push(`translate(${a.x}, ${a.y})`);
@@ -367,7 +388,7 @@ export function getSvgAnchorTransform(
 export function getRecommendedMascotForWorld(worldId: string): MascotCharacterMeta {
   const direct = MASCOT_CATALOG.find((m) => m.pairedWorldId === worldId);
   if (direct) return direct;
-  if (worldId === 'modern_atelier') return MASCOT_CATALOG[0]; // Quizzie
+  if (worldId === 'modern_atelier') return MASCOT_CATALOG[0];
   return MASCOT_CATALOG[0];
 }
 
@@ -379,7 +400,7 @@ export const MASCOT_ACCESSORY_CATALOG: MascotAccessoryMeta[] = [
     description: 'Natural mascot look with their signature pose.',
     costCoins: 0,
     rarity: 'Starter',
-    previewEmoji: '✨',
+    previewEmoji: 'sparkles',
   },
   {
     id: 'scholar_glasses',
@@ -388,7 +409,7 @@ export const MASCOT_ACCESSORY_CATALOG: MascotAccessoryMeta[] = [
     description: 'Classic round golden frames fitted to every species eye socket.',
     costCoins: 12,
     rarity: 'Starter',
-    previewEmoji: '👓',
+    previewEmoji: 'search',
   },
   {
     id: 'bow_tie',
@@ -397,7 +418,7 @@ export const MASCOT_ACCESSORY_CATALOG: MascotAccessoryMeta[] = [
     description: 'Dapper professor bowtie worn neatly under the chin.',
     costCoins: 15,
     rarity: 'Starter',
-    previewEmoji: '🎀',
+    previewEmoji: 'gift',
   },
   {
     id: 'party_hat',
@@ -406,7 +427,7 @@ export const MASCOT_ACCESSORY_CATALOG: MascotAccessoryMeta[] = [
     description: 'Festive striped celebration cone with a golden pom-pom.',
     costCoins: 18,
     rarity: 'Rare',
-    previewEmoji: '🎉',
+    previewEmoji: 'sparkles',
   },
   {
     id: 'headphones',
@@ -415,7 +436,7 @@ export const MASCOT_ACCESSORY_CATALOG: MascotAccessoryMeta[] = [
     description: 'Over-ear study headphones for deep lo-fi focus.',
     costCoins: 22,
     rarity: 'Rare',
-    previewEmoji: '🎧',
+    previewEmoji: 'music',
   },
   {
     id: 'explorer_goggles',
@@ -424,7 +445,7 @@ export const MASCOT_ACCESSORY_CATALOG: MascotAccessoryMeta[] = [
     description: 'Brass-rimmed expedition goggles perched cleanly on the brow.',
     costCoins: 24,
     rarity: 'Rare',
-    previewEmoji: '🥽',
+    previewEmoji: 'compass',
   },
   {
     id: 'flower_crown',
@@ -433,7 +454,7 @@ export const MASCOT_ACCESSORY_CATALOG: MascotAccessoryMeta[] = [
     description: 'Woven spring petals & leaves seated naturally atop the head.',
     costCoins: 26,
     rarity: 'Rare',
-    previewEmoji: '🌸',
+    previewEmoji: 'seedling',
   },
   {
     id: 'detective_monocle',
@@ -442,7 +463,7 @@ export const MASCOT_ACCESSORY_CATALOG: MascotAccessoryMeta[] = [
     description: 'Polished brass monocle with a delicate gold chain.',
     costCoins: 28,
     rarity: 'Rare',
-    previewEmoji: '🧐',
+    previewEmoji: 'search',
   },
   {
     id: 'viking_helm',
@@ -451,7 +472,7 @@ export const MASCOT_ACCESSORY_CATALOG: MascotAccessoryMeta[] = [
     description: 'Fierce Nordic iron helmet with curved ivory horns.',
     costCoins: 35,
     rarity: 'Epic',
-    previewEmoji: '⚔️',
+    previewEmoji: 'sword',
   },
   {
     id: 'pirate_tricorn',
@@ -460,7 +481,7 @@ export const MASCOT_ACCESSORY_CATALOG: MascotAccessoryMeta[] = [
     description: 'Swashbuckling captain hat with a golden emblem.',
     costCoins: 40,
     rarity: 'Epic',
-    previewEmoji: '🏴‍☠️',
+    previewEmoji: 'compass',
   },
   {
     id: 'wizard_hat',
@@ -469,7 +490,7 @@ export const MASCOT_ACCESSORY_CATALOG: MascotAccessoryMeta[] = [
     description: 'Mystic indigo pointed hat adorned with moons and stars.',
     costCoins: 45,
     rarity: 'Epic',
-    previewEmoji: '🧙',
+    previewEmoji: 'sparkles',
   },
   {
     id: 'laurel_wreath',
@@ -478,7 +499,7 @@ export const MASCOT_ACCESSORY_CATALOG: MascotAccessoryMeta[] = [
     description: 'Classical scholar victory wreath encircling the brow.',
     costCoins: 50,
     rarity: 'Epic',
-    previewEmoji: '🌿',
+    previewEmoji: 'seedling',
   },
   {
     id: 'angel_halo',
@@ -487,7 +508,7 @@ export const MASCOT_ACCESSORY_CATALOG: MascotAccessoryMeta[] = [
     description: 'Floating luminous ring of pure golden light.',
     costCoins: 55,
     rarity: 'Epic',
-    previewEmoji: '😇',
+    previewEmoji: 'sun',
   },
   {
     id: 'cyber_visor',
@@ -496,7 +517,7 @@ export const MASCOT_ACCESSORY_CATALOG: MascotAccessoryMeta[] = [
     description: 'Holographic cyan-magenta HUD visor from 2099.',
     costCoins: 65,
     rarity: 'Legendary',
-    previewEmoji: '🤖',
+    previewEmoji: 'prism',
   },
   {
     id: 'royal_crown',
@@ -505,7 +526,7 @@ export const MASCOT_ACCESSORY_CATALOG: MascotAccessoryMeta[] = [
     description: 'Solid gold grandmaster crown set with rubies and sapphires.',
     costCoins: 85,
     rarity: 'Legendary',
-    previewEmoji: '👑',
+    previewEmoji: 'crown',
   },
 ];
 
@@ -542,118 +563,140 @@ const DEFAULT_UNLOCKED_MASCOTS: MascotCharacter[] = [
 
 const DEFAULT_UNLOCKED_ACCESSORIES: MascotAccessory[] = ['none'];
 
-const THEME_PALETTES: Record<
-  MascotColorTheme,
-  {
-    bodyStart: string;
-    bodyMid: string;
-    bodyEnd: string;
-    wingStart: string;
-    wingEnd: string;
-    earInner: string;
-    accent: string;
-    capTop: string;
-    capBase: string;
-    glowClass: string;
-    bgHexStart: string;
-    bgHexEnd: string;
-  }
-> = {
+interface MascotPaletteSpec {
+  bodyHighlight: string;
+  bodyStart: string;
+  bodyMid: string;
+  bodyEnd: string;
+  wingStart: string;
+  wingEnd: string;
+  earInner: string;
+  bellyTop: string;
+  bellyBottom: string;
+  inkColor: string;
+  accent: string;
+  capTop: string;
+  capBase: string;
+  glowClass: string;
+  bgHexStart: string;
+  bgHexEnd: string;
+}
+
+const THEME_PALETTES: Record<MascotColorTheme, MascotPaletteSpec> = {
   indigo: {
+    bodyHighlight: '#a5b4fc',
     bodyStart: '#818cf8',
     bodyMid: '#6366f1',
-    bodyEnd: '#4338ca',
+    bodyEnd: '#3730a3',
     wingStart: '#4f46e5',
-    wingEnd: '#3730a3',
+    wingEnd: '#312e81',
     earInner: '#c7d2fe',
+    bellyTop: '#ffffff',
+    bellyBottom: '#e0e7ff',
+    inkColor: '#1e1b4b',
     accent: '#f59e0b',
     capTop: '#1e1b4b',
     capBase: '#312e81',
-    glowClass: 'from-indigo-500/30 via-purple-500/20 to-amber-400/20',
+    glowClass: 'from-indigo-500/35 via-purple-500/20 to-amber-400/20',
     bgHexStart: '#4338ca',
     bgHexEnd: '#1e1b4b',
   },
   violet: {
+    bodyHighlight: '#d8b4fe',
     bodyStart: '#c084fc',
     bodyMid: '#9333ea',
-    bodyEnd: '#6b21a8',
+    bodyEnd: '#581c87',
     wingStart: '#7e22ce',
-    wingEnd: '#581c87',
-    earInner: '#e9d5ff',
+    wingEnd: '#4c1d95',
+    earInner: '#f3e8ff',
+    bellyTop: '#ffffff',
+    bellyBottom: '#f3e8ff',
+    inkColor: '#2e1065',
     accent: '#fbbf24',
     capTop: '#2e1065',
     capBase: '#4c1d95',
-    glowClass: 'from-violet-500/30 via-fuchsia-500/20 to-amber-400/20',
+    glowClass: 'from-violet-500/35 via-fuchsia-500/20 to-amber-400/20',
     bgHexStart: '#7e22ce',
     bgHexEnd: '#2e1065',
   },
   emerald: {
+    bodyHighlight: '#6ee7b7',
     bodyStart: '#34d399',
     bodyMid: '#10b981',
-    bodyEnd: '#047857',
+    bodyEnd: '#065f46',
     wingStart: '#059669',
-    wingEnd: '#065f46',
-    earInner: '#a7f3d0',
+    wingEnd: '#064e3b',
+    earInner: '#d1fae5',
+    bellyTop: '#ffffff',
+    bellyBottom: '#d1fae5',
+    inkColor: '#022c22',
     accent: '#f59e0b',
     capTop: '#022c22',
     capBase: '#064e3b',
-    glowClass: 'from-emerald-500/30 via-teal-500/20 to-amber-400/20',
+    glowClass: 'from-emerald-500/35 via-teal-500/20 to-amber-400/20',
     bgHexStart: '#059669',
     bgHexEnd: '#022c22',
   },
   amber: {
+    bodyHighlight: '#fde68a',
     bodyStart: '#fbbf24',
     bodyMid: '#f59e0b',
-    bodyEnd: '#b45309',
+    bodyEnd: '#92400e',
     wingStart: '#d97706',
-    wingEnd: '#92400e',
-    earInner: '#fde68a',
+    wingEnd: '#78350f',
+    earInner: '#fef3c7',
+    bellyTop: '#fffbeb',
+    bellyBottom: '#fde68a',
+    inkColor: '#451a03',
     accent: '#ef4444',
     capTop: '#451a03',
     capBase: '#78350f',
-    glowClass: 'from-amber-500/30 via-orange-500/20 to-yellow-400/20',
+    glowClass: 'from-amber-500/35 via-orange-500/20 to-yellow-400/20',
     bgHexStart: '#d97706',
     bgHexEnd: '#451a03',
   },
   rose: {
+    bodyHighlight: '#fda4af',
     bodyStart: '#fb7185',
     bodyMid: '#f43f5e',
-    bodyEnd: '#be123c',
+    bodyEnd: '#9f1239',
     wingStart: '#e11d48',
-    wingEnd: '#9f1239',
-    earInner: '#fecdd3',
+    wingEnd: '#881337',
+    earInner: '#ffe4e6',
+    bellyTop: '#fff1f2',
+    bellyBottom: '#fecdd3',
+    inkColor: '#4c0519',
     accent: '#fbbf24',
     capTop: '#4c0519',
     capBase: '#881337',
-    glowClass: 'from-rose-500/30 via-pink-500/20 to-amber-400/20',
+    glowClass: 'from-rose-500/35 via-pink-500/20 to-amber-400/20',
     bgHexStart: '#e11d48',
     bgHexEnd: '#4c0519',
   },
   sky: {
+    bodyHighlight: '#7dd3fc',
     bodyStart: '#38bdf8',
     bodyMid: '#0ea5e9',
-    bodyEnd: '#0369a1',
+    bodyEnd: '#075985',
     wingStart: '#0284c7',
-    wingEnd: '#075985',
-    earInner: '#bae6fd',
+    wingEnd: '#0c4a6e',
+    earInner: '#e0f2fe',
+    bellyTop: '#ffffff',
+    bellyBottom: '#e0f2fe',
+    inkColor: '#082f49',
     accent: '#f59e0b',
     capTop: '#082f49',
     capBase: '#0c4a6e',
-    glowClass: 'from-sky-500/30 via-cyan-500/20 to-amber-400/20',
+    glowClass: 'from-sky-500/35 via-cyan-500/20 to-amber-400/20',
     bgHexStart: '#0284c7',
     bgHexEnd: '#082f49',
   },
 };
 
-/**
- * Challenging Mascot Coin calculation for quiz completions:
- * - Below 80% accuracy: 0 Mascot Coins (requires real mastery!)
- * - 80% to 89% accuracy: +2 Mascot Coins
- * - 90% to 99% accuracy: +4 Mascot Coins
- * - 100% Perfect Score (at least 3 questions): +8 Mascot Coins
- * - Master/Hard difficulty bonus (with 80%+): +3 Mascot Coins
- * - 5+ Day Streak bonus (with 80%+): +2 Mascot Coins
- */
+function isBeakedCharacter(character: MascotCharacter): boolean {
+  return character === 'quizzie' || character === 'atlas' || character === 'solaris';
+}
+
 export function calculateQuizMascotCoinsEarned(
   score: number,
   total: number,
@@ -698,8 +741,7 @@ export function calculateQuizMascotCoinsEarned(
 
 /**
  * Generates a standalone SVG string representing the customized mascot
- * (including character, unique pose, theme color aura, and equipped accessory)
- * for dynamic browser favicon, Apple touch icon, and desktop PWA app icon.
+ * with species-accurate geometry, facial anatomy, theme palette, and accessory.
  */
 export function generateMascotIconSvgString(
   character: MascotCharacter,
@@ -712,121 +754,130 @@ export function generateMascotIconSvgString(
     switch (character) {
       case 'foxy':
         return `
-          <!-- Foxy Unique Pose: Clever Crossed Paws & Front-Curled Bushy Tail -->
-          <path d="M 88 86 C 108 76, 114 96, 94 104 C 76 110, 56 108, 42 102 Z" fill="${palette.bodyStart}" />
-          <path d="M 100 88 C 110 86, 110 98, 98 102 Z" fill="#ffffff" />
-          <ellipse cx="60" cy="76" rx="34" ry="30" fill="${palette.bodyMid}" />
-          <polygon points="26,56 16,20 46,44" fill="${palette.bodyEnd}" />
-          <polygon points="28,52 21,26 42,44" fill="${palette.earInner}" />
-          <polygon points="94,56 104,20 74,44" fill="${palette.bodyEnd}" />
-          <polygon points="92,52 99,26 78,44" fill="${palette.earInner}" />
-          <path d="M 26 74 Q 42 92 60 88 Q 78 92 94 74 Q 86 102 60 102 Q 34 102 26 74 Z" fill="#ffffff" />
-          <!-- Crossed Paws -->
-          <ellipse cx="48" cy="92" rx="11" ry="6" transform="rotate(14 48 92)" fill="${palette.bodyEnd}" stroke="#ffffff" stroke-width="1.5" />
-          <ellipse cx="72" cy="92" rx="11" ry="6" transform="rotate(-14 72 92)" fill="${palette.bodyEnd}" stroke="#ffffff" stroke-width="1.5" />
+          <path d="M 80 86 C 108 72, 114 96, 94 106 C 78 112, 58 108, 46 100 Z" fill="${palette.bodyStart}" stroke="${palette.inkColor}" stroke-width="1.6" />
+          <path d="M 97 84 C 110 82, 111 98, 97 104 C 90 100, 91 89, 97 84 Z" fill="#ffffff" />
+          <path d="M 27 54 L 15 17 L 48 39 Z" fill="${palette.bodyEnd}" stroke="${palette.inkColor}" stroke-width="1.6" stroke-linejoin="round" />
+          <path d="M 29 49 L 21 25 L 43 40 Z" fill="${palette.earInner}" />
+          <path d="M 93 54 L 105 17 L 72 39 Z" fill="${palette.bodyEnd}" stroke="${palette.inkColor}" stroke-width="1.6" stroke-linejoin="round" />
+          <path d="M 91 49 L 99 25 L 77 40 Z" fill="${palette.earInner}" />
+          <path d="M 25 68 C 23 48, 39 36, 60 36 C 81 36, 97 48, 95 68 C 94 92, 79 106, 60 106 C 41 106, 26 92, 25 68 Z" fill="${palette.bodyMid}" stroke="${palette.inkColor}" stroke-width="1.8" />
+          <path d="M 26 69 Q 42 86 60 79 Q 78 86 94 69 Q 89 104 60 104 Q 31 104 26 69 Z" fill="#ffffff" />
+          <ellipse cx="49" cy="92" rx="11.5" ry="5.8" transform="rotate(14 49 92)" fill="${palette.wingStart}" stroke="#ffffff" stroke-width="1.5" />
+          <ellipse cx="71" cy="92" rx="11.5" ry="5.8" transform="rotate(-14 71 92)" fill="${palette.wingStart}" stroke="#ffffff" stroke-width="1.5" />
         `;
       case 'astro':
         return `
-          <!-- Astro Unique Pose: Zero-Gravity Star Reach -->
-          <path d="M 90 92 C 110 82, 112 58, 98 52" stroke="${palette.bodyEnd}" stroke-width="7" stroke-linecap="round" fill="none" />
-          <polygon points="30,52 22,22 50,40" fill="${palette.bodyMid}" />
-          <polygon points="90,52 98,22 70,40" fill="${palette.bodyMid}" />
-          <ellipse cx="60" cy="74" rx="35" ry="31" fill="${palette.bodyMid}" />
-          <ellipse cx="60" cy="84" rx="22" ry="18" fill="#ffffff" opacity="0.92" />
-          <!-- Raised Left Paw Reaching for Floating Star -->
-          <ellipse cx="24" cy="58" rx="8" ry="13" transform="rotate(-28 24 58)" fill="#ffffff" stroke="${palette.bodyEnd}" stroke-width="2" />
-          <polygon points="18,36 20,41 26,41 21,44 23,49 18,46 13,49 15,44 10,41 16,41" fill="#fbbf24" />
+          <path d="M 90 92 C 110 82, 111 56, 97 50" stroke="${palette.bodyEnd}" stroke-width="7" stroke-linecap="round" fill="none" />
+          <polygon points="28,50 20,19 48,37" fill="${palette.bodyMid}" stroke="${palette.inkColor}" stroke-width="1.6" stroke-linejoin="round" />
+          <polygon points="31,46 25,25 44,38" fill="#fbcfe8" />
+          <polygon points="92,50 100,19 72,37" fill="${palette.bodyMid}" stroke="${palette.inkColor}" stroke-width="1.6" stroke-linejoin="round" />
+          <polygon points="89,46 95,25 76,38" fill="#fbcfe8" />
+          <ellipse cx="60" cy="73" rx="35" ry="31" fill="${palette.bodyMid}" stroke="${palette.inkColor}" stroke-width="1.8" />
+          <ellipse cx="60" cy="84" rx="22" ry="18" fill="#ffffff" opacity="0.94" />
+          <ellipse cx="60" cy="89" rx="26" ry="5.5" fill="none" stroke="#38bdf8" stroke-width="2.4" />
+          <ellipse cx="23" cy="57" rx="7.5" ry="12" transform="rotate(-28 23 57)" fill="#ffffff" stroke="${palette.bodyEnd}" stroke-width="1.8" />
+          <polygon points="17,34 19,39 25,39 20,42 22,47 17,44 12,47 14,42 9,39 15,39" fill="#fbbf24" />
         `;
       case 'boba':
         return `
-          <!-- Boba Unique Pose: Zen Boba Tea Sip -->
-          <circle cx="30" cy="34" r="13" fill="${palette.capTop}" />
-          <circle cx="90" cy="34" r="13" fill="${palette.capTop}" />
-          <ellipse cx="60" cy="74" rx="37" ry="33" fill="#ffffff" stroke="${palette.bodyMid}" stroke-width="3" />
-          <!-- Holding Boba Cup in Center -->
-          <rect x="49" y="82" width="22" height="24" rx="5" fill="#fde68a" stroke="#d97706" stroke-width="2" />
-          <line x1="60" y1="73" x2="64" y2="84" stroke="#ec4899" stroke-width="3.5" stroke-linecap="round" />
-          <circle cx="54" cy="101" r="2.2" fill="#451a03" />
-          <circle cx="60" cy="102" r="2.2" fill="#451a03" />
-          <circle cx="66" cy="101" r="2.2" fill="#451a03" />
-          <ellipse cx="46" cy="92" rx="7" ry="5" fill="${palette.capTop}" />
-          <ellipse cx="74" cy="92" rx="7" ry="5" fill="${palette.capTop}" />
+          <circle cx="29" cy="34" r="12.5" fill="${palette.capTop}" stroke="${palette.inkColor}" stroke-width="1.5" />
+          <circle cx="91" cy="34" r="12.5" fill="${palette.capTop}" stroke="${palette.inkColor}" stroke-width="1.5" />
+          <ellipse cx="60" cy="74" rx="37" ry="33" fill="#ffffff" stroke="${palette.bodyEnd}" stroke-width="2.6" />
+          <ellipse cx="44" cy="63" rx="13.5" ry="15" transform="rotate(-14 44 63)" fill="${palette.capTop}" />
+          <ellipse cx="76" cy="63" rx="13.5" ry="15" transform="rotate(14 76 63)" fill="${palette.capTop}" />
+          <rect x="49" y="81" width="22" height="24" rx="5" fill="#fde68a" stroke="#b45309" stroke-width="1.8" />
+          <line x1="60" y1="72" x2="64" y2="82" stroke="#ec4899" stroke-width="3.2" stroke-linecap="round" />
+          <circle cx="54" cy="99" r="2.2" fill="#451a03" />
+          <circle cx="60" cy="100" r="2.2" fill="#451a03" />
+          <circle cx="66" cy="99" r="2.2" fill="#451a03" />
+          <ellipse cx="46" cy="91" rx="7" ry="5" fill="${palette.capTop}" />
+          <ellipse cx="74" cy="91" rx="7" ry="5" fill="${palette.capTop}" />
         `;
       case 'sparky':
         return `
-          <!-- Sparky Unique Pose: Wing-Spread Flame Puff -->
-          <path d="M 26 70 L 6 46 L 16 74 L 8 86 L 28 84 Z" fill="${palette.wingStart}" />
-          <path d="M 94 70 L 114 46 L 104 74 L 112 86 L 92 84 Z" fill="${palette.wingStart}" />
-          <path d="M 38 42 C 30 22, 20 18, 22 32 C 23 40, 32 46, 38 46 Z" fill="#fbbf24" />
-          <path d="M 82 42 C 90 22, 100 18, 98 32 C 97 40, 88 46, 82 46 Z" fill="#fbbf24" />
-          <ellipse cx="60" cy="76" rx="34" ry="31" fill="${palette.bodyMid}" />
+          <path d="M 27 68 L 5 42 L 14 70 L 7 84 L 29 82 Z" fill="${palette.wingStart}" stroke="${palette.inkColor}" stroke-width="1.6" stroke-linejoin="round" />
+          <path d="M 93 68 L 115 42 L 106 70 L 113 84 L 91 82 Z" fill="${palette.wingStart}" stroke="${palette.inkColor}" stroke-width="1.6" stroke-linejoin="round" />
+          <path d="M 38 42 C 29 21, 18 18, 21 32 C 22 40, 31 46, 38 46 Z" fill="#fbbf24" stroke="#92400e" stroke-width="1.4" />
+          <path d="M 82 42 C 91 21, 102 18, 99 32 C 98 40, 89 46, 82 46 Z" fill="#fbbf24" stroke="#92400e" stroke-width="1.4" />
+          <ellipse cx="60" cy="75" rx="34" ry="31" fill="${palette.bodyMid}" stroke="${palette.inkColor}" stroke-width="1.8" />
           <ellipse cx="60" cy="86" rx="22" ry="18" fill="#fef3c7" />
-          <circle cx="84" cy="76" r="5" fill="#fb923c" opacity="0.85" />
-          <circle cx="92" cy="72" r="3.5" fill="#fde047" />
+          <path d="M 80 73 C 90 66, 98 73, 91 81 C 86 84, 81 79, 80 73 Z" fill="#f97316" />
+          <circle cx="88" cy="75" r="3" fill="#fde047" />
         `;
       case 'pixel':
         return `
-          <!-- Pixel Unique Pose: Axolotl Frills & Peace-Sign Wave -->
-          <path d="M 26 52 L 8 42 M 24 64 L 6 62 M 26 76 L 10 80" stroke="#f472b6" stroke-width="5" stroke-linecap="round" />
-          <path d="M 94 52 L 112 42 M 96 64 L 114 62 M 94 76 L 110 80" stroke="#f472b6" stroke-width="5" stroke-linecap="round" />
-          <ellipse cx="60" cy="74" rx="34" ry="30" fill="${palette.bodyStart}" />
-          <ellipse cx="60" cy="84" rx="23" ry="17" fill="#ffffff" opacity="0.9" />
-          <!-- Peace Sign Hand -->
-          <circle cx="24" cy="84" r="7" fill="${palette.bodyStart}" stroke="#ffffff" stroke-width="1.5" />
-          <line x1="21" y1="78" x2="18" y2="70" stroke="${palette.bodyStart}" stroke-width="3.5" stroke-linecap="round" />
-          <line x1="26" y1="78" x2="28" y2="70" stroke="${palette.bodyStart}" stroke-width="3.5" stroke-linecap="round" />
+          <path d="M 26 52 L 8 40 M 24 64 L 6 62 M 26 76 L 10 82" stroke="#f472b6" stroke-width="5.5" stroke-linecap="round" />
+          <path d="M 94 52 L 112 40 M 96 64 L 114 62 M 94 76 L 110 82" stroke="#f472b6" stroke-width="5.5" stroke-linecap="round" />
+          <ellipse cx="60" cy="74" rx="34" ry="30" fill="${palette.bodyStart}" stroke="${palette.inkColor}" stroke-width="1.8" />
+          <ellipse cx="60" cy="85" rx="22" ry="17" fill="#ffffff" opacity="0.92" />
+          <circle cx="22" cy="82" r="6.5" fill="${palette.bodyStart}" stroke="#ffffff" stroke-width="1.5" />
+          <line x1="19" y1="76" x2="16" y2="68" stroke="${palette.bodyStart}" stroke-width="3.2" stroke-linecap="round" />
+          <line x1="24" y1="76" x2="27" y2="68" stroke="${palette.bodyStart}" stroke-width="3.2" stroke-linecap="round" />
+          <rect x="96" y="24" width="6" height="6" rx="1" fill="#38bdf8" />
         `;
       case 'zeno':
         return `
-          <!-- Zeno Unique Pose: Heroic Shiba Salute & Red Scarf -->
-          <polygon points="28,52 20,20 48,40" fill="${palette.bodyMid}" />
-          <polygon points="92,52 100,20 72,40" fill="${palette.bodyMid}" />
-          <ellipse cx="60" cy="74" rx="35" ry="31" fill="${palette.bodyStart}" />
-          <path d="M 28 76 Q 45 64 60 76 Q 75 64 92 76 Q 86 104 60 104 Q 34 104 28 76 Z" fill="#ffffff" />
-          <!-- Heroic Red Scholar Scarf -->
-          <path d="M 32 92 Q 60 102 88 92 L 96 102 L 82 106 L 78 96 Z" fill="#e11d48" />
-          <!-- Salute Paw -->
-          <ellipse cx="26" cy="58" rx="9" ry="5.5" transform="rotate(-35 26 58)" fill="#ffffff" stroke="${palette.bodyMid}" stroke-width="2" />
+          <path d="M 88 86 C 106 78, 108 58, 94 56" stroke="${palette.bodyMid}" stroke-width="8" stroke-linecap="round" fill="none" />
+          <polygon points="28,50 20,20 48,38" fill="${palette.bodyMid}" stroke="${palette.inkColor}" stroke-width="1.6" stroke-linejoin="round" />
+          <polygon points="31,46 25,26 44,39" fill="#fef3c7" />
+          <polygon points="92,50 100,20 72,38" fill="${palette.bodyMid}" stroke="${palette.inkColor}" stroke-width="1.6" stroke-linejoin="round" />
+          <polygon points="89,46 95,26 76,39" fill="#fef3c7" />
+          <ellipse cx="60" cy="74" rx="35" ry="31" fill="${palette.bodyStart}" stroke="${palette.inkColor}" stroke-width="1.8" />
+          <path d="M 27 74 Q 44 62 60 74 Q 76 62 93 74 Q 87 104 60 104 Q 33 104 27 74 Z" fill="#fffbeb" />
+          <path d="M 32 91 Q 60 101 88 91 L 101 99 L 90 105 L 80 96 Z" fill="#e11d48" stroke="#881337" stroke-width="1" />
+          <ellipse cx="25" cy="56" rx="9.5" ry="5.5" transform="rotate(-32 25 56)" fill="#fffbeb" stroke="${palette.inkColor}" stroke-width="1.5" />
         `;
       case 'nova':
         return `
-          <!-- Nova Unique Pose: Magical Prancing Unicorn & Spiraled Horn -->
-          <ellipse cx="60" cy="76" rx="34" ry="30" fill="#ffffff" stroke="${palette.bodyStart}" stroke-width="3" />
-          <path d="M 26 52 Q 14 68 24 88" stroke="#c084fc" stroke-width="8" stroke-linecap="round" fill="none" />
-          <polygon points="60,12 52,44 68,44" fill="#fbbf24" stroke="#d97706" stroke-width="1.5" />
-          <!-- Prancing Front Hooves -->
-          <ellipse cx="34" cy="92" rx="7" ry="5" fill="#fbbf24" />
-          <ellipse cx="86" cy="86" rx="7" ry="5" fill="#fbbf24" />
+          <path d="M 28 46 C 10 55, 9 78, 25 89" stroke="#f472b6" stroke-width="7.5" stroke-linecap="round" fill="none" />
+          <polygon points="34,46 24,22 46,36" fill="#ffffff" stroke="${palette.bodyMid}" stroke-width="1.8" stroke-linejoin="round" />
+          <polygon points="86,46 96,22 74,36" fill="#ffffff" stroke="${palette.bodyMid}" stroke-width="1.8" stroke-linejoin="round" />
+          <polygon points="60,10 52,42 68,42" fill="#fbbf24" stroke="#b45309" stroke-width="1.5" />
+          <ellipse cx="60" cy="75" rx="34" ry="30" fill="#ffffff" stroke="${palette.bodyMid}" stroke-width="2.2" />
+          <ellipse cx="60" cy="85" rx="22" ry="17" fill="${palette.earInner}" opacity="0.65" />
+          <ellipse cx="33" cy="89" rx="7.5" ry="5" transform="rotate(-18 33 89)" fill="#fbbf24" stroke="#92400e" stroke-width="1.2" />
+          <ellipse cx="87" cy="83" rx="7.5" ry="5" transform="rotate(18 87 83)" fill="#fbbf24" stroke="#92400e" stroke-width="1.2" />
         `;
       case 'atlas':
         return `
-          <!-- Atlas Unique Pose: Emperor Penguin & Golden Compass -->
-          <ellipse cx="60" cy="74" rx="35" ry="33" fill="#0f172a" />
-          <ellipse cx="60" cy="80" rx="24" ry="25" fill="#ffffff" />
-          <!-- Golden Compass held in right flipper -->
-          <circle cx="90" cy="86" r="9" fill="#fbbf24" stroke="#b45309" stroke-width="2" />
-          <polygon points="90,80 92,86 90,92 88,86" fill="#ef4444" />
+          <ellipse cx="60" cy="74" rx="35" ry="33" fill="#0f172a" stroke="${palette.bodyStart}" stroke-width="2" />
+          <ellipse cx="60" cy="81" rx="24" ry="24" fill="#ffffff" />
+          <path d="M 40 73 Q 60 83 80 73 Q 60 78 40 73 Z" fill="#fbbf24" />
+          <circle cx="91" cy="86" r="9.5" fill="#fbbf24" stroke="#78350f" stroke-width="1.8" />
+          <circle cx="91" cy="86" r="6" fill="#fffbeb" />
+          <polygon points="91,80 93,86 91,92 89,86" fill="#ef4444" />
         `;
       case 'solaris':
         return `
-          <!-- Solaris Unique Pose: Radiant Sunburst Crest Phoenix -->
-          <polygon points="60,8 48,36 60,28 72,36" fill="#fbbf24" />
-          <path d="M 22 76 L 6 50 L 20 58 L 10 38 L 30 52 Z" fill="#f97316" />
-          <path d="M 98 76 L 114 50 L 100 58 L 110 38 L 90 52 Z" fill="#f97316" />
-          <ellipse cx="60" cy="76" rx="34" ry="30" fill="${palette.bodyMid}" />
-          <ellipse cx="60" cy="86" rx="22" ry="18" fill="#fde68a" />
+          <polygon points="60,7 48,36 60,28 72,36" fill="#fbbf24" stroke="#b45309" stroke-width="1.2" />
+          <path d="M 24 76 L 6 48 L 19 57 L 10 37 L 30 52 Z" fill="#f97316" stroke="#9a3412" stroke-width="1.3" />
+          <path d="M 96 76 L 114 48 L 101 57 L 110 37 L 90 52 Z" fill="#f97316" stroke="#9a3412" stroke-width="1.3" />
+          <ellipse cx="60" cy="76" rx="34" ry="30" fill="${palette.bodyMid}" stroke="${palette.inkColor}" stroke-width="1.8" />
+          <ellipse cx="60" cy="86" rx="22" ry="18" fill="#fef3c7" />
         `;
       case 'quizzie':
       default:
         return `
-          <!-- Quizzie Unique Pose: Professor's Raised Wing & Golden Quill -->
-          <ellipse cx="60" cy="74" rx="35" ry="32" fill="${palette.bodyMid}" />
-          <ellipse cx="60" cy="82" rx="24" ry="21" fill="#ffffff" opacity="0.92" />
-          <path d="M 25 68 C 12 52, 14 38, 28 48" fill="${palette.wingStart}" />
-          <!-- Golden Feather Quill in Raised Left Wing -->
-          <path d="M 16 48 Q 8 28 24 22 Q 26 36 16 48 Z" fill="#fbbf24" />
+          <path d="M 25 68 C 11 53, 14 37, 29 48 Z" fill="${palette.wingStart}" stroke="${palette.inkColor}" stroke-width="1.5" />
+          <path d="M 16 48 C 9 30, 19 16, 28 21 C 28 33, 22 42, 16 48 Z" fill="#fbbf24" stroke="#92400e" stroke-width="1.1" />
+          <path d="M 95 66 C 107 74, 105 91, 92 94 Z" fill="${palette.wingStart}" stroke="${palette.inkColor}" stroke-width="1.5" />
+          <path d="M 30 48 L 20 29 L 43 41 Z" fill="${palette.wingStart}" stroke="${palette.inkColor}" stroke-width="1.4" />
+          <path d="M 90 48 L 100 29 L 77 41 Z" fill="${palette.wingStart}" stroke="${palette.inkColor}" stroke-width="1.4" />
+          <ellipse cx="60" cy="74" rx="35" ry="32" fill="${palette.bodyMid}" stroke="${palette.inkColor}" stroke-width="1.8" />
+          <ellipse cx="60" cy="83" rx="24" ry="21" fill="#ffffff" opacity="0.94" />
         `;
     }
+  };
+
+  const renderFaceFeatureSvg = () => {
+    const beaked = isBeakedCharacter(character);
+    if (beaked) {
+      return `<polygon points="54.5,68 65.5,68 60,76.5" fill="#f59e0b" stroke="${palette.inkColor}" stroke-width="1.2" stroke-linejoin="round" />`;
+    }
+    return `
+      <ellipse cx="60" cy="69.5" rx="4.2" ry="3" fill="${palette.inkColor}" />
+      <path d="M 55 74.5 Q 60 79 65 74.5" stroke="${palette.inkColor}" stroke-width="2.1" stroke-linecap="round" fill="none" />
+    `;
   };
 
   const renderAccessoryIconLayer = () => {
@@ -835,9 +886,9 @@ export function generateMascotIconSvgString(
     switch (accessory) {
       case 'scholar_glasses':
         inner = `
-          <circle cx="44" cy="64" r="14" stroke="#fbbf24" stroke-width="3" fill="none" />
-          <circle cx="76" cy="64" r="14" stroke="#fbbf24" stroke-width="3" fill="none" />
-          <line x1="58" y1="64" x2="62" y2="64" stroke="#fbbf24" stroke-width="3" />
+          <circle cx="44" cy="62" r="14" stroke="#fbbf24" stroke-width="3" fill="rgba(255,255,255,0.1)" />
+          <circle cx="76" cy="62" r="14" stroke="#fbbf24" stroke-width="3" fill="rgba(255,255,255,0.1)" />
+          <line x1="58" y1="62" x2="62" y2="62" stroke="#fbbf24" stroke-width="3" />
         `;
         break;
       case 'bow_tie':
@@ -855,9 +906,9 @@ export function generateMascotIconSvgString(
         break;
       case 'headphones':
         inner = `
-          <path d="M 24 64 A 36 36 0 0 1 96 64" stroke="#0f172a" stroke-width="6" fill="none" />
-          <rect x="16" y="54" width="10" height="22" rx="5" fill="#38bdf8" stroke="#0f172a" stroke-width="2" />
-          <rect x="94" y="54" width="10" height="22" rx="5" fill="#38bdf8" stroke="#0f172a" stroke-width="2" />
+          <path d="M 24 62 A 36 36 0 0 1 96 62" stroke="#0f172a" stroke-width="6" fill="none" />
+          <rect x="16" y="52" width="10" height="22" rx="5" fill="#38bdf8" stroke="#0f172a" stroke-width="2" />
+          <rect x="94" y="52" width="10" height="22" rx="5" fill="#38bdf8" stroke="#0f172a" stroke-width="2" />
         `;
         break;
       case 'explorer_goggles':
@@ -881,8 +932,8 @@ export function generateMascotIconSvgString(
         break;
       case 'detective_monocle':
         inner = `
-          <circle cx="76" cy="64" r="14" stroke="#fbbf24" stroke-width="3.5" fill="rgba(56,189,248,0.18)" />
-          <path d="M 88 70 Q 94 86 84 98" stroke="#fbbf24" stroke-width="2" fill="none" stroke-dasharray="2 2" />
+          <circle cx="76" cy="62" r="14" stroke="#fbbf24" stroke-width="3.5" fill="rgba(56,189,248,0.18)" />
+          <path d="M 88 68 Q 94 84 84 96" stroke="#fbbf24" stroke-width="2" fill="none" stroke-dasharray="2 2" />
         `;
         break;
       case 'viking_helm':
@@ -922,8 +973,8 @@ export function generateMascotIconSvgString(
         break;
       case 'cyber_visor':
         inner = `
-          <rect x="26" y="54" width="68" height="19" rx="9" fill="#06b6d4" fill-opacity="0.82" stroke="#f472b6" stroke-width="2.5" />
-          <line x1="34" y1="60" x2="86" y2="60" stroke="#ffffff" stroke-width="2" stroke-opacity="0.8" />
+          <rect x="26" y="52" width="68" height="19" rx="9" fill="#06b6d4" fill-opacity="0.82" stroke="#f472b6" stroke-width="2.5" />
+          <line x1="34" y1="58" x2="86" y2="58" stroke="#ffffff" stroke-width="2" stroke-opacity="0.8" />
         `;
         break;
       case 'royal_crown':
@@ -949,14 +1000,13 @@ export function generateMascotIconSvgString(
     </defs>
     <rect x="4" y="4" width="112" height="112" rx="28" fill="url(#bgGrad)" stroke="${palette.accent}" stroke-width="3" />
     ${renderCharacterIconLayer()}
-    <!-- Expressive Mascot Eyes -->
-    <circle cx="44" cy="64" r="10" fill="#ffffff" />
-    <circle cx="76" cy="64" r="10" fill="#ffffff" />
-    <circle cx="44" cy="64" r="5.5" fill="#1e1b4b" />
-    <circle cx="76" cy="64" r="5.5" fill="#1e1b4b" />
-    <circle cx="41.5" cy="61.5" r="2.2" fill="#ffffff" />
-    <circle cx="73.5" cy="61.5" r="2.2" fill="#ffffff" />
-    <polygon points="56,70 64,70 60,77" fill="#f59e0b" />
+    <circle cx="44" cy="62" r="10.5" fill="#ffffff" stroke="${palette.inkColor}" stroke-width="1.2" />
+    <circle cx="76" cy="62" r="10.5" fill="#ffffff" stroke="${palette.inkColor}" stroke-width="1.2" />
+    <circle cx="44" cy="62" r="6" fill="${palette.inkColor}" />
+    <circle cx="76" cy="62" r="6" fill="${palette.inkColor}" />
+    <circle cx="41.8" cy="59.5" r="2.4" fill="#ffffff" />
+    <circle cx="73.8" cy="59.5" r="2.4" fill="#ffffff" />
+    ${renderFaceFeatureSvg()}
     ${renderAccessoryIconLayer()}
   </svg>`;
 }
@@ -985,11 +1035,36 @@ export const MASCOT_APP_ICON_MAP: Record<MascotCharacter, string> = {
 
 let customManifestBlobUrl: string | null = null;
 
-/**
- * Dynamically updates the website's <link rel="icon">, <link rel="apple-touch-icon">,
- * and PWA Web App Manifest (<link rel="manifest">) so both the browser tab icon
- * and desktop / home-screen app icon match the user's chosen mascot app icon!
- */
+function drawCanvasStarBadge(ctx: CanvasRenderingContext2D, size: number, accentColor: string) {
+  const badgeSize = Math.round(size * 0.22);
+  const pad = Math.round(size * 0.05);
+  const cx = pad + badgeSize / 2;
+  const cy = pad + badgeSize / 2;
+
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+  ctx.beginPath();
+  ctx.arc(cx, cy, badgeSize / 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = accentColor;
+  ctx.lineWidth = Math.max(2, Math.round(size * 0.012));
+  ctx.stroke();
+
+  const outerR = badgeSize * 0.28;
+  const innerR = badgeSize * 0.13;
+  ctx.fillStyle = '#fde047';
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const angle = (i * Math.PI) / 4 - Math.PI / 2;
+    const r = i % 2 === 0 ? outerR : innerR;
+    const px = cx + Math.cos(angle) * r;
+    const py = cy + Math.sin(angle) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+}
+
 export function syncMascotFaviconAndDesktopIcon(
   character: MascotCharacter,
   theme: MascotColorTheme,
@@ -1001,14 +1076,13 @@ export function syncMascotFaviconAndDesktopIcon(
     const iconUrl = getMascotIconDataUrl(character, theme, accessory);
     const mascotMeta = MASCOT_CATALOG.find((m) => m.id === character) || MASCOT_CATALOG[0];
 
-    // 1. Update favicon & shortcut icon immediately
     let iconLink = document.querySelector("link[rel='icon']") as HTMLLinkElement | null;
     if (!iconLink) {
       iconLink = document.createElement('link');
       iconLink.rel = 'icon';
       document.head.appendChild(iconLink);
     }
-    iconLink.type = iconUrl.endsWith('.jpg') ? 'image/jpeg' : 'image/svg+xml';
+    iconLink.type = 'image/svg+xml';
     iconLink.href = iconUrl;
 
     let shortcutLink = document.querySelector("link[rel='shortcut icon']") as HTMLLinkElement | null;
@@ -1019,7 +1093,6 @@ export function syncMascotFaviconAndDesktopIcon(
     }
     shortcutLink.href = iconUrl;
 
-    // 2. Render rounded app icon PNGs on an offscreen canvas for Apple Touch Icon & Desktop PWA Manifest
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
@@ -1030,7 +1103,6 @@ export function syncMascotFaviconAndDesktopIcon(
           canvas.height = size;
           const ctx = canvas.getContext('2d');
           if (ctx) {
-            // Rounded app-icon squircle clip
             const r = Math.round(size * 0.22);
             ctx.beginPath();
             ctx.moveTo(r, 0);
@@ -1047,22 +1119,8 @@ export function syncMascotFaviconAndDesktopIcon(
 
             ctx.drawImage(img, 0, 0, size, size);
 
-            // If user also equipped an accessory badge, composite a small badge indicator in top-left
-            const accMeta = MASCOT_ACCESSORY_CATALOG.find((a) => a.id === accessory);
-            if (accMeta && accMeta.id !== 'none') {
-              const badgeSize = Math.round(size * 0.22);
-              const pad = Math.round(size * 0.05);
-              ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-              ctx.beginPath();
-              ctx.arc(pad + badgeSize / 2, pad + badgeSize / 2, badgeSize / 2, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.strokeStyle = '#fbbf24';
-              ctx.lineWidth = Math.max(2, Math.round(size * 0.012));
-              ctx.stroke();
-              ctx.font = `${Math.round(badgeSize * 0.62)}px sans-serif`;
-              ctx.textAlign = 'center';
-              ctx.textBaseline = 'middle';
-              ctx.fillText(accMeta.previewEmoji, pad + badgeSize / 2, pad + badgeSize / 2 + 2);
+            if (accessory !== 'none') {
+              drawCanvasStarBadge(ctx, size, THEME_PALETTES[theme]?.accent || '#fbbf24');
             }
 
             return canvas.toDataURL('image/png');
@@ -1090,7 +1148,6 @@ export function syncMascotFaviconAndDesktopIcon(
         }
         appleLink.href = png192;
 
-        // Update Web App Manifest for Desktop / Home Screen installation
         const dynamicManifest = {
           name: `Quiz Me! — ${mascotMeta.title}`,
           short_name: 'Quiz Me!',
@@ -1140,9 +1197,6 @@ export function syncMascotFaviconAndDesktopIcon(
   }
 }
 
-/**
- * Downloads a crisp 512x512 PNG of the user's personalized mascot desktop icon
- */
 export function downloadCustomMascotDesktopIcon(
   character: MascotCharacter,
   theme: MascotColorTheme,
@@ -1176,21 +1230,8 @@ export function downloadCustomMascotDesktopIcon(
 
     ctx.drawImage(img, 0, 0, size, size);
 
-    const accMeta = MASCOT_ACCESSORY_CATALOG.find((a) => a.id === accessory);
-    if (accMeta && accMeta.id !== 'none') {
-      const badgeSize = Math.round(size * 0.2);
-      const pad = Math.round(size * 0.05);
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-      ctx.beginPath();
-      ctx.arc(pad + badgeSize / 2, pad + badgeSize / 2, badgeSize / 2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#fbbf24';
-      ctx.lineWidth = 6;
-      ctx.stroke();
-      ctx.font = `${Math.round(badgeSize * 0.62)}px sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(accMeta.previewEmoji, pad + badgeSize / 2, pad + badgeSize / 2 + 2);
+    if (accessory !== 'none') {
+      drawCanvasStarBadge(ctx, size, THEME_PALETTES[theme]?.accent || '#fbbf24');
     }
 
     const pngUrl = canvas.toDataURL('image/png');
@@ -1292,12 +1333,16 @@ export function saveMascotPreferences(
   const nextUnlockedMascots = unlockedMascots ?? current.unlockedMascots;
   const nextUnlockedAcc = unlockedAccessories ?? current.unlockedAccessories;
 
-  localStorage.setItem(MASCOT_STORAGE_KEYS.CHARACTER, nextChar);
-  localStorage.setItem(MASCOT_STORAGE_KEYS.THEME, nextTheme);
-  localStorage.setItem(MASCOT_STORAGE_KEYS.ACCESSORY, nextAcc);
-  localStorage.setItem(MASCOT_STORAGE_KEYS.COINS, String(nextCoins));
-  localStorage.setItem(MASCOT_STORAGE_KEYS.UNLOCKED_MASCOTS, JSON.stringify(nextUnlockedMascots));
-  localStorage.setItem(MASCOT_STORAGE_KEYS.UNLOCKED_ACCESSORIES, JSON.stringify(nextUnlockedAcc));
+  try {
+    localStorage.setItem(MASCOT_STORAGE_KEYS.CHARACTER, nextChar);
+    localStorage.setItem(MASCOT_STORAGE_KEYS.THEME, nextTheme);
+    localStorage.setItem(MASCOT_STORAGE_KEYS.ACCESSORY, nextAcc);
+    localStorage.setItem(MASCOT_STORAGE_KEYS.COINS, String(nextCoins));
+    localStorage.setItem(MASCOT_STORAGE_KEYS.UNLOCKED_MASCOTS, JSON.stringify(nextUnlockedMascots));
+    localStorage.setItem(MASCOT_STORAGE_KEYS.UNLOCKED_ACCESSORIES, JSON.stringify(nextUnlockedAcc));
+  } catch {
+    // ignore storage quota errors
+  }
 
   syncMascotFaviconAndDesktopIcon(nextChar, nextTheme, nextAcc);
 
@@ -1333,7 +1378,6 @@ export function useMascotPreferences() {
   const [prefs, setPrefs] = useState(getSavedMascotPreferences);
 
   useEffect(() => {
-    // Ensure website & desktop icon is synced on mount
     syncMascotFaviconAndDesktopIcon(prefs.character, prefs.theme, prefs.accessory);
 
     const handleUpdate = () => {
@@ -1480,6 +1524,10 @@ interface MascotAvatarProps {
   character?: MascotCharacter;
   theme?: MascotColorTheme;
   accessory?: MascotAccessory;
+  trackCursor?: boolean;
+  animationsEnabled?: boolean;
+  enableAutoSleep?: boolean;
+  idleSleepTimeoutMs?: number;
 }
 
 const SIZE_MAP: Record<NonNullable<MascotAvatarProps['size']>, string> = {
@@ -1499,43 +1547,149 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
   character: propCharacter,
   theme: propTheme,
   accessory: propAccessory,
+  trackCursor = true,
+  animationsEnabled,
+  enableAutoSleep,
+  idleSleepTimeoutMs = 30000,
 }) => {
   const uid = useId().replace(/:/g, '');
-  const [isBouncing, setIsBouncing] = useState(false);
+  const motionCfg = useMotionConfig();
+  const canAnimateMascot =
+    (animationsEnabled !== undefined ? animationsEnabled : motionCfg.mascotAnimationsEnabled) &&
+    motionCfg.canAnimate;
+  const shouldAutoSleep = enableAutoSleep !== undefined ? enableAutoSleep : interactive && size !== 'xs';
+
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [isHighFiving, setIsHighFiving] = useState(false);
   const [burstCounter, setBurstCounter] = useState(0);
+  const [isAsleep, setIsAsleep] = useState(false);
+  const [eyeOffset, setEyeOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const bounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const sleepTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { mascotCharacter, mascotTheme, mascotAccessory } = useMascotPreferences();
 
   const activeCharacter = propCharacter || mascotCharacter;
   const activeTheme = propTheme || mascotTheme;
   const activeAccessory = propAccessory !== undefined ? propAccessory : mascotAccessory;
   const palette = THEME_PALETTES[activeTheme] || THEME_PALETTES.indigo;
+  const effectiveMood: MascotMood = mood === 'idle' && isAsleep ? 'sleepy' : mood;
+
+  useEffect(() => {
+    return () => {
+      if (bounceTimerRef.current) clearTimeout(bounceTimerRef.current);
+      if (sleepTimerRef.current) clearTimeout(sleepTimerRef.current);
+    };
+  }, []);
+
+  // Inactivity sleepy timer when idle (wakes immediately on pointer/key/mood activity)
+  useEffect(() => {
+    if (!shouldAutoSleep || !canAnimateMascot || mood !== 'idle') {
+      setIsAsleep(false);
+      return;
+    }
+
+    const resetSleepTimer = () => {
+      setIsAsleep(false);
+      if (sleepTimerRef.current) clearTimeout(sleepTimerRef.current);
+      sleepTimerRef.current = setTimeout(() => {
+        setIsAsleep(true);
+      }, idleSleepTimeoutMs);
+    };
+
+    resetSleepTimer();
+    const wakeEvents: Array<keyof WindowEventMap> = ['pointerdown', 'keydown', 'scroll'];
+    wakeEvents.forEach((evt) => window.addEventListener(evt, resetSleepTimer, { passive: true }));
+
+    return () => {
+      if (sleepTimerRef.current) clearTimeout(sleepTimerRef.current);
+      wakeEvents.forEach((evt) => window.removeEventListener(evt, resetSleepTimer));
+    };
+  }, [shouldAutoSleep, canAnimateMascot, mood, idleSleepTimeoutMs]);
+
+  // Desktop cursor-tracking pupils (guarded to fine-pointer desktop & awake eyes)
+  useEffect(() => {
+    if (
+      !trackCursor ||
+      !canAnimateMascot ||
+      !motionCfg.isDesktopFinePointer ||
+      effectiveMood === 'sleepy' ||
+      effectiveMood === 'happy' ||
+      effectiveMood === 'celebrate' ||
+      effectiveMood === 'trophy'
+    ) {
+      setEyeOffset({ x: 0, y: 0 });
+      return;
+    }
+
+    let rafId = 0;
+    const onPointerMove = (e: PointerEvent) => {
+      if (rafId) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        const el = containerRef.current;
+        if (!el) return;
+        const rect = el.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        setEyeOffset(computeClampedPupilOffset(e.clientX - cx, e.clientY - cy));
+      });
+    };
+
+    const onWindowBlur = () => setEyeOffset({ x: 0, y: 0 });
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('blur', onWindowBlur);
+
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('blur', onWindowBlur);
+    };
+  }, [trackCursor, canAnimateMascot, motionCfg.isDesktopFinePointer, effectiveMood]);
 
   const handleClick = () => {
+    setIsAsleep(false);
     if (interactive) {
-      setIsBouncing(true);
-      setBurstCounter((c) => c + 1);
-      setTimeout(() => setIsBouncing(false), 600);
+      playSyncedSound('ui.pop', { soundSyncEnabled: motionCfg.soundSyncEnabled });
+      if (bounceTimerRef.current) {
+        clearTimeout(bounceTimerRef.current);
+      }
+      setIsHighFiving(false);
+      // Force clean CSS animation replay across rapid clicks
+      requestAnimationFrame(() => {
+        setIsHighFiving(true);
+        setBurstCounter((c) => c + 1);
+      });
+      bounceTimerRef.current = setTimeout(() => {
+        setIsHighFiving(false);
+        bounceTimerRef.current = null;
+      }, 650);
     }
     if (onClick) onClick();
   };
 
-  const getMoodMotionClass = () => {
-    if (isBouncing) return 'animate-mascot-highfive';
-    switch (mood) {
+  const getRigClass = () => {
+    if (!canAnimateMascot) return 'qm-mascot-rig';
+    if (isHighFiving) return 'qm-mascot-rig qm-mascot-rig-highfive';
+    switch (effectiveMood) {
       case 'celebrate':
       case 'trophy':
-        return 'animate-mascot-celebrate';
+        return 'qm-mascot-rig qm-mascot-rig-celebrate';
       case 'happy':
       case 'streak':
-        return 'animate-mascot-idle hover:scale-105';
+        return 'qm-mascot-rig qm-mascot-rig-happy';
       case 'thinking':
+        return 'qm-mascot-rig qm-mascot-rig-thinking';
       case 'confused':
-        return 'animate-mascot-thinking';
+        return 'qm-mascot-rig qm-mascot-rig-confused';
       case 'encourage':
       case 'comforting':
-        return 'animate-mascot-encourage';
+        return 'qm-mascot-rig qm-mascot-rig-encourage';
+      case 'sleepy':
+      case 'teacher':
+      case 'idle':
       default:
-        return 'animate-mascot-idle hover:scale-105';
+        return 'qm-mascot-rig qm-mascot-rig-idle';
     }
   };
 
@@ -1543,295 +1697,516 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
   const bellyGradId = `mascotBelly_${uid}`;
   const wingGradId = `mascotWing_${uid}`;
   const goldGradId = `mascotGold_${uid}`;
+  const glossGradId = `mascotGloss_${uid}`;
+  const flameGradId = `mascotFlame_${uid}`;
 
-  // Render each mascot's UNIQUE POSE & SILHOUETTE
   const renderUniqueCharacterPose = () => {
     switch (activeCharacter) {
       case 'foxy':
-        // Foxy Unique Pose: Clever Crossed Paws & Front-Curled Bushy Tail
         return (
-          <>
-            {/* Bushy Fox Tail curling around right side to front */}
+          <g>
+            {/* Fluffy articulated tail wagging gently */}
+            <g className="qm-mascot-tail">
+              <path
+                d="M 82 88 C 108 72, 118 92, 100 104 C 84 113, 64 109, 52 102 Z"
+                fill={`url(#${bodyGradId})`}
+                stroke={palette.inkColor}
+                strokeWidth="1.5"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M 98 85 C 110 83, 112 97, 99 103 C 91 98, 92 89, 98 85 Z"
+                fill="#ffffff"
+              />
+            </g>
+
+            {/* Pointed Kitsune Ears with inner tufts */}
+            <g className="qm-mascot-limb-l">
+              <path
+                d="M 27 54 L 14 16 L 48 39 Z"
+                fill={`url(#${wingGradId})`}
+                stroke={palette.inkColor}
+                strokeWidth="1.5"
+                strokeLinejoin="round"
+              />
+              <path d="M 29 49 L 20 24 L 43 40 Z" fill={palette.earInner} />
+            </g>
+            <g className="qm-mascot-limb-r">
+              <path
+                d="M 93 54 L 106 16 L 72 39 Z"
+                fill={`url(#${wingGradId})`}
+                stroke={palette.inkColor}
+                strokeWidth="1.5"
+                strokeLinejoin="round"
+              />
+              <path d="M 91 49 L 100 24 L 77 40 Z" fill={palette.earInner} />
+            </g>
+
+            {/* Sculpted Fox Cheek-Tapered Silhouette */}
             <path
-              d="M 84 88 C 110 76, 118 96, 98 106 C 82 112, 66 110, 52 104 Z"
+              d="M 24 68 C 22 48, 38 35, 60 35 C 82 35, 98 48, 96 68 C 94 91, 80 106, 60 106 C 40 106, 26 91, 24 68 Z"
               fill={`url(#${bodyGradId})`}
+              stroke={palette.inkColor}
+              strokeWidth="1.6"
             />
+            {/* Forehead highlight crescent */}
+            <ellipse cx="60" cy="43" rx="22" ry="6.5" fill={`url(#${glossGradId})`} />
+
+            {/* Crisp White Fox Cheek Mask */}
             <path
-              d="M 100 88 C 112 85, 112 99, 100 104 C 94 106, 90 96, 100 88 Z"
-              fill="#ffffff"
-            />
-            {/* Pointed Fox Ears */}
-            <polygon points="24,54 14,16 46,42" fill={`url(#${wingGradId})`} />
-            <polygon points="27,50 19,24 41,42" fill={palette.earInner} />
-            <polygon points="96,54 106,16 74,42" fill={`url(#${wingGradId})`} />
-            <polygon points="93,50 101,24 79,42" fill={palette.earInner} />
-            {/* Fox Head & Torso */}
-            <ellipse cx="60" cy="74" rx="36" ry="32" fill={`url(#${bodyGradId})`} />
-            {/* White Fox Cheek Fur */}
-            <path
-              d="M 24 74 Q 42 92 60 86 Q 78 92 96 74 Q 88 106 60 106 Q 32 106 24 74 Z"
+              d="M 25 69 Q 42 84 60 77 Q 78 84 95 69 C 91 94, 77 104, 60 104 C 43 104, 29 94, 25 69 Z"
               fill={`url(#${bellyGradId})`}
             />
-            {/* Unique Pose: Confident Crossed Paws on Chest */}
+
+            {/* Confident Crossed Paws */}
             <ellipse
               cx="49"
-              cy="91"
-              rx="12"
-              ry="6"
-              transform="rotate(15 49 91)"
+              cy="92"
+              rx="11.5"
+              ry="5.5"
+              transform="rotate(14 49 92)"
               fill={`url(#${wingGradId})`}
               stroke="#ffffff"
-              strokeWidth="1.5"
+              strokeWidth="1.4"
             />
             <ellipse
               cx="71"
-              cy="91"
-              rx="12"
-              ry="6"
-              transform="rotate(-15 71 91)"
+              cy="92"
+              rx="11.5"
+              ry="5.5"
+              transform="rotate(-14 71 92)"
               fill={`url(#${wingGradId})`}
               stroke="#ffffff"
-              strokeWidth="1.5"
+              strokeWidth="1.4"
             />
-          </>
+          </g>
         );
 
       case 'astro':
-        // Astro Unique Pose: Zero-Gravity Floating Tilt & Reaching for an Orbiting Star
         return (
-          <g transform="rotate(-4 60 70)">
-            {/* Curled Cosmic Cat Tail */}
+          <g>
+            {/* Curled Cosmic Tail */}
             <path
-              d="M 90 94 C 112 86, 114 58, 98 52 C 90 49, 88 60, 96 63"
+              className="qm-mascot-tail"
+              d="M 88 94 C 110 86, 114 57, 98 51 C 91 48, 89 58, 96 62"
               stroke={`url(#${wingGradId})`}
               strokeWidth="7"
               strokeLinecap="round"
               fill="none"
             />
-            {/* Cat Ears */}
-            <polygon points="28,50 20,20 48,38" fill={`url(#${bodyGradId})`} />
-            <polygon points="31,47 25,26 44,39" fill={palette.earInner} />
-            <polygon points="92,50 100,20 72,38" fill={`url(#${bodyGradId})`} />
-            <polygon points="89,47 95,26 76,39" fill={palette.earInner} />
-            {/* Cat Body */}
-            <ellipse cx="60" cy="74" rx="35" ry="32" fill={`url(#${bodyGradId})`} />
-            <ellipse cx="60" cy="84" rx="23" ry="19" fill={`url(#${bellyGradId})`} />
-            {/* Astro Spacesuit Collar Ring */}
+            {/* Cosmic Cat Ears */}
+            <g className="qm-mascot-limb-l">
+              <polygon
+                points="28,50 19,18 48,37"
+                fill={`url(#${bodyGradId})`}
+                stroke={palette.inkColor}
+                strokeWidth="1.5"
+                strokeLinejoin="round"
+              />
+              <polygon points="31,46 24,25 44,38" fill="#fbcfe8" />
+            </g>
+            <g className="qm-mascot-limb-r">
+              <polygon
+                points="92,50 101,18 72,37"
+                fill={`url(#${bodyGradId})`}
+                stroke={palette.inkColor}
+                strokeWidth="1.5"
+                strokeLinejoin="round"
+              />
+              <polygon points="89,46 96,25 76,38" fill="#fbcfe8" />
+            </g>
+
+            {/* Rounded Feline Body */}
+            <ellipse
+              cx="60"
+              cy="73"
+              rx="35"
+              ry="32"
+              fill={`url(#${bodyGradId})`}
+              stroke={palette.inkColor}
+              strokeWidth="1.6"
+            />
+            <ellipse cx="60" cy="46" rx="22" ry="6.5" fill={`url(#${glossGradId})`} />
+            <ellipse cx="60" cy="84" rx="22" ry="18" fill={`url(#${bellyGradId})`} />
+
+            {/* Spacesuit Collar Ring */}
             <ellipse
               cx="60"
               cy="90"
-              rx="28"
-              ry="6"
+              rx="27"
+              ry="5.8"
               fill="none"
               stroke="#38bdf8"
-              strokeWidth="2.5"
-              opacity="0.85"
+              strokeWidth="2.4"
+              opacity="0.9"
             />
-            {/* Unique Pose: Left Paw Raised High Reaching for Orbiting Star */}
-            <ellipse
-              cx="22"
-              cy="56"
-              rx="7.5"
-              ry="13"
-              transform="rotate(-30 22 56)"
-              fill="#ffffff"
-              stroke={`url(#${wingGradId})`}
-              strokeWidth="2"
-            />
+            <circle cx="60" cy="95.5" r="2.8" fill="#fbbf24" stroke={palette.inkColor} strokeWidth="0.9" />
+
+            {/* Raised Left Paw Reaching for Orbiting Star */}
+            <g className="qm-mascot-limb-l">
+              <ellipse
+                cx="22"
+                cy="57"
+                rx="7.2"
+                ry="12.5"
+                transform="rotate(-28 22 57)"
+                fill="#ffffff"
+                stroke={palette.inkColor}
+                strokeWidth="1.5"
+              />
+              <circle cx="21" cy="52" r="2.4" fill="#f9a8d4" />
+            </g>
             <polygon
-              points="15,34 17.5,39 23,39 18.5,42.5 20,48 15,44.5 10,48 11.5,42.5 7,39 12.5,39"
+              className="qm-mascot-float"
+              points="15,31 17.5,36.5 23.5,36.5 18.8,40 20.5,45.5 15,42.2 9.5,45.5 11.2,40 6.5,36.5 12.5,36.5"
               fill="#fde047"
+              stroke="#d97706"
+              strokeWidth="0.9"
             />
-            {/* Whiskers */}
-            <line x1="16" y1="68" x2="28" y2="70" stroke="#e2e8f0" strokeWidth="1.5" strokeLinecap="round" />
-            <line x1="16" y1="74" x2="28" y2="74" stroke="#e2e8f0" strokeWidth="1.5" strokeLinecap="round" />
-            <line x1="104" y1="68" x2="92" y2="70" stroke="#e2e8f0" strokeWidth="1.5" strokeLinecap="round" />
-            <line x1="104" y1="74" x2="92" y2="74" stroke="#e2e8f0" strokeWidth="1.5" strokeLinecap="round" />
+
+            {/* Crisp Cat Whiskers */}
+            <line x1="17" y1="66" x2="29" y2="68" stroke="#e2e8f0" strokeWidth="1.5" strokeLinecap="round" />
+            <line x1="16" y1="72" x2="29" y2="72" stroke="#e2e8f0" strokeWidth="1.5" strokeLinecap="round" />
+            <line x1="103" y1="66" x2="91" y2="68" stroke="#e2e8f0" strokeWidth="1.5" strokeLinecap="round" />
+            <line x1="104" y1="72" x2="91" y2="72" stroke="#e2e8f0" strokeWidth="1.5" strokeLinecap="round" />
           </g>
         );
 
       case 'boba':
-        // Boba Unique Pose: Zen Bamboo Panda Holding a Pearl Boba Tea Cup with Both Paws
         return (
-          <>
-            {/* Round Bear Ears */}
-            <circle cx="29" cy="33" r="13" fill={`url(#${wingGradId})`} />
-            <circle cx="29" cy="33" r="7" fill={palette.earInner} />
-            <circle cx="91" cy="33" r="13" fill={`url(#${wingGradId})`} />
-            <circle cx="91" cy="33" r="7" fill={palette.earInner} />
-            {/* Plump Panda Body */}
-            <ellipse cx="60" cy="74" rx="37" ry="33" fill="#ffffff" stroke={palette.bodyMid} strokeWidth="3" />
-            <ellipse cx="60" cy="84" rx="26" ry="20" fill={`url(#${bellyGradId})`} />
-            {/* Unique Pose: Boba Milk Tea Cup with Straw & Tapioca Pearls held between both paws */}
-            <rect
-              x="49"
-              y="81"
-              width="22"
-              height="24"
-              rx="5"
-              fill="#fde68a"
-              stroke="#d97706"
-              strokeWidth="2"
+          <g>
+            {/* Round Botanical Panda Ears */}
+            <circle cx="29" cy="34" r="13" fill={palette.capTop} stroke={palette.inkColor} strokeWidth="1.4" />
+            <circle cx="29" cy="34" r="6.5" fill={palette.earInner} opacity="0.65" />
+            <circle cx="91" cy="34" r="13" fill={palette.capTop} stroke={palette.inkColor} strokeWidth="1.4" />
+            <circle cx="91" cy="34" r="6.5" fill={palette.earInner} opacity="0.65" />
+
+            {/* Plump Panda Head & Torso */}
+            <ellipse
+              cx="60"
+              cy="74"
+              rx="37"
+              ry="33"
+              fill="#ffffff"
+              stroke={palette.bodyEnd}
+              strokeWidth="2.4"
             />
-            <rect x="47" y="79" width="26" height="4" rx="2" fill="#ffffff" stroke="#d97706" strokeWidth="1.5" />
-            <line x1="60" y1="71" x2="64" y2="81" stroke="#ec4899" strokeWidth="3.5" strokeLinecap="round" />
-            <circle cx="54" cy="99" r="2.2" fill="#451a03" />
-            <circle cx="60" cy="100" r="2.2" fill="#451a03" />
-            <circle cx="66" cy="99" r="2.2" fill="#451a03" />
-            {/* Both Panda Paws Holding the Cup */}
-            <ellipse cx="46" cy="91" rx="7.5" ry="5.5" fill={`url(#${wingGradId})`} />
-            <ellipse cx="74" cy="91" rx="7.5" ry="5.5" fill={`url(#${wingGradId})`} />
-          </>
+            {/* Shoulder Band */}
+            <path
+              d="M 27 83 Q 60 95 93 83 C 89 96, 77 106, 60 106 C 43 106, 31 96, 27 83 Z"
+              fill={palette.capTop}
+              opacity="0.1"
+            />
+            <ellipse cx="60" cy="46" rx="22" ry="6" fill="rgba(255,255,255,0.75)" />
+
+            {/* Signature Angled Panda Eye Patches */}
+            <ellipse
+              cx="44"
+              cy="62"
+              rx="14"
+              ry="15.5"
+              transform="rotate(-14 44 62)"
+              fill={palette.capTop}
+            />
+            <ellipse
+              cx="76"
+              cy="62"
+              rx="14"
+              ry="15.5"
+              transform="rotate(14 76 62)"
+              fill={palette.capTop}
+            />
+
+            {/* Detailed Pearl Boba Tea Cup & Paws */}
+            <g className="qm-mascot-float">
+              <rect
+                x="49"
+                y="81"
+                width="22"
+                height="24"
+                rx="5"
+                fill="#fde68a"
+                stroke="#b45309"
+                strokeWidth="1.8"
+              />
+              <path d="M 50 92 Q 55 89 60 92 Q 65 95 70 92 L 70 103 Q 60 105 50 103 Z" fill="#d97706" opacity="0.35" />
+              <rect x="47" y="79" width="26" height="4" rx="2" fill="#ffffff" stroke="#b45309" strokeWidth="1.4" />
+              <line x1="60" y1="71" x2="64" y2="81" stroke="#ec4899" strokeWidth="3.2" strokeLinecap="round" />
+              <circle cx="54" cy="99" r="2.2" fill="#451a03" />
+              <circle cx="60" cy="100" r="2.2" fill="#451a03" />
+              <circle cx="66" cy="99" r="2.2" fill="#451a03" />
+            </g>
+            <ellipse cx="45.5" cy="91" rx="7.5" ry="5.5" fill={palette.capTop} stroke={palette.inkColor} strokeWidth="1.1" />
+            <ellipse cx="74.5" cy="91" rx="7.5" ry="5.5" fill={palette.capTop} stroke={palette.inkColor} strokeWidth="1.1" />
+          </g>
         );
 
       case 'sparky':
-        // Sparky Unique Pose: Wide Dragon Wings Spread & Friendly Flame Puff
         return (
-          <>
-            {/* Spread Crystal Dragon Wings */}
-            <path
-              d="M 26 70 L 4 44 L 14 72 L 6 86 L 28 84 Z"
-              fill={`url(#${wingGradId})`}
-              stroke={palette.earInner}
-              strokeWidth="1.5"
-            />
-            <path
-              d="M 94 70 L 116 44 L 106 72 L 114 86 L 92 84 Z"
-              fill={`url(#${wingGradId})`}
-              stroke={palette.earInner}
-              strokeWidth="1.5"
-            />
-            {/* Curved Golden Dragon Horns */}
+          <g>
+            {/* Articulated Dragon Membrane Wings */}
+            <g className="qm-mascot-limb-l">
+              <path
+                d="M 27 68 L 4 42 L 13 68 L 6 85 L 29 82 Z"
+                fill={`url(#${wingGradId})`}
+                stroke={palette.inkColor}
+                strokeWidth="1.5"
+                strokeLinejoin="round"
+              />
+              <line x1="27" y1="71" x2="8" y2="48" stroke={palette.earInner} strokeWidth="1.4" opacity="0.7" />
+              <line x1="27" y1="75" x2="11" y2="81" stroke={palette.earInner} strokeWidth="1.4" opacity="0.7" />
+            </g>
+            <g className="qm-mascot-limb-r">
+              <path
+                d="M 93 68 L 116 42 L 107 68 L 114 85 L 91 82 Z"
+                fill={`url(#${wingGradId})`}
+                stroke={palette.inkColor}
+                strokeWidth="1.5"
+                strokeLinejoin="round"
+              />
+              <line x1="93" y1="71" x2="112" y2="48" stroke={palette.earInner} strokeWidth="1.4" opacity="0.7" />
+              <line x1="93" y1="75" x2="109" y2="81" stroke={palette.earInner} strokeWidth="1.4" opacity="0.7" />
+            </g>
+
+            {/* Curved Ridged Golden Dragon Horns */}
             <path
               d="M 38 42 C 28 22, 18 18, 20 32 C 21 40, 30 46, 38 46 Z"
               fill={`url(#${goldGradId})`}
+              stroke="#92400e"
+              strokeWidth="1.3"
             />
             <path
               d="M 82 42 C 92 22, 102 18, 100 32 C 99 40, 90 46, 82 46 Z"
               fill={`url(#${goldGradId})`}
+              stroke="#92400e"
+              strokeWidth="1.3"
             />
-            {/* Dragon Body */}
-            <ellipse cx="60" cy="75" rx="34" ry="31" fill={`url(#${bodyGradId})`} />
-            {/* Scaled Belly */}
-            <ellipse cx="60" cy="85" rx="22" ry="19" fill="#fef3c7" />
-            <line x1="44" y1="80" x2="76" y2="80" stroke="#f59e0b" strokeWidth="1.5" opacity="0.5" />
-            <line x1="42" y1="87" x2="78" y2="87" stroke="#f59e0b" strokeWidth="1.5" opacity="0.5" />
-            <line x1="46" y1="94" x2="74" y2="94" stroke="#f59e0b" strokeWidth="1.5" opacity="0.5" />
-            {/* Unique Pose: Friendly Flame Spark Puff by Snout */}
-            <path
-              d="M 78 73 C 88 67, 96 73, 90 80 C 86 83, 80 79, 78 73 Z"
-              fill="#f97316"
+
+            {/* Dragon Torso */}
+            <ellipse
+              cx="60"
+              cy="75"
+              rx="34"
+              ry="31"
+              fill={`url(#${bodyGradId})`}
+              stroke={palette.inkColor}
+              strokeWidth="1.6"
             />
-            <circle cx="87" cy="75" r="3" fill="#fde047" />
-          </>
+            <ellipse cx="60" cy="48" rx="21" ry="6" fill={`url(#${glossGradId})`} />
+
+            {/* Plated Scales Belly */}
+            <ellipse cx="60" cy="86" rx="22" ry="18.5" fill="#fef3c7" stroke="#f59e0b" strokeWidth="1.2" />
+            <path d="M 44 82 Q 60 86 76 82" stroke="#f59e0b" strokeWidth="1.5" fill="none" opacity="0.65" />
+            <path d="M 42 89 Q 60 93 78 89" stroke="#f59e0b" strokeWidth="1.5" fill="none" opacity="0.65" />
+            <path d="M 46 96 Q 60 99 74 96" stroke="#f59e0b" strokeWidth="1.5" fill="none" opacity="0.65" />
+
+            {/* Animated Ember Flame Puff */}
+            <g className="qm-mascot-flame">
+              <path
+                d="M 80 73 C 90 66, 99 72, 92 81 C 87 84, 81 80, 80 73 Z"
+                fill={`url(#${flameGradId})`}
+              />
+              <circle cx="88" cy="75" r="3" fill="#fef08a" />
+            </g>
+          </g>
         );
 
       case 'pixel':
-        // Pixel the Axolotl Unique Pose: Fanned Neon External Gills & Cheerful Peace-Sign Wave
         return (
-          <>
-            {/* Axolotl Fanned External Gills (3 per side) */}
-            <path
-              d="M 26 52 L 8 40 M 23 64 L 5 62 M 26 76 L 9 82"
-              stroke="#f472b6"
-              strokeWidth="5.5"
-              strokeLinecap="round"
-            />
-            <path
-              d="M 94 52 L 112 40 M 97 64 L 115 62 M 94 76 L 111 82"
-              stroke="#f472b6"
-              strokeWidth="5.5"
-              strokeLinecap="round"
-            />
+          <g>
+            {/* Feathery Animated Neon Axolotl Gills */}
+            <g className="qm-mascot-limb-l">
+              <path
+                d="M 27 52 L 8 40 M 24 63 L 5 61 M 27 75 L 9 82"
+                stroke="#f472b6"
+                strokeWidth="5.5"
+                strokeLinecap="round"
+              />
+              <circle cx="8" cy="40" r="2.2" fill="#fbcfe8" />
+              <circle cx="5" cy="61" r="2.2" fill="#fbcfe8" />
+              <circle cx="9" cy="82" r="2.2" fill="#fbcfe8" />
+            </g>
+            <g className="qm-mascot-limb-r">
+              <path
+                d="M 93 52 L 112 40 M 96 63 L 115 61 M 93 75 L 111 82"
+                stroke="#f472b6"
+                strokeWidth="5.5"
+                strokeLinecap="round"
+              />
+              <circle cx="112" cy="40" r="2.2" fill="#fbcfe8" />
+              <circle cx="115" cy="61" r="2.2" fill="#fbcfe8" />
+              <circle cx="111" cy="82" r="2.2" fill="#fbcfe8" />
+            </g>
+
             {/* Axolotl Smooth Body */}
-            <ellipse cx="60" cy="75" rx="34" ry="30" fill={`url(#${bodyGradId})`} />
+            <ellipse
+              cx="60"
+              cy="75"
+              rx="34"
+              ry="30"
+              fill={`url(#${bodyGradId})`}
+              stroke={palette.inkColor}
+              strokeWidth="1.6"
+            />
+            <ellipse cx="60" cy="49" rx="22" ry="6" fill={`url(#${glossGradId})`} />
             <ellipse cx="60" cy="86" rx="23" ry="17" fill={`url(#${bellyGradId})`} />
-            {/* Unique Pose: Left Hand Raised in V / Peace Wave + Floating Digital Pixel Cubes */}
-            <circle cx="22" cy="82" r="6.5" fill={palette.bodyStart} stroke="#ffffff" strokeWidth="1.5" />
-            <line x1="19" y1="76" x2="16" y2="68" stroke={palette.bodyStart} strokeWidth="3.5" strokeLinecap="round" />
-            <line x1="24" y1="76" x2="27" y2="68" stroke={palette.bodyStart} strokeWidth="3.5" strokeLinecap="round" />
-            <rect x="96" y="24" width="6" height="6" rx="1" fill="#38bdf8" opacity="0.9" />
-            <rect x="104" y="32" width="4.5" height="4.5" rx="1" fill="#f472b6" opacity="0.85" />
-          </>
+
+            {/* Peace-Sign Wave Paw */}
+            <g className="qm-mascot-limb-l">
+              <circle cx="21" cy="82" r="6.5" fill={palette.bodyStart} stroke="#ffffff" strokeWidth="1.5" />
+              <line x1="18.5" y1="76" x2="15.5" y2="68" stroke={palette.bodyStart} strokeWidth="3.4" strokeLinecap="round" />
+              <line x1="23.5" y1="76" x2="26.5" y2="68" stroke={palette.bodyStart} strokeWidth="3.4" strokeLinecap="round" />
+            </g>
+
+            {/* Floating Holographic Pixel Cubes */}
+            <g className="qm-mascot-float">
+              <rect x="96" y="23" width="6.5" height="6.5" rx="1.2" fill="#38bdf8" stroke="#ffffff" strokeWidth="0.8" />
+              <rect x="104" y="32" width="4.5" height="4.5" rx="1" fill="#f472b6" />
+            </g>
+          </g>
         );
 
       case 'zeno':
-        // Zeno the Shiba Unique Pose: Crisp Forehead Salute & Flowing Red Scholar Scarf
         return (
-          <>
-            {/* Curled Shiba Tail */}
+          <g>
+            {/* Fluffy Curled Shiba Tail */}
             <path
-              d="M 88 86 C 106 78, 108 58, 94 56 C 86 55, 86 68, 94 70"
+              className="qm-mascot-tail"
+              d="M 88 86 C 106 78, 109 58, 94 56 C 86 55, 86 68, 94 70"
               stroke={`url(#${bodyGradId})`}
-              strokeWidth="8"
+              strokeWidth="8.5"
               strokeLinecap="round"
               fill="none"
             />
-            {/* Pointed Shiba Ears */}
-            <polygon points="28,50 20,20 48,38" fill={`url(#${bodyGradId})`} />
-            <polygon points="31,47 25,26 44,39" fill="#fef3c7" />
-            <polygon points="92,50 100,20 72,38" fill={`url(#${bodyGradId})`} />
-            <polygon points="89,47 95,26 76,39" fill="#fef3c7" />
-            {/* Shiba Body */}
-            <ellipse cx="60" cy="74" rx="35" ry="31" fill={`url(#${bodyGradId})`} />
-            {/* Shiba Cream Urajiro Markings */}
+
+            {/* Perky Shiba Ears */}
+            <g className="qm-mascot-limb-l">
+              <polygon
+                points="28,50 19,19 48,38"
+                fill={`url(#${bodyGradId})`}
+                stroke={palette.inkColor}
+                strokeWidth="1.5"
+                strokeLinejoin="round"
+              />
+              <polygon points="31,46 24,25 44,39" fill="#fef3c7" />
+            </g>
+            <g className="qm-mascot-limb-r">
+              <polygon
+                points="92,50 101,19 72,38"
+                fill={`url(#${bodyGradId})`}
+                stroke={palette.inkColor}
+                strokeWidth="1.5"
+                strokeLinejoin="round"
+              />
+              <polygon points="89,46 96,25 76,39" fill="#fef3c7" />
+            </g>
+
+            {/* Shiba Body & Urajiro Cream Facial Mask */}
+            <ellipse
+              cx="60"
+              cy="74"
+              rx="35"
+              ry="31"
+              fill={`url(#${bodyGradId})`}
+              stroke={palette.inkColor}
+              strokeWidth="1.6"
+            />
+            <ellipse cx="60" cy="47" rx="21" ry="6" fill={`url(#${glossGradId})`} />
             <path
-              d="M 28 74 Q 44 62 60 74 Q 76 62 92 74 Q 86 104 60 104 Q 34 104 28 74 Z"
+              d="M 27 74 Q 44 62 60 74 Q 76 62 93 74 C 89 96, 77 104, 60 104 C 43 104, 31 96, 27 74 Z"
               fill="#fffbeb"
             />
-            <circle cx="48" cy="50" r="3" fill="#fffbeb" />
-            <circle cx="72" cy="50" r="3" fill="#fffbeb" />
-            {/* Flowing Red Scholar Scarf */}
+            {/* Signature Shiba Cream Brow Pips */}
+            <ellipse cx="47" cy="48" rx="3.5" ry="2.4" fill="#fffbeb" />
+            <ellipse cx="73" cy="48" rx="3.5" ry="2.4" fill="#fffbeb" />
+
+            {/* Flowing Crimson Scholar Scarf */}
             <path
-              d="M 32 90 Q 60 100 88 90 L 102 98 L 90 105 L 80 95 Z"
+              d="M 32 90 Q 60 100 88 90 L 103 98 L 91 106 L 80 95 Z"
               fill="#e11d48"
-              stroke="#9f1239"
-              strokeWidth="1"
+              stroke="#881337"
+              strokeWidth="1.2"
+              strokeLinejoin="round"
             />
-            {/* Unique Pose: Left Paw Raised to Brow in a Crisp Guardian Salute */}
+
+            {/* Guardian Brow Salute Paw */}
             <ellipse
+              className="qm-mascot-limb-l"
               cx="25"
               cy="55"
-              rx="10"
+              rx="9.5"
               ry="5.5"
-              transform="rotate(-32 25 55)"
+              transform="rotate(-30 25 55)"
               fill="#fffbeb"
-              stroke={`url(#${wingGradId})`}
-              strokeWidth="2"
+              stroke={palette.inkColor}
+              strokeWidth="1.6"
             />
-          </>
+          </g>
         );
 
       case 'nova':
-        // Nova the Unicorn Unique Pose: Magical Prancing Rear-Up with Flowing Rainbow Mane & Golden Horn
         return (
-          <>
-            {/* Flowing Shimmering Mane */}
-            <path
-              d="M 28 46 C 10 54, 8 76, 24 88"
-              stroke="#f472b6"
-              strokeWidth="8"
-              strokeLinecap="round"
-              fill="none"
+          <g>
+            {/* Flowing Astral Nebula Mane */}
+            <g className="qm-mascot-tail">
+              <path
+                d="M 28 46 C 10 54, 8 76, 24 89"
+                stroke="#f472b6"
+                strokeWidth="8"
+                strokeLinecap="round"
+                fill="none"
+              />
+              <path
+                d="M 26 54 C 12 64, 12 82, 26 92"
+                stroke="#38bdf8"
+                strokeWidth="5"
+                strokeLinecap="round"
+                fill="none"
+              />
+            </g>
+
+            {/* Graceful Unicorn Ears */}
+            <polygon
+              points="34,46 23,21 46,36"
+              fill="#ffffff"
+              stroke={palette.bodyMid}
+              strokeWidth="1.8"
+              strokeLinejoin="round"
             />
-            <path
-              d="M 26 54 C 12 64, 12 82, 26 92"
-              stroke="#38bdf8"
-              strokeWidth="5"
-              strokeLinecap="round"
-              fill="none"
+            <polygon
+              points="86,46 97,21 74,36"
+              fill="#ffffff"
+              stroke={palette.bodyMid}
+              strokeWidth="1.8"
+              strokeLinejoin="round"
             />
-            {/* Unicorn Ears */}
-            <polygon points="34,46 24,22 46,36" fill="#ffffff" stroke={palette.bodyStart} strokeWidth="2" />
-            <polygon points="86,46 96,22 74,36" fill="#ffffff" stroke={palette.bodyStart} strokeWidth="2" />
-            {/* Spiraled Golden Alicorn Horn */}
-            <polygon points="60,10 52,42 68,42" fill={`url(#${goldGradId})`} stroke="#b45309" strokeWidth="1.5" />
-            <line x1="55" y1="32" x2="65" y2="28" stroke="#fef3c7" strokeWidth="1.5" />
-            <line x1="57" y1="22" x2="63" y2="19" stroke="#fef3c7" strokeWidth="1.5" />
+
+            {/* Spiraled Golden Alicorn Horn with Star Tip */}
+            <g className="qm-mascot-float">
+              <polygon
+                points="60,10 52,42 68,42"
+                fill={`url(#${goldGradId})`}
+                stroke="#92400e"
+                strokeWidth="1.4"
+                strokeLinejoin="round"
+              />
+              <line x1="55" y1="32" x2="65" y2="28" stroke="#fef3c7" strokeWidth="1.5" />
+              <line x1="57" y1="22" x2="63" y2="19" stroke="#fef3c7" strokeWidth="1.5" />
+            </g>
+
             {/* Unicorn Body */}
-            <ellipse cx="60" cy="75" rx="34" ry="30" fill="#ffffff" stroke={palette.bodyStart} strokeWidth="2.5" />
-            <ellipse cx="60" cy="85" rx="22" ry="17" fill={palette.earInner} opacity="0.65" />
-            {/* Unique Pose: Prancing Golden Front Hooves Raised */}
+            <ellipse
+              cx="60"
+              cy="75"
+              rx="34"
+              ry="30"
+              fill="#ffffff"
+              stroke={palette.bodyMid}
+              strokeWidth="2.2"
+            />
+            <ellipse cx="60" cy="85" rx="22" ry="17" fill={palette.earInner} opacity="0.7" />
+
+            {/* Prancing Golden Hooves */}
             <ellipse
               cx="32"
               cy="88"
@@ -1839,8 +2214,8 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
               ry="5.5"
               transform="rotate(-20 32 88)"
               fill={`url(#${goldGradId})`}
-              stroke="#b45309"
-              strokeWidth="1.5"
+              stroke="#92400e"
+              strokeWidth="1.4"
             />
             <ellipse
               cx="88"
@@ -1849,93 +2224,169 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
               ry="5.5"
               transform="rotate(20 88 82)"
               fill={`url(#${goldGradId})`}
-              stroke="#b45309"
-              strokeWidth="1.5"
+              stroke="#92400e"
+              strokeWidth="1.4"
             />
-          </>
+          </g>
         );
 
       case 'atlas':
-        // Atlas the Penguin Unique Pose: Flipper on Hip & Holding an Explorer's Golden Compass
         return (
-          <>
-            {/* Tuxedo Emperor Penguin Body */}
-            <ellipse cx="60" cy="74" rx="35" ry="33" fill="#0f172a" stroke={palette.bodyStart} strokeWidth="2" />
+          <g>
+            {/* Streamlined Emperor Penguin Body */}
+            <ellipse
+              cx="60"
+              cy="74"
+              rx="35"
+              ry="33"
+              fill="#0f172a"
+              stroke={palette.bodyStart}
+              strokeWidth="1.8"
+            />
+            <ellipse cx="60" cy="46" rx="20" ry="5.5" fill="rgba(255,255,255,0.16)" />
             <ellipse cx="60" cy="80" rx="24" ry="24" fill="#ffffff" />
-            {/* Golden Emperor Neck Patch */}
-            <path d="M 42 74 Q 60 84 78 74 Q 60 78 42 74 Z" fill="#fbbf24" opacity="0.85" />
+
+            {/* Golden Emperor Neck Collar */}
+            <path d="M 41 73 Q 60 83 79 73 Q 60 78 41 73 Z" fill="#fbbf24" opacity="0.9" />
+
             {/* Left Flipper on Hip */}
-            <path d="M 25 66 C 14 74, 18 90, 32 88" fill="#0f172a" stroke={palette.bodyStart} strokeWidth="1.5" />
+            <path
+              className="qm-mascot-limb-l"
+              d="M 25 66 C 14 74, 18 90, 32 88"
+              fill="#0f172a"
+              stroke={palette.bodyStart}
+              strokeWidth="1.6"
+              strokeLinecap="round"
+            />
             {/* Right Flipper Holding Golden Navigator Compass */}
-            <path d="M 95 66 C 106 74, 102 90, 88 88" fill="#0f172a" stroke={palette.bodyStart} strokeWidth="1.5" />
-            <circle cx="92" cy="86" r="9.5" fill={`url(#${goldGradId})`} stroke="#78350f" strokeWidth="2" />
-            <circle cx="92" cy="86" r="6.5" fill="#fffbeb" />
-            <polygon points="92,80 94,86 92,92 90,86" fill="#ef4444" />
-          </>
+            <g className="qm-mascot-limb-r">
+              <path
+                d="M 95 66 C 106 74, 102 90, 88 88"
+                fill="#0f172a"
+                stroke={palette.bodyStart}
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+              <circle cx="92" cy="86" r="9.5" fill={`url(#${goldGradId})`} stroke="#78350f" strokeWidth="1.8" />
+              <circle cx="92" cy="86" r="6.2" fill="#fffbeb" />
+              <polygon points="92,80 94,86 92,92 90,86" fill="#ef4444" />
+            </g>
+          </g>
         );
 
       case 'solaris':
-        // Solaris the Phoenix Unique Pose: Radiant Sunburst Tail Crest & Rising Wings
         return (
-          <>
-            {/* Radiant Sunburst Tail Feathers Behind Body */}
-            <polygon points="60,6 47,36 60,28 73,36" fill={`url(#${goldGradId})`} />
-            <polygon points="34,14 38,42 48,34" fill="#f97316" />
-            <polygon points="86,14 82,42 72,34" fill="#f97316" />
-            {/* Triumphant Rising Phoenix Wings */}
-            <path
-              d="M 24 78 C 6 62, 6 36, 22 44 C 16 54, 20 64, 28 70 Z"
-              fill={`url(#${goldGradId})`}
-              stroke="#ea580c"
-              strokeWidth="1.5"
-            />
-            <path
-              d="M 96 78 C 114 62, 114 36, 98 44 C 104 54, 100 64, 92 70 Z"
-              fill={`url(#${goldGradId})`}
-              stroke="#ea580c"
-              strokeWidth="1.5"
-            />
+          <g>
+            {/* Radiant Sunburst Tail Crest */}
+            <g className="qm-mascot-float">
+              <polygon
+                points="60,6 47,36 60,28 73,36"
+                fill={`url(#${goldGradId})`}
+                stroke="#92400e"
+                strokeWidth="1.2"
+              />
+              <polygon points="34,14 38,42 48,34" fill="#f97316" />
+              <polygon points="86,14 82,42 72,34" fill="#f97316" />
+            </g>
+
+            {/* Rising Sunbird Wings */}
+            <g className="qm-mascot-limb-l">
+              <path
+                d="M 24 78 C 5 61, 6 35, 22 43 C 16 54, 20 64, 28 70 Z"
+                fill={`url(#${goldGradId})`}
+                stroke="#c2410c"
+                strokeWidth="1.5"
+              />
+            </g>
+            <g className="qm-mascot-limb-r">
+              <path
+                d="M 96 78 C 115 61, 114 35, 98 43 C 104 54, 100 64, 92 70 Z"
+                fill={`url(#${goldGradId})`}
+                stroke="#c2410c"
+                strokeWidth="1.5"
+              />
+            </g>
+
             {/* Phoenix Body */}
-            <ellipse cx="60" cy="76" rx="34" ry="30" fill={`url(#${bodyGradId})`} />
+            <ellipse
+              cx="60"
+              cy="76"
+              rx="34"
+              ry="30"
+              fill={`url(#${bodyGradId})`}
+              stroke={palette.inkColor}
+              strokeWidth="1.6"
+            />
+            <ellipse cx="60" cy="49" rx="22" ry="6" fill={`url(#${glossGradId})`} />
             <ellipse cx="60" cy="86" rx="22" ry="18" fill="#fef3c7" />
-            {/* Flame Medallion on Chest */}
-            <polygon points="60,78 65,86 60,94 55,86" fill="#f59e0b" stroke="#ffffff" strokeWidth="1" />
-          </>
+            {/* Radiant Diamond Emblem */}
+            <polygon points="60,79 65,86 60,94 55,86" fill="#f59e0b" stroke="#ffffff" strokeWidth="1.2" />
+          </g>
         );
 
       case 'quizzie':
       default:
-        // Quizzie the Owl Unique Pose: Professor's Raised Wing Holding a Golden Feather Quill
         return (
-          <>
-            {/* Left Wing Raised Holding Golden Quill */}
-            <path
-              d="M 25 68 C 10 54, 12 36, 28 48 C 24 58, 24 64, 27 72 Z"
-              fill={`url(#${wingGradId})`}
-            />
-            {/* Golden Feather Quill */}
-            <path
-              d="M 16 48 C 8 30, 18 16, 28 20 C 28 32, 22 42, 16 48 Z"
-              fill={`url(#${goldGradId})`}
-              stroke="#fef3c7"
-              strokeWidth="1"
-            />
-            <line x1="14" y1="52" x2="24" y2="24" stroke="#78350f" strokeWidth="1.5" strokeLinecap="round" />
+          <g>
+            {/* Raised Left Wing Holding Illuminated Golden Quill */}
+            <g className="qm-mascot-limb-l">
+              <path
+                d="M 25 68 C 10 54, 12 36, 28 48 C 24 58, 24 64, 27 72 Z"
+                fill={`url(#${wingGradId})`}
+                stroke={palette.inkColor}
+                strokeWidth="1.4"
+              />
+              <path
+                d="M 16 48 C 8 30, 18 16, 28 20 C 28 32, 22 42, 16 48 Z"
+                fill={`url(#${goldGradId})`}
+                stroke="#fef3c7"
+                strokeWidth="1.1"
+              />
+              <line x1="14" y1="52" x2="24" y2="24" stroke="#78350f" strokeWidth="1.5" strokeLinecap="round" />
+            </g>
+
             {/* Right Wing */}
             <path
+              className="qm-mascot-limb-r"
               d="M 95 66 C 107 74, 106 92, 92 95 C 95 85, 95 75, 93 66 Z"
               fill={`url(#${wingGradId})`}
+              stroke={palette.inkColor}
+              strokeWidth="1.4"
             />
-            {/* Owl Body */}
-            <ellipse cx="60" cy="74" rx="35" ry="32" fill={`url(#${bodyGradId})`} />
+
             {/* Owl Ear Tufts */}
-            <path d="M 30 48 L 20 30 L 42 42 Z" fill={`url(#${wingGradId})`} />
-            <path d="M 90 48 L 100 30 L 78 42 Z" fill={`url(#${wingGradId})`} />
-            {/* Soft Cream Belly Patch with Feather Chevrons */}
+            <path
+              d="M 30 48 L 19 28 L 43 41 Z"
+              fill={`url(#${wingGradId})`}
+              stroke={palette.inkColor}
+              strokeWidth="1.4"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M 90 48 L 101 28 L 77 41 Z"
+              fill={`url(#${wingGradId})`}
+              stroke={palette.inkColor}
+              strokeWidth="1.4"
+              strokeLinejoin="round"
+            />
+
+            {/* Owl Body */}
+            <ellipse
+              cx="60"
+              cy="74"
+              rx="35"
+              ry="32"
+              fill={`url(#${bodyGradId})`}
+              stroke={palette.inkColor}
+              strokeWidth="1.6"
+            />
+            <ellipse cx="60" cy="46" rx="22" ry="6.5" fill={`url(#${glossGradId})`} />
+
+            {/* Cream Chest Plumage + Feather Chevrons */}
             <ellipse cx="60" cy="83" rx="24" ry="21" fill={`url(#${bellyGradId})`} />
             <path
               d="M 52 84 Q 56 87 60 84 Q 64 87 68 84"
-              stroke={palette.bodyStart}
+              stroke={palette.bodyMid}
               strokeWidth="2"
               strokeLinecap="round"
               fill="none"
@@ -1943,18 +2394,17 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
             />
             <path
               d="M 48 92 Q 54 95 60 92 Q 66 95 72 92"
-              stroke={palette.bodyStart}
+              stroke={palette.bodyMid}
               strokeWidth="2"
               strokeLinecap="round"
               fill="none"
               opacity="0.55"
             />
-          </>
+          </g>
         );
     }
   };
 
-  // Render Equipped Accessory SVG Layer with Per-Silhouette Anatomical Anchor Fit
   const renderAccessoryLayer = () => {
     const anchorTransform = getSvgAnchorTransform(activeCharacter, activeAccessory);
     const wrapAnchor = (node: React.ReactNode) =>
@@ -1964,11 +2414,11 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
       case 'scholar_glasses':
         return wrapAnchor(
           <g>
-            <circle cx="44" cy="64" r="14.5" stroke={`url(#${goldGradId})`} strokeWidth="2.8" fill="rgba(255,255,255,0.08)" />
-            <circle cx="76" cy="64" r="14.5" stroke={`url(#${goldGradId})`} strokeWidth="2.8" fill="rgba(255,255,255,0.08)" />
-            <path d="M 58.5 64 Q 60 61 61.5 64" stroke={`url(#${goldGradId})`} strokeWidth="2.8" fill="none" />
-            <line x1="25" y1="60" x2="29.5" y2="62" stroke={`url(#${goldGradId})`} strokeWidth="2.2" strokeLinecap="round" />
-            <line x1="95" y1="60" x2="90.5" y2="62" stroke={`url(#${goldGradId})`} strokeWidth="2.2" strokeLinecap="round" />
+            <circle cx="44" cy="62" r="14.5" stroke={`url(#${goldGradId})`} strokeWidth="2.8" fill="rgba(255,255,255,0.1)" />
+            <circle cx="76" cy="62" r="14.5" stroke={`url(#${goldGradId})`} strokeWidth="2.8" fill="rgba(255,255,255,0.1)" />
+            <path d="M 58.5 62 Q 60 59 61.5 62" stroke={`url(#${goldGradId})`} strokeWidth="2.8" fill="none" />
+            <line x1="25" y1="58" x2="29.5" y2="60" stroke={`url(#${goldGradId})`} strokeWidth="2.2" strokeLinecap="round" />
+            <line x1="95" y1="58" x2="90.5" y2="60" stroke={`url(#${goldGradId})`} strokeWidth="2.2" strokeLinecap="round" />
           </g>
         );
 
@@ -1995,14 +2445,14 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
         return wrapAnchor(
           <g>
             <path
-              d="M 22 64 A 38 38 0 0 1 98 64"
+              d="M 22 62 A 38 38 0 0 1 98 62"
               stroke="#1e293b"
               strokeWidth="6"
               fill="none"
               strokeLinecap="round"
             />
-            <rect x="14" y="52" width="11" height="24" rx="5.5" fill="#38bdf8" stroke="#0f172a" strokeWidth="2" />
-            <rect x="95" y="52" width="11" height="24" rx="5.5" fill="#38bdf8" stroke="#0f172a" strokeWidth="2" />
+            <rect x="14" y="50" width="11" height="24" rx="5.5" fill="#38bdf8" stroke="#0f172a" strokeWidth="2" />
+            <rect x="95" y="50" width="11" height="24" rx="5.5" fill="#38bdf8" stroke="#0f172a" strokeWidth="2" />
           </g>
         );
 
@@ -2038,14 +2488,14 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
           <g>
             <circle
               cx="76"
-              cy="64"
+              cy="62"
               r="14.5"
               stroke={`url(#${goldGradId})`}
               strokeWidth="3.2"
               fill="rgba(56, 189, 248, 0.16)"
             />
             <path
-              d="M 89 70 Q 96 86 84 100"
+              d="M 89 68 Q 96 84 84 98"
               stroke={`url(#${goldGradId})`}
               strokeWidth="2"
               strokeDasharray="2.5 2.5"
@@ -2118,7 +2568,7 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
 
       case 'angel_halo':
         return wrapAnchor(
-          <g>
+          <g className="qm-mascot-float">
             <ellipse
               cx="60"
               cy="17"
@@ -2146,7 +2596,7 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
           <g>
             <rect
               x="25"
-              y="54"
+              y="52"
               width="70"
               height="19"
               rx="9.5"
@@ -2155,7 +2605,7 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
               stroke="#f472b6"
               strokeWidth="2.5"
             />
-            <line x1="34" y1="60" x2="86" y2="60" stroke="#ffffff" strokeWidth="2" opacity="0.85" />
+            <line x1="34" y1="58" x2="86" y2="58" stroke="#ffffff" strokeWidth="2" opacity="0.85" />
           </g>
         );
 
@@ -2176,34 +2626,47 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
 
       case 'none':
       default:
-        // Show scholar cap if no headwear accessory is overriding it and mood is not trophy
         if (mood === 'trophy') return null;
         return (
-          <g transform={mood === 'celebrate' ? 'translate(0, -4) rotate(-3 60 25)' : ''}>
-            <path d="M 42 36 L 42 44 Q 60 50 78 44 L 78 36 Z" fill={palette.capBase} />
+          <g transform={mood === 'celebrate' ? 'translate(0, -3) rotate(-3 60 25)' : ''}>
+            <path d="M 42 35 L 42 43 Q 60 49 78 43 L 78 35 Z" fill={palette.capBase} />
             <polygon
-              points="60,20 26,33 60,44 94,33"
+              points="60,19 26,32 60,43 94,32"
               fill={palette.capTop}
               stroke={palette.bodyStart}
               strokeWidth="1.5"
             />
-            <circle cx="60" cy="32" r="3" fill={`url(#${goldGradId})`} />
+            <circle cx="60" cy="31" r="3" fill={`url(#${goldGradId})`} />
             <path
-              d="M 60 32 Q 78 35 84 48"
+              d="M 60 31 Q 78 34 84 47"
               stroke={`url(#${goldGradId})`}
               strokeWidth="2.5"
               strokeLinecap="round"
               fill="none"
             />
-            <circle cx="84" cy="49" r="3.5" fill={`url(#${goldGradId})`} />
+            <circle cx="84" cy="48" r="3.5" fill={`url(#${goldGradId})`} />
           </g>
         );
     }
   };
 
+  const showHappyArcEyes =
+    effectiveMood === 'happy' || effectiveMood === 'celebrate' || effectiveMood === 'trophy';
+  const showSleepyEyes = effectiveMood === 'sleepy';
+  const shadowJumping =
+    canAnimateMascot && (isHighFiving || effectiveMood === 'celebrate' || effectiveMood === 'trophy');
+  const pupilShiftTransform =
+    eyeOffset.x !== 0 || eyeOffset.y !== 0
+      ? `translate(${eyeOffset.x}, ${eyeOffset.y})`
+      : undefined;
+
   return (
     <div
+      ref={containerRef}
       onClick={handleClick}
+      onMouseEnter={() => {
+        if (isAsleep) setIsAsleep(false);
+      }}
       role={interactive ? 'button' : undefined}
       tabIndex={interactive ? 0 : undefined}
       onKeyDown={(e) => {
@@ -2217,9 +2680,9 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
           ? `Click to high-five ${MASCOT_CATALOG.find((m) => m.id === activeCharacter)?.title || 'Quizzie'}!`
           : undefined
       }
-      className={`relative inline-flex items-center justify-center select-none transition-all duration-300 ${
+      className={`relative inline-flex items-center justify-center select-none transition-transform duration-200 ease-out ${
         SIZE_MAP[size]
-      } ${interactive ? 'cursor-pointer' : ''} ${getMoodMotionClass()} ${className}`}
+      } ${interactive ? 'cursor-pointer hover:scale-[1.06] active:scale-[0.95]' : ''} ${className}`}
     >
       {/* Ambient Aura Glow */}
       <div
@@ -2230,20 +2693,24 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
         }`}
       />
 
-      {/* Interactive High-Five Heart & Sparkle Burst */}
+      {/* Interactive Crisp Vector High-Five Heart & Sparkle Burst (Zero Emoji) */}
       {burstCounter > 0 && (
         <div
           key={`burst-${burstCounter}`}
-          className="pointer-events-none absolute -top-2 inset-x-0 flex items-center justify-center gap-1 animate-mascot-heart z-20"
+          className="pointer-events-none absolute -top-2.5 inset-x-0 flex items-center justify-center gap-1 animate-mascot-heart z-20"
           aria-hidden="true"
         >
-          <span className="text-xs font-black text-rose-500 drop-shadow-xs">♥</span>
-          <span className="text-[11px] font-black text-amber-400 drop-shadow-xs">✦</span>
+          <svg className="w-3.5 h-3.5 text-rose-500 drop-shadow-xs" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+          </svg>
+          <svg className="w-3 h-3 text-amber-400 drop-shadow-xs" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4L12 2z" />
+          </svg>
         </div>
       )}
 
       <svg
-        viewBox="0 0 120 120"
+        viewBox="-6 -6 132 132"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         className="w-full h-full drop-shadow-md overflow-visible"
@@ -2256,8 +2723,8 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
           </linearGradient>
 
           <linearGradient id={bellyGradId} x1="60" y1="55" x2="60" y2="105" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#ffffff" />
-            <stop offset="100%" stopColor="#e0e7ff" />
+            <stop offset="0%" stopColor={palette.bellyTop} />
+            <stop offset="100%" stopColor={palette.bellyBottom} />
           </linearGradient>
 
           <linearGradient id={wingGradId} x1="0" y1="50" x2="40" y2="100" gradientUnits="userSpaceOnUse">
@@ -2266,232 +2733,341 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
           </linearGradient>
 
           <linearGradient id={goldGradId} x1="30" y1="10" x2="90" y2="50" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#fbbf24" />
+            <stop offset="0%" stopColor="#fde047" />
+            <stop offset="50%" stopColor="#fbbf24" />
             <stop offset="100%" stopColor="#d97706" />
+          </linearGradient>
+
+          <linearGradient id={glossGradId} x1="60" y1="36" x2="60" y2="56" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="rgba(255,255,255,0.48)" />
+            <stop offset="100%" stopColor="rgba(255,255,255,0)" />
+          </linearGradient>
+
+          <linearGradient id={flameGradId} x1="88" y1="65" x2="88" y2="85" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#f97316" />
+            <stop offset="100%" stopColor="#ea580c" />
           </linearGradient>
         </defs>
 
-        {/* Shadow under feet */}
-        <ellipse cx="60" cy="112" rx="28" ry="5" fill="rgba(15, 23, 42, 0.18)" />
-
-        {/* Cute Feet with tactile outline */}
-        <path
-          d="M 42 104 C 38 109, 44 111, 47 107 C 49 111, 54 109, 51 104 Z"
-          fill={`url(#${goldGradId})`}
-          stroke="#1e1b4b"
-          strokeWidth="1.2"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M 69 104 C 66 109, 71 111, 73 107 C 76 111, 82 109, 78 104 Z"
-          fill={`url(#${goldGradId})`}
-          stroke="#1e1b4b"
-          strokeWidth="1.2"
-          strokeLinejoin="round"
+        {/* Grounded Contact Shadow (stays anchored beneath feet and breathes inversely) */}
+        <ellipse
+          cx="60"
+          cy="112"
+          rx="27"
+          ry="4.8"
+          fill="rgba(15, 23, 42, 0.22)"
+          className={shadowJumping ? 'qm-mascot-shadow-jump' : 'qm-mascot-shadow'}
         />
 
-        {/* Character Body + Unique Pose */}
-        {renderUniqueCharacterPose()}
+        {/* Grounded Articulated Rig */}
+        <g className={getRigClass()}>
+          {/* Tactile Mascot Feet */}
+          <path
+            d="M 42 104 C 38 109, 44 111, 47 107 C 49 111, 54 109, 51 104 Z"
+            fill={`url(#${goldGradId})`}
+            stroke={palette.inkColor}
+            strokeWidth="1.2"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M 69 104 C 66 109, 71 111, 73 107 C 76 111, 82 109, 78 104 Z"
+            fill={`url(#${goldGradId})`}
+            stroke={palette.inkColor}
+            strokeWidth="1.2"
+            strokeLinejoin="round"
+          />
 
-        {/* Eyes Socket Background with crisp ink rim */}
-        <circle
-          cx="44"
-          cy="64"
-          r="14"
-          fill={activeCharacter === 'boba' ? palette.capTop : '#ffffff'}
-          stroke="#1e1b4b"
-          strokeOpacity="0.22"
-          strokeWidth="1.8"
-        />
-        <circle
-          cx="76"
-          cy="64"
-          r="14"
-          fill={activeCharacter === 'boba' ? palette.capTop : '#ffffff'}
-          stroke="#1e1b4b"
-          strokeOpacity="0.22"
-          strokeWidth="1.8"
-        />
-        {activeCharacter === 'boba' && (
-          <>
-            <circle cx="44" cy="64" r="10.5" fill="#ffffff" />
-            <circle cx="76" cy="64" r="10.5" fill="#ffffff" />
-          </>
-        )}
+          {/* Unique Sculpted Character Silhouette + Pose */}
+          {renderUniqueCharacterPose()}
 
-        {/* Mood-Driven Expressive Eyebrows */}
-        {mood === 'thinking' ? (
-          <>
-            <path d="M 34 48 Q 43 44 51 47" stroke="#1e1b4b" strokeWidth="2.4" strokeLinecap="round" fill="none" />
-            <path d="M 69 50 Q 77 48 86 44" stroke="#1e1b4b" strokeWidth="2.4" strokeLinecap="round" fill="none" />
-          </>
-        ) : mood === 'confused' ? (
-          <>
-            <path d="M 34 45 Q 43 40 52 48" stroke="#1e1b4b" strokeWidth="2.5" strokeLinecap="round" fill="none" />
-            <path d="M 69 51 Q 78 49 86 45" stroke="#1e1b4b" strokeWidth="2.5" strokeLinecap="round" fill="none" />
-          </>
-        ) : mood === 'encourage' || mood === 'comforting' ? (
-          <>
-            <path d="M 35 50 Q 43 46 51 45" stroke="#1e1b4b" strokeWidth="2.4" strokeLinecap="round" fill="none" />
-            <path d="M 69 45 Q 77 46 85 50" stroke="#1e1b4b" strokeWidth="2.4" strokeLinecap="round" fill="none" />
-          </>
-        ) : (
-          <>
-            <path d="M 35 48 Q 43 43 51 47" stroke="#1e1b4b" strokeWidth="2.2" strokeLinecap="round" fill="none" opacity="0.82" />
-            <path d="M 69 47 Q 77 43 85 48" stroke="#1e1b4b" strokeWidth="2.2" strokeLinecap="round" fill="none" opacity="0.82" />
-          </>
-        )}
+          {/* Expressive Eye Sockets */}
+          <circle
+            cx="44"
+            cy="62"
+            r={activeCharacter === 'boba' ? 10.6 : 13.5}
+            fill="#ffffff"
+            stroke={palette.inkColor}
+            strokeOpacity="0.24"
+            strokeWidth="1.6"
+          />
+          <circle
+            cx="76"
+            cy="62"
+            r={activeCharacter === 'boba' ? 10.6 : 13.5}
+            fill="#ffffff"
+            stroke={palette.inkColor}
+            strokeOpacity="0.24"
+            strokeWidth="1.6"
+          />
 
-        {/* Expressive Eyes based on Mood (with natural GPU eyelid blink) */}
-        {mood === 'happy' || mood === 'celebrate' ? (
-          <>
-            <path
-              d="M 36 65 Q 44 55 52 65"
-              stroke="#1e1b4b"
-              strokeWidth="3.8"
-              strokeLinecap="round"
-              fill="none"
-            />
-            <path
-              d="M 68 65 Q 76 55 84 65"
-              stroke="#1e1b4b"
-              strokeWidth="3.8"
-              strokeLinecap="round"
-              fill="none"
-            />
-          </>
-        ) : mood === 'confused' ? (
-          <g className="animate-mascot-blink" style={{ transformOrigin: '60px 64px' }}>
-            {/* Left wide curious pupil */}
-            <circle cx="42.5" cy="62" r="8.2" fill="#1e1b4b" />
-            <circle cx="40" cy="59" r="3" fill="#ffffff" />
-            <circle cx="45" cy="65" r="1.4" fill="#ffffff" opacity="0.9" />
-            {/* Right slightly smaller questioning pupil looking aside */}
-            <circle cx="78" cy="65" r="6.2" fill="#1e1b4b" />
-            <circle cx="76" cy="62.8" r="2.2" fill="#ffffff" />
-          </g>
-        ) : (
-          <g className="animate-mascot-blink" style={{ transformOrigin: '60px 64px' }}>
-            <circle
-              cx={mood === 'thinking' ? 46 : 44}
-              cy={mood === 'thinking' ? 61 : 64}
-              r="7.8"
-              fill="#1e1b4b"
-            />
-            <circle cx={mood === 'thinking' ? 43 : 41.2} cy={mood === 'thinking' ? 57.5 : 60.5} r="3" fill="#ffffff" />
-            <circle cx="46.8" cy="66.8" r="1.4" fill="#ffffff" opacity="0.92" />
+          {/* Mood-Driven Eyebrows */}
+          {effectiveMood === 'thinking' ? (
+            <>
+              <path d="M 34 46 Q 43 42 51 45" stroke={palette.inkColor} strokeWidth="2.3" strokeLinecap="round" fill="none" />
+              <path d="M 69 48 Q 77 46 86 42" stroke={palette.inkColor} strokeWidth="2.3" strokeLinecap="round" fill="none" />
+            </>
+          ) : effectiveMood === 'confused' ? (
+            <>
+              <path d="M 34 44 Q 43 39 52 47" stroke={palette.inkColor} strokeWidth="2.4" strokeLinecap="round" fill="none" />
+              <path d="M 69 49 Q 78 47 86 43" stroke={palette.inkColor} strokeWidth="2.4" strokeLinecap="round" fill="none" />
+            </>
+          ) : effectiveMood === 'encourage' || effectiveMood === 'comforting' || effectiveMood === 'sleepy' ? (
+            <>
+              <path d="M 35 48 Q 43 44 51 43" stroke={palette.inkColor} strokeWidth="2.3" strokeLinecap="round" fill="none" />
+              <path d="M 69 43 Q 77 44 85 48" stroke={palette.inkColor} strokeWidth="2.3" strokeLinecap="round" fill="none" />
+            </>
+          ) : (
+            <>
+              <path d="M 35 46 Q 43 41.5 51 45.5" stroke={palette.inkColor} strokeWidth="2.1" strokeLinecap="round" fill="none" opacity="0.82" />
+              <path d="M 69 45.5 Q 77 41.5 85 46" stroke={palette.inkColor} strokeWidth="2.1" strokeLinecap="round" fill="none" opacity="0.82" />
+            </>
+          )}
 
-            <circle
-              cx={mood === 'thinking' ? 78 : 76}
-              cy={mood === 'thinking' ? 61 : 64}
-              r="7.8"
-              fill="#1e1b4b"
-            />
-            <circle cx={mood === 'thinking' ? 75 : 73.2} cy={mood === 'thinking' ? 57.5 : 60.5} r="3" fill="#ffffff" />
-            <circle cx="78.8" cy="66.8" r="1.4" fill="#ffffff" opacity="0.92" />
-          </g>
-        )}
-
-        {/* Rosy Blushing Cheeks with subtle highlight */}
-        <ellipse cx="30" cy="73" rx="4.8" ry="2.7" fill="#fb7185" opacity="0.72" />
-        <ellipse cx="90" cy="73" rx="4.8" ry="2.7" fill="#fb7185" opacity="0.72" />
-
-        {/* Nose / Beak / Snout */}
-        {activeCharacter === 'quizzie' || activeCharacter === 'atlas' || activeCharacter === 'solaris' ? (
-          <>
-            <polygon
-              points="54.5,69 65.5,69 60,77.5"
-              fill={`url(#${goldGradId})`}
-              stroke="#1e1b4b"
-              strokeOpacity="0.3"
-              strokeWidth="1.2"
-              strokeLinejoin="round"
-            />
-            {mood === 'confused' && (
+          {/* Per-Eye Centered Blinking & Cursor-Tracking Pupils (No transform-origin bug!) */}
+          {showHappyArcEyes ? (
+            <g>
               <path
-                d="M 55 81 Q 58 79 60 81 Q 63 83 66 80"
-                stroke="#1e1b4b"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                fill="none"
-                opacity="0.75"
-              />
-            )}
-          </>
-        ) : (
-          <>
-            <ellipse cx="60" cy="70" rx="4.2" ry="3.1" fill="#1e1b4b" />
-            <ellipse cx="58.7" cy="69" rx="1.2" ry="0.7" fill="#ffffff" opacity="0.6" />
-            {mood === 'confused' ? (
-              <path
-                d="M 54 76 Q 57 73 60 76 Q 63 79 66 75"
-                stroke="#1e1b4b"
-                strokeWidth="2.2"
+                d="M 36 63 Q 44 53 52 63"
+                stroke={palette.inkColor}
+                strokeWidth="3.6"
                 strokeLinecap="round"
                 fill="none"
               />
-            ) : (
               <path
-                d="M 55 75 Q 60 79.5 65 75"
-                stroke="#1e1b4b"
-                strokeWidth="2.2"
+                d="M 68 63 Q 76 53 84 63"
+                stroke={palette.inkColor}
+                strokeWidth="3.6"
                 strokeLinecap="round"
                 fill="none"
               />
-            )}
-          </>
-        )}
+            </g>
+          ) : showSleepyEyes ? (
+            <g>
+              <path
+                d="M 36 62 Q 44 68 52 62"
+                stroke={palette.inkColor}
+                strokeWidth="3.2"
+                strokeLinecap="round"
+                fill="none"
+              />
+              <path
+                d="M 68 62 Q 76 68 84 62"
+                stroke={palette.inkColor}
+                strokeWidth="3.2"
+                strokeLinecap="round"
+                fill="none"
+              />
+            </g>
+          ) : effectiveMood === 'confused' ? (
+            <g transform={pupilShiftTransform}>
+              <g className="qm-mascot-eye-blink">
+                <circle cx="43" cy="60.5" r="8" fill={palette.inkColor} />
+                <circle cx="40.5" cy="57.5" r="2.9" fill="#ffffff" />
+                <circle cx="45.5" cy="63.5" r="1.3" fill="#ffffff" opacity="0.9" />
+              </g>
+              <g className="qm-mascot-eye-blink">
+                <circle cx="77.5" cy="63" r="6" fill={palette.inkColor} />
+                <circle cx="75.5" cy="60.8" r="2.2" fill="#ffffff" />
+              </g>
+            </g>
+          ) : (
+            <g transform={pupilShiftTransform}>
+              <g className="qm-mascot-eye-blink">
+                <circle
+                  cx={effectiveMood === 'thinking' ? 46 : 44}
+                  cy={effectiveMood === 'thinking' ? 59.5 : 62}
+                  r="7.6"
+                  fill={palette.inkColor}
+                />
+                <circle
+                  cx={effectiveMood === 'thinking' ? 43.2 : 41.4}
+                  cy={effectiveMood === 'thinking' ? 56.2 : 58.6}
+                  r="2.9"
+                  fill="#ffffff"
+                />
+                <circle
+                  cx={effectiveMood === 'thinking' ? 48.2 : 46.5}
+                  cy={effectiveMood === 'thinking' ? 62 : 64.5}
+                  r="1.3"
+                  fill="#ffffff"
+                  opacity="0.9"
+                />
+              </g>
+              <g className="qm-mascot-eye-blink">
+                <circle
+                  cx={effectiveMood === 'thinking' ? 78 : 76}
+                  cy={effectiveMood === 'thinking' ? 59.5 : 62}
+                  r="7.6"
+                  fill={palette.inkColor}
+                />
+                <circle
+                  cx={effectiveMood === 'thinking' ? 75.2 : 73.4}
+                  cy={effectiveMood === 'thinking' ? 56.2 : 58.6}
+                  r="2.9"
+                  fill="#ffffff"
+                />
+                <circle
+                  cx={effectiveMood === 'thinking' ? 80.2 : 78.5}
+                  cy={effectiveMood === 'thinking' ? 62 : 64.5}
+                  r="1.3"
+                  fill="#ffffff"
+                  opacity="0.9"
+                />
+              </g>
+            </g>
+          )}
 
-        {/* Equipped Accessory Layer */}
-        {renderAccessoryLayer()}
+          {/* Rosy Blushing Cheeks */}
+          <ellipse cx="30" cy="71.5" rx="4.6" ry="2.6" fill="#fb7185" opacity="0.72" />
+          <ellipse cx="90" cy="71.5" rx="4.6" ry="2.6" fill="#fb7185" opacity="0.72" />
 
-        {/* Streak Flame Badge */}
-        {mood === 'streak' && (
-          <g transform="translate(85, 8)">
-            <path
-              d="M 12 2 C 12 2, 22 10, 20 20 C 19 26, 13 29, 10 28 C 5 27, 2 21, 5 14 C 7 10, 12 2, 12 2 Z"
-              fill="#f97316"
-            />
-            <path
-              d="M 12 10 C 12 10, 17 15, 16 21 C 15 24, 12 26, 10 25 C 8 24, 7 20, 9 16 C 10 13, 12 10, 12 10 Z"
-              fill="#fde047"
-            />
-          </g>
-        )}
+          {/* Species Nose / Beak + Expressive Mouth */}
+          {isBeakedCharacter(activeCharacter) ? (
+            <>
+              <polygon
+                points="54.5,67.5 65.5,67.5 60,76"
+                fill={`url(#${goldGradId})`}
+                stroke={palette.inkColor}
+                strokeOpacity="0.32"
+                strokeWidth="1.2"
+                strokeLinejoin="round"
+              />
+              {mood === 'confused' && (
+                <path
+                  d="M 55 79.5 Q 58 77.5 60 79.5 Q 63 81.5 66 78.5"
+                  stroke={palette.inkColor}
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  fill="none"
+                  opacity="0.78"
+                />
+              )}
+            </>
+          ) : (
+            <>
+              <ellipse cx="60" cy="68.5" rx="4.1" ry="2.9" fill={palette.inkColor} />
+              <ellipse cx="58.7" cy="67.5" rx="1.2" ry="0.7" fill="#ffffff" opacity="0.6" />
+              {mood === 'confused' ? (
+                <path
+                  d="M 54 74.5 Q 57 71.5 60 74.5 Q 63 77.5 66 73.5"
+                  stroke={palette.inkColor}
+                  strokeWidth="2.1"
+                  strokeLinecap="round"
+                  fill="none"
+                />
+              ) : (
+                <path
+                  d="M 55 73.5 Q 60 78 65 73.5"
+                  stroke={palette.inkColor}
+                  strokeWidth="2.1"
+                  strokeLinecap="round"
+                  fill="none"
+                />
+              )}
+            </>
+          )}
 
-        {/* Thinking Bubble */}
-        {mood === 'thinking' && (
-          <g>
-            <circle cx="98" cy="36" r="3" fill="#a5b4fc" />
-            <circle cx="105" cy="26" r="4.5" fill="#818cf8" />
-            <circle cx="112" cy="14" r="6.5" fill={palette.bodyMid} />
-          </g>
-        )}
+          {/* Equipped Accessory Layer */}
+          {renderAccessoryLayer()}
 
-        {/* Confused Question Cue */}
-        {mood === 'confused' && (
-          <g transform="translate(94, 10)">
-            <circle cx="11" cy="11" r="10.5" fill="#fef3c7" stroke="#d97706" strokeWidth="1.8" />
-            <text
-              x="11"
-              y="15.5"
-              textAnchor="middle"
-              fontSize="14"
-              fontWeight="900"
-              fill="#92400e"
-            >
-              ?
-            </text>
-          </g>
-        )}
+          {/* Mood Overlays (Animated cleanly without clipping) */}
+          {mood === 'streak' && (
+            <g className="qm-mascot-flame" transform="translate(86, 6)">
+              <path
+                d="M 12 2 C 12 2, 22 10, 20 20 C 19 26, 13 29, 10 28 C 5 27, 2 21, 5 14 C 7 10, 12 2, 12 2 Z"
+                fill="#f97316"
+                stroke="#ffffff"
+                strokeWidth="1"
+              />
+              <path
+                d="M 12 10 C 12 10, 17 15, 16 21 C 15 24, 12 26, 10 25 C 8 24, 7 20, 9 16 C 10 13, 12 10, 12 10 Z"
+                fill="#fde047"
+              />
+            </g>
+          )}
 
-        {/* Celebrate Sparkles */}
-        {(mood === 'celebrate' || mood === 'happy') && (
-          <g>
-            <path d="M 14 28 L 16 22 L 18 28 L 24 30 L 18 32 L 16 38 L 14 32 L 8 30 Z" fill="#fbbf24" />
-            <path d="M 104 22 L 105.5 17 L 107 22 L 112 23.5 L 107 25 L 105.5 30 L 104 25 L 99 23.5 Z" fill="#ec4899" />
-          </g>
-        )}
+          {mood === 'trophy' && (
+            <g className="qm-mascot-float" transform="translate(84, 4)">
+              <path
+                d="M 6 4 H 20 V 10 C 20 15 16 18 13 18 C 10 18 6 15 6 10 Z"
+                fill={`url(#${goldGradId})`}
+                stroke="#92400e"
+                strokeWidth="1.2"
+              />
+              <rect x="11" y="18" width="4" height="4" fill="#d97706" />
+              <rect x="8" y="22" width="10" height="2.5" rx="1" fill="#92400e" />
+            </g>
+          )}
+
+          {mood === 'teacher' && (
+            <g className="qm-mascot-float" transform="translate(84, 8)">
+              <rect x="2" y="4" width="18" height="14" rx="2.5" fill="#ffffff" stroke={palette.inkColor} strokeWidth="1.4" />
+              <line x1="11" y1="5" x2="11" y2="17" stroke={palette.bodyMid} strokeWidth="1.2" />
+              <line x1="5" y1="9" x2="9" y2="9" stroke={palette.inkColor} strokeWidth="1.2" strokeLinecap="round" />
+              <line x1="13" y1="9" x2="17" y2="9" stroke={palette.inkColor} strokeWidth="1.2" strokeLinecap="round" />
+            </g>
+          )}
+
+          {mood === 'thinking' && (
+            <g>
+              <circle className="qm-mascot-thought-1" cx="96" cy="36" r="2.8" fill="#a5b4fc" />
+              <circle className="qm-mascot-thought-2" cx="103" cy="26" r="4.2" fill="#818cf8" />
+              <circle className="qm-mascot-thought-3" cx="110" cy="14" r="6" fill={palette.bodyMid} stroke="#ffffff" strokeWidth="1" />
+            </g>
+          )}
+
+          {mood === 'confused' && (
+            <g className="qm-mascot-float" transform="translate(92, 8)">
+              <circle cx="11" cy="11" r="10.5" fill="#fef3c7" stroke="#d97706" strokeWidth="1.8" />
+              <path
+                d="M 8.5 8.5 C 8.5 6.8, 13.5 6.8, 13.5 9 C 13.5 10.6, 11 11, 11 12.8"
+                stroke="#92400e"
+                strokeWidth="2"
+                strokeLinecap="round"
+                fill="none"
+              />
+              <circle cx="11" cy="15.8" r="1.2" fill="#92400e" />
+            </g>
+          )}
+
+          {(effectiveMood === 'celebrate' || effectiveMood === 'happy') && (
+            <g>
+              <path
+                className="qm-mascot-sparkle-a"
+                d="M 14 27 L 16 21 L 18 27 L 24 29 L 18 31 L 16 37 L 14 31 L 8 29 Z"
+                fill="#fbbf24"
+              />
+              <path
+                className="qm-mascot-sparkle-b"
+                d="M 104 21 L 105.5 16 L 107 21 L 112 22.5 L 107 24 L 105.5 29 L 104 24 L 99 22.5 Z"
+                fill="#ec4899"
+              />
+            </g>
+          )}
+
+          {effectiveMood === 'sleepy' && (
+            <g aria-hidden="true">
+              <path
+                className="qm-mascot-z-1"
+                d="M 90 22 H 98 L 90 31 H 98"
+                stroke="#818cf8"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                fill="none"
+              />
+              <path
+                className="qm-mascot-z-2"
+                d="M 102 10 H 112 L 102 21 H 112"
+                stroke="#a5b4fc"
+                strokeWidth="2.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                fill="none"
+              />
+            </g>
+          )}
+        </g>
       </svg>
     </div>
   );

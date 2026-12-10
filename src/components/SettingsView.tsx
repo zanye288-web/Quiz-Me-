@@ -199,6 +199,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     cardDecorationsEnabled,
     setCardDecorationsEnabled,
     shuffleCardDecorations,
+    mascotAnimationsEnabled,
+    setMascotAnimationsEnabled,
+    animatedBackgroundsEnabled,
+    setAnimatedBackgroundsEnabled,
+    decorativeEffectsEnabled,
+    setDecorativeEffectsEnabled,
+    soundSyncEnabled,
+    setSoundSyncEnabled,
+    respectOsReducedMotion,
+    setRespectOsReducedMotion,
     confettiEnabled,
     setConfettiEnabled,
     particlesEnabled,
@@ -2998,6 +3008,76 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </div>
                 </div>
               )}
+
+              {/* Motion, Effects, Mascot & Audio Sync Controls */}
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                  Motion, Mascots &amp; Sensory Controls
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  {[
+                    {
+                      title: 'Mascot Animations',
+                      desc: 'Eye tracking, sleepy rest & jumps',
+                      active: mascotAnimationsEnabled,
+                      onToggle: () => setMascotAnimationsEnabled(!mascotAnimationsEnabled),
+                    },
+                    {
+                      title: 'Animated Backgrounds',
+                      desc: 'Aurora ambient glow & canvas drift',
+                      active: animatedBackgroundsEnabled,
+                      onToggle: () => setAnimatedBackgroundsEnabled(!animatedBackgroundsEnabled),
+                    },
+                    {
+                      title: 'Decorative Effects',
+                      desc: 'Shimmer sweeps & visual flourishes',
+                      active: decorativeEffectsEnabled,
+                      onToggle: () => setDecorativeEffectsEnabled(!decorativeEffectsEnabled),
+                    },
+                    {
+                      title: 'Sound-Animation Sync',
+                      desc: 'Audio cues synced to transitions',
+                      active: soundSyncEnabled,
+                      onToggle: () => setSoundSyncEnabled(!soundSyncEnabled),
+                    },
+                    {
+                      title: 'Respect OS Reduced Motion',
+                      desc: 'Follow device accessibility preference',
+                      active: respectOsReducedMotion,
+                      onToggle: () => setRespectOsReducedMotion(!respectOsReducedMotion),
+                    },
+                  ].map((ctrl) => (
+                    <button
+                      key={ctrl.title}
+                      type="button"
+                      onClick={() => {
+                        soundFx.playPop();
+                        ctrl.onToggle();
+                        triggerSaveNotice(`${ctrl.title}: ${!ctrl.active ? 'Enabled' : 'Disabled'}`);
+                      }}
+                      className={`p-2.5 rounded-xl border text-left cursor-pointer flex items-center justify-between gap-2 transition-colors ${
+                        ctrl.active
+                          ? 'border-indigo-500/60 bg-indigo-50/50 dark:bg-indigo-950/35 text-indigo-950 dark:text-indigo-100'
+                          : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/70 text-slate-700 dark:text-slate-300'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-black truncate">{ctrl.title}</div>
+                        <div className="text-[10px] opacity-75 truncate">{ctrl.desc}</div>
+                      </div>
+                      <span
+                        className={`text-[10px] font-black px-2 py-0.5 rounded-md shrink-0 ${
+                          ctrl.active
+                            ? 'bg-indigo-600 text-white'
+                            : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        {ctrl.active ? 'ON' : 'OFF'}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
 

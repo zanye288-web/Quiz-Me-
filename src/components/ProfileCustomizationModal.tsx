@@ -315,7 +315,15 @@ export const ProfileCustomizationModal: React.FC<ProfileCustomizationModalProps>
                   <div
                     className={`w-16 h-16 rounded-2xl bg-gradient-to-br ${currentGradient.gradient} flex items-center justify-center text-3xl shadow-md border-2 border-white dark:border-slate-800`}
                   >
-                    <span>{avatarIcon}</span>
+                    <span>
+                      <QuizMeIcon
+                        name={
+                          SCHOLAR_AVATARS.find((a) => a.id === avatarIcon || a.emoji === avatarIcon)
+                            ?.emoji || avatarIcon
+                        }
+                        className="w-8 h-8 text-white"
+                      />
+                    </span>
                   </div>
                 )}
                 <div className="absolute -bottom-1 -right-1 px-1.5 py-0.5 rounded-md bg-amber-400 text-slate-900 text-[10px] font-black shadow-xs tabular-nums">
@@ -429,7 +437,7 @@ export const ProfileCustomizationModal: React.FC<ProfileCustomizationModalProps>
                       : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
                   }`}
                 >
-                  Emoji Badge
+                  Scholar Icon
                 </button>
                 {user?.photoURL && (
                   <button
@@ -717,7 +725,7 @@ export const ProfileCustomizationModal: React.FC<ProfileCustomizationModalProps>
                         type="button"
                         onClick={() => {
                           soundFx.playClick();
-                          setAvatarIcon(av.id);
+                          setAvatarIcon(av.emoji);
                         }}
                         className={`flex flex-col items-center justify-center p-2 rounded-xl transition-all cursor-pointer border ${
                           isSelected

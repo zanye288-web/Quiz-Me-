@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { useTheme, ParticlePresetType } from '../context/ThemeContext';
+import { useMotionConfig } from '../utils/motionPresets';
 
 interface ParticleNode {
   x: number;
@@ -27,16 +28,23 @@ export const ParticleBackgroundCanvas: React.FC = () => {
     particleDensity,
     particleSpeed,
     particleInteractive,
-    reducedMotion,
     resolvedTheme,
     currentAccentConfig,
     eyeComfortWarmth,
+    animatedBackgroundsEnabled,
+    decorativeEffectsEnabled,
   } = useTheme();
+  const motionCfg = useMotionConfig();
+  const shouldRenderParticles =
+    particlesEnabled &&
+    animatedBackgroundsEnabled &&
+    decorativeEffectsEnabled &&
+    motionCfg.canAnimate;
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
-    if (!particlesEnabled || reducedMotion) return;
+    if (!shouldRenderParticles) return;
 
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -56,18 +64,18 @@ export const ParticleBackgroundCanvas: React.FC = () => {
     window.addEventListener('resize', handleResize);
 
     const countMap = {
-      low: 14,
-      medium: 24,
-      high: 38,
+      low: 18,
+      medium: 32,
+      high: 48,
     };
     const speedMap = {
-      slow: 0.4,
-      normal: 0.75,
-      fast: 1.25,
+      slow: 0.48,
+      normal: 0.85,
+      fast: 1.35,
     };
 
-    const baseCount = countMap[particleDensity] || 52;
-    const speedMult = speedMap[particleSpeed] || 0.95;
+    const baseCount = countMap[particleDensity] || 32;
+    const speedMult = speedMap[particleSpeed] || 0.85;
     const isDark = resolvedTheme === 'dark';
     const primaryHex = currentAccentConfig.primaryHex || '#6366f1';
 
@@ -75,26 +83,26 @@ export const ParticleBackgroundCanvas: React.FC = () => {
       const x = xOverride !== undefined ? xOverride : Math.random() * width;
       const y = yOverride !== undefined ? yOverride : Math.random() * height;
       const angle = Math.random() * Math.PI * 2;
-      const baseVel = (0.25 + Math.random() * 0.65) * speedMult * (isBurst ? 3.4 : 1);
+      const baseVel = (0.3 + Math.random() * 0.72) * speedMult * (isBurst ? 3.4 : 1);
 
       let vx = Math.cos(angle) * baseVel;
       let vy = Math.sin(angle) * baseVel;
-      let size = 2 + Math.random() * 3;
+      let size = 2.4 + Math.random() * 3.4;
 
       if (preset === 'bubbles' && !isBurst) {
-        vx = (Math.random() - 0.5) * 0.4 * speedMult;
-        vy = -(0.35 + Math.random() * 0.65) * speedMult;
+        vx = (Math.random() - 0.5) * 0.45 * speedMult;
+        vy = -(0.4 + Math.random() * 0.7) * speedMult;
         size = 5 + Math.random() * 11;
       } else if (preset === 'sakura' && !isBurst) {
-        vx = (0.25 + Math.random() * 0.5) * speedMult;
-        vy = (0.35 + Math.random() * 0.65) * speedMult;
+        vx = (0.28 + Math.random() * 0.55) * speedMult;
+        vy = (0.38 + Math.random() * 0.7) * speedMult;
         size = 5 + Math.random() * 5;
       } else if (preset === 'snowfall' && !isBurst) {
-        vx = (Math.random() - 0.5) * 0.35 * speedMult;
-        vy = (0.4 + Math.random() * 0.75) * speedMult;
-        size = 2 + Math.random() * 3.5;
+        vx = (Math.random() - 0.5) * 0.4 * speedMult;
+        vy = (0.45 + Math.random() * 0.8) * speedMult;
+        size = 2.4 + Math.random() * 3.6;
       } else if (preset === 'fireflies' && !isBurst) {
-        size = 2.5 + Math.random() * 3.5;
+        size = 2.8 + Math.random() * 3.8;
       } else if (preset === 'scholar_sparks') {
         size = 11 + Math.random() * 6;
       }
@@ -105,13 +113,13 @@ export const ParticleBackgroundCanvas: React.FC = () => {
         vx,
         vy,
         size,
-        alpha: 0.25 + Math.random() * 0.55,
-        pulseSpeed: 0.015 + Math.random() * 0.03,
+        alpha: 0.34 + Math.random() * 0.52,
+        pulseSpeed: 0.02 + Math.random() * 0.032,
         pulsePhase: Math.random() * Math.PI * 2,
         hueOffset: (Math.random() - 0.5) * 40,
         symbol: SCHOLAR_GLYPHS[Math.floor(Math.random() * SCHOLAR_GLYPHS.length)],
         rotation: Math.random() * Math.PI * 2,
-        vRot: (Math.random() - 0.5) * 0.02 * speedMult,
+        vRot: (Math.random() - 0.5) * 0.022 * speedMult,
         isBurst,
         life: isBurst ? 1.0 : undefined,
       };
@@ -130,6 +138,13 @@ export const ParticleBackgroundCanvas: React.FC = () => {
       mouse.active = true;
     };
 
+    const handleTouchMove = (e: TouchEvent) => {
+      if (!particleInteractive || !e.touches[0]) return;
+      mouse.x = e.touches[0].clientX;
+      mouse.y = e.touches[0].clientY;
+      mouse.active = true;
+    };
+
     const handleMouseLeave = () => {
       mouse.active = false;
     };
@@ -145,6 +160,8 @@ export const ParticleBackgroundCanvas: React.FC = () => {
     };
 
     window.addEventListener('mousemove', handleMouseMove, { passive: true });
+    window.addEventListener('touchmove', handleTouchMove, { passive: true });
+    window.addEventListener('touchend', handleMouseLeave, { passive: true });
     window.addEventListener('mouseleave', handleMouseLeave);
     window.addEventListener('click', handleClick, { passive: true });
 
@@ -182,35 +199,35 @@ export const ParticleBackgroundCanvas: React.FC = () => {
           if (p.y > height + 30) p.y = -30;
         }
 
-        // Interactive cursor physics
+        // Interactive cursor/touch physics
         if (particleInteractive && mouse.active) {
           const dx = p.x - mouse.x;
           const dy = p.y - mouse.y;
           const distSq = dx * dx + dy * dy;
-          const maxDist = 135;
+          const maxDist = 140;
           if (distSq < maxDist * maxDist && distSq > 1) {
             const dist = Math.sqrt(distSq);
             const force = (maxDist - dist) / maxDist;
-            p.x += (dx / dist) * force * 1.6;
-            p.y += (dy / dist) * force * 1.6;
+            p.x += (dx / dist) * force * 1.8;
+            p.y += (dy / dist) * force * 1.8;
           }
         }
 
         const currentAlpha =
-          (p.isBurst && p.life !== undefined ? p.life * 0.85 : p.alpha * (0.65 + 0.35 * Math.sin(p.pulsePhase))) *
-          (isDark ? 0.85 : 0.65);
+          (p.isBurst && p.life !== undefined ? p.life * 0.9 : p.alpha * (0.68 + 0.32 * Math.sin(p.pulsePhase))) *
+          (isDark ? 0.9 : 0.72);
 
         ctx.save();
-        ctx.globalAlpha = Math.max(0.05, Math.min(0.95, currentAlpha));
+        ctx.globalAlpha = Math.max(0.08, Math.min(0.95, currentAlpha));
 
         if (particlePreset === 'fireflies') {
-          const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size * 3.2);
+          const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size * 3.4);
           grad.addColorStop(0, isDark ? '#fde047' : '#f59e0b');
-          grad.addColorStop(0.5, isDark ? 'rgba(250, 204, 21, 0.35)' : 'rgba(245, 158, 11, 0.25)');
+          grad.addColorStop(0.5, isDark ? 'rgba(250, 204, 21, 0.38)' : 'rgba(245, 158, 11, 0.28)');
           grad.addColorStop(1, 'rgba(250, 204, 21, 0)');
           ctx.fillStyle = grad;
           ctx.beginPath();
-          ctx.arc(p.x, p.y, p.size * 3.2, 0, Math.PI * 2);
+          ctx.arc(p.x, p.y, p.size * 3.4, 0, Math.PI * 2);
           ctx.fill();
         } else if (particlePreset === 'bubbles') {
           ctx.strokeStyle = primaryHex;
@@ -220,7 +237,6 @@ export const ParticleBackgroundCanvas: React.FC = () => {
           ctx.stroke();
           ctx.fillStyle = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(99,102,241,0.06)';
           ctx.fill();
-          // Tiny highlight reflection
           ctx.fillStyle = isDark ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.8)';
           ctx.beginPath();
           ctx.arc(p.x - p.size * 0.3, p.y - p.size * 0.3, Math.max(1, p.size * 0.18), 0, Math.PI * 2);
@@ -258,12 +274,12 @@ export const ParticleBackgroundCanvas: React.FC = () => {
 
       // Draw constellation connecting lines in a single batched path
       if (particlePreset === 'constellation') {
-        const linkDist = 115;
+        const linkDist = 128;
         const linkDistSq = linkDist * linkDist;
         ctx.save();
         ctx.strokeStyle = primaryHex;
-        ctx.globalAlpha = isDark ? 0.16 : 0.1;
-        ctx.lineWidth = 0.85;
+        ctx.globalAlpha = isDark ? 0.22 : 0.14;
+        ctx.lineWidth = 0.95;
         ctx.beginPath();
         for (let i = 0; i < particles.length; i++) {
           for (let j = i + 1; j < particles.length; j++) {
@@ -286,6 +302,8 @@ export const ParticleBackgroundCanvas: React.FC = () => {
       cancelAnimationFrame(animationFrameId);
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('touchmove', handleTouchMove);
+      window.removeEventListener('touchend', handleMouseLeave);
       window.removeEventListener('mouseleave', handleMouseLeave);
       window.removeEventListener('click', handleClick);
     };
@@ -295,14 +313,14 @@ export const ParticleBackgroundCanvas: React.FC = () => {
     particleDensity,
     particleSpeed,
     particleInteractive,
-    reducedMotion,
+    shouldRenderParticles,
     resolvedTheme,
     currentAccentConfig.primaryHex,
   ]);
 
   return (
     <>
-      {particlesEnabled && !reducedMotion && (
+      {shouldRenderParticles && (
         <canvas
           ref={canvasRef}
           className="fixed inset-0 pointer-events-none z-[1]"

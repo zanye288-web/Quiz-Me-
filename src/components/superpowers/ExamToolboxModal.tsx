@@ -745,8 +745,8 @@ export const ExamToolboxModal: React.FC<ExamToolboxModalProps> = ({
               </div>
 
               {/* Complete Boundary Table */}
-              <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden text-xs">
-                <table className="w-full text-left">
+              <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-x-auto text-xs">
+                <table className="w-full text-left min-w-[440px]">
                   <thead className="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 font-bold text-slate-700 dark:text-slate-300">
                     <tr>
                       <th className="p-3">Grade Tier</th>

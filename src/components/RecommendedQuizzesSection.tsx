@@ -33,6 +33,7 @@ import { QuizTrackDetailDrawer, SelectedTrackInfo } from './QuizTrackDetailDrawe
 import { MascotAvatar, MascotMood } from './MascotAvatar';
 import { soundFx } from '../utils/audio';
 import { getActiveGenericGoal } from './DailyLearningGoalTracker';
+import { FriendlyErrorAlert } from './ui/FriendlyErrorAlert';
 import { apiFetch } from '../lib/apiClient';
 
 interface RecommendedQuizzesSectionProps {
@@ -533,16 +534,13 @@ export const RecommendedQuizzesSection: React.FC<RecommendedQuizzesSectionProps>
 
       {/* Error Alert */}
       {errorNotice && (
-        <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-900 dark:text-rose-200 flex items-center justify-between gap-3">
-          <span>{errorNotice}</span>
-          <button
-            type="button"
-            onClick={() => setErrorNotice(null)}
-            className="text-rose-700 dark:text-rose-300 font-bold hover:underline"
-          >
-            Dismiss
-          </button>
-        </div>
+        <FriendlyErrorAlert
+          error={errorNotice}
+          contextLabel="Recommendations"
+          compact
+          isRetrying={isLoading}
+          onDismiss={() => setErrorNotice(null)}
+        />
       )}
 
       {/* Loading Skeleton */}

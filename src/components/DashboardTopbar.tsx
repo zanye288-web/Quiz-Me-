@@ -1,5 +1,5 @@
 import React from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { getSpringTransition, shouldAnimateUI } from '../utils/motionPresets';
 import {
   Menu,
@@ -66,6 +66,7 @@ import { audioEngine, soundFx } from '../utils/audioEngine';
 import { isPerformanceModeActive, setPerformanceModeActive } from '../utils/deviceOptimization';
 import { UserAvatar } from './UserAvatar';
 import { AppLogo } from './AppLogo';
+import { LottieBadge } from './animations/LottieBadge';
 import { useMascotPreferences, MascotCharacter, MascotColorTheme, MascotAccessory } from './MascotAvatar';
 import { getLevelProgress, getDailyRetentionCheckIn } from '../utils/levelingSystem';
 import { getDailyEffortVerificationStatus } from '../utils/xpIntegrity';
@@ -517,16 +518,16 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
 
   return (
     <header
-      className={`ds-topbar sticky top-0 z-20 w-full backdrop-blur-md border-b transition-colors ${
+      className={`ds-topbar sticky top-0 z-20 w-full backdrop-blur-2xl border-b shadow-sm transition-colors ${
         currentDesignSystemMeta.navMode === 'floating_pill' ? 'ds-topbar-pill-frame' : ''
       }`}
       style={{
-        backgroundColor: 'color-mix(in srgb, var(--qm-nav) 94%, transparent)',
+        backgroundColor: 'color-mix(in srgb, var(--qm-nav) 88%, transparent)',
         borderColor: 'var(--qm-border)',
         color: 'var(--qm-text)',
       }}
     >
-      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-3 sm:gap-4 min-w-0">
+      <div className="w-full max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-2 sm:gap-4 min-w-0">
         {/* ZONE 1: Drawer Toggle & Brand Wordmark (or Active Context when Sidebar is Docked) */}
         <div className={`flex items-center gap-2.5 min-w-0 ${hasDockedSidebar ? 'lg:hidden shrink-0' : 'shrink-0'}`}>
           <button
@@ -548,8 +549,10 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
             <span className="hidden sm:inline">{t('nav.modes')}</span>
           </button>
 
-          <button
+          <motion.button
             type="button"
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.96 }}
             onClick={() => {
               soundFx.playClick();
               onSelectTab('home');
@@ -557,13 +560,13 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
             className="h-8 flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
           >
             <span
-              className="w-7 h-7 rounded-lg flex items-center justify-center border border-black/15 dark:border-white/15 shadow-xs"
+              className="w-7 h-7 rounded-lg flex items-center justify-center border border-black/15 dark:border-white/15 shadow-xs qm-cta-shimmer"
               style={{
                 backgroundColor: effectivePalette.button,
                 color: 'var(--qm-button-ink)',
               }}
             >
-              <svg viewBox="0 0 32 32" fill="none" className="w-4 h-4" aria-hidden="true">
+              <svg viewBox="0 0 32 32" fill="none" className="w-4 h-4 qm-icon-alive" aria-hidden="true">
                 <path
                   d="M18.5 3L7 17.5H15.5L13.5 29L25 14.5H16.5L18.5 3Z"
                   fill="currentColor"
@@ -579,7 +582,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
             >
               QuizMe!
             </span>
-          </button>
+          </motion.button>
         </div>
 
         {hasDockedSidebar && (
@@ -630,7 +633,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                   <motion.span
                     layoutId={canAnimate ? 'topbar-desktop-nav-pill' : undefined}
                     transition={getSpringTransition(animationStyle)}
-                    className="absolute inset-0 rounded-md shadow-2xs -z-10"
+                    className="absolute inset-0 rounded-md shadow-sm ring-1 ring-white/25 dark:ring-white/15 -z-10"
                     style={{ backgroundColor: 'var(--qm-button)' }}
                   />
                 )}
@@ -650,8 +653,10 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
         {/* ZONE 3: Streamlined Status, Search, Display & Profile */}
         <div className="flex items-center gap-1.5 shrink-0">
           {/* Streak + Level Summary */}
-          <button
+          <motion.button
             type="button"
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.95 }}
             onClick={() => {
               soundFx.playClick();
               onSelectTab('ascension');
@@ -665,14 +670,19 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
             title={`Lv.${lvlProg.level} ${lvlProg.rank.title} · ${stats.xp.toLocaleString()} XP · ${effortStatus.verifiedCorrectToday}/${effortStatus.requiredCorrect} verified today`}
           >
             <span className="flex items-center gap-1 text-xs font-semibold text-amber-600 dark:text-amber-400">
-              <Flame className="w-3.5 h-3.5" />
+              {stats.streak > 0 ? (
+                <LottieBadge name="fire" size={20} ariaLabel="Active streak" />
+              ) : (
+                <Flame className="w-3.5 h-3.5 qm-icon-flame" />
+              )}
               <span>{stats.streak}d</span>
             </span>
             <span className="w-px h-3" style={{ backgroundColor: 'var(--qm-border)' }} />
-            <span className="text-xs font-semibold" style={{ color: 'var(--qm-primary-text)' }}>
-              Lv.{lvlProg.level}
+            <span className="inline-flex items-center gap-1 text-xs font-semibold" style={{ color: 'var(--qm-primary-text)' }}>
+              <LottieBadge name="gem" size={16} ariaLabel="Level gem" />
+              <span>Lv.{lvlProg.level}</span>
             </span>
-          </button>
+          </motion.button>
 
           {/* Connectivity & Background Sync Status (shown only when offline, syncing, pending, or just synced) */}
           {(!isOnline || syncStatus?.isSyncing || (syncStatus?.pendingCount ?? 0) > 0 || showJustSynced) && (
@@ -730,8 +740,9 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
 
           {/* Search / Command Trigger */}
           {onOpenCommandPalette && (
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.92 }}
               onClick={() => {
                 soundFx.playEvent('ui.search');
                 onOpenCommandPalette();
@@ -746,13 +757,14 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
               aria-label={t('topbar.search')}
             >
               <Search className="w-3.5 h-3.5" />
-            </button>
+            </motion.button>
           )}
 
           {/* Unified Visual World, Display & Accessibility Switcher */}
           <div ref={themeMenuRef} className="relative flex items-center gap-1.5 shrink-0">
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.94 }}
               onClick={() => {
                 soundFx.playClick();
                 setIsThemeMenuOpen((prev) => !prev);
@@ -767,16 +779,17 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
               aria-label="Open Visual Worlds & Accessibility Menu"
             >
               <span className="flex items-center gap-0.5 shrink-0" aria-hidden="true">
-                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: effectivePalette.primary }} />
-                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: effectivePalette.secondary }} />
+                <span className="w-2 h-2 rounded-[3px]" style={{ backgroundColor: effectivePalette.primary }} />
+                <span className="w-2 h-2 rounded-[3px]" style={{ backgroundColor: effectivePalette.secondary }} />
               </span>
               <span className="hidden 2xl:inline max-w-[105px] truncate">{activeWorldMeta.name}</span>
               <Palette className="w-3.5 h-3.5 2xl:hidden shrink-0" style={{ color: effectivePalette.primary }} />
-            </button>
+            </motion.button>
 
-            <button
+            <motion.button
               type="button"
               id="theme-mode-toggle"
+              whileTap={{ scale: 0.88, rotate: 20 }}
               onClick={handleThemeClick}
               className="w-8 h-8 flex items-center justify-center rounded-lg border transition-colors cursor-pointer shrink-0 hover:brightness-95"
               style={{
@@ -788,15 +801,21 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
               aria-label={resolvedTheme === 'dark' ? t('topbar.themeLight') : t('topbar.themeDark')}
             >
               {resolvedTheme === 'dark' ? (
-                <Sun className="w-3.5 h-3.5 text-amber-400" />
+                <Sun className="w-3.5 h-3.5 text-amber-400 qm-icon-alive" />
               ) : (
-                <Moon className="w-3.5 h-3.5" style={{ color: effectivePalette.primary }} />
+                <Moon className="w-3.5 h-3.5 qm-icon-alive" style={{ color: effectivePalette.primary }} />
               )}
-            </button>
+            </motion.button>
 
+            <AnimatePresence>
             {isThemeMenuOpen && (
-              <div
-                className="fixed sm:absolute right-2 sm:right-0 left-2 sm:left-auto top-16 sm:top-full sm:mt-2 w-auto sm:w-[27rem] max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl border p-4 z-50 space-y-3.5 shadow-2xl animate-in fade-in duration-150"
+              <motion.div
+                key="topbar-theme-menu"
+                initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 6, scale: 0.96 }}
+                transition={getSpringTransition(animationStyle)}
+                className="fixed sm:absolute right-2 sm:right-0 left-2 sm:left-auto top-16 sm:top-full sm:mt-2 w-auto sm:w-[27rem] max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl border p-4 z-50 space-y-3.5 shadow-2xl"
                 style={{
                   backgroundColor: 'var(--qm-card)',
                   borderColor: 'var(--qm-border)',
@@ -876,7 +895,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                             {[wPal.primary, wPal.secondary, wPal.tertiary, wPal.accent].map((hex, i) => (
                               <span
                                 key={i}
-                                className="w-2.5 h-2.5 rounded-full border border-black/15"
+                                className="w-2.5 h-2.5 rounded-[3px] border border-black/15"
                                 style={{ backgroundColor: hex }}
                               />
                             ))}
@@ -931,8 +950,9 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                     Full Studio →
                   </button>
                 </div>
-              </div>
+              </motion.div>
             )}
+            </AnimatePresence>
           </div>
 
           {/* Smart Notification Center */}
@@ -943,7 +963,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                 soundFx.playClick();
                 setIsNotifOpen((prev) => !prev);
               }}
-              className="relative w-9 h-9 flex items-center justify-center rounded-xl border transition-colors cursor-pointer shrink-0 hover:brightness-95"
+              className="relative w-8 h-8 flex items-center justify-center rounded-lg border transition-colors cursor-pointer shrink-0 hover:brightness-95"
               style={{
                 backgroundColor: 'var(--qm-card)',
                 borderColor: 'var(--qm-border)',
@@ -959,7 +979,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
               )}
               {unreadNotifCount > 0 && retentionSnapshot.notificationPrefs?.enabled && (
                 <span
-                  className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full text-[10px] font-bold tabular-nums flex items-center justify-center"
+                  className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-[5px] text-[10px] font-bold tabular-nums flex items-center justify-center shadow-2xs"
                   style={{
                     backgroundColor: 'var(--qm-button)',
                     color: 'var(--qm-button-ink)',
@@ -970,8 +990,14 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
               )}
             </button>
 
+            <AnimatePresence>
             {isNotifOpen && (
-              <div
+              <motion.div
+                key="topbar-notif-menu"
+                initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 6, scale: 0.96 }}
+                transition={getSpringTransition(animationStyle)}
                 className="fixed sm:absolute right-2 sm:right-0 left-2 sm:left-auto top-16 sm:top-full sm:mt-2 w-auto sm:w-96 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl border shadow-xl z-50"
                 style={{
                   backgroundColor: 'var(--qm-card)',
@@ -1057,7 +1083,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
 
                     <div className="grid grid-cols-2 gap-2">
                       <label className="space-y-1">
-                        <span className="font-semibold text-slate-700 dark:text-slate-300 block">Quiet Start (Hr)</span>
+                        <span className="font-semibold block" style={{ color: 'var(--qm-text-secondary)' }}>Quiet Start (Hr)</span>
                         <select
                           value={retentionSnapshot.notificationPrefs?.quietHoursStart ?? 21}
                           onChange={(e) =>
@@ -1066,7 +1092,12 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                               quietHoursStart: Number(e.target.value),
                             }))
                           }
-                          className="w-full px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
+                          className="w-full px-2 py-1.5 rounded-lg border"
+                          style={{
+                            backgroundColor: 'var(--qm-surface)',
+                            borderColor: 'var(--qm-border)',
+                            color: 'var(--qm-text)',
+                          }}
                         >
                           {Array.from({ length: 24 }, (_, h) => (
                             <option key={h} value={h}>
@@ -1076,7 +1107,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                         </select>
                       </label>
                       <label className="space-y-1">
-                        <span className="font-semibold text-slate-700 dark:text-slate-300 block">Quiet End (Hr)</span>
+                        <span className="font-semibold block" style={{ color: 'var(--qm-text-secondary)' }}>Quiet End (Hr)</span>
                         <select
                           value={retentionSnapshot.notificationPrefs?.quietHoursEnd ?? 7}
                           onChange={(e) =>
@@ -1085,7 +1116,12 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                               quietHoursEnd: Number(e.target.value),
                             }))
                           }
-                          className="w-full px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
+                          className="w-full px-2 py-1.5 rounded-lg border"
+                          style={{
+                            backgroundColor: 'var(--qm-surface)',
+                            borderColor: 'var(--qm-border)',
+                            color: 'var(--qm-text)',
+                          }}
                         >
                           {Array.from({ length: 24 }, (_, h) => (
                             <option key={h} value={h}>
@@ -1096,8 +1132,8 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                       </label>
                     </div>
 
-                    <div className="space-y-1.5 pt-1 border-t border-slate-200 dark:border-slate-800">
-                      <div className="font-semibold text-slate-700 dark:text-slate-300">Categories</div>
+                    <div className="space-y-1.5 pt-2 border-t" style={{ borderColor: 'var(--qm-border)' }}>
+                      <div className="font-semibold" style={{ color: 'var(--qm-text-secondary)' }}>Categories</div>
                       {(
                         [
                           ['missions', 'Daily mission ready reminders'],
@@ -1107,7 +1143,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                           ['goals', 'Learning goal completions'],
                         ] as const
                       ).map(([key, label]) => (
-                        <label key={key} className="flex items-center justify-between gap-2 cursor-pointer text-[11px] text-slate-600 dark:text-slate-300">
+                        <label key={key} className="flex items-center justify-between gap-2 cursor-pointer text-[11px]" style={{ color: 'var(--qm-text-secondary)' }}>
                           <span>{label}</span>
                           <input
                             type="checkbox"
@@ -1126,9 +1162,9 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                   </div>
                 ) : (
                   <div>
-                    <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/80">
+                    <div className="max-h-72 overflow-y-auto divide-y" style={{ borderColor: 'var(--qm-border)' }}>
                       {(retentionSnapshot.notifications || []).length === 0 ? (
-                        <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                        <div className="p-6 text-center text-xs" style={{ color: 'var(--qm-text-muted)' }}>
                           No notifications right now. Complete a session or set a study goal to see updates here.
                         </div>
                       ) : (
@@ -1145,23 +1181,29 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                                 onSelectTab('home');
                               }
                             }}
-                            className={`w-full text-left px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-900/70 transition-colors cursor-pointer ${
-                              !notif.read ? 'bg-indigo-50/60 dark:bg-indigo-950/30' : ''
-                            }`}
+                            className="w-full text-left px-4 py-3 hover:brightness-95 transition-colors cursor-pointer"
+                            style={{
+                              backgroundColor: !notif.read
+                                ? 'color-mix(in srgb, var(--qm-primary) 10%, var(--qm-card))'
+                                : 'transparent',
+                            }}
                           >
                             <div className="flex items-start justify-between gap-2">
-                              <span className="text-xs font-bold text-slate-900 dark:text-white">
+                              <span className="text-xs font-bold" style={{ color: 'var(--qm-text)' }}>
                                 {notif.title}
                               </span>
                               {!notif.read && (
-                                <span className="w-2 h-2 rounded-full bg-indigo-600 shrink-0 mt-1" />
+                                <span
+                                  className="w-2 h-2 rounded-[3px] shrink-0 mt-1"
+                                  style={{ backgroundColor: 'var(--qm-primary)' }}
+                                />
                               )}
                             </div>
-                            <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
+                            <p className="text-[11px] mt-0.5 leading-relaxed" style={{ color: 'var(--qm-text-secondary)' }}>
                               {notif.message}
                             </p>
                             {notif.actionLabel && (
-                              <span className="inline-block mt-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">
+                              <span className="inline-block mt-1 text-[11px] font-semibold" style={{ color: 'var(--qm-primary-text)' }}>
                                 {notif.actionLabel} →
                               </span>
                             )}
@@ -1170,11 +1212,12 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                       )}
                     </div>
                     {(retentionSnapshot.notifications || []).length > 0 && (
-                      <div className="px-4 py-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-[11px]">
+                      <div className="px-4 py-2 border-t flex items-center justify-between text-[11px]" style={{ borderColor: 'var(--qm-border)' }}>
                         <button
                           type="button"
                           onClick={markAllNotificationsRead}
-                          className="flex items-center gap-1 text-slate-600 dark:text-slate-300 hover:text-indigo-600 cursor-pointer"
+                          className="flex items-center gap-1 hover:underline cursor-pointer"
+                          style={{ color: 'var(--qm-text-secondary)' }}
                         >
                           <Check className="w-3 h-3" />
                           Mark all read
@@ -1182,7 +1225,8 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                         <button
                           type="button"
                           onClick={clearNotifications}
-                          className="flex items-center gap-1 text-slate-500 hover:text-rose-600 cursor-pointer"
+                          className="flex items-center gap-1 hover:text-rose-500 cursor-pointer"
+                          style={{ color: 'var(--qm-text-muted)' }}
                         >
                           <Trash2 className="w-3 h-3" />
                           Clear
@@ -1191,13 +1235,14 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                     )}
                   </div>
                 )}
-              </div>
+              </motion.div>
             )}
+            </AnimatePresence>
           </div>
 
           {/* Sound FX Toggle moved neatly inside Profile & Workspace dropdown */}
 
-          {/* Resume Active Quiz Pill */}
+          {/* Resume Active Quiz */}
           {activeQuiz && activeTab !== 'runner' && (
             <button
               type="button"
@@ -1205,7 +1250,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                 soundFx.playClick();
                 onSelectTab('runner');
               }}
-              className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 border border-emerald-700 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="hidden sm:inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 border border-emerald-700 text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <span>Resume Quiz</span>
             </button>
@@ -1465,7 +1510,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                       soundFx.playClick();
                       setIsProfileMenuOpen((prev) => !prev);
                     }}
-                    className="h-9 flex items-center gap-2 px-1.5 sm:pr-2.5 rounded-xl border transition-colors cursor-pointer hover:brightness-95"
+                    className="h-8 flex items-center gap-2 px-1.5 sm:pr-2.5 rounded-lg border transition-colors cursor-pointer hover:brightness-95"
                     style={{
                       backgroundColor: 'var(--qm-card)',
                       borderColor: 'var(--qm-border)',
@@ -1500,8 +1545,14 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                     </div>
                   </button>
 
+                  <AnimatePresence>
                   {isProfileMenuOpen && (
-                    <div
+                    <motion.div
+                      key="topbar-profile-menu-user"
+                      initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 6, scale: 0.96 }}
+                      transition={getSpringTransition(animationStyle)}
                       className="fixed sm:absolute right-2 sm:right-0 top-16 sm:top-full sm:mt-2 w-[min(17rem,calc(100vw-1rem))] sm:w-64 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl border shadow-xl p-2 z-50 space-y-1"
                       style={{
                         backgroundColor: 'var(--qm-card)',
@@ -1532,9 +1583,10 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                             setIsProfileMenuOpen(false);
                             switchAccount();
                           }}
-                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+                          style={{ color: 'var(--qm-text-secondary)' }}
                         >
-                          <Users className="w-3.5 h-3.5 text-slate-400" />
+                          <Users className="w-3.5 h-3.5 opacity-60" />
                           <span>Switch Account</span>
                         </button>
 
@@ -1551,8 +1603,9 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                           <span>Sign Out</span>
                         </button>
                       </div>
-                    </div>
+                    </motion.div>
                   )}
+                  </AnimatePresence>
                 </div>
               );
             }
@@ -1568,7 +1621,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                         exitGuestMode();
                       });
                     }}
-                    className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-xs font-semibold shadow-2xs transition-all hover:brightness-110 cursor-pointer whitespace-nowrap"
+                    className="hidden sm:inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold shadow-2xs transition-all hover:brightness-110 cursor-pointer whitespace-nowrap"
                     style={{
                       backgroundColor: 'var(--qm-button)',
                       color: 'var(--qm-button-ink)',
@@ -1585,7 +1638,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                       soundFx.playClick();
                       setIsProfileMenuOpen((prev) => !prev);
                     }}
-                    className="h-9 flex items-center gap-1.5 px-1.5 sm:pr-2.5 rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-300/80 dark:border-amber-800/80 hover:border-amber-500 transition-colors cursor-pointer"
+                    className="h-8 flex items-center gap-1.5 px-1.5 sm:pr-2.5 rounded-lg bg-amber-50/90 dark:bg-amber-950/40 border border-amber-300/80 dark:border-amber-800/80 hover:border-amber-500 transition-colors cursor-pointer"
                     title="Guest Mode · Click for menu"
                   >
                     <UserAvatar
@@ -1601,8 +1654,14 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                     </span>
                   </button>
 
+                  <AnimatePresence>
                   {isProfileMenuOpen && (
-                    <div
+                    <motion.div
+                      key="topbar-profile-menu-guest"
+                      initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 6, scale: 0.96 }}
+                      transition={getSpringTransition(animationStyle)}
                       className="fixed sm:absolute right-2 sm:right-0 top-16 sm:top-full sm:mt-2 w-[min(17rem,calc(100vw-1rem))] sm:w-64 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl border shadow-xl p-2 z-50 space-y-1"
                       style={{
                         backgroundColor: 'var(--qm-card)',
@@ -1653,14 +1712,16 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
                             setIsProfileMenuOpen(false);
                             exitGuestMode();
                           }}
-                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+                          style={{ color: 'var(--qm-text-secondary)' }}
                         >
-                          <LogOut className="w-3.5 h-3.5" />
+                          <LogOut className="w-3.5 h-3.5 opacity-60" />
                           <span>Return to Welcome Screen</span>
                         </button>
                       </div>
-                    </div>
+                    </motion.div>
                   )}
+                  </AnimatePresence>
                 </div>
               );
             }

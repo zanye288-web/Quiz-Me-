@@ -40,7 +40,16 @@ import { BadgeCelebrationModal } from './BadgeCelebrationModal';
 import { MasteryProgressPath } from './MasteryProgressPath';
 import { WorkspaceStateCard } from './WorkspaceStateCard';
 import { generateLiveInterleavedMixQuiz } from '../utils/adaptiveLearningEngine';
+import { motion } from 'motion/react';
 import { QuizMeIcon } from './icons/QuizMeIcons';
+import { useMotionConfig, getSpringTransition } from '../utils/motionPresets';
+import {
+  AnimatedCounter,
+  AnimatedProgressBar,
+  MotionButton,
+  MotionInteractiveCard,
+  playSyncedSound,
+} from './animations/MotionPrimitives';
 
 interface AchievementsViewProps {
   stats: UserStats;
@@ -65,6 +74,7 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
   onSelectTab,
   onUpdateStats,
 }) => {
+  const motionCfg = useMotionConfig();
   const [selectedCategory, setSelectedCategory] = useState<'all' | BadgeCategory>('all');
   const [selectedTier, setSelectedTier] = useState<'all' | BadgeTier>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'unlocked' | 'in_progress' | 'locked'>('all');
@@ -395,7 +405,7 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
                 Unlocked
               </div>
               <div className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white mt-1 tabular-nums">
-                {unlockedList.length.toLocaleString()}
+                <AnimatedCounter value={unlockedList.length} />
                 <span className="text-xs text-slate-600 dark:text-indigo-300 font-semibold">
                   /{BADGE_CATALOG.length.toLocaleString()}
                 </span>
@@ -407,7 +417,7 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
                 Bonus XP
               </div>
               <div className="text-xl sm:text-2xl font-black text-amber-700 dark:text-amber-400 mt-1 tabular-nums">
-                +{totalBonusXpEarned.toLocaleString()}
+                +<AnimatedCounter value={totalBonusXpEarned} />
               </div>
             </div>
 
@@ -416,7 +426,7 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
                 Vault Mastery
               </div>
               <div className="text-xl sm:text-2xl font-black text-emerald-700 dark:text-emerald-400 mt-1 tabular-nums">
-                {completionPercentage}%
+                <AnimatedCounter value={completionPercentage} suffix="%" />
               </div>
             </div>
           </div>
@@ -469,32 +479,34 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
                 {unlockedList.length.toLocaleString()} of {BADGE_CATALOG.length.toLocaleString()} Unlocked
               </span>
             </div>
-            <div className="w-full h-2.5 rounded-full bg-slate-200 dark:bg-slate-800/90 overflow-hidden p-0.5">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-amber-400 via-emerald-400 to-fuchsia-400 transition-all duration-700"
-                style={{ width: `${Math.max(2, completionPercentage)}%` }}
-              />
-            </div>
+            <AnimatedProgressBar
+              percent={Math.max(2, completionPercentage)}
+              heightClassName="h-2.5"
+              trackClassName="w-full bg-slate-200 dark:bg-slate-800/90 p-0.5"
+              fillClassName="bg-gradient-to-r from-amber-400 via-emerald-400 to-fuchsia-400"
+              shimmer
+            />
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
             {onSelectTab && (
-              <button
+              <MotionButton
                 type="button"
+                shimmer
                 onClick={() => {
-                  audioEngine.playEvent('ui.click');
+                  playSyncedSound('ui.click', { soundSyncEnabled: motionCfg.soundSyncEnabled });
                   onSelectTab('live');
                 }}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black transition-all cursor-pointer shadow-md"
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black cursor-pointer shadow-md whitespace-nowrap"
               >
                 <Crown className="w-4 h-4" />
                 <span>Play Kahoot! Live Battle</span>
-              </button>
+              </MotionButton>
             )}
-            <button
+            <MotionButton
               type="button"
               onClick={handleShareAchievements}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 text-slate-800 dark:text-white text-xs font-bold transition-all cursor-pointer border border-slate-200 dark:border-white/15"
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 text-slate-800 dark:text-white text-xs font-bold cursor-pointer border border-slate-200 dark:border-white/15 whitespace-nowrap"
             >
               {copiedSummary ? (
                 <>
@@ -507,7 +519,7 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
                   <span>Share Vault</span>
                 </>
               )}
-            </button>
+            </MotionButton>
           </div>
         </div>
       </div>
@@ -581,12 +593,12 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
                         {q.desc}
                       </div>
                       <div className="mt-1.5 flex items-center gap-2">
-                        <div className="flex-1 h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
-                          <div
-                            className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-emerald-500 transition-all duration-500"
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
+                        <AnimatedProgressBar
+                          percent={pct}
+                          heightClassName="h-1.5"
+                          trackClassName="flex-1 bg-slate-200 dark:bg-slate-700"
+                          fillClassName="bg-gradient-to-r from-indigo-500 to-emerald-500"
+                        />
                         <span className="text-[10px] font-bold text-slate-500 tabular-nums">
                           {q.current}/{q.target}
                         </span>
@@ -601,13 +613,14 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
                         Claimed
                       </span>
                     ) : isDone ? (
-                      <button
+                      <MotionButton
                         type="button"
+                        shimmer
                         onClick={() => handleClaimQuest(q)}
-                        className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-xs cursor-pointer whitespace-nowrap shrink-0 tabular-nums transition-colors"
+                        className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-xs cursor-pointer whitespace-nowrap shrink-0 tabular-nums"
                       >
                         Claim +{q.xpReward} XP
-                      </button>
+                      </MotionButton>
                     ) : (
                       <span className="inline-flex flex-col items-end text-[11px] font-bold text-slate-500 dark:text-slate-400 tabular-nums">
                         <span className="text-amber-600 dark:text-amber-400 font-bold">
@@ -654,11 +667,13 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {nextUpMilestones.map(({ badge, progress }) => {
+            {nextUpMilestones.map(({ badge, progress }, idx) => {
               const tierCfg = BADGE_TIER_CONFIG[badge.tier];
               return (
-                <div
+                <MotionInteractiveCard
                   key={badge.id}
+                  staggerIndex={idx}
+                  tilt3d={false}
                   className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/70 flex flex-col justify-between gap-2.5"
                 >
                   <div className="flex items-start justify-between gap-2.5">
@@ -689,18 +704,18 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
                       <span className="text-slate-500 dark:text-slate-400">
                         Progress: {progress.current.toLocaleString()} / {progress.target.toLocaleString()}
                       </span>
-                      <span className="text-indigo-600 dark:text-indigo-400 font-black">
+                      <span className="text-indigo-600 dark:text-indigo-400 font-black tabular-nums">
                         {progress.percent}%
                       </span>
                     </div>
-                    <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
-                      <div
-                        className={`h-full rounded-full bg-gradient-to-r ${tierCfg.gradient} transition-all duration-500`}
-                        style={{ width: `${Math.max(5, progress.percent)}%` }}
-                      />
-                    </div>
+                    <AnimatedProgressBar
+                      percent={Math.max(5, progress.percent)}
+                      heightClassName="h-2"
+                      trackClassName="w-full bg-slate-200 dark:bg-slate-700"
+                      fillClassName={`bg-gradient-to-r ${tierCfg.gradient}`}
+                    />
                   </div>
-                </div>
+                </MotionInteractiveCard>
               );
             })}
           </div>
@@ -748,24 +763,35 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
                   { id: 'in_progress', label: 'In Progress' },
                   { id: 'locked', label: 'Locked' },
                 ] as const
-              ).map((st) => (
-                <button
-                  key={st.id}
-                  type="button"
-                  onClick={() => {
-                    audioEngine.playEvent('ui.click');
-                    setStatusFilter(st.id);
-                    setCurrentPage(1);
-                  }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                    statusFilter === st.id
-                      ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-2xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  {st.label}
-                </button>
-              ))}
+              ).map((st) => {
+                const isActive = statusFilter === st.id;
+                return (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => {
+                      playSyncedSound('ui.tab', { soundSyncEnabled: motionCfg.soundSyncEnabled });
+                      setStatusFilter(st.id);
+                      setCurrentPage(1);
+                    }}
+                    className={`relative px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                      isActive
+                        ? 'text-indigo-600 dark:text-indigo-400'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    {isActive && (
+                      <motion.span
+                        layoutId="achievements-status-pill"
+                        transition={getSpringTransition('snappy', 0, motionCfg.intensity)}
+                        className="absolute inset-0 rounded-lg bg-white dark:bg-slate-900 shadow-2xs"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className="relative z-10">{st.label}</span>
+                  </button>
+                );
+              })}
             </div>
 
             <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
@@ -793,19 +819,27 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
           <button
             type="button"
             onClick={() => {
-              audioEngine.playEvent('ui.click');
+              playSyncedSound('ui.tab', { soundSyncEnabled: motionCfg.soundSyncEnabled });
               setSelectedCategory('all');
               setCurrentPage(1);
             }}
-            className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer shrink-0 ${
+            className={`relative flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
               selectedCategory === 'all'
-                ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-500/30'
+                ? 'text-white'
                 : 'bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-400 border border-slate-200/80 dark:border-slate-700 hover:bg-slate-100'
             }`}
           >
-            <Filter className="w-3.5 h-3.5" />
-            <span>All Categories</span>
-            <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-black/15 dark:bg-white/15">
+            {selectedCategory === 'all' && (
+              <motion.span
+                layoutId="achievements-category-pill"
+                transition={getSpringTransition('snappy', 0, motionCfg.intensity)}
+                className="absolute inset-0 rounded-xl bg-indigo-600 shadow-sm shadow-indigo-500/30"
+                aria-hidden="true"
+              />
+            )}
+            <Filter className="w-3.5 h-3.5 relative z-10" />
+            <span className="relative z-10">All Categories</span>
+            <span className="relative z-10 px-1.5 py-0.5 rounded-full text-[10px] bg-black/15 dark:bg-white/15 tabular-nums">
               {categoryCounts.all?.total || BADGE_CATALOG.length}
             </span>
           </button>
@@ -819,19 +853,27 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
                 key={cat}
                 type="button"
                 onClick={() => {
-                  audioEngine.playEvent('ui.click');
+                  playSyncedSound('ui.tab', { soundSyncEnabled: motionCfg.soundSyncEnabled });
                   setSelectedCategory(cat);
                   setCurrentPage(1);
                 }}
-                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
+                className={`relative flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
                   active
-                    ? 'bg-indigo-600 text-white shadow-xs'
+                    ? 'text-white'
                     : 'bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:bg-slate-100'
                 }`}
               >
-                <span>{meta.shortLabel}</span>
+                {active && (
+                  <motion.span
+                    layoutId="achievements-category-pill"
+                    transition={getSpringTransition('snappy', 0, motionCfg.intensity)}
+                    className="absolute inset-0 rounded-xl bg-indigo-600 shadow-xs"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="relative z-10">{meta.shortLabel}</span>
                 <span
-                  className={`px-1.5 py-0.5 rounded-full text-[10px] tabular-nums ${
+                  className={`relative z-10 px-1.5 py-0.5 rounded-full text-[10px] tabular-nums ${
                     active
                       ? 'bg-white/20 text-white'
                       : 'bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
@@ -905,12 +947,14 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
         />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {paginatedBadges.map(({ badge, unlocked, progress }) => {
+          {paginatedBadges.map(({ badge, unlocked, progress }, idx) => {
             const tierCfg = BADGE_TIER_CONFIG[badge.tier];
 
             return (
-              <div
+              <MotionInteractiveCard
                 key={badge.id}
+                staggerIndex={idx % 12}
+                tilt3d={false}
                 onClick={() => {
                   if (unlocked) {
                     if (onCelebrateBadge) {
@@ -919,12 +963,12 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
                       setPreviewBadge(badge);
                     }
                   } else {
-                    audioEngine.playEvent('ui.click');
+                    playSyncedSound('ui.click', { soundSyncEnabled: motionCfg.soundSyncEnabled });
                   }
                 }}
-                className={`group relative rounded-3xl p-5 border transition-all duration-300 flex flex-col justify-between overflow-hidden ${
+                className={`group relative rounded-3xl p-5 border transition-colors duration-300 flex flex-col justify-between overflow-hidden ${
                   unlocked
-                    ? `bg-white dark:bg-slate-900 ${tierCfg.border} shadow-md ${tierCfg.glow} hover:-translate-y-1 cursor-pointer`
+                    ? `bg-white dark:bg-slate-900 ${tierCfg.border} shadow-md ${tierCfg.glow} cursor-pointer`
                     : 'bg-slate-50/90 dark:bg-slate-900/50 border-slate-200/80 dark:border-slate-800/80 opacity-85 hover:opacity-100'
                 }`}
               >
@@ -960,13 +1004,14 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
                       </span>
 
                       {unlocked && !claimedBadgeIds.includes(badge.id) ? (
-                        <button
+                        <MotionButton
                           type="button"
+                          shimmer
                           onClick={(e) => handleClaimBadgeXp(e, badge)}
-                          className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[10px] font-bold cursor-pointer transition-colors tabular-nums"
+                          className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[10px] font-bold cursor-pointer tabular-nums whitespace-nowrap"
                         >
                           Claim +{badge.xpBonus} XP
-                        </button>
+                        </MotionButton>
                       ) : (
                         <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 tabular-nums">
                           {unlocked && claimedBadgeIds.includes(badge.id)
@@ -1005,7 +1050,7 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
                       className={
                         unlocked
                           ? 'text-emerald-600 dark:text-emerald-400 font-black flex items-center gap-1'
-                          : 'text-slate-600 dark:text-slate-400'
+                          : 'text-slate-600 dark:text-slate-400 tabular-nums'
                       }
                     >
                       {unlocked ? (
@@ -1019,18 +1064,18 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
                     </span>
                   </div>
 
-                  <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all duration-500 ${
-                        unlocked
-                          ? `bg-gradient-to-r ${tierCfg.gradient}`
-                          : 'bg-indigo-500 dark:bg-indigo-400'
-                      }`}
-                      style={{ width: `${progress.percent}%` }}
-                    />
-                  </div>
+                  <AnimatedProgressBar
+                    percent={progress.percent}
+                    heightClassName="h-2"
+                    trackClassName="w-full bg-slate-200 dark:bg-slate-800"
+                    fillClassName={
+                      unlocked
+                        ? `bg-gradient-to-r ${tierCfg.gradient}`
+                        : 'bg-indigo-500 dark:bg-indigo-400'
+                    }
+                  />
                 </div>
-              </div>
+              </MotionInteractiveCard>
             );
           })}
         </div>

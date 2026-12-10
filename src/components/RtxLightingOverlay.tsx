@@ -13,16 +13,18 @@ export const RtxLightingOverlay: React.FC = () => {
     fpsCounterEnabled,
     resolvedTheme,
     currentAccentConfig,
+    decorativeEffectsEnabled,
   } = useTheme();
 
   const lightRef = useRef<HTMLDivElement | null>(null);
   const causticRef = useRef<HTMLDivElement | null>(null);
   const [fps, setFps] = useState<number>(60);
   const [frameMs, setFrameMs] = useState<string>('16.6');
+  const fxAllowed = graphicsMode !== 'simple' && decorativeEffectsEnabled;
 
   // Smooth cursor-tracking ray-traced illumination (on-demand RAF to eliminate idle CPU/GPU lag)
   useEffect(() => {
-    if (graphicsMode === 'simple' || !rtxEnabled || !rtxGlobalIllumination) return;
+    if (!fxAllowed || !rtxEnabled || !rtxGlobalIllumination) return;
 
     let targetX = typeof window !== 'undefined' ? window.innerWidth * 0.5 : 500;
     let targetY = typeof window !== 'undefined' ? window.innerHeight * 0.35 : 300;
@@ -72,7 +74,7 @@ export const RtxLightingOverlay: React.FC = () => {
       window.removeEventListener('mousemove', handlePointerMove);
       if (rafId) cancelAnimationFrame(rafId);
     };
-  }, [graphicsMode, rtxEnabled, rtxGlobalIllumination]);
+  }, [fxAllowed, rtxEnabled, rtxGlobalIllumination]);
 
   // Real-time FPS & frame-time counter when enabled
   useEffect(() => {
@@ -106,7 +108,7 @@ export const RtxLightingOverlay: React.FC = () => {
   return (
     <>
       {/* Luminous Workspace Edge & Ambient Glow Layer (Only when Glow is turned ON) */}
-      {graphicsMode !== 'simple' && glowEnabled && (
+      {fxAllowed && glowEnabled && (
         <div
           className="ambient-glow-overlay fixed inset-0 pointer-events-none z-0 overflow-hidden select-none"
           aria-hidden="true"
@@ -134,7 +136,7 @@ export const RtxLightingOverlay: React.FC = () => {
       )}
 
       {/* RTX Volumetric God-Rays & Atmospheric Bloom */}
-      {graphicsMode !== 'simple' && rtxEnabled && rtxVolumetricBloom && (
+      {fxAllowed && rtxEnabled && rtxVolumetricBloom && (
         <div
           className="ambient-rtx-overlay fixed inset-0 pointer-events-none z-0 overflow-hidden select-none"
           aria-hidden="true"
@@ -168,7 +170,7 @@ export const RtxLightingOverlay: React.FC = () => {
       )}
 
       {/* RTX Ray-Traced Cursor Global Illumination */}
-      {graphicsMode !== 'simple' && rtxEnabled && rtxGlobalIllumination && (
+      {fxAllowed && rtxEnabled && rtxGlobalIllumination && (
         <div
           className="ambient-rtx-overlay fixed inset-0 pointer-events-none z-10 overflow-hidden select-none"
           aria-hidden="true"

@@ -23,8 +23,20 @@ import {
   sanitizeErrorMessage,
   validateUploadedFiles,
 } from '../securityMiddleware';
+import { classifyAIError } from '../services/AIService';
 
 export const quizAiRoutes = Router();
+
+function sendCleanAiError(res: Response, status: number, err: unknown, fallbackMessage: string) {
+  const code = classifyAIError(err);
+  const retryable = code === 'MODEL_UNAVAILABLE' || code === 'RATE_LIMITED' || code === 'TIMEOUT' || code === 'UNKNOWN';
+  return res.status(status).json({
+    success: false,
+    code,
+    retryable,
+    error: sanitizeErrorMessage(err, fallbackMessage),
+  });
+}
 
 // 1. AI Quiz Generation (Authenticated, Rate limited, input bounded, file & external-URL safe)
 quizAiRoutes.post(
@@ -36,6 +48,7 @@ quizAiRoutes.post(
     try {
       const {
         inputText,
+        topic,
         mediaUrl,
         files,
         persona,
@@ -43,6 +56,7 @@ quizAiRoutes.post(
         questionStyles,
         difficulty,
         questionCount,
+        count,
         subject,
         academicProfile,
         enableQualityAssurance,
@@ -69,6 +83,8 @@ quizAiRoutes.post(
           if (!isSafeExternalHttpUrl(trimmedUrl)) {
             return res.status(400).json({
               success: false,
+              code: 'VALIDATION',
+              retryable: false,
               error: 'Invalid media URL. Only public http:// and https:// links are supported.',
             });
           }
@@ -82,16 +98,20 @@ quizAiRoutes.post(
       } catch (uploadErr) {
         return res.status(400).json({
           success: false,
+          code: 'VALIDATION',
+          retryable: false,
           error: sanitizeErrorMessage(uploadErr, 'Invalid uploaded file attachment.'),
         });
       }
 
       const maxAllowedQuestions = req.user ? 200 : 15;
-      const boundedCount = clampInteger(questionCount, 1, maxAllowedQuestions, 5);
-      const sanitizedInput = sanitizeString(inputText, 50_000);
+      const boundedCount = clampInteger(questionCount ?? count, 1, maxAllowedQuestions, 5);
+      const sanitizedInput = sanitizeString(inputText ?? topic, 50_000);
       if (!sanitizedInput && !safeMediaUrl && safeFiles.length === 0) {
         return res.status(400).json({
           success: false,
+          code: 'VALIDATION',
+          retryable: false,
           error: 'Please provide a topic, study text, media URL, or uploaded file to generate a quiz.',
         });
       }
@@ -145,10 +165,7 @@ quizAiRoutes.post(
 
       res.json({ success: true, quiz });
     } catch (error: unknown) {
-      res.status(503).json({
-        success: false,
-        error: sanitizeErrorMessage(error, 'Unable to generate quiz right now. Please refine your prompt or retry.'),
-      });
+      sendCleanAiError(res, 503, error, 'Unable to generate quiz right now. Please refine your prompt or retry.');
     }
   }
 );
@@ -189,10 +206,7 @@ quizAiRoutes.post(
       });
       res.json({ success: true, deck: result });
     } catch (err: unknown) {
-      res.status(503).json({
-        success: false,
-        error: sanitizeErrorMessage(err, 'Flashcard AI generation unavailable. Please retry.'),
-      });
+      sendCleanAiError(res, 503, err, 'Flashcard AI generation unavailable. Please retry.');
     }
   }
 );
@@ -238,10 +252,7 @@ quizAiRoutes.post(
       });
       res.json({ success: true, ...result });
     } catch (err: unknown) {
-      res.status(503).json({
-        success: false,
-        error: sanitizeErrorMessage(err, 'Answer evaluation unavailable right now. Please retry.'),
-      });
+      sendCleanAiError(res, 503, err, 'Answer evaluation unavailable right now. Please retry.');
     }
   }
 );
@@ -400,10 +411,7 @@ quizAiRoutes.post(
 
       res.json({ success: true, verification });
     } catch (err) {
-      res.status(500).json({
-        success: false,
-        error: sanitizeErrorMessage(err, 'Failed to verify quiz standards.'),
-      });
+      sendCleanAiError(res, 503, err, 'Failed to verify quiz standards.');
     }
   }
 );
@@ -434,10 +442,7 @@ quizAiRoutes.post(
       });
       res.json({ success: true, guide });
     } catch (err) {
-      res.status(500).json({
-        success: false,
-        error: sanitizeErrorMessage(err, 'Failed to generate study guide.'),
-      });
+      sendCleanAiError(res, 503, err, 'Failed to generate study guide.');
     }
   }
 );
@@ -472,10 +477,7 @@ quizAiRoutes.post(
 
       res.json({ success: true, organizedExam });
     } catch (err) {
-      res.status(500).json({
-        success: false,
-        error: sanitizeErrorMessage(err, 'Failed to organize exam and mark scheme.'),
-      });
+      sendCleanAiError(res, 503, err, 'Failed to organize exam and mark scheme.');
     }
   }
 );
@@ -522,10 +524,7 @@ quizAiRoutes.post(
 
       res.json({ success: true, slice });
     } catch (err) {
-      res.status(500).json({
-        success: false,
-        error: sanitizeErrorMessage(err, 'Unable to synthesize roulette quiz idea right now.'),
-      });
+      sendCleanAiError(res, 503, err, 'Unable to synthesize roulette quiz idea right now.');
     }
   }
 );

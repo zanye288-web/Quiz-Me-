@@ -168,7 +168,7 @@ export const AscensionDashboardView: React.FC<AscensionDashboardViewProps> = ({
     <div className="max-w-7xl mx-auto py-1 sm:py-2 space-y-6 pb-10">
       {/* Toast Notification */}
       {actionNotice && (
-        <div className="fixed bottom-6 right-6 z-50 px-5 py-3.5 bg-slate-900/95 text-white dark:bg-white/95 dark:text-slate-900 rounded-2xl shadow-xl border border-slate-700/50 dark:border-slate-200/50 flex items-center gap-3 animate-in fade-in duration-200">
+        <div className="fixed bottom-20 md:bottom-6 right-3 left-3 sm:left-auto sm:right-6 z-50 px-4 sm:px-5 py-3.5 bg-slate-900/95 text-white dark:bg-white/95 dark:text-slate-900 rounded-2xl shadow-xl border border-slate-700/50 dark:border-slate-200/50 flex items-center gap-3 animate-in fade-in duration-200">
           <Sparkles className="w-5 h-5 text-amber-400 dark:text-amber-600 shrink-0" />
           <span className="text-xs font-semibold">{actionNotice}</span>
         </div>

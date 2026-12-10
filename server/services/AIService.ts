@@ -56,10 +56,36 @@ export function classifyAIError(err: unknown): AIErrorCode {
   if (msg.includes('json') || msg.includes('schema') || msg.includes('malformed')) {
     return 'MALFORMED_OUTPUT';
   }
-  if (msg.includes('404') || msg.includes('503') || msg.includes('unavailable') || msg.includes('not_found')) {
+  if (msg.includes('404') || msg.includes('503') || msg.includes('unavailable') || msg.includes('not_found') || msg.includes('high demand')) {
     return 'MODEL_UNAVAILABLE';
   }
   return 'UNKNOWN';
+}
+
+/**
+ * Extracts a clean, human-readable message from nested Gemini SDK JSON errors.
+ */
+export function formatReadableAIError(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err || 'Unknown AI error');
+  const trimmed = raw
+    .replace(/^All Gemini AI model tiers failed\.\s*Last error:\s*/i, '')
+    .trim();
+
+  const jsonStart = trimmed.indexOf('{');
+  if (jsonStart !== -1) {
+    try {
+      const parsed = JSON.parse(trimmed.slice(jsonStart)) as Record<string, any>;
+      const nested = parsed?.error && typeof parsed.error === 'object' ? parsed.error : parsed;
+      if (typeof nested?.message === 'string' && nested.message.trim()) {
+        const prefix = nested?.code ? `HTTP ${nested.code}: ` : '';
+        return `${prefix}${nested.message.trim()}`;
+      }
+    } catch {
+      const match = trimmed.match(/"message"\s*:\s*"([^"]+)"/);
+      if (match?.[1]) return match[1].trim();
+    }
+  }
+  return trimmed || 'AI service encountered an unexpected error.';
 }
 
 export interface GroundingSourceItem {
@@ -105,19 +131,44 @@ export function getCentralGenAI(): GoogleGenAI {
 }
 
 // ============================================================================
-// 1. IN-MEMORY LRU + TTL CACHE FOR INSTANT REPEAT RESPONSES (<2ms)
+// 1. IN-MEMORY LRU + TTL + STALE-FALLBACK CACHE & IN-FLIGHT COALESCING (<2ms)
 // ============================================================================
 interface CacheEntry<T> {
   value: T;
   expiresAt: number;
+  staleUntil: number;
 }
 
-const MAX_CACHE_ENTRIES = 350;
+const MAX_CACHE_ENTRIES = 1000;
+const DEFAULT_STALE_WINDOW_MS = 24 * 60 * 60 * 1000; // 24h emergency stale window for 503 resilience
 const aiResponseCache = new Map<string, CacheEntry<unknown>>();
+const inFlightRequests = new Map<string, Promise<unknown>>();
+
+let coalescedHitsCount = 0;
+let staleFallbackHitsCount = 0;
+
+function canonicalizeForKey(value: unknown): unknown {
+  if (typeof value === 'string') {
+    return value.trim().replace(/\s+/g, ' ');
+  }
+  if (Array.isArray(value)) {
+    return value.map(canonicalizeForKey);
+  }
+  if (value && typeof value === 'object') {
+    const sorted: Record<string, unknown> = {};
+    for (const k of Object.keys(value as Record<string, unknown>).sort()) {
+      const v = (value as Record<string, unknown>)[k];
+      if (v !== undefined) sorted[k] = canonicalizeForKey(v);
+    }
+    return sorted;
+  }
+  return value;
+}
 
 function normalizeCacheKey(namespace: string, payload: unknown): string {
   try {
-    const serialized = typeof payload === 'string' ? payload : JSON.stringify(payload);
+    const canonical = canonicalizeForKey(payload);
+    const serialized = typeof canonical === 'string' ? canonical : JSON.stringify(canonical);
     const digest = crypto.createHash('sha256').update(serialized).digest('hex');
     return `${namespace}::${digest}`;
   } catch {
@@ -130,8 +181,11 @@ export function getCachedAIResponse<T>(namespace: string, payload: unknown): T |
   const key = normalizeCacheKey(namespace, payload);
   const entry = aiResponseCache.get(key);
   if (!entry) return null;
-  if (Date.now() > entry.expiresAt) {
-    aiResponseCache.delete(key);
+  const now = Date.now();
+  if (now > entry.expiresAt) {
+    if (now > entry.staleUntil) {
+      aiResponseCache.delete(key);
+    }
     return null;
   }
   // Refresh LRU order
@@ -140,20 +194,97 @@ export function getCachedAIResponse<T>(namespace: string, payload: unknown): T |
   return entry.value as T;
 }
 
+export function getStaleCachedAIResponse<T>(namespace: string, payload: unknown): T | null {
+  const key = normalizeCacheKey(namespace, payload);
+  const entry = aiResponseCache.get(key);
+  if (!entry) return null;
+  if (Date.now() > entry.staleUntil) {
+    aiResponseCache.delete(key);
+    return null;
+  }
+  staleFallbackHitsCount += 1;
+  return entry.value as T;
+}
+
 export function setCachedAIResponse<T>(
   namespace: string,
   payload: unknown,
   value: T,
-  ttlMs = 15 * 60 * 1000
+  ttlMs = 15 * 60 * 1000,
+  staleWindowMs = DEFAULT_STALE_WINDOW_MS
 ): void {
   const key = normalizeCacheKey(namespace, payload);
-  if (aiResponseCache.size >= MAX_CACHE_ENTRIES) {
+  if (aiResponseCache.has(key)) {
+    aiResponseCache.delete(key);
+  } else if (aiResponseCache.size >= MAX_CACHE_ENTRIES) {
     const oldestKey = aiResponseCache.keys().next().value;
     if (oldestKey) aiResponseCache.delete(oldestKey);
   }
+  const expiresAt = Date.now() + ttlMs;
   aiResponseCache.set(key, {
     value,
-    expiresAt: Date.now() + ttlMs,
+    expiresAt,
+    staleUntil: expiresAt + Math.max(0, staleWindowMs),
+  });
+}
+
+/**
+ * Deduplicates simultaneous identical in-flight async calls so N concurrent
+ * learners share 1 upstream AI call, preventing burst quota stampedes.
+ */
+export async function coalesceAIRequest<T>(
+  namespace: string,
+  payload: unknown,
+  factory: () => Promise<T>
+): Promise<T> {
+  const key = normalizeCacheKey(namespace, payload);
+  const existing = inFlightRequests.get(key);
+  if (existing) {
+    coalescedHitsCount += 1;
+    return existing as Promise<T>;
+  }
+  const promise = (async () => {
+    try {
+      return await factory();
+    } finally {
+      inFlightRequests.delete(key);
+    }
+  })();
+  inFlightRequests.set(key, promise);
+  return promise;
+}
+
+/**
+ * Unified smart-cache wrapper: checks fresh cache -> coalesces in-flight calls ->
+ * caches fresh results -> serves emergency stale cache if upstream temporarily spikes (429/503/timeout).
+ */
+export async function withAISmartCache<T>(
+  namespace: string,
+  payload: unknown,
+  factory: () => Promise<T>,
+  ttlMs = 15 * 60 * 1000
+): Promise<T> {
+  const fresh = getCachedAIResponse<T>(namespace, payload);
+  if (fresh !== null) return fresh;
+
+  return coalesceAIRequest<T>(namespace, payload, async () => {
+    const doubleCheck = getCachedAIResponse<T>(namespace, payload);
+    if (doubleCheck !== null) return doubleCheck;
+
+    try {
+      const value = await factory();
+      setCachedAIResponse(namespace, payload, value, ttlMs);
+      return value;
+    } catch (err) {
+      const code = classifyAIError(err);
+      if (code === 'MODEL_UNAVAILABLE' || code === 'RATE_LIMITED' || code === 'TIMEOUT') {
+        const stale = getStaleCachedAIResponse<T>(namespace, payload);
+        if (stale !== null) {
+          return stale;
+        }
+      }
+      throw err;
+    }
   });
 }
 
@@ -250,9 +381,114 @@ export function getAIMetricsSnapshot(): {
 }
 
 // ============================================================================
-// 2. COOLDOWN & MODEL TIER ROUTING
+// 2. BOUNDED PRIORITY CONCURRENCY SEMAPHORE & ADAPTIVE CIRCUIT BREAKER
 // ============================================================================
+export type AICallPriority = 'interactive' | 'standard' | 'background';
+
+const MAX_CONCURRENT_UPSTREAM_AI = Math.max(
+  4,
+  Math.min(48, Number(process.env.AI_MAX_CONCURRENCY) || 16)
+);
+const MAX_AI_QUEUE_DEPTH = 140;
+
+interface QueuedWaiter {
+  priorityRank: number;
+  resolve: () => void;
+  reject: (err: Error) => void;
+  timer: ReturnType<typeof setTimeout>;
+}
+
+let activeUpstreamRequests = 0;
+let peakConcurrentRequests = 0;
+let totalQueuedServed = 0;
+const concurrencyWaitQueue: QueuedWaiter[] = [];
+
+function getPriorityRank(priority: AICallPriority): number {
+  if (priority === 'interactive') return 0;
+  if (priority === 'standard') return 1;
+  return 2;
+}
+
+export function getAIConcurrencySnapshot() {
+  return {
+    activeRequests: activeUpstreamRequests,
+    queuedRequests: concurrencyWaitQueue.length,
+    maxConcurrency: MAX_CONCURRENT_UPSTREAM_AI,
+    peakConcurrentRequests,
+    totalQueuedServed,
+    coalescedHits: coalescedHitsCount,
+    staleFallbackHits: staleFallbackHitsCount,
+    inFlightCoalescedCount: inFlightRequests.size,
+  };
+}
+
+async function acquireConcurrencySlot(
+  priority: AICallPriority = 'standard',
+  queueTimeoutMs = 15_000
+): Promise<() => void> {
+  if (activeUpstreamRequests < MAX_CONCURRENT_UPSTREAM_AI) {
+    activeUpstreamRequests += 1;
+    if (activeUpstreamRequests > peakConcurrentRequests) {
+      peakConcurrentRequests = activeUpstreamRequests;
+    }
+    return () => releaseConcurrencySlot();
+  }
+
+  if (concurrencyWaitQueue.length >= MAX_AI_QUEUE_DEPTH) {
+    throw new AIServiceError(
+      'AI engine is handling peak learner traffic right now. Please retry in a few seconds.',
+      'MODEL_UNAVAILABLE'
+    );
+  }
+
+  await new Promise<void>((resolve, reject) => {
+    const priorityRank = getPriorityRank(priority);
+    const waiter: QueuedWaiter = {
+      priorityRank,
+      resolve: () => {
+        clearTimeout(waiter.timer);
+        totalQueuedServed += 1;
+        resolve();
+      },
+      reject: (err: Error) => {
+        clearTimeout(waiter.timer);
+        reject(err);
+      },
+      timer: setTimeout(() => {
+        const idx = concurrencyWaitQueue.indexOf(waiter);
+        if (idx >= 0) concurrencyWaitQueue.splice(idx, 1);
+        reject(new AIServiceError('AI request queue timed out under heavy load.', 'TIMEOUT'));
+      }, queueTimeoutMs),
+    };
+
+    // Insert keeping highest priority (lowest rank) ahead of lower-priority background tasks
+    let insertIdx = concurrencyWaitQueue.length;
+    for (let i = 0; i < concurrencyWaitQueue.length; i++) {
+      if (concurrencyWaitQueue[i].priorityRank > priorityRank) {
+        insertIdx = i;
+        break;
+      }
+    }
+    concurrencyWaitQueue.splice(insertIdx, 0, waiter);
+  });
+
+  activeUpstreamRequests += 1;
+  if (activeUpstreamRequests > peakConcurrentRequests) {
+    peakConcurrentRequests = activeUpstreamRequests;
+  }
+  return () => releaseConcurrencySlot();
+}
+
+function releaseConcurrencySlot(): void {
+  activeUpstreamRequests = Math.max(0, activeUpstreamRequests - 1);
+  if (activeUpstreamRequests < MAX_CONCURRENT_UPSTREAM_AI && concurrencyWaitQueue.length > 0) {
+    const next = concurrencyWaitQueue.shift();
+    if (next) next.resolve();
+  }
+}
+
 const modelCooldowns = new Map<string, number>();
+const modelFailureStreaks = new Map<string, number>();
 
 export function isModelInCooldown(model: string): boolean {
   const expiry = modelCooldowns.get(model);
@@ -265,13 +501,28 @@ export function isModelInCooldown(model: string): boolean {
 }
 
 export function setModelCooldown(model: string, ms = 45_000) {
-  modelCooldowns.set(model, Date.now() + ms);
+  const nextStreak = (modelFailureStreaks.get(model) || 0) + 1;
+  modelFailureStreaks.set(model, nextStreak);
+  const multiplier = Math.min(4, Math.pow(2, Math.min(2, nextStreak - 1)));
+  const scaledMs = Math.min(300_000, Math.max(ms, ms * multiplier));
+  modelCooldowns.set(model, Date.now() + scaledMs);
+}
+
+export function clearModelFailureStreak(model: string): void {
+  modelFailureStreaks.delete(model);
+  modelCooldowns.delete(model);
 }
 
 export function clearAICacheAndCooldownsForTests(): void {
   aiResponseCache.clear();
   modelCooldowns.clear();
+  modelFailureStreaks.clear();
+  inFlightRequests.clear();
   aiMetricsBuffer.length = 0;
+  coalescedHitsCount = 0;
+  staleFallbackHitsCount = 0;
+  totalQueuedServed = 0;
+  peakConcurrentRequests = 0;
 }
 
 export function getAIHealthStatus(): {
@@ -281,6 +532,8 @@ export function getAIHealthStatus(): {
   transcribeModel: string;
   cooldowns: Record<string, boolean>;
   status: 'healthy' | 'degraded' | 'unconfigured';
+  concurrency: ReturnType<typeof getAIConcurrencySnapshot>;
+  cache: { entries: number; maxEntries: number };
 } {
   const configured = Boolean(process.env.GEMINI_API_KEY);
   const primaryCool = isModelInCooldown(AI_MODELS.PRIMARY_FAST);
@@ -302,6 +555,11 @@ export function getAIHealthStatus(): {
       [AI_MODELS.TRANSCRIBE]: transcribeCool,
     },
     status,
+    concurrency: getAIConcurrencySnapshot(),
+    cache: {
+      entries: aiResponseCache.size,
+      maxEntries: MAX_CACHE_ENTRIES,
+    },
   };
 }
 
@@ -366,16 +624,18 @@ export function resolveModelPlan(
       return [
         { model: AI_MODELS.PRIMARY_FAST, thinkingLevel: ThinkingLevel.XHIGH },
         { model: AI_MODELS.PRIMARY_FAST, thinkingLevel: ThinkingLevel.HIGH },
+        { model: AI_MODELS.ULTRA_LITE, thinkingLevel: ThinkingLevel.HIGH },
       ];
     case 'deep':
       return [
         { model: AI_MODELS.PRIMARY_FAST, thinkingLevel: ThinkingLevel.HIGH },
         { model: AI_MODELS.PRIMARY_FAST, thinkingLevel: ThinkingLevel.MEDIUM },
+        { model: AI_MODELS.ULTRA_LITE, thinkingLevel: ThinkingLevel.HIGH },
       ];
     case 'balanced':
       return [
         { model: AI_MODELS.PRIMARY_FAST, thinkingLevel: ThinkingLevel.MEDIUM },
-        { model: AI_MODELS.ULTRA_LITE, thinkingLevel: ThinkingLevel.LOW },
+        { model: AI_MODELS.ULTRA_LITE, thinkingLevel: ThinkingLevel.MEDIUM },
       ];
     case 'fast':
     default:
@@ -613,6 +873,7 @@ export async function executeCentralGeminiCall(params: {
   enableSearch?: boolean;
   enableUrlContext?: boolean;
   operationName?: string;
+  priority?: AICallPriority;
 }): Promise<{
   modelUsed: string;
   text: string;
@@ -625,6 +886,9 @@ export async function executeCentralGeminiCall(params: {
   if (!apiKey) {
     throw new Error('GEMINI_API_KEY is not configured in server environment.');
   }
+
+  const releaseSlot = await acquireConcurrencySlot(params.priority || 'standard');
+  try {
 
   const tools: Array<Record<string, unknown>> = Array.isArray(params.config?.tools)
     ? [...(params.config!.tools as Array<Record<string, unknown>>)]
@@ -661,9 +925,17 @@ export async function executeCentralGeminiCall(params: {
 
   let lastError: unknown = null;
   const startedAt = Date.now();
+  const failedModelsThisCall = new Set<string>();
 
   for (let i = 0; i < orderedPlan.length; i++) {
     const { model, thinkingLevel } = orderedPlan[i];
+    const hasRemainingAlternateModel = orderedPlan
+      .slice(i + 1)
+      .some((step) => step.model !== model && !failedModelsThisCall.has(step.model));
+
+    if (failedModelsThisCall.has(model) && (hasRemainingAlternateModel || i < orderedPlan.length - 1)) {
+      continue;
+    }
     if (isModelInCooldown(model) && i < orderedPlan.length - 1) {
       continue;
     }
@@ -672,20 +944,21 @@ export async function executeCentralGeminiCall(params: {
     if (tools.length > 0) {
       baseConfig.tools = tools;
     }
-    const safeConfig = buildSafeGeminiConfig(baseConfig, model, thinkingLevel);
+    let safeConfig = buildSafeGeminiConfig(baseConfig, model, thinkingLevel);
 
     const profile = params.profile || 'fast';
     // Generous budgets for deep/genius XHIGH reasoning while ensuring fast failover on hangs
     const timeoutMs =
       profile === 'genius'
-        ? 55_000
+        ? 50_000
         : profile === 'deep'
-          ? 40_000
+          ? 36_000
           : profile === 'balanced'
-            ? 28_000
+            ? 24_000
             : profile === 'instant'
-              ? 12_000
-              : 20_000;
+              ? 10_000
+              : 18_000;
+
     for (let attempt = 0; attempt <= 1; attempt++) {
       try {
         const response = await withTimeout(
@@ -700,6 +973,7 @@ export async function executeCentralGeminiCall(params: {
 
         const text = response?.text ?? '';
         if (text) {
+          clearModelFailureStreak(model);
           const latencyMs = Date.now() - startedAt;
           const usage = (response as any)?.usageMetadata;
           recordAIMetrics({
@@ -720,13 +994,16 @@ export async function executeCentralGeminiCall(params: {
             latencyMs,
           };
         }
+
+        lastError = new Error(`Model ${model} returned an empty response.`);
       } catch (err: unknown) {
         lastError = err;
         const msg = err instanceof Error ? err.message : String(err);
         const lower = msg.toLowerCase();
 
         if (lower.includes('timed out') || lower.includes('timeout')) {
-          setModelCooldown(model, 120_000);
+          setModelCooldown(model, 90_000);
+          failedModelsThisCall.add(model);
           break; // Cool stalled tier down and immediately fail over
         }
 
@@ -737,35 +1014,62 @@ export async function executeCentralGeminiCall(params: {
           lower.includes('rate')
         ) {
           setModelCooldown(model, 60_000);
+          failedModelsThisCall.add(model);
           break; // Immediate failover without waiting
         }
 
         if (lower.includes('404') || lower.includes('not_found')) {
           setModelCooldown(model, 300_000);
+          failedModelsThisCall.add(model);
           break; // Immediate failover
         }
 
-        if ((lower.includes('503') || lower.includes('unavailable')) && attempt === 0) {
-          await new Promise((r) => setTimeout(r, 200));
+        // If tools + structured JSON schema triggered a 400 invalid argument, retry cleanly without tools
+        if (
+          (lower.includes('400') || lower.includes('invalid_argument')) &&
+          safeConfig.tools &&
+          (safeConfig.responseSchema || safeConfig.responseMimeType) &&
+          attempt === 0
+        ) {
+          const stripped = { ...safeConfig };
+          delete stripped.tools;
+          safeConfig = stripped;
           continue;
         }
 
+        if (lower.includes('503') || lower.includes('unavailable') || lower.includes('high demand') || lower.includes('502') || lower.includes('504')) {
+          setModelCooldown(model, 20_000);
+          failedModelsThisCall.add(model);
+          if (!hasRemainingAlternateModel && attempt === 0) {
+            const jitter = 300 + Math.floor(Math.random() * 200);
+            await new Promise((r) => setTimeout(r, jitter));
+            continue;
+          }
+          // Immediately jump to healthy alternate model (e.g. ULTRA_LITE) instead of retrying overloaded tier
+          break;
+        }
+
+        failedModelsThisCall.add(model);
         break;
       }
     }
   }
 
-  const finalErrMsg = lastError instanceof Error ? lastError.message : String(lastError);
+  const finalErrMsg = formatReadableAIError(lastError);
   recordAIMetrics({
     operation: params.operationName || params.profile || 'fast',
     model: orderedPlan[0]?.model || AI_MODELS.PRIMARY_FAST,
     latencyMs: Date.now() - startedAt,
     cacheHit: false,
     success: false,
+    errorCode: classifyAIError(lastError),
     errorMessage: finalErrMsg,
   });
 
   throw new Error(`All Gemini AI model tiers failed. Last error: ${finalErrMsg}`);
+  } finally {
+    releaseSlot();
+  }
 }
 
 /**
@@ -779,6 +1083,7 @@ export async function* streamCentralGeminiCall(params: {
   enableSearch?: boolean;
   enableUrlContext?: boolean;
   operationName?: string;
+  priority?: AICallPriority;
 }): AsyncGenerator<{
   deltaText?: string;
   done?: boolean;
@@ -790,6 +1095,9 @@ export async function* streamCentralGeminiCall(params: {
   if (!apiKey) {
     throw new Error('GEMINI_API_KEY is not configured in server environment.');
   }
+
+  const releaseSlot = await acquireConcurrencySlot(params.priority || 'interactive');
+  try {
 
   const tools: Array<Record<string, unknown>> = Array.isArray(params.config?.tools)
     ? [...(params.config!.tools as Array<Record<string, unknown>>)]
@@ -849,6 +1157,7 @@ export async function* streamCentralGeminiCall(params: {
         }
       }
 
+      clearModelFailureStreak(model);
       recordAIMetrics({
         operation: params.operationName || 'stream',
         model,
@@ -868,9 +1177,11 @@ export async function* streamCentralGeminiCall(params: {
       const msg = err instanceof Error ? err.message : String(err);
       const lower = msg.toLowerCase();
       if (lower.includes('timed out') || lower.includes('timeout')) {
-        setModelCooldown(model, 120_000);
+        setModelCooldown(model, 90_000);
       } else if (lower.includes('429') || lower.includes('resource_exhausted') || lower.includes('quota')) {
         setModelCooldown(model, 60_000);
+      } else if (lower.includes('503') || lower.includes('unavailable') || lower.includes('high demand')) {
+        setModelCooldown(model, 20_000);
       } else if (lower.includes('404') || lower.includes('not_found')) {
         setModelCooldown(model, 300_000);
       }
@@ -882,15 +1193,19 @@ export async function* streamCentralGeminiCall(params: {
     }
   }
 
-  const finalErrMsg = lastError instanceof Error ? lastError.message : String(lastError);
+  const finalErrMsg = formatReadableAIError(lastError);
   recordAIMetrics({
     operation: params.operationName || 'stream',
     model: orderedPlan[0]?.model || AI_MODELS.PRIMARY_FAST,
     latencyMs: Date.now() - startedAt,
     cacheHit: false,
     success: false,
+    errorCode: classifyAIError(lastError),
     errorMessage: finalErrMsg,
   });
 
-  throw lastError || new Error('Streaming failed across all model tiers.');
+  throw new Error(finalErrMsg || 'Streaming failed across all model tiers.');
+  } finally {
+    releaseSlot();
+  }
 }

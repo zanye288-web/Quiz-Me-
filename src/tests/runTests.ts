@@ -45,6 +45,7 @@ import { runPhase15QuestionQualityTests } from './phase15QuestionQuality.test';
 import { runPhase16TeacherWorkspaceTests } from './phase16TeacherWorkspace.test';
 import { runPhase17SchoolSystemTests } from './phase17SchoolSystem.test';
 import { runRouletteAndSmartAiTests } from './rouletteAndSmartAi.test';
+import { runHighConcurrencyAiAndLottieTests } from './highConcurrencyAiAndLottie.test';
 
 async function main() {
   const domainResults = runAllTests();
@@ -94,6 +95,7 @@ async function main() {
   const phase16TeacherResults = runPhase16TeacherWorkspaceTests();
   const phase17SchoolResults = await runPhase17SchoolSystemTests();
   const rouletteSmartAiResults = await runRouletteAndSmartAiTests();
+  const highConcurrencyLottieResults = await runHighConcurrencyAiAndLottieTests();
 
   const totalPassed =
     domainResults.passed +
@@ -142,7 +144,8 @@ async function main() {
     phase15QualityResults.passed +
     phase16TeacherResults.passed +
     phase17SchoolResults.passed +
-    rouletteSmartAiResults.passed;
+    rouletteSmartAiResults.passed +
+    highConcurrencyLottieResults.passed;
   const totalFailed =
     domainResults.failed +
     ascensionResults.failed +
@@ -190,7 +193,8 @@ async function main() {
     phase15QualityResults.failed +
     phase16TeacherResults.failed +
     phase17SchoolResults.failed +
-    rouletteSmartAiResults.failed;
+    rouletteSmartAiResults.failed +
+    highConcurrencyLottieResults.failed;
 
   console.log(`\n========================================`);
   console.log(`TOTAL TEST RESULTS: ${totalPassed} passed, ${totalFailed} failed.`);

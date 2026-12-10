@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { X, Send, Bot, User, RefreshCw, Sparkles, BookOpen, GraduationCap, AlertTriangle, Volume2, VolumeX } from 'lucide-react';
+import { X, Send, Bot, User, Sparkles, BookOpen, GraduationCap, AlertTriangle, Volume2, VolumeX } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Question, PersonaType } from '../types/quiz';
 import type { AcademicProfile, TutorExplanationMode } from '../types/academicProfile';
 import { TUTOR_EXPLANATION_MODES } from '../data/academicCatalog';
@@ -9,6 +10,10 @@ import { speechEngine } from '../utils/speech';
 import { MascotAvatar } from './MascotAvatar';
 import { consumeAiSseStream } from '../utils/aiStream';
 import { apiFetch } from '../lib/apiClient';
+import { formatFriendlyErrorMessage } from '../utils/friendlyErrors';
+import { QuizMeIcon } from './icons/QuizMeIcons';
+import { MotionDrawerShell, TypingWaveIndicator } from './animations/MotionPrimitives';
+import { getSpringTransition, useMotionConfig } from '../utils/motionPresets';
 
 interface AskTutorDrawerProps {
   isOpen: boolean;
@@ -72,7 +77,7 @@ export const AskTutorDrawer: React.FC<AskTutorDrawerProps> = ({
     });
   };
 
-  if (!isOpen) return null;
+  const motionCfg = useMotionConfig();
 
   const activePrompt = question?.question || 'General Study & Assessment Help';
   const activeExplanation = question?.explanation || '';
@@ -129,7 +134,25 @@ export const AskTutorDrawer: React.FC<AskTutorDrawerProps> = ({
         throw new Error('AI Tutor returned an empty response.');
       }
       soundFx.playEvent('tutor.response_ready');
-    } catch {
+    } catch (streamErr: unknown) {
+      const status = (streamErr as { status?: number })?.status;
+      if (status && [400, 401, 403, 429].includes(status)) {
+        soundFx.playIncorrect();
+        setMessages((prev) => {
+          const next = [...prev];
+          const last = next[next.length - 1];
+          if (last && last.sender === 'tutor') {
+            next[next.length - 1] = {
+              ...last,
+              isError: true,
+              text: formatFriendlyErrorMessage(streamErr, 'AI Tutor'),
+            };
+          }
+          return next;
+        });
+        return;
+      }
+
       try {
         const response = await apiFetch('/api/ask-tutor', {
           method: 'POST',
@@ -151,7 +174,6 @@ export const AskTutorDrawer: React.FC<AskTutorDrawerProps> = ({
         });
         soundFx.playEvent('tutor.response_ready');
       } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : 'Unable to reach AI Tutor right now.';
         soundFx.playIncorrect();
         setMessages((prev) => {
           const next = [...prev];
@@ -160,7 +182,7 @@ export const AskTutorDrawer: React.FC<AskTutorDrawerProps> = ({
             next[next.length - 1] = {
               ...last,
               isError: true,
-              text: `AI Tutor request failed: ${msg}. Please verify your connection and retry.`,
+              text: formatFriendlyErrorMessage(err, 'AI Tutor'),
             };
           }
           return next;
@@ -172,8 +194,15 @@ export const AskTutorDrawer: React.FC<AskTutorDrawerProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden bg-slate-950/60 backdrop-blur-xs flex justify-end animate-in fade-in duration-200">
-      <div className="w-full max-w-md sm:max-w-lg bg-white dark:bg-slate-900 h-full shadow-2xl flex flex-col justify-between border-l border-slate-200 dark:border-slate-800 animate-in slide-in-from-right duration-300 transition-colors">
+    <MotionDrawerShell
+      side="right"
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel="AI Academic Tutor"
+      backdropClassName="bg-slate-950/60 backdrop-blur-xs"
+      panelClassName="w-full max-w-md sm:max-w-lg bg-white dark:bg-slate-900 h-full shadow-2xl flex flex-col justify-between border-l border-slate-200 dark:border-slate-800 transition-colors"
+    >
+      <div className="flex flex-col justify-between h-full">
         {/* Header */}
         <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/90 dark:bg-slate-900">
           <div className="flex items-center gap-3 min-w-0">
@@ -220,6 +249,7 @@ export const AskTutorDrawer: React.FC<AskTutorDrawerProps> = ({
           <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
             {TUTOR_EXPLANATION_MODES.map((mode) => {
               const isSelected = explanationMode === mode.id;
+              const iconKey = mode.id === 'step_by_step' ? 'sliders' : mode.icon;
               return (
                 <button
                   key={mode.id}
@@ -228,14 +258,21 @@ export const AskTutorDrawer: React.FC<AskTutorDrawerProps> = ({
                     soundFx.playSelect();
                     setExplanationMode(mode.id);
                   }}
-                  className={`px-2.5 py-1 rounded-xl text-[11px] font-bold whitespace-nowrap border transition-all cursor-pointer flex items-center gap-1 ${
+                  className={`relative px-2.5 py-1 rounded-xl text-[11px] font-bold whitespace-nowrap border transition-colors cursor-pointer flex items-center gap-1.5 z-0 ${
                     isSelected
-                      ? 'bg-indigo-600 text-white border-indigo-700 shadow-2xs'
+                      ? 'text-white border-indigo-700'
                       : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
                   }`}
                   title={mode.description}
                 >
-                  <span>{mode.icon}</span>
+                  {isSelected && (
+                    <motion.span
+                      layoutId="ask-tutor-mode-pill"
+                      transition={{ type: 'spring', stiffness: 420, damping: 30 }}
+                      className="absolute inset-0 rounded-xl bg-indigo-600 shadow-2xs -z-10"
+                    />
+                  )}
+                  <QuizMeIcon name={iconKey} className="w-3.5 h-3.5 shrink-0" />
                   <span>{mode.label}</span>
                 </button>
               );
@@ -316,9 +353,13 @@ export const AskTutorDrawer: React.FC<AskTutorDrawerProps> = ({
             </div>
           </div>
 
+          <AnimatePresence initial={false}>
           {messages.map((msg, i) => (
-            <div
+            <motion.div
               key={i}
+              initial={motionCfg.canAnimate ? { opacity: 0, y: 10, scale: 0.98 } : false}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={getSpringTransition(motionCfg.animationStyle, 0, motionCfg.intensity)}
               className={`flex items-start gap-2.5 ${
                 msg.sender === 'user' ? 'justify-end' : 'justify-start'
               }`}
@@ -374,13 +415,13 @@ export const AskTutorDrawer: React.FC<AskTutorDrawerProps> = ({
                   <User className="w-4 h-4" />
                 </div>
               )}
-            </div>
+            </motion.div>
           ))}
+          </AnimatePresence>
 
           {isLoading && (
-            <div className="flex items-center gap-2 text-xs text-slate-400 italic">
-              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-              <span>AI Tutor is calibrating response...</span>
+            <div className="pt-1">
+              <TypingWaveIndicator label="AI Tutor is calibrating response..." />
             </div>
           )}
         </div>
@@ -411,6 +452,6 @@ export const AskTutorDrawer: React.FC<AskTutorDrawerProps> = ({
           </form>
         </div>
       </div>
-    </div>
+    </MotionDrawerShell>
   );
 };

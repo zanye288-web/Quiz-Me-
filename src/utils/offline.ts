@@ -36,20 +36,26 @@ export async function registerServiceWorker(): Promise<ServiceWorkerRegistration
   try {
     const registration = await navigator.serviceWorker.register('/sw.js', {
       scope: '/',
+      updateViaCache: 'none',
     });
+
+    if (registration.waiting) {
+      registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+    }
 
     registration.addEventListener('updatefound', () => {
       const installingWorker = registration.installing;
       if (installingWorker) {
         installingWorker.addEventListener('statechange', () => {
           if (installingWorker.state === 'installed' && navigator.serviceWorker.controller) {
-            console.log('[PWA] New service worker version available.');
+            installingWorker.postMessage({ type: 'SKIP_WAITING' });
           }
         });
       }
     });
 
-    console.log('[PWA] Service Worker registered successfully with scope:', registration.scope);
+    void registration.update().catch(() => {});
+
     return registration;
   } catch (err) {
     console.warn('[PWA] Service Worker registration failed (normal in cross-origin sandbox):', err);

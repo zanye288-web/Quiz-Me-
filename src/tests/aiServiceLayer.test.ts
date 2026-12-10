@@ -10,6 +10,7 @@ import {
   buildSafeGeminiConfig,
   classifyAIError,
   clearAICacheAndCooldownsForTests,
+  formatReadableAIError,
   getAIHealthStatus,
   getAIMetricsSnapshot,
   getCachedAIResponse,
@@ -114,6 +115,13 @@ export function runAiServiceLayerTests(): {
   assert(classifyAIError(new Error('429 RESOURCE_EXHAUSTED quota exceeded')) === 'RATE_LIMITED', 'Classifies 429 errors as RATE_LIMITED');
   assert(classifyAIError(new Error('AI request timed out after 8500ms')) === 'TIMEOUT', 'Classifies timeouts as TIMEOUT');
   assert(classifyAIError(new Error('Malformed JSON schema output')) === 'MALFORMED_OUTPUT', 'Classifies JSON errors as MALFORMED_OUTPUT');
+  const readableErr = formatReadableAIError(
+    'All Gemini AI model tiers failed. Last error: {"error":{"code":503,"message":"This model is currently experiencing high demand.","status":"UNAVAILABLE"}}'
+  );
+  assert(
+    readableErr === 'HTTP 503: This model is currently experiencing high demand.',
+    'formatReadableAIError extracts clean status + message from wrapped SDK JSON errors'
+  );
 
   recordAIMetrics({
     operation: 'quiz_generation',

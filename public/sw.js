@@ -1,8 +1,8 @@
 // Quiz Me! Progressive Web App Service Worker
 // Offline-first caching engine for app shell, static assets, Mistake Notebook, and Quiz History.
 
-const SHELL_CACHE_NAME = 'quizme-shell-v6';
-const DATA_CACHE_NAME = 'quizme-data-v6';
+const SHELL_CACHE_NAME = 'quizme-shell-v7';
+const DATA_CACHE_NAME = 'quizme-data-v7';
 
 // Core essential app shell assets
 const PRECACHE_ASSETS = [
@@ -20,7 +20,6 @@ self.addEventListener('install', (event) => {
     caches
       .open(SHELL_CACHE_NAME)
       .then((cache) => {
-        console.log('[ServiceWorker] Precaching app shell assets');
         return cache.addAll(PRECACHE_ASSETS);
       })
       .then(() => self.skipWaiting())
@@ -39,7 +38,6 @@ self.addEventListener('activate', (event) => {
         return Promise.all(
           cacheNames.map((cacheName) => {
             if (cacheName !== SHELL_CACHE_NAME && cacheName !== DATA_CACHE_NAME) {
-              console.log('[ServiceWorker] Purging legacy cache:', cacheName);
               return caches.delete(cacheName);
             }
           })
@@ -49,7 +47,7 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Fetch Event: Intelligent offline-first strategy
+// Fetch Event: Network-first for HTML & app bundles so updates arrive immediately
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   const url = new URL(request.url);
@@ -64,13 +62,14 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Never cache Vite dev modules or versioned pre-bundled deps
+  // Never cache Vite dev modules, internal studio control-plane paths, or versioned pre-bundled deps
   if (
     url.pathname.startsWith('/node_modules/') ||
     url.pathname.startsWith('/@vite/') ||
     url.pathname.startsWith('/@react-refresh') ||
     url.pathname.startsWith('/@fs/') ||
     url.pathname.startsWith('/src/') ||
+    url.pathname.startsWith('/__') ||
     url.searchParams.has('v')
   ) {
     return;
@@ -107,14 +106,13 @@ self.addEventListener('fetch', (event) => {
           return response;
         })
         .catch(async () => {
-          // Offline fallback to precached app shell
           const cachedResponse = await caches.match('/');
           if (cachedResponse) return cachedResponse;
           const cachedIndex = await caches.match('/index.html');
           if (cachedIndex) return cachedIndex;
 
           return new Response(
-            `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Quiz Me! Offline</title></head><body style="font-family:sans-serif;padding:2rem;text-align:center;background:#0f172a;color:#fff;"><h1>⚡ Quiz Me! Offline Mode</h1><p>Your Mistake Notebook and Quiz History are cached locally.</p><button onclick="window.location.reload()" style="padding:0.75rem 1.5rem;background:#4f46e5;color:#fff;border:none;border-radius:1rem;font-weight:bold;cursor:pointer;">Refresh App</button></body></html>`,
+            `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Quiz Me! Offline</title></head><body style="font-family:sans-serif;padding:2rem;text-align:center;background:#0f172a;color:#fff;"><h1>Quiz Me! Offline Mode</h1><p>Your Mistake Notebook and Quiz History are cached locally.</p><button onclick="window.location.reload()" style="padding:0.75rem 1.5rem;background:#4f46e5;color:#fff;border:none;border-radius:1rem;font-weight:bold;cursor:pointer;">Refresh App</button></body></html>`,
             { headers: { 'Content-Type': 'text/html' } }
           );
         })
@@ -122,7 +120,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 3. Static Assets: JS bundles, CSS, SVG, PNG, fonts
+  // 3. Static Assets: Network-First with Cache Fallback so published updates never serve stale bundles
   const isStaticAsset =
     url.pathname.endsWith('.js') ||
     url.pathname.endsWith('.css') ||
@@ -131,29 +129,27 @@ self.addEventListener('fetch', (event) => {
     url.pathname.endsWith('.ico') ||
     url.pathname.endsWith('.woff2') ||
     url.pathname.includes('/assets/') ||
+    url.pathname.includes('/animations/') ||
     url.hostname.includes('fonts.gstatic.com') ||
     url.hostname.includes('fonts.googleapis.com');
 
   if (isStaticAsset) {
-    // Cache-First with background network update (Stale-While-Revalidate)
     event.respondWith(
-      caches.match(request).then((cached) => {
-        const fetchPromise = fetch(request)
-          .then((networkResponse) => {
-            const contentType = networkResponse.headers.get('content-type') || '';
-            const isValidMime =
-              !url.pathname.endsWith('.js') || !contentType.includes('text/html');
-
-            if (networkResponse && networkResponse.status === 200 && isValidMime) {
-              const clone = networkResponse.clone();
-              caches.open(SHELL_CACHE_NAME).then((cache) => cache.put(request, clone));
-            }
-            return networkResponse;
-          })
-          .catch(() => cached || new Response('', { status: 408 }));
-
-        return cached || fetchPromise;
-      })
+      fetch(request)
+        .then((networkResponse) => {
+          const contentType = networkResponse.headers.get('content-type') || '';
+          const isValidMime =
+            !url.pathname.endsWith('.js') || !contentType.includes('text/html');
+          if (networkResponse && networkResponse.status === 200 && isValidMime) {
+            const clone = networkResponse.clone();
+            caches.open(SHELL_CACHE_NAME).then((cache) => cache.put(request, clone));
+          }
+          return networkResponse;
+        })
+        .catch(async () => {
+          const cached = await caches.match(request);
+          return cached || new Response('', { status: 408 });
+        })
     );
     return;
   }

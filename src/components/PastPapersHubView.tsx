@@ -1599,7 +1599,7 @@ export const PastPapersHubView: React.FC<PastPapersHubViewProps> = ({
     <div className="w-full max-w-7xl mx-auto py-1 sm:py-2 space-y-6 pb-12 animate-in fade-in duration-300">
       {/* Download Notification Toast */}
       {downloadToast && (
-        <div className="fixed bottom-6 right-6 z-50 px-4 py-3 rounded-xl bg-slate-900 text-white border border-slate-700 shadow-lg flex items-center gap-2.5 text-xs font-semibold animate-in slide-in-from-bottom-4">
+        <div className="fixed bottom-20 md:bottom-6 right-3 left-3 sm:left-auto sm:right-6 z-50 px-4 py-3 rounded-xl bg-slate-900 text-white border border-slate-700 shadow-lg flex items-center gap-2.5 text-xs font-semibold animate-in slide-in-from-bottom-4">
           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
           <span>{downloadToast}</span>
         </div>

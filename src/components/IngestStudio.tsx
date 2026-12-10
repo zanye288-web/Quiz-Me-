@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
-import { apiFetch } from '../lib/apiClient';
+import { AnimatePresence, motion } from 'motion/react';
+import { apiFetch, safeReadJsonResponse } from '../lib/apiClient';
 import { assembleIntelligentQuizFromBank } from '../services/questionBankClient';
 import {
   Sparkles,
@@ -54,7 +54,9 @@ import { QuizHistoryRecord } from './HistoryView';
 import { QuizTrackDetailDrawer, SelectedTrackInfo } from './QuizTrackDetailDrawer';
 import { SUPPORTED_LANGUAGES, SupportedLanguage, getLanguageByCode } from '../data/languages';
 import { QuizMeIcon } from './icons/QuizMeIcons';
+import { LottieBadge } from './animations/LottieBadge';
 import { QuizRouletteModal, RouletteLaunchPayload } from './QuizRouletteModal';
+import { FriendlyErrorAlert } from './ui/FriendlyErrorAlert';
 import {
   SpinHistoryEntry,
   createCombinatorialRouletteSlice,
@@ -148,8 +150,7 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
 }) => {
   const { activeWorldMeta, resolvedTheme, effectivePalette, reducedMotion, animationStyle, graphicsMode } = useTheme();
   const studioArtwork = getWorldHeroArtwork(activeWorldMeta.id);
-  const osReducedMotion = useReducedMotion();
-  const motionOpts = { reducedMotion, animationStyle, graphicsMode, osReducedMotion };
+  const motionOpts = { reducedMotion, animationStyle, graphicsMode, osReducedMotion: false };
   const animateUI = shouldAnimateUI(motionOpts);
   const tileProps = getInteractiveTileProps(motionOpts);
   // Top-level Studio Workspace Organization: 'builder' | 'tracks' | 'recommended'
@@ -195,7 +196,7 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
           learnerLevel: difficulty,
         }),
       });
-      const data = await res.json();
+      const data = await safeReadJsonResponse<any>(res);
       if (!res.ok || !data.success || !data.notes) {
         throw new Error(data.error || 'Failed to generate AI Study Notes.');
       }
@@ -380,7 +381,7 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
           urls: mediaUrl.trim() ? [mediaUrl.trim()] : undefined,
         }),
       });
-      const data = await resp.json();
+      const data = await safeReadJsonResponse<any>(resp);
       if (!resp.ok || !data.success || !data.research) {
         throw new Error(data.error || 'Research request failed');
       }
@@ -444,6 +445,12 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
   ];
 
   const [showRouletteModal, setShowRouletteModal] = useState(false);
+  const [surpriseNotice, setSurpriseNotice] = useState<{
+    topic: string;
+    domain: string;
+    archetype: string;
+    difficulty: string;
+  } | null>(null);
 
   const handleSurpriseMe = () => {
     soundFx.playPop();
@@ -453,6 +460,12 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
     setDifficulty(slice.difficulty);
     setSelectedQuestionStyles(slice.archetype.questionStyles);
     setSelectedQuestionTypes(slice.archetype.questionTypes);
+    setSurpriseNotice({
+      topic: slice.topic,
+      domain: slice.domain,
+      archetype: slice.archetype.label,
+      difficulty: slice.difficulty,
+    });
     setValidationWarning(null);
     setErrorMessage(null);
   };
@@ -602,7 +615,7 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
         }),
       });
 
-      const data = await response.json();
+      const data = await safeReadJsonResponse<any>(response);
 
       if (!response.ok || !data.success) {
         throw new Error(data.error || 'Could not generate quiz from recorded audio. Please try again.');
@@ -754,7 +767,7 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
       clearTimeout(stepTimer1);
       clearTimeout(stepTimer2);
 
-      const data = await response.json();
+      const data = await safeReadJsonResponse<any>(response);
 
       if (!response.ok || !data.success || !data.quiz) {
         throw new Error(data.error || 'Could not generate quiz from AI. Please try again.');
@@ -831,7 +844,7 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
   return (
     <div className="max-w-7xl mx-auto py-1 sm:py-2 space-y-8 pb-12">
       {/* 1. ILLUSTRATED QUIZ STUDIO COMMAND BANNER */}
-      <div className="qm-hero-banner p-6 sm:p-8 text-white transition-colors">
+      <div className="qm-hero-banner qm-ambient-glow-border rounded-3xl p-6 sm:p-8 text-white transition-colors">
         <img
           src={studioArtwork.imageSrc}
           alt=""
@@ -849,9 +862,11 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-2.5 max-w-2xl">
             <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-white/90">
-              <span className="inline-flex items-center gap-1.5 text-amber-300 font-extrabold uppercase tracking-wider text-[11px]">
-                <Zap className="w-3.5 h-3.5" />
-                <span>Quiz Studio · {activeWorldMeta.name}</span>
+              <span className="qm-lottie-medallion w-10 h-10 bg-white/15 border border-white/25 backdrop-blur-md shrink-0">
+                <LottieBadge name="zap" size={28} ariaLabel="Quiz Studio" />
+              </span>
+              <span className="text-amber-300 font-extrabold uppercase tracking-wider text-[11px]">
+                Quiz Studio · {activeWorldMeta.name}
               </span>
               <span className="text-white/40">·</span>
               <span className="tabular-nums text-amber-200 font-bold">
@@ -883,7 +898,7 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                 soundFx.playPop();
                 setShowRouletteModal(true);
               }}
-              className="h-11 px-4 rounded-xl bg-amber-300 hover:bg-amber-200 text-slate-950 text-xs sm:text-sm font-extrabold transition-colors cursor-pointer flex items-center gap-2 shadow-md whitespace-nowrap"
+              className="h-11 px-4 rounded-xl bg-amber-300 hover:bg-amber-200 text-slate-950 text-xs sm:text-sm font-extrabold transition-colors cursor-pointer flex items-center gap-2 shadow-md ring-1 ring-white/30 whitespace-nowrap"
             >
               <QuizMeIcon name="roulette" className="w-4 h-4 shrink-0" />
               <span>Infinite Roulette</span>
@@ -900,7 +915,7 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
               type="button"
               disabled={isLoading}
               onClick={() => void handleLaunchSmartBankMix()}
-              className="h-11 px-4 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs sm:text-sm font-extrabold transition-colors cursor-pointer flex items-center gap-1.5 shadow-md whitespace-nowrap disabled:opacity-50"
+              className="h-11 px-4 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs sm:text-sm font-extrabold transition-colors cursor-pointer flex items-center gap-1.5 shadow-md ring-1 ring-white/30 whitespace-nowrap disabled:opacity-50"
               title="Reuses verified questions with SM-2 spaced repetition & underused priority"
             >
               <QuizMeIcon name="brain" className="w-4 h-4 shrink-0" />
@@ -922,19 +937,20 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
 
       {/* Error Alert */}
       {errorMessage && (
-        <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 text-amber-900 dark:text-amber-200 text-sm flex items-start gap-3 shadow-xs">
-          <HelpCircle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-          <div className="flex-1">
-            <p className="font-semibold">{errorMessage}</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setErrorMessage(null)}
-            className="text-amber-700 dark:text-amber-400 hover:text-amber-950 dark:hover:text-amber-100 p-1 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+        <FriendlyErrorAlert
+          error={errorMessage}
+          contextLabel="Quiz studio"
+          isRetrying={isLoading}
+          onRetry={() => void handleGenerateQuiz()}
+          secondaryAction={{
+            label: 'Try Smart Mix',
+            onClick: () => {
+              setErrorMessage(null);
+              void handleLaunchSmartBankMix();
+            },
+          }}
+          onDismiss={() => setErrorMessage(null)}
+        />
       )}
 
       {/* VIEW 3: Dedicated Personalized Recommendations View */}
@@ -954,10 +970,10 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
         <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 p-6 shadow-xs space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+              <h3 className="text-base font-black flex items-center gap-2" style={{ color: 'var(--qm-text)' }}>
                 <span>Saved &amp; Community Quiz Decks</span>
-                <span className="text-xs px-2.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 font-bold border border-indigo-200 dark:border-indigo-800">
-                  {customQuizzes.length} Decks
+                <span className="text-xs font-bold tabular-nums" style={{ color: 'var(--qm-primary-text)' }}>
+                  · {customQuizzes.length} Decks
                 </span>
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -1057,16 +1073,17 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
           {/* ZONE A: CENTER-STAGE SPOTLIGHT QUIZ LAUNCHER OMNIBOX */}
           <div
             id="creation-card-main"
-            className="rounded-2xl border overflow-hidden shadow-xs transition-colors"
+            className="qm-spotlight-shell rounded-2xl border overflow-hidden transition-colors min-w-0"
             style={{
               backgroundColor: 'var(--qm-card)',
               borderColor: 'var(--qm-border)',
               color: 'var(--qm-text)',
             }}
           >
+            <div className="h-[3px] w-full bg-gradient-to-r from-indigo-500 via-violet-500 to-emerald-500" />
             {/* Source Mode Switcher Bar */}
             <div
-              className="flex flex-wrap items-center justify-between border-b px-5 py-3.5 gap-2"
+              className="flex flex-wrap items-center justify-between border-b px-3.5 sm:px-5 py-3 gap-2"
               style={{
                 backgroundColor: 'var(--qm-surface)',
                 borderColor: 'var(--qm-border)',
@@ -1146,15 +1163,23 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
 
             {/* Spotlight Body */}
             <div className="p-5 sm:p-6">
+              <AnimatePresence mode="wait">
+              <motion.div
+                key={activeTab}
+                initial={animateUI ? { opacity: 0, y: 10 } : false}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.2 }}
+              >
               {/* Tab 1: Saved & Community Quizzes */}
               {activeTab === 'presets' && (
                 <div className="space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
-                      <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
+                      <h3 className="text-sm font-black flex items-center gap-2" style={{ color: 'var(--qm-text)' }}>
                         <span>Saved &amp; Community Quizzes</span>
-                        <span className="text-xs px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 font-bold border border-indigo-200 dark:border-indigo-800 tabular-nums">
-                          {customQuizzes.length} Available
+                        <span className="text-xs font-bold tabular-nums" style={{ color: 'var(--qm-primary-text)' }}>
+                          · {customQuizzes.length} Available
                         </span>
                       </h3>
                       <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -1317,12 +1342,14 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
 
                   {/* Standardized Exam Format Cards Grid */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                    {EXAM_FORMAT_CATALOG.map((fmt) => {
+                    {EXAM_FORMAT_CATALOG.map((fmt, fmtIdx) => {
                       const isPicked = selectedExamFormat === fmt.id;
                       return (
-                        <button
+                        <motion.button
                           key={fmt.id}
                           type="button"
+                          {...getStaggerCardProps(fmtIdx, motionOpts, 0.04)}
+                          {...tileProps}
                           onClick={() => handleSelectExamFormat(fmt.id)}
                           className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-2 relative overflow-hidden ${
                             isPicked
@@ -1356,7 +1383,7 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                             <span className="truncate">{fmt.gradingScaleLabel}</span>
                             {isPicked && <span className="shrink-0 ml-1">ACTIVE</span>}
                           </div>
-                        </button>
+                        </motion.button>
                       );
                     })}
                   </div>
@@ -1485,6 +1512,48 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
               {/* Tab 2: Spotlight Topic Input + Instant Launch Bar */}
               {activeTab === 'text' && (
                 <div className="space-y-3">
+                  {surpriseNotice && (
+                    <div
+                      className="px-3.5 py-2.5 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-xs animate-in fade-in duration-150"
+                      style={{
+                        backgroundColor: 'color-mix(in srgb, var(--qm-primary) 10%, var(--qm-surface))',
+                        borderColor: 'var(--qm-primary)',
+                        color: 'var(--qm-text)',
+                      }}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <QuizMeIcon name="dice" className="w-4 h-4 shrink-0" />
+                        <div className="min-w-0 truncate">
+                          <span className="font-black uppercase tracking-wider text-[10px] mr-1.5" style={{ color: 'var(--qm-primary-text)' }}>
+                            Surprise Blueprint:
+                          </span>
+                          <span className="font-extrabold">{surpriseNotice.topic}</span>
+                          <span className="ml-1.5 text-[11px]" style={{ color: 'var(--qm-text-muted)' }}>
+                            · {surpriseNotice.archetype} · {surpriseNotice.difficulty}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={handleSurpriseMe}
+                          className="text-[11px] font-bold hover:underline cursor-pointer"
+                          style={{ color: 'var(--qm-primary-text)' }}
+                        >
+                          Reroll
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSurpriseNotice(null)}
+                          aria-label="Dismiss surprise blueprint"
+                          className="p-0.5 cursor-pointer opacity-70 hover:opacity-100"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
                   <div className="flex flex-col lg:flex-row gap-3 items-stretch">
                     <div className="flex-1 relative">
                       <textarea
@@ -1494,6 +1563,7 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                         value={inputText}
                         onChange={(e) => {
                           setInputText(e.target.value.slice(0, 5000));
+                          if (surpriseNotice) setSurpriseNotice(null);
                           if (validationWarning) setValidationWarning(null);
                           if (errorMessage) setErrorMessage(null);
                         }}
@@ -1519,23 +1589,25 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                     </div>
 
                     {/* Integrated Primary Launch Button right next to Spotlight Input */}
-                    <button
+                    <motion.button
                       type="button"
                       id="generate-quiz-btn"
                       disabled={isLoading}
+                      whileHover={animateUI ? { scale: 1.02, y: -1 } : undefined}
+                      whileTap={animateUI ? { scale: 0.96 } : undefined}
                       onClick={() => handleGenerateQuiz()}
-                      className="qm-tactile-btn arcade-btn glint-hover lg:w-64 py-3.5 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-extrabold text-sm sm:text-base shadow-sm transition-all flex items-center justify-center gap-3 cursor-pointer group disabled:opacity-50 shrink-0"
+                      className="qm-tactile-btn qm-cta-shimmer arcade-btn glint-hover lg:w-64 py-3.5 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-extrabold text-sm sm:text-base shadow-sm transition-all flex items-center justify-center gap-3 cursor-pointer group disabled:opacity-50 shrink-0"
                     >
                       {isLoading ? (
-                        <div className="flex items-center gap-2.5 text-white">
-                          <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin shrink-0" />
+                        <div className="flex items-center gap-2.5 text-white min-w-0">
+                          <LottieBadge name="rocket" size={26} ariaLabel="Generating Quiz" />
                           <span className="font-bold text-xs sm:text-sm truncate">
                             {generationStep || 'Building Quiz...'}
                           </span>
                         </div>
                       ) : (
                         <>
-                          <Zap className="w-5 h-5 text-amber-200 shrink-0" />
+                          <LottieBadge name="sparkles" size={24} ariaLabel="Start Quiz" />
                           <div className="text-left">
                             <span className="block tracking-tight font-black leading-none text-white">
                               Start Quiz
@@ -1547,7 +1619,7 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                           <ArrowRight className="w-5 h-5 text-white group-hover:translate-x-0.5 transition-transform ml-auto" />
                         </>
                       )}
-                    </button>
+                    </motion.button>
                   </div>
 
                   {/* Quick Starter Topic Chips + Rapid Web Research Action */}
@@ -1905,9 +1977,11 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
               )}
             </div>
           )}
+              </motion.div>
+              </AnimatePresence>
         </div>
 
-        {/* Clean 2-Row Assessment Configuration Bar */}
+        {/* Clean Assessment Configuration Bar + Live Blueprint Summary */}
         <div
           className="px-5 sm:px-6 py-4 border-t space-y-3"
           style={{
@@ -1915,6 +1989,27 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
             borderColor: 'var(--qm-border)',
           }}
         >
+          {/* Compact Live Assessment Blueprint Summary Strip */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b text-[11px]" style={{ borderColor: 'var(--qm-border)' }}>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-semibold" style={{ color: 'var(--qm-text-secondary)' }}>
+              <span className="font-black uppercase tracking-wider text-[10px]" style={{ color: 'var(--qm-primary-text)' }}>
+                Blueprint
+              </span>
+              <span className="tabular-nums font-bold" style={{ color: 'var(--qm-text)' }}>{questionCount} Qs</span>
+              <span>·</span>
+              <span>{difficulty}</span>
+              <span>·</span>
+              <span>{selectedSubject}</span>
+              <span>·</span>
+              <span className="capitalize">{intelligenceScope.replace(/_/g, ' ')}</span>
+              <span>·</span>
+              <span>{selectedLanguage.name}</span>
+            </div>
+            <span className="text-[11px] font-semibold tabular-nums" style={{ color: 'var(--qm-text-muted)' }}>
+              {selectedQuestionStyles.length} question style{selectedQuestionStyles.length === 1 ? '' : 's'} active
+            </span>
+          </div>
+
           {/* Row 1: Primary Parameters — Questions, Difficulty, Subject */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             {/* Questions */}
@@ -2632,16 +2727,25 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
           {/* Primary Action Button when non-text tab is active */}
           {activeTab !== 'text' && (
             <div className="pt-1">
-              <button
+              <motion.button
                 type="button"
                 id="generate-quiz-btn"
                 disabled={isLoading}
+                whileHover={animateUI ? { scale: 1.01, y: -1 } : undefined}
+                whileTap={animateUI ? { scale: 0.97 } : undefined}
                 onClick={() => handleGenerateQuiz()}
-                className="w-full py-3.5 px-6 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm sm:text-base shadow-sm transition-colors flex items-center justify-between cursor-pointer group disabled:opacity-50"
+                className="qm-cta-shimmer w-full py-3.5 px-5 sm:px-6 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm sm:text-base shadow-sm transition-colors flex items-center justify-between gap-3 cursor-pointer group disabled:opacity-50"
               >
-                <span>{isLoading ? generationStep || 'Building Your Quiz...' : 'Start Quiz Session'}</span>
-                <ArrowRight className="w-5 h-5 text-white group-hover:translate-x-0.5 transition-transform" />
-              </button>
+                <span className="inline-flex items-center gap-2.5 min-w-0">
+                  <LottieBadge
+                    name={isLoading ? 'rocket' : 'sparkles'}
+                    size={isLoading ? 26 : 24}
+                    ariaLabel={isLoading ? 'Building Quiz' : 'Start Quiz Session'}
+                  />
+                  <span className="truncate">{isLoading ? generationStep || 'Building Your Quiz...' : 'Start Quiz Session'}</span>
+                </span>
+                <ArrowRight className="w-5 h-5 text-white group-hover:translate-x-0.5 transition-transform shrink-0" />
+              </motion.button>
             </div>
           )}
         </div>
@@ -2683,9 +2787,10 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                   subtitle: 'Black holes, exoplanets, orbital physics & NASA missions',
                   category: 'Science & Space',
                   xp: '+120 XP',
+                  accentBar: 'bg-gradient-to-r from-indigo-500 via-violet-500 to-sky-500',
                   iconBg: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border-indigo-500/30',
                   prompt: 'Solar System, Black Holes, Exoplanets, and Space Exploration Trivia',
-                  icon: 'rocket',
+                  lottie: 'rocket' as const,
                 },
                 {
                   id: 'world-bio',
@@ -2693,9 +2798,10 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                   subtitle: 'DNA genetics, cellular powerhouses, brain & ecosystems',
                   category: 'Biology & Med',
                   xp: '+110 XP',
+                  accentBar: 'bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-500',
                   iconBg: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border-emerald-500/30',
                   prompt: 'Human Anatomy, Genetics, Cellular Biology, and Neuroscience Quiz',
-                  icon: 'dna',
+                  lottie: 'sparkles' as const,
                 },
                 {
                   id: 'world-history',
@@ -2703,9 +2809,10 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                   subtitle: 'Rome, Egypt, revolutions, inventions & turning points',
                   category: 'World History',
                   xp: '+115 XP',
+                  accentBar: 'bg-gradient-to-r from-amber-500 via-orange-500 to-yellow-400',
                   iconBg: 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border-amber-500/30',
                   prompt: 'Ancient Civilizations, Roman Empire, World Wonders, and Modern History',
-                  icon: 'institution',
+                  lottie: 'trophy' as const,
                 },
                 {
                   id: 'world-code',
@@ -2713,9 +2820,10 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                   subtitle: 'Python, JavaScript, algorithms, AI models & tech history',
                   category: 'Tech & Coding',
                   xp: '+130 XP',
+                  accentBar: 'bg-gradient-to-r from-sky-500 via-blue-500 to-indigo-500',
                   iconBg: 'bg-sky-500/15 text-sky-600 dark:text-sky-300 border-sky-500/30',
                   prompt: 'Python Programming, JavaScript Fundamentals, Algorithms, and Modern AI',
-                  icon: 'code',
+                  lottie: 'zap' as const,
                 },
                 {
                   id: 'world-pop',
@@ -2723,9 +2831,10 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                   subtitle: 'Blockbuster movies, gaming legends, anime & music hits',
                   category: 'Culture & Arts',
                   xp: '+100 XP',
+                  accentBar: 'bg-gradient-to-r from-rose-500 via-pink-500 to-amber-500',
                   iconBg: 'bg-rose-500/15 text-rose-600 dark:text-rose-300 border-rose-500/30',
                   prompt: 'Iconic Movies, Video Game History, Anime Classics, and Music Trivia',
-                  icon: 'gamepad',
+                  lottie: 'confetti' as const,
                 },
                 {
                   id: 'world-logic',
@@ -2733,13 +2842,16 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                   subtitle: 'Lateral thinking, math riddles, paradoxes & pattern IQ',
                   category: 'Logic & Math',
                   xp: '+140 XP',
+                  accentBar: 'bg-gradient-to-r from-violet-500 via-purple-500 to-fuchsia-500',
                   iconBg: 'bg-violet-500/15 text-violet-600 dark:text-violet-300 border-violet-500/30',
                   prompt: 'Brain Teasers, Logic Paradoxes, Probability Puzzles, and Mental Math',
-                  icon: 'brain',
+                  lottie: 'brain' as const,
                 },
-              ].map((world) => (
-                <div
+              ].map((world, wIdx) => (
+                <motion.div
                   key={world.id}
+                  {...getStaggerCardProps(wIdx, motionOpts, 0.06)}
+                  {...tileProps}
                   onClick={() => {
                     soundFx.playClick();
                     setActiveTab('text');
@@ -2748,40 +2860,43 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                     setErrorMessage(null);
                     handleGenerateQuiz(world.prompt);
                   }}
-                  className="group relative rounded-2xl p-5 sm:p-6 border shadow-2xs cursor-pointer flex flex-col justify-between min-h-[168px] transition-all hover:brightness-95"
+                  className="qm-flagship-card group relative rounded-2xl border overflow-hidden cursor-pointer flex flex-col justify-between min-h-[168px] transition-all hover:brightness-95 min-w-0"
                   style={{
                     backgroundColor: 'var(--qm-card)',
                     borderColor: 'var(--qm-border)',
                     color: 'var(--qm-text)',
                   }}
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="text-[11px] font-bold tabular-nums" style={{ color: 'var(--qm-text-muted)' }}>
-                        {world.category} · <span style={{ color: 'var(--qm-primary-text)' }}>{world.xp}</span>
+                  <div className={`h-[3.5px] w-full ${world.accentBar}`} />
+                  <div className="p-4 sm:p-6 flex-1 flex flex-col justify-between">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-bold tabular-nums" style={{ color: 'var(--qm-text-muted)' }}>
+                          {world.category} · <span style={{ color: 'var(--qm-primary-text)' }}>{world.xp}</span>
+                        </div>
+                        <h3 className="text-base font-black tracking-tight leading-snug mt-0.5" style={{ color: 'var(--qm-text)' }}>
+                          {world.title}
+                        </h3>
                       </div>
-                      <h3 className="text-base font-black tracking-tight leading-snug mt-0.5" style={{ color: 'var(--qm-text)' }}>
-                        {world.title}
-                      </h3>
+                      <span className={`qm-lottie-medallion w-12 h-12 rounded-2xl border shrink-0 ${world.iconBg}`}>
+                        <LottieBadge name={world.lottie} size={32} ariaLabel={world.title} />
+                      </span>
                     </div>
-                    <span className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${world.iconBg}`}>
-                      <QuizMeIcon name={world.icon} className="w-5 h-5" />
-                    </span>
-                  </div>
 
-                  <p className="text-xs line-clamp-2 my-2.5 leading-relaxed" style={{ color: 'var(--qm-text-secondary)' }}>
-                    {world.subtitle}
-                  </p>
+                    <p className="text-xs line-clamp-2 my-2.5 leading-relaxed" style={{ color: 'var(--qm-text-secondary)' }}>
+                      {world.subtitle}
+                    </p>
 
-                  <div className="flex items-center justify-between gap-2 pt-3 border-t" style={{ borderColor: 'var(--qm-border)' }}>
-                    <span className="text-[11px] font-semibold tabular-nums" style={{ color: 'var(--qm-text-muted)' }}>
-                      {questionCount} Questions · {difficulty}
-                    </span>
-                    <span className="text-xs font-extrabold group-hover:translate-x-0.5 transition-transform" style={{ color: 'var(--qm-primary-text)' }}>
-                      Launch →
-                    </span>
+                    <div className="flex items-center justify-between gap-2 pt-3 border-t" style={{ borderColor: 'var(--qm-border)' }}>
+                      <span className="text-[11px] font-semibold tabular-nums" style={{ color: 'var(--qm-text-muted)' }}>
+                        {questionCount} Questions · {difficulty}
+                      </span>
+                      <span className="text-xs font-extrabold group-hover:translate-x-0.5 transition-transform" style={{ color: 'var(--qm-primary-text)' }}>
+                        Launch →
+                      </span>
+                    </div>
                   </div>
-                </div>
+                </motion.div>
               ))}
             </div>
           </div>
@@ -2790,7 +2905,7 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
             {/* Column 1 (5 Cols): Playable Daily Trivia Blitz */}
             <div
-              className="lg:col-span-5 rounded-2xl p-5 sm:p-6 border shadow-2xs flex flex-col justify-between space-y-4"
+              className="lg:col-span-5 min-w-0 qm-flagship-card rounded-2xl p-4 sm:p-6 border flex flex-col justify-between space-y-4"
               style={{
                 backgroundColor: 'var(--qm-card)',
                 borderColor: 'var(--qm-border)',
@@ -2809,7 +2924,7 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                   </span>
                 </div>
 
-                <h3 className="text-base font-black text-slate-900 dark:text-white leading-snug">
+                <h3 className="text-base font-black leading-snug" style={{ color: 'var(--qm-text)' }}>
                   {currentMiniTrivia.q}
                 </h3>
 
@@ -2819,7 +2934,7 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                     const isPicked = miniTriviaSelected === opt;
                     const isRight = opt === currentMiniTrivia.answer;
                     let btnStyle =
-                      'border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/60 text-slate-800 dark:text-slate-100 hover:border-violet-400';
+                      'border hover:brightness-95';
                     if (miniTriviaSelected) {
                       if (isRight) {
                         btnStyle =
@@ -2828,14 +2943,26 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                         btnStyle =
                           'border-2 border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-900 dark:text-rose-200 font-bold';
                       } else {
-                        btnStyle = 'opacity-45 border border-slate-200 dark:border-slate-800';
+                        btnStyle = 'opacity-45 border';
                       }
                     }
                     return (
-                      <button
-                        key={opt}
+                      <motion.button
+                        key={`${currentMiniTrivia.id}-${opt}`}
                         type="button"
                         disabled={!!miniTriviaSelected}
+                        whileHover={animateUI && !miniTriviaSelected ? { scale: 1.02 } : undefined}
+                        whileTap={animateUI && !miniTriviaSelected ? { scale: 0.96 } : undefined}
+                        animate={
+                          animateUI && miniTriviaSelected
+                            ? isRight
+                              ? { scale: [1, 1.05, 1] }
+                              : isPicked
+                              ? { x: [0, -6, 6, -4, 4, 0] }
+                              : undefined
+                            : undefined
+                        }
+                        transition={{ duration: 0.35 }}
                         onClick={() => {
                           setMiniTriviaSelected(opt);
                           if (opt === currentMiniTrivia.answer) {
@@ -2859,12 +2986,21 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                           }
                         }}
                         className={`p-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer text-left flex items-center gap-2 ${btnStyle}`}
+                        style={
+                          !miniTriviaSelected || (!isRight && !isPicked)
+                            ? {
+                                backgroundColor: 'var(--qm-surface)',
+                                borderColor: 'var(--qm-border)',
+                                color: 'var(--qm-text)',
+                              }
+                            : undefined
+                        }
                       >
                         <span className="w-6 h-6 rounded-lg text-[11px] font-mono font-extrabold flex items-center justify-center shrink-0 bg-violet-100 dark:bg-violet-950/80 text-violet-700 dark:text-violet-300">
                           {letter}
                         </span>
                         <span className="truncate">{opt}</span>
-                      </button>
+                      </motion.button>
                     );
                   })}
                 </div>
@@ -2894,7 +3030,7 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                   </button>
                 </div>
               ) : (
-                <div className="text-[11px] font-semibold text-slate-400 flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div className="text-[11px] font-semibold flex items-center justify-between pt-2 border-t" style={{ color: 'var(--qm-text-muted)', borderColor: 'var(--qm-border)' }}>
                   <span>Tap an option above for instant XP</span>
                   <button
                     type="button"
@@ -2902,7 +3038,8 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                       soundFx.playClick();
                       setMiniTriviaIndex((prev) => prev + 1);
                     }}
-                    className="text-indigo-600 dark:text-indigo-400 font-bold hover:underline cursor-pointer"
+                    className="font-bold hover:underline cursor-pointer"
+                    style={{ color: 'var(--qm-primary-text)' }}
                   >
                     Skip →
                   </button>
@@ -2912,7 +3049,7 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
 
             {/* Column 2 (4 Cols): Practice & Challenge Modes Portal */}
             <div
-              className="lg:col-span-4 rounded-2xl p-5 sm:p-6 border shadow-2xs flex flex-col justify-between space-y-3.5"
+              className="lg:col-span-4 min-w-0 qm-flagship-card rounded-2xl p-4 sm:p-6 border flex flex-col justify-between space-y-3.5"
               style={{
                 backgroundColor: 'var(--qm-card)',
                 borderColor: 'var(--qm-border)',
@@ -2921,10 +3058,10 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
             >
               <div>
                 <div className="mb-3">
-                  <h3 className="text-base font-black text-slate-900 dark:text-white leading-tight">
+                  <h3 className="text-base font-black leading-tight" style={{ color: 'var(--qm-text)' }}>
                     Practice &amp; Challenge Modes
                   </h3>
-                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">
+                  <p className="text-[11px] font-medium mt-0.5" style={{ color: 'var(--qm-text-muted)' }}>
                     Switch up how you practice and compete
                   </p>
                 </div>
@@ -2959,40 +3096,52 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                       tab: 'flashcards',
                       badgeStyle: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800',
                     },
-                  ].map((mode) => (
-                    <button
+                  ].map((mode, mIdx) => (
+                    <motion.button
                       key={mode.label}
                       type="button"
+                      {...getStaggerCardProps(mIdx, motionOpts, 0.05)}
+                      {...tileProps}
                       onClick={() => {
                         soundFx.playClick();
                         onNavigateTab?.(mode.tab);
                       }}
-                      className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 hover:border-indigo-400 text-left flex flex-col justify-between gap-2 cursor-pointer group transition-colors"
+                      className="p-3.5 rounded-xl border hover:brightness-95 text-left flex flex-col justify-between gap-2 cursor-pointer group transition-all"
+                      style={{
+                        backgroundColor: 'var(--qm-surface)',
+                        borderColor: 'var(--qm-border)',
+                        color: 'var(--qm-text)',
+                      }}
                     >
                       <span className={`w-9 h-9 rounded-lg border flex items-center justify-center ${mode.badgeStyle}`}>
                         <QuizMeIcon name={mode.icon} className="w-4 h-4" />
                       </span>
                       <div>
-                        <div className="text-xs font-extrabold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
+                        <div className="text-xs font-extrabold" style={{ color: 'var(--qm-text)' }}>
                           {mode.label}
                         </div>
-                        <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                        <div className="text-[11px] font-medium" style={{ color: 'var(--qm-text-muted)' }}>
                           {mode.sub}
                         </div>
                       </div>
-                    </button>
+                    </motion.button>
                   ))}
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <div className="grid grid-cols-2 gap-2 pt-2 border-t" style={{ borderColor: 'var(--qm-border)' }}>
                 <button
                   type="button"
                   onClick={() => {
                     soundFx.playClick();
                     onNavigateTab?.('searcher');
                   }}
-                  className="py-2 px-3 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer inline-flex items-center justify-center gap-1.5 transition-colors"
+                  className="py-2 px-3 rounded-lg border text-xs font-bold cursor-pointer inline-flex items-center justify-center gap-1.5 transition-colors hover:brightness-95"
+                  style={{
+                    backgroundColor: 'var(--qm-surface)',
+                    borderColor: 'var(--qm-border)',
+                    color: 'var(--qm-text-secondary)',
+                  }}
                 >
                   <QuizMeIcon name="search" className="w-3.5 h-3.5 shrink-0" />
                   <span>Quiz Searcher</span>
@@ -3003,7 +3152,12 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                     soundFx.playClick();
                     onNavigateTab?.('notes');
                   }}
-                  className="py-2 px-3 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer inline-flex items-center justify-center gap-1.5 transition-colors"
+                  className="py-2 px-3 rounded-lg border text-xs font-bold cursor-pointer inline-flex items-center justify-center gap-1.5 transition-colors hover:brightness-95"
+                  style={{
+                    backgroundColor: 'var(--qm-surface)',
+                    borderColor: 'var(--qm-border)',
+                    color: 'var(--qm-text-secondary)',
+                  }}
                 >
                   <QuizMeIcon name="document" className="w-3.5 h-3.5 shrink-0" />
                   <span>Study &amp; Exam PDF</span>
@@ -3013,7 +3167,7 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
 
             {/* Column 3 (3 Cols): Player Rank, Streak Journey & Daily Loot */}
             <div
-              className="lg:col-span-3 rounded-2xl p-5 sm:p-6 border shadow-2xs flex flex-col justify-between space-y-3.5"
+              className="lg:col-span-3 min-w-0 qm-flagship-card rounded-2xl p-4 sm:p-6 border flex flex-col justify-between space-y-3.5"
               style={{
                 backgroundColor: 'var(--qm-card)',
                 borderColor: 'var(--qm-border)',
@@ -3022,12 +3176,12 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
             >
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300 font-black text-sm flex items-center justify-center tabular-nums">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300 font-black text-sm flex items-center justify-center tabular-nums shrink-0">
                       Lv.{currentLevel}
                     </div>
-                    <div>
-                      <div className="text-[11px] font-bold text-amber-700 dark:text-amber-400">
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-bold text-amber-700 dark:text-amber-400 truncate">
                         {lvlInfo.rank.title}
                       </div>
                       <div className="text-sm font-black text-slate-900 dark:text-white tabular-nums">
@@ -3035,8 +3189,8 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                       </div>
                     </div>
                   </div>
-                  <span className="text-xs font-extrabold text-orange-600 dark:text-orange-400 tabular-nums inline-flex items-center gap-1">
-                    <QuizMeIcon name="flame" className="w-3.5 h-3.5 shrink-0" />
+                  <span className="text-xs font-extrabold text-orange-600 dark:text-orange-400 tabular-nums inline-flex items-center gap-1 shrink-0">
+                    <LottieBadge name="fire" size={16} ariaLabel="Active streak" />
                     <span>{stats.streak}d</span>
                   </span>
                 </div>
@@ -3044,9 +3198,11 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
                 {/* Clean XP Progress Bar */}
                 <div className="space-y-1.5">
                   <div className="w-full h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-amber-500 to-orange-500 transition-all duration-300"
-                      style={{ width: `${Math.max(6, levelProgressPct)}%` }}
+                    <motion.div
+                      className="progress-sheen-bar h-full rounded-full bg-gradient-to-r from-amber-500 to-orange-500"
+                      initial={animateUI ? { width: '0%' } : false}
+                      animate={{ width: `${Math.max(6, levelProgressPct)}%` }}
+                      transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
                     />
                   </div>
                   <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 dark:text-slate-400 tabular-nums">

@@ -21,6 +21,7 @@ import { soundFx } from '../utils/audio';
 import { apiFetch } from '../lib/apiClient';
 import { MathText } from './ui/MathText';
 import { formatMathToPlainUnicode } from '../utils/mathNotation';
+import { FriendlyErrorAlert } from './ui/FriendlyErrorAlert';
 
 interface SummaryStudyGuideStudioProps {
   onGenerateQuizFromTopic?: (topic: string) => void;
@@ -63,6 +64,7 @@ export const SummaryStudyGuideStudio: React.FC<SummaryStudyGuideStudioProps> = (
   const [revealedCheckIdx, setRevealedCheckIdx] = useState<Record<number, boolean>>({});
   const [copied, setCopied] = useState(false);
   const [themeStyle, setThemeStyle] = useState<'editorial' | 'midnight' | 'emerald'>('editorial');
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const samplePresets = [
     'Cellular Respiration, Glycolysis, Krebs Cycle & ATP Synthase',
@@ -76,6 +78,7 @@ export const SummaryStudyGuideStudio: React.FC<SummaryStudyGuideStudioProps> = (
     if (!input) return;
 
     setLoading(true);
+    setErrorMsg(null);
     soundFx.playClick();
 
     try {
@@ -88,14 +91,18 @@ export const SummaryStudyGuideStudio: React.FC<SummaryStudyGuideStudioProps> = (
         }),
       });
       const data = await res.json();
-      if (data.success && data.guide) {
-        setGuide(data.guide);
-        setRevealedCheckIdx({});
-        soundFx.playSuccess();
-        if (onAwardXp) onAwardXp(35, 'Generated AI Study Guide & Summary');
+      if (!res.ok || !data.success || !data.guide) {
+        throw new Error(data.error || 'Could not generate your study guide right now.');
       }
-    } catch {
-      // ignore
+      setGuide(data.guide);
+      setRevealedCheckIdx({});
+      soundFx.playSuccess();
+      if (onAwardXp) onAwardXp(35, 'Generated AI Study Guide & Summary');
+    } catch (err: unknown) {
+      soundFx.playIncorrect();
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Unable to generate study guide right now.'
+      );
     } finally {
       setLoading(false);
     }
@@ -266,6 +273,16 @@ export const SummaryStudyGuideStudio: React.FC<SummaryStudyGuideStudioProps> = (
           </div>
         </div>
       </div>
+
+      {errorMsg && (
+        <FriendlyErrorAlert
+          error={errorMsg}
+          contextLabel="Study guide generation"
+          isRetrying={loading}
+          onRetry={() => void handleGenerate()}
+          onDismiss={() => setErrorMsg(null)}
+        />
+      )}
 
       {/* Rendered Study Guide Canvas */}
       {guide && (

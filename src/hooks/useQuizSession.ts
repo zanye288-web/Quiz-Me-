@@ -118,7 +118,15 @@ export function useQuizSession({
   const [celebratingBadge, setCelebratingBadge] = useState<BadgeDefinition | null>(null);
 
   useEffect(() => {
-    localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(historyRecords));
+    try {
+      localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(historyRecords));
+    } catch {
+      try {
+        localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(historyRecords.slice(0, 30)));
+      } catch {
+        // ignore storage quota errors
+      }
+    }
     void syncHistoryToOffline(historyRecords);
   }, [historyRecords]);
 

@@ -55,7 +55,9 @@ export async function consumeAiSseStream(
     } catch {
       // ignore non-JSON error body
     }
-    throw new Error(errMsg);
+    const streamError = new Error(errMsg) as Error & { status?: number };
+    streamError.status = response.status;
+    throw streamError;
   }
 
   const reader = response.body.getReader();

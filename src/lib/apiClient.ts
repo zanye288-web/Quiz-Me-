@@ -87,3 +87,26 @@ export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Pr
 
   return response;
 }
+
+/**
+ * Safely parses JSON from an HTTP Response, returning a structured error
+ * payload if a proxy or server returned non-JSON HTML/text (e.g., 502/504).
+ */
+export async function safeReadJsonResponse<T = Record<string, any>>(
+  response: Response
+): Promise<T> {
+  const rawText = await response.text();
+  if (!rawText) {
+    return {} as T;
+  }
+  try {
+    return JSON.parse(rawText) as T;
+  } catch {
+    return {
+      success: false,
+      error: response.ok
+        ? 'Received an unexpected non-JSON server response.'
+        : `Server returned HTTP ${response.status}. Please try again shortly.`,
+    } as T;
+  }
+}

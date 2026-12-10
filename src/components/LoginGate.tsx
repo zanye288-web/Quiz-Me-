@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
 import {
   Zap,
   AlertCircle,
@@ -21,6 +22,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { soundFx } from '../utils/audio';
 import { AppLogo } from './AppLogo';
+import { LottieBadge } from './animations/LottieBadge';
 import {
   MascotAvatar,
   MASCOT_CATALOG,
@@ -289,16 +291,16 @@ export const LoginGate: React.FC = () => {
     >
       {/* Expressive Atmospheric Multi-Hue Backdrop */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden -z-10">
-        <div className="absolute -top-[16%] -left-[6%] w-[54vw] h-[54vw] rounded-full bg-indigo-500/18 dark:bg-indigo-500/24 blur-3xl" />
-        <div className="absolute top-[12%] -right-[10%] w-[44vw] h-[44vw] rounded-full bg-fuchsia-500/12 dark:bg-fuchsia-500/16 blur-3xl" />
-        <div className="absolute -bottom-[14%] left-[25%] w-[48vw] h-[48vw] rounded-full bg-cyan-500/14 dark:bg-cyan-500/16 blur-3xl" />
+        <div className="absolute -top-[16%] -left-[6%] w-[54vw] h-[54vw] rounded-full bg-indigo-500/18 dark:bg-indigo-500/24 blur-3xl qm-ambient-orb-a" />
+        <div className="absolute top-[12%] -right-[10%] w-[44vw] h-[44vw] rounded-full bg-fuchsia-500/12 dark:bg-fuchsia-500/16 blur-3xl qm-ambient-orb-b" />
+        <div className="absolute -bottom-[14%] left-[25%] w-[48vw] h-[48vw] rounded-full bg-cyan-500/14 dark:bg-cyan-500/16 blur-3xl animate-24fps-float" />
       </div>
 
       {/* Frosted Chromatic Header — exact height & padding match with DashboardTopbar */}
       <header
-        className="sticky top-0 z-20 w-full backdrop-blur-xl border-b shadow-xs"
+        className="sticky top-0 z-20 w-full backdrop-blur-2xl border-b shadow-sm"
         style={{
-          backgroundColor: 'color-mix(in srgb, var(--qm-nav) 92%, transparent)',
+          backgroundColor: 'color-mix(in srgb, var(--qm-nav) 88%, transparent)',
           borderColor: 'var(--qm-border)',
           color: 'var(--qm-text)',
         }}
@@ -393,34 +395,57 @@ export const LoginGate: React.FC = () => {
       </header>
 
       {/* Main Content Container */}
-      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-8 sm:space-y-10">
+      <main className="flex-1 w-full max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-9 space-y-7 sm:space-y-9">
         {/* Primary 2-Column Interactive Stage & Google Portal */}
         <section
           id="warmup-arena"
-          className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch"
+          className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-stretch"
         >
           {/* Left Column (7 Cols): Playable 4-Round Interactive Warmup Arena */}
-          <div
+          <motion.div
+            initial={{ opacity: 0, y: 18, scale: 0.985 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ type: 'spring', stiffness: 320, damping: 24 }}
             data-card-tint="indigo"
-            className="lg:col-span-7 flex flex-col justify-between rounded-3xl p-6 sm:p-8 relative overflow-hidden bg-white/95 dark:bg-gradient-to-br dark:from-[#140e3f] dark:via-[#261a70] dark:to-[#0f2447] text-slate-900 dark:text-white border border-indigo-200 dark:border-indigo-400/35 shadow-xl shadow-indigo-950/10 dark:shadow-2xl dark:shadow-indigo-950/25"
+            className="lg:col-span-7 min-w-0 qm-ambient-glow-border flex flex-col justify-between rounded-3xl p-4 sm:p-7 lg:p-8 relative overflow-hidden bg-white/95 dark:bg-gradient-to-br dark:from-[#140e3f] dark:via-[#261a70] dark:to-[#0f2447] text-slate-900 dark:text-white border border-indigo-200 dark:border-indigo-400/35"
           >
             {/* Internal Nebula Color Glows */}
-            <div className="pointer-events-none absolute -top-24 -right-20 w-72 h-72 rounded-full bg-fuchsia-400/15 dark:bg-fuchsia-500/25 blur-3xl" />
-            <div className="pointer-events-none absolute -bottom-24 -left-16 w-72 h-72 rounded-full bg-cyan-400/15 dark:bg-cyan-400/20 blur-3xl" />
+            <div className="pointer-events-none absolute -top-24 -right-20 w-72 h-72 rounded-full bg-fuchsia-400/18 dark:bg-fuchsia-500/28 blur-3xl qm-ambient-orb-a" />
+            <div className="pointer-events-none absolute -bottom-24 -left-16 w-72 h-72 rounded-full bg-cyan-400/18 dark:bg-cyan-400/22 blur-3xl qm-ambient-orb-b" />
 
-            <div className="relative space-y-3">
-              {/* Quiet Editorial Metadata */}
+            <div className="relative space-y-3.5">
+              {/* Quiet Editorial Metadata + Prominent Lottie Showcase Medallion */}
               <div className="flex items-center justify-between gap-3 text-xs font-semibold text-slate-600 dark:text-indigo-200 flex-wrap">
-                <div className="flex items-center gap-2 text-indigo-700 dark:text-cyan-200">
-                  <span>Quiz Studio</span>
-                  <span aria-hidden="true">·</span>
-                  <span>Live Multiplayer</span>
-                  <span aria-hidden="true">·</span>
-                  <span>26 Exam Boards</span>
+                <div className="flex items-center gap-2.5 text-indigo-700 dark:text-cyan-200 min-w-0">
+                  <span className="qm-lottie-medallion w-10 h-10 bg-indigo-500/12 dark:bg-white/10 border border-indigo-300/60 dark:border-white/20 shrink-0">
+                    <LottieBadge
+                      name={isFinishedWarmup ? 'confetti' : 'rocket'}
+                      size={30}
+                      loop={!isFinishedWarmup}
+                      ariaLabel="Interactive Quiz Studio"
+                    />
+                  </span>
+                  <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                    <span className="font-bold">Quiz Studio</span>
+                    <span aria-hidden="true">·</span>
+                    <span>Live Multiplayer</span>
+                    <span aria-hidden="true">·</span>
+                    <span>26 Exam Boards</span>
+                  </div>
                 </div>
-                <div className="font-mono tabular-nums text-amber-700 dark:text-amber-300 font-bold">
-                  Warmup Score {warmupScore}/{WARMUP_QUESTIONS.length}
-                  {warmupStreak > 1 ? ` · ${warmupStreak} Streak` : ''}
+                <div className="inline-flex items-center gap-1.5 font-mono tabular-nums text-amber-700 dark:text-amber-300 font-bold">
+                  {(warmupStreak >= 2 || isFinishedWarmup) && (
+                    <LottieBadge
+                      name={isFinishedWarmup ? 'confetti' : 'fire'}
+                      size={24}
+                      loop={!isFinishedWarmup}
+                      ariaLabel="Warmup Streak"
+                    />
+                  )}
+                  <span>
+                    Warmup Score {warmupScore}/{WARMUP_QUESTIONS.length}
+                    {warmupStreak > 1 ? ` · ${warmupStreak} Streak` : ''}
+                  </span>
                 </div>
               </div>
 
@@ -465,69 +490,97 @@ export const LoginGate: React.FC = () => {
                 </span>
               </div>
 
-              <p className="text-base sm:text-lg font-bold text-slate-950 dark:text-white leading-snug">
-                {currentQuestion.prompt}
-              </p>
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={questionIdx}
+                  initial={{ opacity: 0, x: 16 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -16 }}
+                  transition={{ type: 'spring', stiffness: 360, damping: 26 }}
+                  className="space-y-3.5"
+                >
+                  <p className="text-base sm:text-lg font-bold text-slate-950 dark:text-white leading-snug">
+                    {currentQuestion.prompt}
+                  </p>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {currentQuestion.options.map((option, idx) => {
-                  const isCorrect = option === currentQuestion.correctAnswer;
-                  const isChosen = selectedOption === option;
-                  const hasAnswered = selectedOption !== null;
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {currentQuestion.options.map((option, idx) => {
+                      const isCorrect = option === currentQuestion.correctAnswer;
+                      const isChosen = selectedOption === option;
+                      const hasAnswered = selectedOption !== null;
 
-                  let tileClass = tileBaseColors[idx % tileBaseColors.length];
-                  if (hasAnswered) {
-                    if (isCorrect) {
-                      tileClass =
-                        'bg-gradient-to-br from-emerald-400 to-emerald-500 border-emerald-700 text-slate-950 font-bold shadow-lg shadow-emerald-950/20';
-                    } else if (isChosen) {
-                      tileClass = 'bg-gradient-to-br from-rose-500 to-rose-700 border-rose-900 text-white';
-                    } else {
-                      tileClass = 'bg-slate-100 dark:bg-white/5 border-slate-300 dark:border-white/10 text-slate-500 dark:text-white/40';
-                    }
-                  }
+                      let tileClass = tileBaseColors[idx % tileBaseColors.length];
+                      if (hasAnswered) {
+                        if (isCorrect) {
+                          tileClass =
+                            'bg-gradient-to-br from-emerald-400 to-emerald-500 border-emerald-700 text-slate-950 font-bold shadow-lg shadow-emerald-950/20';
+                        } else if (isChosen) {
+                          tileClass = 'bg-gradient-to-br from-rose-500 to-rose-700 border-rose-900 text-white';
+                        } else {
+                          tileClass = 'bg-slate-100 dark:bg-white/5 border-slate-300 dark:border-white/10 text-slate-500 dark:text-white/40';
+                        }
+                      }
 
-                  return (
-                    <button
-                      key={option}
-                      type="button"
-                      disabled={hasAnswered}
-                      onClick={() => handleSelectOption(option)}
-                      className={`min-h-[54px] px-4 py-3 rounded-xl border border-b-4 active:border-b active:translate-y-0.5 text-left text-xs sm:text-sm font-bold flex items-center gap-3 transition-all cursor-pointer disabled:cursor-default disabled:active:translate-y-0 disabled:active:border-b-4 ${tileClass}`}
-                    >
-                      <span
-                        className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs shrink-0 ${
-                          hasAnswered && !isCorrect && !isChosen
-                            ? 'bg-slate-200 dark:bg-white/10'
-                            : 'bg-black/15 dark:bg-black/20'
-                        }`}
-                        aria-hidden="true"
-                      >
-                        {tileShapes[idx]}
-                      </span>
-                      <span className="flex-1 leading-snug">{option}</span>
-                      {hasAnswered && isCorrect && (
-                        <CheckCircle2 className="w-4 h-4 shrink-0 text-slate-950" />
-                      )}
-                      {hasAnswered && isChosen && !isCorrect && (
-                        <XCircle className="w-4 h-4 shrink-0 text-white" />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
+                      return (
+                        <motion.button
+                          key={option}
+                          type="button"
+                          disabled={hasAnswered}
+                          whileHover={hasAnswered ? undefined : { y: -2, scale: 1.015 }}
+                          whileTap={hasAnswered ? undefined : { scale: 0.96 }}
+                          animate={
+                            hasAnswered && isCorrect
+                              ? { scale: [1, 1.04, 1] }
+                              : hasAnswered && isChosen && !isCorrect
+                              ? { x: [0, -5, 5, -3, 0] }
+                              : undefined
+                          }
+                          transition={{ type: 'spring', stiffness: 420, damping: 22 }}
+                          onClick={() => handleSelectOption(option)}
+                          className={`min-h-[54px] px-4 py-3 rounded-xl border border-b-4 active:border-b text-left text-xs sm:text-sm font-bold flex items-center gap-3 transition-colors cursor-pointer disabled:cursor-default ${tileClass}`}
+                        >
+                          <span
+                            className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs shrink-0 ${
+                              hasAnswered && !isCorrect && !isChosen
+                                ? 'bg-slate-200 dark:bg-white/10'
+                                : 'bg-black/15 dark:bg-black/20'
+                            }`}
+                            aria-hidden="true"
+                          >
+                            {tileShapes[idx]}
+                          </span>
+                          <span className="flex-1 leading-snug">{option}</span>
+                          {hasAnswered && isCorrect && (
+                            <CheckCircle2 className="w-4 h-4 shrink-0 text-slate-950" />
+                          )}
+                          {hasAnswered && isChosen && !isCorrect && (
+                            <XCircle className="w-4 h-4 shrink-0 text-white" />
+                          )}
+                        </motion.button>
+                      );
+                    })}
+                  </div>
+                </motion.div>
+              </AnimatePresence>
 
               {selectedOption ? (
-                <div className="pt-3 border-t border-slate-200 dark:border-white/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <motion.div
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ type: 'spring', stiffness: 360, damping: 26 }}
+                  className="pt-3 border-t border-slate-200 dark:border-white/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
                   <p className="text-xs font-medium text-slate-700 dark:text-indigo-100 leading-relaxed">
                     {selectedOption === currentQuestion.correctAnswer
                       ? `Correct — ${currentQuestion.explanation}`
                       : `Answer: ${currentQuestion.correctAnswer}. ${currentQuestion.explanation}`}
                   </p>
-                  <button
+                  <motion.button
                     type="button"
+                    whileHover={{ scale: 1.03 }}
+                    whileTap={{ scale: 0.95 }}
                     onClick={handleNextQuestion}
-                    className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-300 via-amber-400 to-orange-400 hover:brightness-105 text-slate-950 font-extrabold text-xs border-b-2 border-amber-700 shadow-md transition-all cursor-pointer whitespace-nowrap shrink-0"
+                    className="qm-cta-shimmer inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-300 via-amber-400 to-orange-400 hover:brightness-105 text-slate-950 font-extrabold text-xs border-b-2 border-amber-700 shadow-md transition-all cursor-pointer whitespace-nowrap shrink-0"
                   >
                     {isFinishedWarmup ? (
                       <>
@@ -540,8 +593,8 @@ export const LoginGate: React.FC = () => {
                         <ArrowRight className="w-3.5 h-3.5" />
                       </>
                     )}
-                  </button>
-                </div>
+                  </motion.button>
+                </motion.div>
               ) : (
                 <div className="pt-1 flex items-center justify-between text-xs text-slate-600 dark:text-indigo-200/80">
                   <span>Pick a tile above to test the live quiz engine</span>
@@ -549,12 +602,15 @@ export const LoginGate: React.FC = () => {
                 </div>
               )}
             </div>
-          </div>
+          </motion.div>
 
           {/* Right Column (5 Cols): Interactive Companion + Google Sign-In Portal */}
-          <div
+          <motion.div
+            initial={{ opacity: 0, y: 18, scale: 0.985 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ type: 'spring', stiffness: 320, damping: 24, delay: 0.08 }}
             data-card-tint="violet"
-            className="lg:col-span-5 comic-panel flex flex-col justify-between rounded-3xl border backdrop-blur-md p-6 sm:p-8 shadow-xl"
+            className="lg:col-span-5 min-w-0 qm-flagship-card comic-panel flex flex-col justify-between rounded-3xl border backdrop-blur-md p-4 sm:p-7 lg:p-8 shadow-xl"
             style={{
               backgroundColor: 'var(--qm-card)',
               borderColor: 'var(--qm-border)',
@@ -581,7 +637,13 @@ export const LoginGate: React.FC = () => {
               <div
                 className={`p-4 rounded-2xl bg-gradient-to-br border flex items-center gap-4 transition-all ${activeSpotlight}`}
               >
-                <div className="shrink-0 relative flex items-center justify-center p-2 rounded-2xl bg-white dark:bg-slate-950/70 shadow-md border border-slate-200 dark:border-slate-800">
+                <motion.div
+                  key={activeMascot.id}
+                  initial={{ scale: 0.88, rotate: -6 }}
+                  animate={{ scale: 1, rotate: 0 }}
+                  transition={{ type: 'spring', stiffness: 360, damping: 20 }}
+                  className="shrink-0 relative flex items-center justify-center p-2 rounded-2xl bg-white dark:bg-slate-950/70 shadow-md border border-slate-200 dark:border-slate-800 qm-float-gentle"
+                >
                   <MascotAvatar
                     character={activeMascot.id}
                     theme={activeMascot.defaultTheme}
@@ -594,7 +656,7 @@ export const LoginGate: React.FC = () => {
                       setSelectedMascotIdx((prev) => (prev + 1) % STARTER_MASCOTS.length);
                     }}
                   />
-                </div>
+                </motion.div>
                 <div className="min-w-0 space-y-1">
                   <div className="text-xs font-extrabold text-indigo-700 dark:text-indigo-300">
                     {activeMascot.title} · {activeMascot.tagline}
@@ -625,9 +687,10 @@ export const LoginGate: React.FC = () => {
                   {STARTER_MASCOTS.map((m, idx) => {
                     const isActive = idx === selectedMascotIdx;
                     return (
-                      <button
+                      <motion.button
                         key={m.id}
                         type="button"
+                        whileTap={{ scale: 0.93 }}
                         onClick={() => {
                           soundFx.playClick();
                           setSelectedMascotIdx(idx);
@@ -651,7 +714,7 @@ export const LoginGate: React.FC = () => {
                         <span className="text-[11px] font-bold truncate max-w-full">
                           {m.name}
                         </span>
-                      </button>
+                      </motion.button>
                     );
                   })}
                 </div>
@@ -676,36 +739,48 @@ export const LoginGate: React.FC = () => {
                           soundFx.playClick();
                           setActiveTrack(trackKey);
                         }}
-                        className="py-2 px-2 rounded-lg text-xs font-extrabold transition-all cursor-pointer whitespace-nowrap truncate"
+                        className="relative py-2 px-2 rounded-lg text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap truncate z-0"
                         style={
                           isSelected
-                            ? {
-                                backgroundColor: 'var(--qm-button)',
-                                color: 'var(--qm-button-ink)',
-                              }
-                            : {
-                                color: 'var(--qm-text-secondary)',
-                              }
+                            ? { color: 'var(--qm-button-ink)' }
+                            : { color: 'var(--qm-text-secondary)' }
                         }
                       >
+                        {isSelected && (
+                          <motion.span
+                            layoutId="login-preview-track-pill"
+                            transition={{ type: 'spring', stiffness: 380, damping: 28 }}
+                            className="absolute inset-0 rounded-lg -z-10"
+                            style={{ backgroundColor: 'var(--qm-button)' }}
+                          />
+                        )}
                         {PREVIEW_TRACKS[trackKey].label}
                       </button>
                     );
                   })}
                 </div>
 
-                <div className="space-y-2 pt-1">
-                  <p className="text-sm font-extrabold" style={{ color: 'var(--qm-text)' }}>
-                    {activeTrackContent.headline}
-                  </p>
-                  <ul className="space-y-1.5 text-xs font-semibold" style={{ color: 'var(--qm-text-secondary)' }}>
-                    {activeTrackContent.points.map((point) => (
-                      <li key={point} className="leading-relaxed">
-                        {point}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={activeTrack}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.18 }}
+                    className="space-y-2 pt-1"
+                  >
+                    <p className="text-sm font-extrabold" style={{ color: 'var(--qm-text)' }}>
+                      {activeTrackContent.headline}
+                    </p>
+                    <ul className="space-y-1.5 text-xs font-semibold" style={{ color: 'var(--qm-text-secondary)' }}>
+                      {activeTrackContent.points.map((point) => (
+                        <li key={point} className="leading-relaxed">
+                          {point}
+                        </li>
+                      ))}
+                    </ul>
+                  </motion.div>
+                </AnimatePresence>
               </div>
             </div>
 
@@ -731,12 +806,14 @@ export const LoginGate: React.FC = () => {
                 </div>
               )}
 
-              <button
+              <motion.button
                 type="button"
                 id="google-login-btn"
+                whileHover={isAnyLoading ? undefined : { y: -1, scale: 1.01 }}
+                whileTap={isAnyLoading ? undefined : { scale: 0.97 }}
                 onClick={handleGoogleSignIn}
                 disabled={isAnyLoading}
-                className="w-full min-h-[54px] flex items-center justify-center gap-3 px-5 py-3.5 rounded-2xl hover:brightness-110 font-extrabold text-sm shadow-lg transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed group"
+                className="qm-cta-shimmer w-full min-h-[54px] flex items-center justify-center gap-3 px-5 py-3.5 rounded-2xl hover:brightness-110 font-extrabold text-sm shadow-lg transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed group"
                 style={{
                   backgroundColor: 'var(--qm-button)',
                   color: 'var(--qm-button-ink)',
@@ -773,11 +850,13 @@ export const LoginGate: React.FC = () => {
                     <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform ml-auto" />
                   </>
                 )}
-              </button>
+              </motion.button>
 
-              <button
+              <motion.button
                 type="button"
                 id="guest-preview-btn"
+                whileHover={isAnyLoading ? undefined : { y: -1 }}
+                whileTap={isAnyLoading ? undefined : { scale: 0.97 }}
                 onClick={() => {
                   soundFx.playClick();
                   enterGuestMode();
@@ -790,87 +869,101 @@ export const LoginGate: React.FC = () => {
                   color: 'var(--qm-primary-text)',
                 }}
               >
-                <Play className="w-4 h-4 fill-current shrink-0" />
+                <Play className="w-4 h-4 fill-current shrink-0 qm-icon-alive" />
                 <span>Try Without Signing In (Guest Preview)</span>
                 <ArrowRight className="w-4 h-4 ml-auto opacity-80" />
-              </button>
+              </motion.button>
 
               <div className="flex items-center justify-center gap-1.5 text-[11px] font-medium text-center" style={{ color: 'var(--qm-text-muted)' }}>
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
                 <span>Sign in to sync across devices via Firebase, or test immediately with local storage</span>
               </div>
             </div>
-          </div>
+          </motion.div>
         </section>
 
         {/* Asymmetric Chromatic Bento Showcase: Capabilities & Live Exam Board Explorer */}
-        <section id="study-modes" className="grid grid-cols-1 md:grid-cols-12 gap-6 items-stretch">
+        <section id="study-modes" className="grid grid-cols-1 md:grid-cols-12 gap-5 lg:gap-6 items-stretch">
           {/* 01. Multi-Modal Quiz Studio */}
-          <div
+          <motion.div
+            initial={{ opacity: 0, y: 20, scale: 0.97 }}
+            whileInView={{ opacity: 1, y: 0, scale: 1 }}
+            viewport={{ once: true, amount: 0.1 }}
+            transition={{ type: 'spring', stiffness: 320, damping: 24 }}
             data-card-tint="indigo"
-            className="md:col-span-5 comic-panel h-full rounded-3xl border p-6 sm:p-7 flex flex-col justify-between gap-5 shadow-sm"
+            className="md:col-span-5 min-w-0 qm-flagship-card comic-panel h-full rounded-3xl border overflow-hidden flex flex-col justify-between"
             style={{
               backgroundColor: 'var(--qm-card)',
               borderColor: 'var(--qm-border)',
               color: 'var(--qm-text)',
             }}
           >
-            <div className="space-y-3">
-              <div className="flex items-center justify-between text-xs font-extrabold" style={{ color: 'var(--qm-primary-text)' }}>
-                <span>01. Multi-Modal Quiz Studio</span>
-                <span
-                  className="w-8 h-8 rounded-xl flex items-center justify-center shadow-sm"
-                  style={{ backgroundColor: 'var(--qm-button)', color: 'var(--qm-button-ink)' }}
-                >
-                  <Zap className="w-4 h-4" />
-                </span>
+            <div className="h-[3.5px] w-full bg-gradient-to-r from-indigo-500 via-violet-500 to-fuchsia-500" />
+            <div className="p-5 sm:p-7 flex-1 flex flex-col justify-between gap-5">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between text-xs font-extrabold" style={{ color: 'var(--qm-primary-text)' }}>
+                  <span>01. Multi-Modal Quiz Studio</span>
+                  <span
+                    className="qm-lottie-medallion w-11 h-11 border border-indigo-400/35"
+                    style={{ backgroundColor: 'color-mix(in srgb, var(--qm-button) 15%, var(--qm-surface))' }}
+                  >
+                    <LottieBadge name="rocket" size={32} ariaLabel="Multi-Modal Quiz Studio" />
+                  </span>
+                </div>
+                <h2 className="text-xl font-extrabold" style={{ color: 'var(--qm-text)' }}>
+                  Generate calibrated practice from any material
+                </h2>
+                <p className="text-sm font-medium leading-relaxed" style={{ color: 'var(--qm-text-secondary)' }}>
+                  Upload PDFs, lecture notes, images, or voice recordings to create 14 question types matched to Early Years through Postgraduate seminar standards.
+                </p>
               </div>
-              <h2 className="text-xl font-extrabold" style={{ color: 'var(--qm-text)' }}>
-                Generate calibrated practice from any material
-              </h2>
-              <p className="text-sm font-medium leading-relaxed" style={{ color: 'var(--qm-text-secondary)' }}>
-                Upload PDFs, lecture notes, images, or voice recordings to create 14 question types matched to Early Years through Postgraduate seminar standards.
-              </p>
+              <div className="pt-3 border-t flex items-center gap-3 text-xs font-extrabold" style={{ borderColor: 'var(--qm-border)', color: 'var(--qm-primary-text)' }}>
+                <span>MCQ &amp; Written</span>
+                <span aria-hidden="true">·</span>
+                <span>Math Key QA</span>
+                <span aria-hidden="true">·</span>
+                <span>3D Flashcards</span>
+              </div>
             </div>
-            <div className="pt-3 border-t flex items-center gap-3 text-xs font-extrabold" style={{ borderColor: 'var(--qm-border)', color: 'var(--qm-primary-text)' }}>
-              <span>MCQ &amp; Written</span>
-              <span aria-hidden="true">·</span>
-              <span>Math Key QA</span>
-              <span aria-hidden="true">·</span>
-              <span>3D Flashcards</span>
-            </div>
-          </div>
+          </motion.div>
 
           {/* 02. Interactive Exam Board Explorer */}
-          <div
+          <motion.div
+            initial={{ opacity: 0, y: 20, scale: 0.97 }}
+            whileInView={{ opacity: 1, y: 0, scale: 1 }}
+            viewport={{ once: true, amount: 0.1 }}
+            transition={{ type: 'spring', stiffness: 320, damping: 24, delay: 0.06 }}
             id="exam-boards"
             data-card-tint="cyan"
-            className="md:col-span-7 comic-panel rounded-3xl border p-6 sm:p-7 flex flex-col justify-between gap-5 shadow-sm"
+            className="md:col-span-7 min-w-0 qm-flagship-card comic-panel rounded-3xl border overflow-hidden flex flex-col justify-between"
             style={{
               backgroundColor: 'var(--qm-card)',
               borderColor: 'var(--qm-border)',
               color: 'var(--qm-text)',
             }}
           >
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs font-extrabold text-cyan-700 dark:text-cyan-300">
-                <span>02. 26 Global Exam &amp; Grading Ecosystems</span>
-                <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white flex items-center justify-center shadow-sm">
-                  <BookOpen className="w-4 h-4" />
-                </span>
+            <div className="h-[3.5px] w-full bg-gradient-to-r from-cyan-500 via-sky-500 to-blue-600" />
+            <div className="p-5 sm:p-7 flex-1 flex flex-col justify-between gap-5">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-xs font-extrabold text-cyan-700 dark:text-cyan-300">
+                  <span>02. 26 Global Exam &amp; Grading Ecosystems</span>
+                  <span className="qm-lottie-medallion w-11 h-11 bg-cyan-500/15 border border-cyan-500/35 qm-float-gentle">
+                    <LottieBadge name="target" size={32} ariaLabel="26 Global Exam Boards" />
+                  </span>
+                </div>
+                <h2 className="text-xl font-extrabold" style={{ color: 'var(--qm-text)' }}>
+                  Explore authentic scoring rubrics across major boards
+                </h2>
               </div>
-              <h2 className="text-xl font-extrabold" style={{ color: 'var(--qm-text)' }}>
-                Explore authentic scoring rubrics across major boards
-              </h2>
-            </div>
 
             <div className="flex flex-wrap gap-2">
               {EXAM_BOARD_HIGHLIGHTS.map((board) => {
                 const isSelected = board.id === selectedBoard.id;
                 return (
-                  <button
+                  <motion.button
                     key={board.id}
                     type="button"
+                    whileTap={{ scale: 0.94 }}
                     onClick={() => {
                       soundFx.playClick();
                       setSelectedBoardId(board.id);
@@ -891,92 +984,114 @@ export const LoginGate: React.FC = () => {
                     }
                   >
                     {board.name}
-                  </button>
+                  </motion.button>
                 );
               })}
             </div>
 
-            <div className="pt-3 border-t flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs" style={{ borderColor: 'var(--qm-border)' }}>
-              <div className="font-extrabold" style={{ color: 'var(--qm-text)' }}>
-                {selectedBoard.name} · {selectedBoard.region}
-              </div>
-              <div className="font-mono font-bold tabular-nums" style={{ color: 'var(--qm-primary-text)' }}>
-                {selectedBoard.scale}
+              <div className="pt-3 border-t flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs" style={{ borderColor: 'var(--qm-border)' }}>
+                <div className="font-extrabold" style={{ color: 'var(--qm-text)' }}>
+                  {selectedBoard.name} · {selectedBoard.region}
+                </div>
+                <div className="font-mono font-bold tabular-nums" style={{ color: 'var(--qm-primary-text)' }}>
+                  {selectedBoard.scale}
+                </div>
               </div>
             </div>
-          </div>
+          </motion.div>
 
           {/* 03. Progression & Mastery */}
-          <div
+          <motion.div
+            initial={{ opacity: 0, y: 20, scale: 0.97 }}
+            whileInView={{ opacity: 1, y: 0, scale: 1 }}
+            viewport={{ once: true, amount: 0.1 }}
+            transition={{ type: 'spring', stiffness: 320, damping: 24, delay: 0.1 }}
             data-card-tint="amber"
-            className="md:col-span-4 comic-panel h-full rounded-3xl border p-5 space-y-2.5 shadow-sm"
+            className="md:col-span-4 min-w-0 qm-flagship-card comic-panel h-full rounded-3xl border overflow-hidden flex flex-col"
             style={{
               backgroundColor: 'var(--qm-card)',
               borderColor: 'var(--qm-border)',
               color: 'var(--qm-text)',
             }}
           >
-            <div className="flex items-center justify-between text-xs font-extrabold text-amber-700 dark:text-amber-300">
-              <span>03. Verified Mastery Progression</span>
-              <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-slate-950 flex items-center justify-center shadow-sm">
-                <Trophy className="w-4 h-4" />
-              </span>
+            <div className="h-[3.5px] w-full bg-gradient-to-r from-amber-400 via-orange-500 to-amber-600" />
+            <div className="p-5 sm:p-6 space-y-2.5 flex-1">
+              <div className="flex items-center justify-between text-xs font-extrabold text-amber-700 dark:text-amber-300">
+                <span>03. Verified Mastery Progression</span>
+                <span className="qm-lottie-medallion w-11 h-11 bg-amber-500/15 border border-amber-500/35 shrink-0 qm-float-gentle">
+                  <LottieBadge name="trophy" size={32} ariaLabel="Verified Mastery Progression" />
+                </span>
+              </div>
+              <p className="text-sm font-extrabold" style={{ color: 'var(--qm-text)' }}>
+                Five mastery tiers from Exposed to Mastered
+              </p>
+              <p className="text-xs font-medium leading-relaxed" style={{ color: 'var(--qm-text-secondary)' }}>
+                Demonstrate accuracy across Beginner through Expert questions before earning topic mastery and SM-2 spaced review intervals.
+              </p>
             </div>
-            <p className="text-sm font-extrabold" style={{ color: 'var(--qm-text)' }}>
-              Five mastery tiers from Exposed to Mastered
-            </p>
-            <p className="text-xs font-medium leading-relaxed" style={{ color: 'var(--qm-text-secondary)' }}>
-              Demonstrate accuracy across Beginner through Expert questions before earning topic mastery and SM-2 spaced review intervals.
-            </p>
-          </div>
+          </motion.div>
 
           {/* 04. Multiplayer */}
-          <div
+          <motion.div
+            initial={{ opacity: 0, y: 20, scale: 0.97 }}
+            whileInView={{ opacity: 1, y: 0, scale: 1 }}
+            viewport={{ once: true, amount: 0.1 }}
+            transition={{ type: 'spring', stiffness: 320, damping: 24, delay: 0.16 }}
             data-card-tint="emerald"
-            className="md:col-span-4 comic-panel h-full rounded-3xl border p-5 space-y-2.5 shadow-sm"
+            className="md:col-span-4 min-w-0 qm-flagship-card comic-panel h-full rounded-3xl border overflow-hidden flex flex-col"
             style={{
               backgroundColor: 'var(--qm-card)',
               borderColor: 'var(--qm-border)',
               color: 'var(--qm-text)',
             }}
           >
-            <div className="flex items-center justify-between text-xs font-extrabold text-emerald-700 dark:text-emerald-300">
-              <span>04. Real-Time Study Battles</span>
-              <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-sm">
-                <Users className="w-4 h-4" />
-              </span>
+            <div className="h-[3.5px] w-full bg-gradient-to-r from-emerald-400 via-teal-500 to-cyan-500" />
+            <div className="p-5 sm:p-6 space-y-2.5 flex-1">
+              <div className="flex items-center justify-between text-xs font-extrabold text-emerald-700 dark:text-emerald-300">
+                <span>04. Real-Time Study Battles</span>
+                <span className="qm-lottie-medallion w-11 h-11 bg-emerald-500/15 border border-emerald-500/35 shrink-0 qm-float-gentle">
+                  <LottieBadge name="zap" size={32} ariaLabel="Real-Time Study Battles" />
+                </span>
+              </div>
+              <p className="text-sm font-extrabold" style={{ color: 'var(--qm-text)' }}>
+                Live classrooms, Word-Chain &amp; Math Bee
+              </p>
+              <p className="text-xs font-medium leading-relaxed" style={{ color: 'var(--qm-text-secondary)' }}>
+                Join friends via room PIN with server-calculated answer scoring, streak multipliers, and clean shared leaderboards.
+              </p>
             </div>
-            <p className="text-sm font-extrabold" style={{ color: 'var(--qm-text)' }}>
-              Live classrooms, Word-Chain &amp; Math Bee
-            </p>
-            <p className="text-xs font-medium leading-relaxed" style={{ color: 'var(--qm-text-secondary)' }}>
-              Join friends via room PIN with server-calculated answer scoring, streak multipliers, and clean shared leaderboards.
-            </p>
-          </div>
+          </motion.div>
 
           {/* 05. Personal Tutor */}
-          <div
+          <motion.div
+            initial={{ opacity: 0, y: 20, scale: 0.97 }}
+            whileInView={{ opacity: 1, y: 0, scale: 1 }}
+            viewport={{ once: true, amount: 0.1 }}
+            transition={{ type: 'spring', stiffness: 320, damping: 24, delay: 0.22 }}
             data-card-tint="rose"
-            className="md:col-span-4 comic-panel h-full rounded-3xl border p-5 space-y-2.5 shadow-sm"
+            className="md:col-span-4 min-w-0 qm-flagship-card comic-panel h-full rounded-3xl border overflow-hidden flex flex-col"
             style={{
               backgroundColor: 'var(--qm-card)',
               borderColor: 'var(--qm-border)',
               color: 'var(--qm-text)',
             }}
           >
-            <div className="flex items-center justify-between text-xs font-extrabold text-rose-700 dark:text-rose-300">
-              <span>05. Adaptive AI Tutor</span>
-              <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-rose-500 to-fuchsia-600 text-white flex items-center justify-center shadow-sm">
-                <Sparkles className="w-4 h-4" />
-              </span>
+            <div className="h-[3.5px] w-full bg-gradient-to-r from-rose-500 via-pink-500 to-violet-500" />
+            <div className="p-5 sm:p-6 space-y-2.5 flex-1">
+              <div className="flex items-center justify-between text-xs font-extrabold text-rose-700 dark:text-rose-300">
+                <span>05. Adaptive AI Tutor</span>
+                <span className="qm-lottie-medallion w-11 h-11 bg-rose-500/15 border border-rose-500/35 shrink-0 qm-float-gentle">
+                  <LottieBadge name="sparkles" size={32} ariaLabel="Adaptive AI Tutor" />
+                </span>
+              </div>
+              <p className="text-sm font-extrabold" style={{ color: 'var(--qm-text)' }}>
+                Six explanation styles that fit how you learn
+              </p>
+              <p className="text-xs font-medium leading-relaxed" style={{ color: 'var(--qm-text-secondary)' }}>
+                Switch between Step-by-Step, Socratic hints, visual analogies, or Exam Mark Scheme breakdowns backed by your study history.
+              </p>
             </div>
-            <p className="text-sm font-extrabold" style={{ color: 'var(--qm-text)' }}>
-              Six explanation styles that fit how you learn
-            </p>
-            <p className="text-xs font-medium leading-relaxed" style={{ color: 'var(--qm-text-secondary)' }}>
-              Switch between Step-by-Step, Socratic hints, visual analogies, or Exam Mark Scheme breakdowns backed by your study history.
-            </p>
-          </div>
+          </motion.div>
         </section>
       </main>
 
