@@ -23,13 +23,14 @@ import {
   saveDeepLearningStateToFirestore,
 } from '../../services/firestore';
 import { useAuth } from '../../context/AuthContext';
-import { Interactive3DModelStudio } from './Interactive3DModelStudio';
 import { VirtualLabAndSimulationsPanel } from './VirtualLabAndSimulationsPanel';
 import { FormulaVisualizationStudio } from './FormulaVisualizationStudio';
 import { AudioVideoVoiceStudio } from './AudioVideoVoiceStudio';
 import { ResearchAndCitationStudio } from './ResearchAndCitationStudio';
-import { ARLearningStudio } from './ARLearningStudio';
-import { EducationalWorldsStudio } from './EducationalWorldsStudio';
+
+const Interactive3DModelStudio = React.lazy(() => import('./Interactive3DModelStudio').then((m) => ({ default: m.Interactive3DModelStudio })));
+const ARLearningStudio = React.lazy(() => import('./ARLearningStudio').then((m) => ({ default: m.ARLearningStudio })));
+const EducationalWorldsStudio = React.lazy(() => import('./EducationalWorldsStudio').then((m) => ({ default: m.EducationalWorldsStudio })));
 
 export const DeepLearningStudioHub: React.FC = () => {
   const { user } = useAuth();
@@ -169,31 +170,39 @@ export const DeepLearningStudioHub: React.FC = () => {
       </div>
 
       {/* Active Studio View */}
-      {activeTab === 'models_3d' && <Interactive3DModelStudio />}
+      <React.Suspense
+        fallback={
+          <div className="min-h-[360px] rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-center text-xs font-bold text-slate-500">
+            Loading 3D studio engine...
+          </div>
+        }
+      >
+        {activeTab === 'models_3d' && <Interactive3DModelStudio />}
 
-      {(activeTab === 'virtual_lab' ||
-        activeTab === 'experiments' ||
-        activeTab === 'simulations') && (
-        <VirtualLabAndSimulationsPanel
-          section={activeTab}
-          deepState={deepState}
-          onUpdateState={handleUpdateState}
-        />
-      )}
+        {(activeTab === 'virtual_lab' ||
+          activeTab === 'experiments' ||
+          activeTab === 'simulations') && (
+          <VirtualLabAndSimulationsPanel
+            section={activeTab}
+            deepState={deepState}
+            onUpdateState={handleUpdateState}
+          />
+        )}
 
-      {activeTab === 'formulas' && <FormulaVisualizationStudio />}
+        {activeTab === 'formulas' && <FormulaVisualizationStudio />}
 
-      {activeTab === 'media_voice' && (
-        <AudioVideoVoiceStudio deepState={deepState} onUpdateState={handleUpdateState} />
-      )}
+        {activeTab === 'media_voice' && (
+          <AudioVideoVoiceStudio deepState={deepState} onUpdateState={handleUpdateState} />
+        )}
 
-      {activeTab === 'research_citations' && (
-        <ResearchAndCitationStudio deepState={deepState} onUpdateState={handleUpdateState} />
-      )}
+        {activeTab === 'research_citations' && (
+          <ResearchAndCitationStudio deepState={deepState} onUpdateState={handleUpdateState} />
+        )}
 
-      {activeTab === 'ar_experiences' && <ARLearningStudio />}
+        {activeTab === 'ar_experiences' && <ARLearningStudio />}
 
-      {activeTab === 'educational_worlds' && <EducationalWorldsStudio />}
+        {activeTab === 'educational_worlds' && <EducationalWorldsStudio />}
+      </React.Suspense>
     </div>
   );
 };

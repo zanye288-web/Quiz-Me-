@@ -421,7 +421,14 @@ export async function runPhase17SchoolSystemTests(): Promise<{ passed: number; f
   // 9. Express Router Live Isolation & HTTP 401/403 Check
   const app = express();
   app.use(express.json());
-  app.use('/api', createSchoolSystemRouter({ initialState: state, persistToDisk: false }));
+  app.use(
+    '/api',
+    createSchoolSystemRouter({
+      initialState: state,
+      persistToDisk: false,
+      allowPreviewActorHeader: true,
+    })
+  );
 
   await new Promise<void>((resolve) => {
     const server = http.createServer(app);

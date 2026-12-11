@@ -34,7 +34,7 @@ import {
   saveQuizAppearance,
   type ExtendedQuizAppearanceConfig,
 } from '../../utils/quizAppearanceEngine';
-import { formatQuestionNumber } from '../../utils/quizExportCenter';
+import { formatQuestionNumber } from '../../utils/questionFormatting';
 import { soundFx } from '../../utils/audio';
 
 interface QuizAppearanceStudioProps {

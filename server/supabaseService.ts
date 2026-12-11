@@ -141,6 +141,6 @@ ALTER TABLE public.quiz_history ENABLE ROW LEVEL SECURITY;
 -- 7. Public Read & User Update Policies
 CREATE POLICY "Public read profiles" ON public.users FOR SELECT USING (true);
 CREATE POLICY "Public read quizzes" ON public.quizzes FOR SELECT USING (true);
-CREATE POLICY "Users read own history" ON public.quiz_history FOR SELECT USING (true);
+CREATE POLICY "Users read own history" ON public.quiz_history FOR SELECT USING (auth.uid()::text = user_id);
 `;
 }

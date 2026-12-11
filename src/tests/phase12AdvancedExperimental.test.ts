@@ -238,8 +238,8 @@ export async function runPhase12AdvancedExperimentalTests(): Promise<{
       typeof learnerTurn1?.factualAccuracyScore === 'number' &&
       typeof learnerTurn1?.logicalStructureScore === 'number' &&
       typeof learnerTurn1?.supportingEvidenceScore === 'number' &&
-      (learnerTurn1?.supportingEvidenceScore || 0) >
-        (learnerTurn2?.supportingEvidenceScore || 100) &&
+      (learnerTurn1?.supportingEvidenceScore ?? -1) >
+        (learnerTurn2?.supportingEvidenceScore ?? 100) &&
       turn3.result.completed === true &&
       typeof turn3.result.overallRubric?.factualAccuracy === 'number' &&
       typeof turn3.result.overallRubric?.logicalStructure === 'number' &&

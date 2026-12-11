@@ -140,8 +140,8 @@ class SecureFileStorageService {
       throw new Error('Invalid or expired signed file access token.');
     }
 
-    const diskPath = path.join(this.baseDir, meta.diskName);
-    if (!diskPath.startsWith(this.baseDir)) {
+    const diskPath = path.resolve(this.baseDir, meta.diskName);
+    if (!diskPath.startsWith(this.baseDir + path.sep)) {
       throw new Error('Path traversal blocked.');
     }
     const raw = fs.readFileSync(diskPath);
@@ -171,7 +171,10 @@ class SecureFileStorageService {
     if (meta.ownerId !== requesterUid && !isAdmin) {
       throw new Error('Forbidden: file ownership mismatch.');
     }
-    const diskPath = path.join(this.baseDir, meta.diskName);
+    const diskPath = path.resolve(this.baseDir, meta.diskName);
+    if (!diskPath.startsWith(this.baseDir + path.sep)) {
+      throw new Error('Path traversal blocked.');
+    }
     if (fs.existsSync(diskPath)) fs.unlinkSync(diskPath);
     this.metadataStore.delete(fileId);
     securityAudit.log({

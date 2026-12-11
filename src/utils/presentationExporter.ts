@@ -431,7 +431,7 @@ export async function exportPresentationToPptx(
         line: { color: palette.accentHex, pt: 1.5 },
       });
       slide.addText(
-        toPptxRichRuns(`⚡ INTERACTIVE CHECKPOINT: ${q.question}\n${optsText}${answerLine}`),
+        toPptxRichRuns(`INTERACTIVE CHECKPOINT: ${q.question}\n${optsText}${answerLine}`),
         {
           x: 0.75,
           y: Math.min(currentY, 3.85) + 0.1,
@@ -836,9 +836,9 @@ export function exportPresentationToInteractiveHtml(deck: PresentationDeck): voi
       document.getElementById('nextBtn').disabled = currentIdx === deck.slides.length - 1;
 
       let html = '';
-      if (s.kicker) html += '<div class="kicker">' + s.kicker + '</div>';
-      html += '<h1>' + s.title + '</h1>';
-      if (s.subtitle) html += '<div class="subtitle">' + s.subtitle + '</div>';
+      if (s.kicker) html += '<div class="kicker">' + escAttr(s.kicker) + '</div>';
+      html += '<h1>' + escAttr(s.title) + '</h1>';
+      if (s.subtitle) html += '<div class="subtitle">' + escAttr(s.subtitle) + '</div>';
       if (s.imageUrl && /^(https?:\\/\\/|data:image\\/)/i.test(s.imageUrl)) {
         html += '<img class="slide-img" src="' + escAttr(s.imageUrl) + '" alt="Slide visual" />';
       }
@@ -846,27 +846,27 @@ export function exportPresentationToInteractiveHtml(deck: PresentationDeck): voi
       if (s.bentoItems && s.bentoItems.length) {
         html += '<div class="bento-grid">';
         s.bentoItems.forEach(item => {
-          html += '<div class="bento-box"><h3>' + (item.metricOrBadge ? '[' + item.metricOrBadge + '] ' : '') + item.title + '</h3><p style="font-size:14px;line-height:1.5">' + item.description + '</p></div>';
+          html += '<div class="bento-box"><h3>' + (item.metricOrBadge ? '[' + escAttr(item.metricOrBadge) + '] ' : '') + escAttr(item.title) + '</h3><p style="font-size:14px;line-height:1.5">' + escAttr(item.description) + '</p></div>';
         });
         html += '</div>';
       }
 
       if (s.bullets && s.bullets.length) {
         html += '<ul class="bullets">';
-        s.bullets.forEach(b => { html += '<li>' + b + '</li>'; });
+        s.bullets.forEach(b => { html += '<li>' + escAttr(b) + '</li>'; });
         html += '</ul>';
       }
 
       if (s.interactiveType === 'quiz' && s.quizWidget) {
-        html += '<div class="interactive-box"><div class="kicker">⚡ Interactive Knowledge Check</div><h3 style="margin-bottom:10px">' + s.quizWidget.question + '</h3>';
+        html += '<div class="interactive-box"><div class="kicker">Interactive Knowledge Check</div><h3 style="margin-bottom:10px">' + escAttr(s.quizWidget.question) + '</h3>';
         s.quizWidget.options.forEach((opt, i) => {
-          html += '<button class="opt-btn" onclick="checkQuiz(this, ' + i + ')">' + String.fromCharCode(65 + i) + '. ' + opt + '</button>';
+          html += '<button class="opt-btn" onclick="checkQuiz(this, ' + i + ')">' + String.fromCharCode(65 + i) + '. ' + escAttr(opt) + '</button>';
         });
         html += '<div id="quizFeedback" style="margin-top:12px;font-size:14px;display:none"></div></div>';
       }
 
       if (s.speakerNotes) {
-        html += '<div class="notes-box"><strong>Speaker Notes:</strong> ' + s.speakerNotes + '</div>';
+        html += '<div class="notes-box"><strong>Speaker Notes:</strong> ' + escAttr(s.speakerNotes) + '</div>';
       }
 
       document.getElementById('slideContainer').innerHTML = html;
@@ -881,7 +881,7 @@ export function exportPresentationToInteractiveHtml(deck: PresentationDeck): voi
       btn.classList.add(isRight ? 'correct' : 'wrong');
       const fb = document.getElementById('quizFeedback');
       fb.style.display = 'block';
-      fb.innerHTML = (isRight ? '✅ <strong>Correct!</strong> ' : '❌ <strong>Correct Answer: ' + escAttr(q.correctAnswer) + '</strong> — ') + q.explanation;
+      fb.innerHTML = (isRight ? '<strong>Correct:</strong> ' : '<strong>Correct Answer: ' + escAttr(q.correctAnswer) + '</strong> — ') + escAttr(q.explanation);
     }
 
     function changeSlide(delta) {
@@ -952,7 +952,7 @@ export function formatPresentationMarkdown(deck: PresentationDeck): string {
     }
 
     if (s.interactiveType === 'quiz' && s.quizWidget) {
-      lines.push(`### ⚡ Interactive Checkpoint`);
+      lines.push(`### Interactive Checkpoint`);
       lines.push(`**Question:** ${fmt(s.quizWidget.question)}`);
       s.quizWidget.options.forEach((opt, oIdx) => {
         lines.push(`  - ${String.fromCharCode(65 + oIdx)}) ${fmt(opt)}`);

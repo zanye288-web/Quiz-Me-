@@ -291,9 +291,13 @@ service cloud.firestore {
 
       allow delete: if (isAuthenticated() && resource.data.creatorId == request.auth.uid) || isAdmin();
 
-      // Quiz Comments Subcollection
+      // Quiz Comments Subcollection (inherits parent quiz visibility)
       match /comments/{commentId} {
-        allow read: if isAuthenticated();
+        allow read: if isAuthenticated() && (
+                      get(/databases/$(database)/documents/quizzes/$(quizId)).data.isPublic == true ||
+                      get(/databases/$(database)/documents/quizzes/$(quizId)).data.creatorId == request.auth.uid ||
+                      isAdmin()
+                    );
         allow create: if isAuthenticated() &&
                         isValidId(commentId) &&
                         request.resource.data.authorId == request.auth.uid &&
@@ -303,9 +307,13 @@ service cloud.firestore {
         allow update, delete: if (isAuthenticated() && resource.data.authorId == request.auth.uid) || isAdmin();
       }
 
-      // Quiz Likes Subcollection
+      // Quiz Likes Subcollection (inherits parent quiz visibility)
       match /likes/{likeUserId} {
-        allow read: if isAuthenticated();
+        allow read: if isAuthenticated() && (
+                      get(/databases/$(database)/documents/quizzes/$(quizId)).data.isPublic == true ||
+                      get(/databases/$(database)/documents/quizzes/$(quizId)).data.creatorId == request.auth.uid ||
+                      isAdmin()
+                    );
         allow create, update: if isOwner(likeUserId) && request.resource.data.userId == request.auth.uid;
         allow delete: if isOwner(likeUserId) || isAdmin();
       }
@@ -335,7 +343,7 @@ service cloud.firestore {
                       (resource == null || resource.data.followerId == request.auth.uid || isAdmin());
     }
 
-    // Live Multiplayer Quiz Sessions (Requires authentication and host ownership validation)
+    // Live Multiplayer Quiz Sessions (Requires authentication and host/self-participant ownership validation)
     match /live_sessions/{roomCode} {
       allow read: if isAuthenticated();
       allow create: if isAuthenticated() &&
@@ -349,7 +357,13 @@ service cloud.firestore {
                        request.resource.data.roomCode == resource.data.roomCode) ||
                       (request.resource.data.hostId == resource.data.hostId &&
                        request.resource.data.roomCode == resource.data.roomCode &&
-                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participants', 'updatedAt'])) ||
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participants', 'updatedAt']) &&
+                       request.resource.data.participants is map &&
+                       (
+                         !('participants' in resource.data)
+                           ? request.resource.data.participants.keys().hasOnly([request.auth.uid])
+                           : request.resource.data.participants.diff(resource.data.participants).affectedKeys().hasOnly([request.auth.uid])
+                       )) ||
                       isAdmin()
                     );
       allow delete: if isAuthenticated() && (resource.data.hostId == request.auth.uid || isAdmin());

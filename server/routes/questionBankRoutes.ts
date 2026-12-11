@@ -32,7 +32,9 @@ const requireBackupExecutor = requirePermissionMiddleware(Permissions.CAN_EXECUT
 
 questionBankRoutes.post('/question-bank/questions', requireQbManager);
 questionBankRoutes.post('/question-bank/questions/bulk', requireQbManager);
+questionBankRoutes.post('/question-bank/questions/bulk-action', requireQbManager);
 questionBankRoutes.patch('/question-bank/questions/:id', requireQbManager);
+questionBankRoutes.post('/question-bank/questions/:id/restore/:versionId', requireQbManager);
 questionBankRoutes.delete('/question-bank/questions/:id', requireQbManager);
 questionBankRoutes.post('/question-bank/questions/:id/transform', requireQbManager);
 questionBankRoutes.post('/question-bank/questions/:id/validate', requireQbManager);
@@ -301,7 +303,7 @@ questionBankRoutes.post(
   '/question-bank/assemble-quiz',
   asyncHandler(async (req: AuthRequest, res: Response) => {
     const body = req.body || {};
-    const userId = req.user?.uid || sanitizeString(body.userId, 128, 'guest_learner');
+    const userId = req.user!.uid;
     const result = await qbService.assembleIntelligentQuizFromBank({
       userId,
       subject: body.subject ? sanitizeString(body.subject, 80) : undefined,
@@ -327,7 +329,7 @@ questionBankRoutes.post(
   '/question-bank/exposure',
   asyncHandler(async (req: AuthRequest, res: Response) => {
     const body = req.body || {};
-    const userId = req.user?.uid || sanitizeString(body.userId, 128, 'guest_learner');
+    const userId = req.user!.uid;
     const outcomes = Array.isArray(body.outcomes)
       ? body.outcomes.slice(0, 100).map((o: any) => ({
           questionId: sanitizeString(o?.questionId, 128),

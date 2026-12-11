@@ -1,12 +1,6 @@
 import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { DashboardSidebar, DashboardTab } from './components/DashboardSidebar';
 import { DashboardTopbar } from './components/DashboardTopbar';
-import { IngestStudio } from './components/IngestStudio';
-import { QuizRunner } from './components/QuizRunner';
-import { QuizComplete } from './components/QuizComplete';
-import { AskTutorDrawer } from './components/AskTutorDrawer';
-import { LoginGate } from './components/LoginGate';
-import { QuizzieCompanionWidget } from './components/QuizzieCompanionWidget';
 import { FriendlyErrorAlert } from './components/ui/FriendlyErrorAlert';
 import {
   addMascotCoinsGlobal,
@@ -44,9 +38,7 @@ import {
   saveTeacherWorkspaceStateLocally,
   submitStudentAssessment,
 } from './utils/teacherWorkspaceEngine';
-import { LearningHomeDashboard } from './components/LearningHomeDashboard';
-import { FloatingExamToolkitDock } from './components/superpowers/FloatingExamToolkitDock';
-import { MistakeNotebookView, saveMistakeToNotebook } from './components/MistakeNotebookView';
+import { saveMistakeToNotebook } from './utils/mistakeNotebookStore';
 import { FoundationProvider } from './context/FoundationContext';
 import { recordProgressionEvent } from './services/ascensionEngine';
 import { subscribeRealtimeProgression } from './services/supabaseService';
@@ -80,6 +72,15 @@ function lazyWithRetry<T extends React.ComponentType<any>>(
 }
 
 // Code-split heavy views and on-demand modals so initial bundle stays lean and fast
+const LoginGate = lazyWithRetry(() => import('./components/LoginGate').then((m) => ({ default: m.LoginGate })));
+const LearningHomeDashboard = lazyWithRetry(() => import('./components/LearningHomeDashboard').then((m) => ({ default: m.LearningHomeDashboard })));
+const IngestStudio = lazyWithRetry(() => import('./components/IngestStudio').then((m) => ({ default: m.IngestStudio })));
+const QuizRunner = lazyWithRetry(() => import('./components/QuizRunner').then((m) => ({ default: m.QuizRunner })));
+const QuizComplete = lazyWithRetry(() => import('./components/QuizComplete').then((m) => ({ default: m.QuizComplete })));
+const MistakeNotebookView = lazyWithRetry(() => import('./components/MistakeNotebookView').then((m) => ({ default: m.MistakeNotebookView })));
+const AskTutorDrawer = lazyWithRetry(() => import('./components/AskTutorDrawer').then((m) => ({ default: m.AskTutorDrawer })));
+const QuizzieCompanionWidget = lazyWithRetry(() => import('./components/QuizzieCompanionWidget').then((m) => ({ default: m.QuizzieCompanionWidget })));
+const FloatingExamToolkitDock = lazyWithRetry(() => import('./components/superpowers/FloatingExamToolkitDock').then((m) => ({ default: m.FloatingExamToolkitDock })));
 const CurriculumCatalog = lazyWithRetry(() => import('./components/CurriculumCatalog').then((m) => ({ default: m.CurriculumCatalog })));
 const CommunityFeed = lazyWithRetry(() => import('./components/CommunityFeed').then((m) => ({ default: m.CommunityFeed })));
 const AnalyticsDashboard = lazyWithRetry(() => import('./components/AnalyticsDashboard').then((m) => ({ default: m.AnalyticsDashboard })));
@@ -793,7 +794,9 @@ export default function App() {
       <MotionConfig reducedMotion={rootMotionMode}>
         {!isPerfMode && <ParticleBackgroundCanvas />}
         {(!isPerfMode || rtxEnabled || glowEnabled || fpsCounterEnabled) && <RtxLightingOverlay />}
-        <LoginGate />
+        <Suspense fallback={<LazyViewFallback />}>
+          <LoginGate />
+        </Suspense>
       </MotionConfig>
     );
   }
@@ -2001,18 +2004,22 @@ export default function App() {
       )}
 
       {/* Interactive AI Pedagogical Tutor Slide-over Drawer */}
-      <AskTutorDrawer
-        isOpen={isTutorOpen}
-        onClose={() => setIsTutorOpen(false)}
-        question={tutorQuestion}
-        persona={persona}
-        academicProfile={academicProfile}
-        subject={activeQuiz?.subject || tutorQuestion?.subject}
-        onGenerateNotes={(topic) => {
-          setIsTutorOpen(false);
-          setActiveTab('notes');
-        }}
-      />
+      {isTutorOpen && (
+        <Suspense fallback={null}>
+          <AskTutorDrawer
+            isOpen={isTutorOpen}
+            onClose={() => setIsTutorOpen(false)}
+            question={tutorQuestion}
+            persona={persona}
+            academicProfile={academicProfile}
+            subject={activeQuiz?.subject || tutorQuestion?.subject}
+            onGenerateNotes={(topic) => {
+              setIsTutorOpen(false);
+              setActiveTab('notes');
+            }}
+          />
+        </Suspense>
+      )}
 
       <LazyChunkErrorBoundary resetKey={`${isStarterTutorialOpen}-${isSettingsOpen}-${isUploadModalOpen}`} silentFallback>
       <Suspense fallback={null}>
@@ -2254,22 +2261,24 @@ export default function App() {
 
       {/* Floating Quizzie Companion Widget (hidden during focus mode) */}
       {!isFocusModeActive && (
-        <QuizzieCompanionWidget
-          stats={stats}
-          persona={persona}
-          soundEnabled={soundEnabled}
-          isQuizRunning={activeTab === 'runner'}
-          activeQuiz={activeQuiz}
-          onToggleSound={handleToggleSound}
-          onOpenShortcuts={() => setIsShortcutsModalOpen(true)}
-          onOpenTutor={() => {
-            setTutorQuestion(null);
-            setIsTutorOpen(true);
-          }}
-          onNavigateToNotes={() => setActiveTab('notes')}
-          onNavigateToStudio={() => setActiveTab('studio')}
-          onOpenStarterTutorial={() => setIsStarterTutorialOpen(true)}
-        />
+        <Suspense fallback={null}>
+          <QuizzieCompanionWidget
+            stats={stats}
+            persona={persona}
+            soundEnabled={soundEnabled}
+            isQuizRunning={activeTab === 'runner'}
+            activeQuiz={activeQuiz}
+            onToggleSound={handleToggleSound}
+            onOpenShortcuts={() => setIsShortcutsModalOpen(true)}
+            onOpenTutor={() => {
+              setTutorQuestion(null);
+              setIsTutorOpen(true);
+            }}
+            onNavigateToNotes={() => setActiveTab('notes')}
+            onNavigateToStudio={() => setActiveTab('studio')}
+            onOpenStarterTutorial={() => setIsStarterTutorialOpen(true)}
+          />
+        </Suspense>
       )}
 
       {/* Floating Exam Toolkit Superpowers Dock (shown on active assessment/exam/study screens to avoid home/settings clutter) */}
@@ -2278,23 +2287,25 @@ export default function App() {
           activeTab
         ) && (
           <div className={activeTab === 'studio' || activeTab === 'notes' ? 'hidden md:block' : 'block'}>
-            <FloatingExamToolkitDock
-              onOpenToolbox={(tab) => {
-                setToolboxInitialTab(tab);
-                setIsExamToolboxOpen(true);
-              }}
-              onOpenHeatmap={() => setIsHeatmapOpen(true)}
-              onOpenPodcast={() => setIsPodcastOpen(true)}
-              onOpenCheatSheet={() => setIsCheatSheetOpen(true)}
-              onOpenBackup={() => setIsBackupOpen(true)}
-              onOpenStem={() => setIsStemModalOpen(true)}
-              onOpenHumanities={() => setIsHumanitiesModalOpen(true)}
-              onOpenMathSandbox={() => setIsMathSandboxOpen(true)}
-              onOpenExamSim={() => setIsExamSimOpen(true)}
-              onOpenWellness={() => setIsWellnessOpen(true)}
-              onOpenMnemonics={() => setIsMnemonicsOpen(true)}
-              onOpenFoundation={() => setIsFoundationExplorerOpen(true)}
-            />
+            <Suspense fallback={null}>
+              <FloatingExamToolkitDock
+                onOpenToolbox={(tab) => {
+                  setToolboxInitialTab(tab);
+                  setIsExamToolboxOpen(true);
+                }}
+                onOpenHeatmap={() => setIsHeatmapOpen(true)}
+                onOpenPodcast={() => setIsPodcastOpen(true)}
+                onOpenCheatSheet={() => setIsCheatSheetOpen(true)}
+                onOpenBackup={() => setIsBackupOpen(true)}
+                onOpenStem={() => setIsStemModalOpen(true)}
+                onOpenHumanities={() => setIsHumanitiesModalOpen(true)}
+                onOpenMathSandbox={() => setIsMathSandboxOpen(true)}
+                onOpenExamSim={() => setIsExamSimOpen(true)}
+                onOpenWellness={() => setIsWellnessOpen(true)}
+                onOpenMnemonics={() => setIsMnemonicsOpen(true)}
+                onOpenFoundation={() => setIsFoundationExplorerOpen(true)}
+              />
+            </Suspense>
           </div>
         )}
 

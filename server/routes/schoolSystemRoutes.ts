@@ -72,7 +72,10 @@ const RESOURCE_VISIBILITIES: readonly SchoolResourceVisibility[] = [
   'teacher_only',
 ];
 
-function getActor(req: AuthRequest): { uid: string; name: string; email?: string } {
+function getActor(
+  req: AuthRequest,
+  allowPreviewActorHeader = false
+): { uid: string; name: string; email?: string } {
   if (req.user?.uid) {
     return {
       uid: req.user.uid,
@@ -83,11 +86,17 @@ function getActor(req: AuthRequest): { uid: string; name: string; email?: string
       email: typeof req.user.email === 'string' ? req.user.email : undefined,
     };
   }
-  const headerUid = sanitizeString(req.headers['x-quizme-actor-id'], 128);
-  const headerName = sanitizeString(req.headers['x-quizme-actor-name'], 120);
+  if (allowPreviewActorHeader) {
+    const headerUid = sanitizeString(req.headers['x-quizme-actor-id'], 128);
+    const headerName = sanitizeString(req.headers['x-quizme-actor-name'], 120);
+    return {
+      uid: headerUid || 'preview_principal',
+      name: headerName || 'Preview Principal',
+    };
+  }
   return {
-    uid: headerUid || 'preview_principal',
-    name: headerName || 'Preview Principal',
+    uid: 'preview_principal',
+    name: 'Preview Principal',
   };
 }
 
@@ -266,10 +275,13 @@ const resourceSchema = z.object({
 export function createSchoolSystemRouter(options?: {
   initialState?: SchoolSystemState;
   persistToDisk?: boolean;
+  allowPreviewActorHeader?: boolean;
 }) {
   const router = Router();
   const persistToDisk = options?.persistToDisk ?? true;
+  const allowPreviewActorHeader = Boolean(options?.allowPreviewActorHeader);
   let cachedState: SchoolSystemState | null = options?.initialState ?? null;
+  const resolveActor = (req: AuthRequest) => getActor(req, allowPreviewActorHeader);
 
   function loadStore(): SchoolSystemState {
     if (cachedState) return cachedState;
@@ -309,7 +321,7 @@ export function createSchoolSystemRouter(options?: {
     requireAuthOrGuestPreview,
     searchRateLimiter,
     asyncHandler(async (req: AuthRequest, res: Response) => {
-      const actor = getActor(req);
+      const actor = resolveActor(req);
       const state = loadStore();
       res.json({
         success: true,
@@ -332,7 +344,7 @@ export function createSchoolSystemRouter(options?: {
         return;
       }
       try {
-        const actor = getActor(req);
+        const actor = resolveActor(req);
         const state = loadStore();
         const created = createSchoolWorkspace(state, {
           name: parsed.data.name,
@@ -368,7 +380,7 @@ export function createSchoolSystemRouter(options?: {
         return;
       }
       try {
-        const actor = getActor(req);
+        const actor = resolveActor(req);
         const schoolId = sanitizeString(req.params.schoolId, 128);
         const state = loadStore();
         const updated = updateSchoolBranding(state, schoolId, actor.uid, parsed.data);
@@ -393,7 +405,7 @@ export function createSchoolSystemRouter(options?: {
         return;
       }
       try {
-        const actor = getActor(req);
+        const actor = resolveActor(req);
         const schoolId = sanitizeString(req.params.schoolId, 128);
         const state = loadStore();
         const created = addSchoolCampus(state, {
@@ -423,7 +435,7 @@ export function createSchoolSystemRouter(options?: {
         return;
       }
       try {
-        const actor = getActor(req);
+        const actor = resolveActor(req);
         const schoolId = sanitizeString(req.params.schoolId, 128);
         const state = loadStore();
         const created = addSchoolDepartment(state, {
@@ -450,7 +462,7 @@ export function createSchoolSystemRouter(options?: {
         return;
       }
       try {
-        const actor = getActor(req);
+        const actor = resolveActor(req);
         const schoolId = sanitizeString(req.params.schoolId, 128);
         const state = loadStore();
         const updated = upsertSchoolMember(state, {
@@ -477,7 +489,7 @@ export function createSchoolSystemRouter(options?: {
         return;
       }
       try {
-        const actor = getActor(req);
+        const actor = resolveActor(req);
         const schoolId = sanitizeString(req.params.schoolId, 128);
         const state = loadStore();
         const enrolled = bulkEnrollSchoolStudentsCsv(state, {
@@ -514,7 +526,7 @@ export function createSchoolSystemRouter(options?: {
         return;
       }
       try {
-        const actor = getActor(req);
+        const actor = resolveActor(req);
         const schoolId = sanitizeString(req.params.schoolId, 128);
         const state = loadStore();
         const allocated = allocateSubjectClass(state, {
@@ -546,7 +558,7 @@ export function createSchoolSystemRouter(options?: {
         return;
       }
       try {
-        const actor = getActor(req);
+        const actor = resolveActor(req);
         const schoolId = sanitizeString(req.params.schoolId, 128);
         const state = loadStore();
         const created = createSchoolAssessment(state, {
@@ -584,7 +596,7 @@ export function createSchoolSystemRouter(options?: {
         return;
       }
       try {
-        const actor = getActor(req);
+        const actor = resolveActor(req);
         const schoolId = sanitizeString(req.params.schoolId, 128);
         const assessmentId = sanitizeString(req.params.assessmentId, 128);
         const state = loadStore();
@@ -613,7 +625,7 @@ export function createSchoolSystemRouter(options?: {
     searchRateLimiter,
     asyncHandler(async (req: AuthRequest, res: Response) => {
       try {
-        const actor = getActor(req);
+        const actor = resolveActor(req);
         const schoolId = sanitizeString(req.params.schoolId, 128);
         const state = loadStore();
         const dashboard = computeSchoolPerformanceDashboard(state, schoolId, actor.uid);
@@ -635,7 +647,7 @@ export function createSchoolSystemRouter(options?: {
         return;
       }
       try {
-        const actor = getActor(req);
+        const actor = resolveActor(req);
         const schoolId = sanitizeString(req.params.schoolId, 128);
         const state = loadStore();
         const added = addSchoolCalendarEvent(state, {
@@ -667,7 +679,7 @@ export function createSchoolSystemRouter(options?: {
         return;
       }
       try {
-        const actor = getActor(req);
+        const actor = resolveActor(req);
         const schoolId = sanitizeString(req.params.schoolId, 128);
         const state = loadStore();
         const shared = shareSchoolResource(state, {
@@ -690,7 +702,7 @@ export function createSchoolSystemRouter(options?: {
     searchRateLimiter,
     asyncHandler(async (req: AuthRequest, res: Response) => {
       try {
-        const actor = getActor(req);
+        const actor = resolveActor(req);
         const schoolId = sanitizeString(req.params.schoolId, 128);
         const format = sanitizeString(req.query.format, 16, 'csv').toLowerCase();
         const state = loadStore();

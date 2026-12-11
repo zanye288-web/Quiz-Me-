@@ -48,15 +48,17 @@ import {
 import { PRESET_TOPICS, PresetTopic } from '../data/presets';
 import { soundFx } from '../utils/audio';
 import { useTheme } from '../context/ThemeContext';
-import { AudioRecorderStudio } from './AudioRecorderStudio';
 import { RecommendedQuizzesSection } from './RecommendedQuizzesSection';
 import { QuizHistoryRecord } from './HistoryView';
 import { QuizTrackDetailDrawer, SelectedTrackInfo } from './QuizTrackDetailDrawer';
 import { SUPPORTED_LANGUAGES, SupportedLanguage, getLanguageByCode } from '../data/languages';
 import { QuizMeIcon } from './icons/QuizMeIcons';
 import { LottieBadge } from './animations/LottieBadge';
-import { QuizRouletteModal, RouletteLaunchPayload } from './QuizRouletteModal';
+import type { RouletteLaunchPayload } from './QuizRouletteModal';
 import { FriendlyErrorAlert } from './ui/FriendlyErrorAlert';
+
+const AudioRecorderStudio = React.lazy(() => import('./AudioRecorderStudio').then((m) => ({ default: m.AudioRecorderStudio })));
+const QuizRouletteModal = React.lazy(() => import('./QuizRouletteModal').then((m) => ({ default: m.QuizRouletteModal })));
 import {
   SpinHistoryEntry,
   createCombinatorialRouletteSlice,
@@ -1809,11 +1811,13 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
 
           {/* Tab 4: Record Audio */}
           {activeTab === 'audio' && (
-            <AudioRecorderStudio
-              onAudioRecorded={handleAudioRecorded}
-              onGenerateDirectly={handleDirectAudioGeneration}
-              isLoading={isLoading}
-            />
+            <React.Suspense fallback={<div className="py-8 text-center text-xs text-slate-500">Loading audio studio...</div>}>
+              <AudioRecorderStudio
+                onAudioRecorded={handleAudioRecorded}
+                onGenerateDirectly={handleDirectAudioGeneration}
+                isLoading={isLoading}
+              />
+            </React.Suspense>
           )}
 
           {/* Tab 5: Video or Web Link */}
@@ -3255,14 +3259,18 @@ export const IngestStudio: React.FC<IngestStudioProps> = ({
       />
 
       {/* Interactive Infinite Quiz Roulette & Spin History Modal */}
-      <QuizRouletteModal
-        isOpen={showRouletteModal}
-        isGeneratingQuiz={isLoading}
-        academicProfile={academicProfile}
-        onClose={() => setShowRouletteModal(false)}
-        onLaunchQuizFromSpin={handleLaunchQuizFromRoulette}
-        onCustomizeSpinInBuilder={handleCustomizeSpinInBuilder}
-      />
+      {showRouletteModal && (
+        <React.Suspense fallback={null}>
+          <QuizRouletteModal
+            isOpen={showRouletteModal}
+            isGeneratingQuiz={isLoading}
+            academicProfile={academicProfile}
+            onClose={() => setShowRouletteModal(false)}
+            onLaunchQuizFromSpin={handleLaunchQuizFromRoulette}
+            onCustomizeSpinInBuilder={handleCustomizeSpinInBuilder}
+          />
+        </React.Suspense>
+      )}
     </div>
   );
 };

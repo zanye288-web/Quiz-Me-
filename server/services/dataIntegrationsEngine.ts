@@ -573,6 +573,9 @@ function smartMergeDomainPayloads(
 
 function defaultWebhookTransport(): WebhookHttpTransport {
   return async (url, init) => {
+    if (!isSafeExternalHttpUrl(url)) {
+      throw new Error('Blocked unsafe webhook URL.');
+    }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);
     try {
@@ -580,6 +583,7 @@ function defaultWebhookTransport(): WebhookHttpTransport {
         method: init.method,
         headers: init.headers,
         body: init.body,
+        redirect: 'error',
         signal: controller.signal,
       });
       return { ok: resp.ok, status: resp.status, statusText: resp.statusText };

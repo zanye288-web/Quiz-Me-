@@ -5,7 +5,7 @@ import type { AssessmentConfig, PersonaType, QuizResponse, UserStats } from '../
 import type { StudentRetentionState } from '../types/retention';
 import type { QuizHistoryRecord } from '../components/HistoryView';
 import type { DashboardTab } from '../components/DashboardSidebar';
-import { saveMistakeToNotebook } from '../components/MistakeNotebookView';
+import { saveMistakeToNotebook } from '../utils/mistakeNotebookStore';
 import { addMascotCoinsGlobal, getSavedMascotPreferences } from '../components/MascotAvatar';
 import { soundFx } from '../utils/audioEngine';
 import { speechEngine } from '../utils/speech';

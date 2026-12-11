@@ -70,11 +70,12 @@ import { audioEngine } from '../utils/audioEngine';
 import { speechEngine } from '../utils/speech';
 import { usePomodoro } from '../context/PomodoroContext';
 import { useTheme, FONT_CATALOG } from '../context/ThemeContext';
-import { VoiceSettingsModal } from './VoiceSettingsModal';
-import { KeyboardShortcutsModal } from './KeyboardShortcutsModal';
-import { ExamWorksheetModal } from './ExamWorksheetModal';
-import { FlashcardStudyDeck } from './FlashcardStudyDeck';
 import { MediaAttributionBadge } from './MediaAttributionBadge';
+
+const VoiceSettingsModal = React.lazy(() => import('./VoiceSettingsModal').then((m) => ({ default: m.VoiceSettingsModal })));
+const KeyboardShortcutsModal = React.lazy(() => import('./KeyboardShortcutsModal').then((m) => ({ default: m.KeyboardShortcutsModal })));
+const ExamWorksheetModal = React.lazy(() => import('./ExamWorksheetModal').then((m) => ({ default: m.ExamWorksheetModal })));
+const FlashcardStudyDeck = React.lazy(() => import('./FlashcardStudyDeck').then((m) => ({ default: m.FlashcardStudyDeck })));
 import type { AcademicProfile } from '../types/academicProfile';
 import { EDUCATIONAL_IMAGE_CATEGORY_LABELS, QUESTION_STYLE_CATALOG } from '../data/academicCatalog';
 import { areMathAnswersEquivalent, normalizeDifficultyTier } from '../utils/academicCalibration';
@@ -105,7 +106,7 @@ import {
   resolveAppearanceClasses,
   type ExtendedQuizAppearanceConfig,
 } from '../utils/quizAppearanceEngine';
-import { formatQuestionNumber } from '../utils/quizExportCenter';
+import { formatQuestionNumber } from '../utils/questionFormatting';
 import {
   inferQuestionDifficulty,
   inferQuestionTopic,
@@ -5080,37 +5081,43 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
         </div>
       </div>
 
-      {/* Keyboard Shortcuts Cheatsheet Modal */}
-      <KeyboardShortcutsModal
-        isOpen={showShortcutsModal}
-        onClose={() => setShowShortcutsModal(false)}
-      />
+      <React.Suspense fallback={null}>
+        {/* Keyboard Shortcuts Cheatsheet Modal */}
+        {showShortcutsModal && (
+          <KeyboardShortcutsModal
+            isOpen={showShortcutsModal}
+            onClose={() => setShowShortcutsModal(false)}
+          />
+        )}
 
-      {/* Printable Exam Worksheet & Solution Key Modal */}
-      {isWorksheetModalOpen && (
-        <ExamWorksheetModal
-          quiz={quiz}
-          isOpen={isWorksheetModalOpen}
-          onClose={() => setIsWorksheetModalOpen(false)}
-        />
-      )}
+        {/* Printable Exam Worksheet & Solution Key Modal */}
+        {isWorksheetModalOpen && (
+          <ExamWorksheetModal
+            quiz={quiz}
+            isOpen={isWorksheetModalOpen}
+            onClose={() => setIsWorksheetModalOpen(false)}
+          />
+        )}
 
-      {/* 3D Interactive Flashcard Study Deck Modal */}
-      {isFlashcardModalOpen && (
-        <FlashcardStudyDeck
-          isOpen={true}
-          persona={persona}
-          quiz={quiz}
-          onClose={() => setIsFlashcardModalOpen(false)}
-        />
-      )}
+        {/* 3D Interactive Flashcard Study Deck Modal */}
+        {isFlashcardModalOpen && (
+          <FlashcardStudyDeck
+            isOpen={true}
+            persona={persona}
+            quiz={quiz}
+            onClose={() => setIsFlashcardModalOpen(false)}
+          />
+        )}
 
-      {/* Voice & Narration Settings Modal */}
-      <VoiceSettingsModal
-        isOpen={showVoiceSettings}
-        onClose={() => setShowVoiceSettings(false)}
-        initialLanguage={quiz.language}
-      />
+        {/* Voice & Narration Settings Modal */}
+        {showVoiceSettings && (
+          <VoiceSettingsModal
+            isOpen={showVoiceSettings}
+            onClose={() => setShowVoiceSettings(false)}
+            initialLanguage={quiz.language}
+          />
+        )}
+      </React.Suspense>
 
       {/* Fullscreen Image Zoom Lightbox Modal */}
       {zoomedImageUrl && (

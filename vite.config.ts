@@ -51,6 +51,8 @@ export default defineConfig({
         manualChunks(id) {
           if (id.includes('node_modules')) {
             if (id.includes('firebase')) return 'vendor-firebase';
+            if (id.includes('three')) return 'vendor-three';
+            if (id.includes('katex')) return 'vendor-katex';
             if (id.includes('recharts') || id.includes('d3-')) return 'vendor-charts';
             if (id.includes('pptxgenjs') || id.includes('jspdf') || id.includes('html2canvas')) {
               return 'vendor-export';

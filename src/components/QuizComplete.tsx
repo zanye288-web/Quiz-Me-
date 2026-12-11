@@ -37,21 +37,22 @@ import { audioEngine } from '../utils/audioEngine';
 import { speechEngine } from '../utils/speech';
 import { triggerPerfectScoreConfetti, triggerStandardConfetti } from '../utils/confetti';
 import { PerfectScoreCelebration } from './PerfectScoreCelebration';
-import { OfficialCertificateModal } from './OfficialCertificateModal';
-import { FlashcardStudyDeck } from './FlashcardStudyDeck';
 import { PedagogicalSummary } from './PedagogicalSummary';
 import { QuizSummaryCard, QuizSummaryData } from './QuizSummaryCard';
-import { QuizExportModal } from './QuizExportModal';
 import { MascotAvatar, calculateQuizMascotCoinsEarned } from './MascotAvatar';
 import { classifyAudience, AUDIENCE_TIER_CONFIG } from '../utils/audienceClassifier';
 import { StudyRecommendationsHub } from './StudyRecommendationsHub';
 import { MistakeAnalysisReport, IntelligentNote, MistakeAnalysisItem } from '../types/learningSystem';
 import { QuizMistakesDiagnosticsView } from './QuizMistakesDiagnosticsView';
 import { IntelligentNotesViewer } from './IntelligentNotesViewer';
-import { IntelligentNotesGeneratorModal } from './IntelligentNotesGeneratorModal';
-import { IntelligentTutorDrawer } from './IntelligentTutorDrawer';
 import { SessionReflectionHooks } from './SessionReflectionHooks';
 import { MasteryProgressPath } from './MasteryProgressPath';
+
+const OfficialCertificateModal = React.lazy(() => import('./OfficialCertificateModal').then((m) => ({ default: m.OfficialCertificateModal })));
+const FlashcardStudyDeck = React.lazy(() => import('./FlashcardStudyDeck').then((m) => ({ default: m.FlashcardStudyDeck })));
+const QuizExportModal = React.lazy(() => import('./QuizExportModal').then((m) => ({ default: m.QuizExportModal })));
+const IntelligentNotesGeneratorModal = React.lazy(() => import('./IntelligentNotesGeneratorModal').then((m) => ({ default: m.IntelligentNotesGeneratorModal })));
+const IntelligentTutorDrawer = React.lazy(() => import('./IntelligentTutorDrawer').then((m) => ({ default: m.IntelligentTutorDrawer })));
 import {
   getDetailedAnswerExplanation,
   inferQuestionDifficulty,
@@ -1514,86 +1515,94 @@ export const QuizComplete: React.FC<QuizCompleteProps> = ({
         </div>
       </div>
 
-      {/* Export to PDF / JSON / Docs Modal */}
-      <QuizExportModal
-        isOpen={showExportModal}
-        onClose={() => setShowExportModal(false)}
-        quiz={quiz}
-        results={results}
-        summaryData={summaryData}
-        initialTab={exportInitialTab}
-      />
+      <React.Suspense fallback={null}>
+        {/* Export to PDF / JSON / Docs Modal */}
+        {showExportModal && (
+          <QuizExportModal
+            isOpen={showExportModal}
+            onClose={() => setShowExportModal(false)}
+            quiz={quiz}
+            results={results}
+            summaryData={summaryData}
+            initialTab={exportInitialTab}
+          />
+        )}
 
-      {/* Official Certificate Modal */}
-      {showCertificateModal && (
-        <OfficialCertificateModal
-          quiz={quiz}
-          score={results.score}
-          total={results.total}
-          percentage={results.total > 0 ? Math.round((results.score / results.total) * 100) : 0}
-          persona={persona}
-          onClose={() => setShowCertificateModal(false)}
-        />
-      )}
+        {/* Official Certificate Modal */}
+        {showCertificateModal && (
+          <OfficialCertificateModal
+            quiz={quiz}
+            score={results.score}
+            total={results.total}
+            percentage={results.total > 0 ? Math.round((results.score / results.total) * 100) : 0}
+            persona={persona}
+            onClose={() => setShowCertificateModal(false)}
+          />
+        )}
 
-      {/* Full 3D Interactive Flashcard Study Deck */}
-      {showFullDeckModal && (
-        <FlashcardStudyDeck
-          isOpen={true}
-          persona={persona}
-          quiz={quiz}
-          onClose={() => setShowFullDeckModal(false)}
-        />
-      )}
+        {/* Full 3D Interactive Flashcard Study Deck */}
+        {showFullDeckModal && (
+          <FlashcardStudyDeck
+            isOpen={true}
+            persona={persona}
+            quiz={quiz}
+            onClose={() => setShowFullDeckModal(false)}
+          />
+        )}
 
-      {/* Feature 1: Intelligent Notes Generator Modal */}
-      <IntelligentNotesGeneratorModal
-        isOpen={isNotesModalOpen}
-        onClose={() => setIsNotesModalOpen(false)}
-        sourceQuiz={quiz}
-        initialTopic={quiz.quiz_title}
-        persona={persona}
-        missedQuestions={results.answers
-          .filter((a) => !a.isCorrect)
-          .map((a) => {
-            const q = quiz.questions.find((item) => item.id === a.questionId);
-            return {
-              question: q ? q.question : `Question #${a.questionId}`,
-              userAnswer: a.userAnswer,
-              correctAnswer: q ? q.correct_answer : 'Correct Answer',
-              explanation: q?.explanation,
-            };
-          })}
-        onNoteGenerated={(note) => {
-          setCurrentIntelligentNote(note);
-          setActiveTab('notes');
-        }}
-      />
+        {/* Feature 1: Intelligent Notes Generator Modal */}
+        {isNotesModalOpen && (
+          <IntelligentNotesGeneratorModal
+            isOpen={isNotesModalOpen}
+            onClose={() => setIsNotesModalOpen(false)}
+            sourceQuiz={quiz}
+            initialTopic={quiz.quiz_title}
+            persona={persona}
+            missedQuestions={results.answers
+              .filter((a) => !a.isCorrect)
+              .map((a) => {
+                const q = quiz.questions.find((item) => item.id === a.questionId);
+                return {
+                  question: q ? q.question : `Question #${a.questionId}`,
+                  userAnswer: a.userAnswer,
+                  correctAnswer: q ? q.correct_answer : 'Correct Answer',
+                  explanation: q?.explanation,
+                };
+              })}
+            onNoteGenerated={(note) => {
+              setCurrentIntelligentNote(note);
+              setActiveTab('notes');
+            }}
+          />
+        )}
 
-      {/* Feature 1: Intelligent AI Academic Tutor Drawer */}
-      <IntelligentTutorDrawer
-        isOpen={isTutorDrawerOpen}
-        onClose={() => setIsTutorDrawerOpen(false)}
-        persona={persona}
-        currentQuizTitle={quiz.quiz_title}
-        question={tutorActiveQuestion}
-        initialQuery={tutorInitialQuery}
-        learnerContext={{
-          accuracy,
-          weakTopics: mistakeReport?.weakTopics,
-          strongTopics: mistakeReport?.strongTopics,
-          recentMistakes: mistakeReport?.detailedMistakes.map((m) => m.questionText),
-          currentLevel: stats.level,
-        }}
-        onGenerateNotes={(topic) => {
-          setIsTutorDrawerOpen(false);
-          setIsNotesModalOpen(true);
-        }}
-        onStartPracticeQuiz={() => {
-          setIsTutorDrawerOpen(false);
-          onRestartQuiz();
-        }}
-      />
+        {/* Feature 1: Intelligent AI Academic Tutor Drawer */}
+        {isTutorDrawerOpen && (
+          <IntelligentTutorDrawer
+            isOpen={isTutorDrawerOpen}
+            onClose={() => setIsTutorDrawerOpen(false)}
+            persona={persona}
+            currentQuizTitle={quiz.quiz_title}
+            question={tutorActiveQuestion}
+            initialQuery={tutorInitialQuery}
+            learnerContext={{
+              accuracy,
+              weakTopics: mistakeReport?.weakTopics,
+              strongTopics: mistakeReport?.strongTopics,
+              recentMistakes: mistakeReport?.detailedMistakes.map((m) => m.questionText),
+              currentLevel: stats.level,
+            }}
+            onGenerateNotes={(topic) => {
+              setIsTutorDrawerOpen(false);
+              setIsNotesModalOpen(true);
+            }}
+            onStartPracticeQuiz={() => {
+              setIsTutorDrawerOpen(false);
+              onRestartQuiz();
+            }}
+          />
+        )}
+      </React.Suspense>
     </div>
   );
 };

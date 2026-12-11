@@ -80,21 +80,114 @@ export async function getUserProfile(uid: string) {
 
 export async function updateUserProfile(uid: string, updates: Partial<typeof users.$inferInsert>) {
   try {
-    const existing = await getUserProfile(uid);
+    let existing = await getUserProfile(uid);
     if (!existing) {
-      await getOrCreateUser(
+      existing = await getOrCreateUser(
         uid,
-        updates.email || undefined,
-        updates.displayName || undefined,
-        updates.photoURL || undefined
+        undefined,
+        typeof updates.displayName === 'string' ? updates.displayName : undefined,
+        typeof updates.photoURL === 'string' ? updates.photoURL : undefined
       );
     }
 
-    // Never allow client updates to overwrite immutable uid or grant admin privilege
-    const { uid: _ignoreUid, id: _ignoreId, ...safeUpdates } = updates as any;
-    if (safeUpdates.role && !['Student', 'Teacher', 'Professional'].includes(safeUpdates.role)) {
-      delete safeUpdates.role;
+    const raw = (updates || {}) as Record<string, unknown>;
+    const safeUpdates: Partial<typeof users.$inferInsert> = {};
+
+    const copyString = (key: keyof typeof users.$inferInsert, maxLen: number) => {
+      const v = raw[key as string];
+      if (typeof v === 'string') {
+        (safeUpdates as Record<string, unknown>)[key as string] = v.trim().slice(0, maxLen);
+      } else if (v === null) {
+        (safeUpdates as Record<string, unknown>)[key as string] = null;
+      }
+    };
+
+    copyString('displayName', 120);
+    copyString('photoURL', 1000);
+    copyString('headline', 200);
+    copyString('school', 200);
+    copyString('region', 120);
+    copyString('bio', 1000);
+    copyString('learningGoal', 300);
+    copyString('avatarType', 40);
+    copyString('avatarIcon', 80);
+    copyString('avatarBg', 80);
+    copyString('mascotCharacter', 60);
+    copyString('mascotTheme', 60);
+    copyString('equippedAccessory', 60);
+    copyString('levelSystemVersion', 24);
+    copyString('lastActiveDate', 64);
+
+    if (typeof raw.role === 'string' && ['Student', 'Teacher', 'Professional'].includes(raw.role)) {
+      safeUpdates.role = raw.role;
     }
+    if (typeof raw.hasCustomizedProfile === 'boolean') {
+      safeUpdates.hasCustomizedProfile = raw.hasCustomizedProfile;
+    }
+    if (typeof raw.hasCompletedStarterTutorial === 'boolean') {
+      safeUpdates.hasCompletedStarterTutorial = raw.hasCompletedStarterTutorial;
+    }
+    if (Array.isArray(raw.badges)) {
+      safeUpdates.badges = raw.badges.filter((b): b is string => typeof b === 'string').slice(0, 200);
+    }
+    if (Array.isArray(raw.unlockedMascots)) {
+      safeUpdates.unlockedMascots = raw.unlockedMascots
+        .filter((b): b is string => typeof b === 'string')
+        .slice(0, 100);
+    }
+    if (Array.isArray(raw.unlockedAccessories)) {
+      safeUpdates.unlockedAccessories = raw.unlockedAccessories
+        .filter((b): b is string => typeof b === 'string')
+        .slice(0, 100);
+    }
+    if (raw.assessmentConfig && typeof raw.assessmentConfig === 'object') {
+      safeUpdates.assessmentConfig = raw.assessmentConfig;
+    }
+    if (raw.academicProfile && typeof raw.academicProfile === 'object') {
+      safeUpdates.academicProfile = raw.academicProfile;
+    }
+    if (raw.savedSettings && typeof raw.savedSettings === 'object') {
+      safeUpdates.savedSettings = raw.savedSettings;
+    }
+
+    // Bounded progression sync consistent with Firestore security rules
+    const clampBounded = (
+      val: unknown,
+      current: number | null | undefined,
+      min: number,
+      max: number,
+      maxStepUp?: number
+    ): number | undefined => {
+      if (typeof val !== 'number' || !Number.isFinite(val)) return undefined;
+      const floored = Math.max(min, Math.min(max, Math.round(val)));
+      if (maxStepUp !== undefined && typeof current === 'number') {
+        return Math.min(floored, current + maxStepUp);
+      }
+      return floored;
+    };
+
+    const nextXp = clampBounded(raw.xp, existing?.xp, 0, 10_000_000, 5000);
+    if (nextXp !== undefined) safeUpdates.xp = nextXp;
+    const nextGems = clampBounded(raw.gems, existing?.gems, 0, 1_000_000, 1000);
+    if (nextGems !== undefined) safeUpdates.gems = nextGems;
+    const nextCoins = clampBounded(raw.coins, existing?.coins, 0, 1_000_000, 2500);
+    if (nextCoins !== undefined) safeUpdates.coins = nextCoins;
+    const nextLevel = clampBounded(raw.level, existing?.level, 1, 500, 10);
+    if (nextLevel !== undefined) safeUpdates.level = nextLevel;
+    const nextStreak = clampBounded(raw.streak, existing?.streak, 0, 10_000, 7);
+    if (nextStreak !== undefined) safeUpdates.streak = nextStreak;
+    const nextHearts = clampBounded(raw.hearts, existing?.hearts, 0, 20);
+    if (nextHearts !== undefined) safeUpdates.hearts = nextHearts;
+    const nextMaxHearts = clampBounded(raw.maxHearts, existing?.maxHearts, 1, 20);
+    if (nextMaxHearts !== undefined) safeUpdates.maxHearts = nextMaxHearts;
+    const nextCompleted = clampBounded(raw.quizzesCompleted, existing?.quizzesCompleted, 0, 1_000_000, 5);
+    if (nextCompleted !== undefined) safeUpdates.quizzesCompleted = nextCompleted;
+    const nextCorrect = clampBounded(raw.totalCorrect, existing?.totalCorrect, 0, 10_000_000, 200);
+    if (nextCorrect !== undefined) safeUpdates.totalCorrect = nextCorrect;
+    const nextQuestions = clampBounded(raw.totalQuestions, existing?.totalQuestions, 0, 10_000_000, 200);
+    if (nextQuestions !== undefined) safeUpdates.totalQuestions = nextQuestions;
+    const nextMastery = clampBounded(raw.quizMasteryScore, existing?.quizMasteryScore, 0, 100);
+    if (nextMastery !== undefined) safeUpdates.quizMasteryScore = nextMastery;
 
     const updated = await db
       .update(users)
@@ -205,6 +298,13 @@ export async function deleteQuiz(quizId: string, creatorUid: string) {
 // 3. Quiz Likes Repository Functions
 export async function toggleQuizLike(quizId: string, userId: string) {
   try {
+    const quiz = await getQuizById(quizId);
+    if (!quiz) {
+      throw new Error('Not found: Quiz does not exist');
+    }
+    if (!quiz.isPublic && quiz.creatorUid !== userId) {
+      throw new Error('Forbidden: Cannot like a private quiz');
+    }
     const existing = await db
       .select()
       .from(quizLikes)
@@ -235,6 +335,9 @@ export async function toggleQuizLike(quizId: string, userId: string) {
     return isLikedNow;
   } catch (error) {
     console.error('Database toggleQuizLike failed:', error);
+    if (error instanceof Error && (error.message.startsWith('Forbidden') || error.message.startsWith('Not found'))) {
+      throw error;
+    }
     throw new Error('Database like toggle failed. Please try again later.', { cause: error });
   }
 }
@@ -252,6 +355,13 @@ export async function getQuizLikes(quizId: string) {
 // 4. Quiz Saves Repository Functions
 export async function toggleQuizSave(quizId: string, userId: string, quizTitle?: string) {
   try {
+    const quiz = await getQuizById(quizId);
+    if (!quiz) {
+      throw new Error('Not found: Quiz does not exist');
+    }
+    if (!quiz.isPublic && quiz.creatorUid !== userId) {
+      throw new Error('Forbidden: Cannot save a private quiz');
+    }
     const existing = await db
       .select()
       .from(quizSaves)
@@ -285,6 +395,9 @@ export async function toggleQuizSave(quizId: string, userId: string, quizTitle?:
     return isSavedNow;
   } catch (error) {
     console.error('Database toggleQuizSave failed:', error);
+    if (error instanceof Error && (error.message.startsWith('Forbidden') || error.message.startsWith('Not found'))) {
+      throw error;
+    }
     throw new Error('Database save toggle failed. Please try again later.', { cause: error });
   }
 }
@@ -319,6 +432,13 @@ export async function getQuizComments(quizId: string, limit = 50, offset = 0) {
 
 export async function addQuizComment(commentData: typeof quizComments.$inferInsert) {
   try {
+    const quiz = await getQuizById(commentData.quizId);
+    if (!quiz) {
+      throw new Error('Not found: Quiz does not exist');
+    }
+    if (!quiz.isPublic && quiz.creatorUid !== commentData.authorId) {
+      throw new Error('Forbidden: Cannot comment on a private quiz');
+    }
     const inserted = await db.insert(quizComments).values(commentData).returning();
     await db
       .update(quizzes)
@@ -329,6 +449,9 @@ export async function addQuizComment(commentData: typeof quizComments.$inferInse
     return inserted[0];
   } catch (error) {
     console.error('Database addQuizComment failed:', error);
+    if (error instanceof Error && (error.message.startsWith('Forbidden') || error.message.startsWith('Not found'))) {
+      throw error;
+    }
     throw new Error('Database comment insert failed. Please try again later.', { cause: error });
   }
 }
@@ -361,12 +484,15 @@ export async function deleteQuizComment(commentId: string, authorId: string) {
 // 6. Quiz History Repository Functions (Idempotent & Paginated)
 export async function saveQuizHistory(historyData: typeof quizHistory.$inferInsert) {
   try {
-    const existing = await db
+    const existingById = await db
       .select()
       .from(quizHistory)
-      .where(and(eq(quizHistory.id, historyData.id), eq(quizHistory.userId, historyData.userId)));
-    if (existing.length > 0) {
-      return existing[0];
+      .where(eq(quizHistory.id, historyData.id));
+    if (existingById.length > 0) {
+      if (existingById[0].userId !== historyData.userId) {
+        throw new Error('Forbidden: Cannot overwrite another user history record');
+      }
+      return existingById[0];
     }
 
     const inserted = await db
@@ -377,6 +503,9 @@ export async function saveQuizHistory(historyData: typeof quizHistory.$inferInse
     return inserted[0] || historyData;
   } catch (error) {
     console.error('Database saveQuizHistory failed:', error);
+    if (error instanceof Error && error.message.startsWith('Forbidden')) {
+      throw error;
+    }
     throw new Error('Database history insert failed. Please try again later.', { cause: error });
   }
 }
@@ -540,6 +669,11 @@ export async function getUserTopicMastery(userId: string) {
 
 export async function saveUserStudyNote(note: typeof studyNotes.$inferInsert) {
   try {
+    const existing = await db.select().from(studyNotes).where(eq(studyNotes.id, note.id));
+    if (existing.length > 0 && existing[0].userId !== note.userId) {
+      throw new Error('Forbidden: Only the study note owner can modify this note');
+    }
+
     const [saved] = await db
       .insert(studyNotes)
       .values(note)
@@ -547,6 +681,8 @@ export async function saveUserStudyNote(note: typeof studyNotes.$inferInsert) {
         target: studyNotes.id,
         set: {
           title: note.title,
+          subject: note.subject,
+          topic: note.topic,
           contentMarkdown: note.contentMarkdown,
           keyTakeaways: note.keyTakeaways,
           updatedAt: new Date(),
@@ -556,6 +692,9 @@ export async function saveUserStudyNote(note: typeof studyNotes.$inferInsert) {
     return saved;
   } catch (error) {
     console.error('Database saveUserStudyNote failed:', error);
+    if (error instanceof Error && error.message.startsWith('Forbidden')) {
+      throw error;
+    }
     throw new Error('Database note save failed. Please try again later.', { cause: error });
   }
 }

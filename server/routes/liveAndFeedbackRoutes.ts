@@ -20,6 +20,23 @@ export const liveAndFeedbackRoutes = Router();
 // 1. LIVE MULTIPLAYER BATTLE SERVER STORE & SYNCHRONOUS ROOM ENDPOINTS
 // ============================================================================
 const liveRoomsStore = new Map<string, any>();
+const MAX_LIVE_ROOMS = 500;
+
+function storeLiveRoom(code: string, room: any) {
+  if (!liveRoomsStore.has(code) && liveRoomsStore.size >= MAX_LIVE_ROOMS) {
+    let oldestCode: string | null = null;
+    let oldestTs = Infinity;
+    for (const [k, r] of liveRoomsStore.entries()) {
+      const ts = Number(r?.updatedAt || r?.createdAt || 0);
+      if (ts < oldestTs) {
+        oldestTs = ts;
+        oldestCode = k;
+      }
+    }
+    if (oldestCode) liveRoomsStore.delete(oldestCode);
+  }
+  liveRoomsStore.set(code, room);
+}
 
 setInterval(() => {
   const cutoff = Date.now() - 4 * 60 * 60 * 1000;
@@ -30,33 +47,43 @@ setInterval(() => {
   }
 }, 15 * 60 * 1000).unref();
 
-liveAndFeedbackRoutes.get('/live/rooms', (_req: Request, res: Response) => {
-  const activeRooms: any[] = [];
-  for (const room of liveRoomsStore.values()) {
-    if (room.status !== 'finished') {
-      activeRooms.push({
-        roomCode: room.roomCode,
-        hostName: room.hostName,
-        quizTitle: room.quiz?.quiz_title || 'Live Quiz Battle',
-        questionCount: room.quiz?.questions?.length || 5,
-        participantCount: Object.keys(room.participants || {}).length,
-        status: room.status,
-        createdAt: room.createdAt,
-      });
+liveAndFeedbackRoutes.get(
+  '/live/rooms',
+  requireAuthOrGuestPreview,
+  searchRateLimiter,
+  (_req: Request, res: Response) => {
+    const activeRooms: any[] = [];
+    for (const room of liveRoomsStore.values()) {
+      if (room.status !== 'finished') {
+        activeRooms.push({
+          roomCode: room.roomCode,
+          hostName: room.hostName,
+          quizTitle: room.quiz?.quiz_title || 'Live Quiz Battle',
+          questionCount: room.quiz?.questions?.length || 5,
+          participantCount: Object.keys(room.participants || {}).length,
+          status: room.status,
+          createdAt: room.createdAt,
+        });
+      }
     }
+    activeRooms.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    res.json({ success: true, rooms: activeRooms.slice(0, 20) });
   }
-  activeRooms.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-  res.json({ success: true, rooms: activeRooms.slice(0, 20) });
-});
+);
 
-liveAndFeedbackRoutes.get('/live/room/:roomCode', (req: Request, res: Response) => {
-  const code = String(req.params.roomCode || '').trim().toUpperCase();
-  const room = liveRoomsStore.get(code);
-  if (!room) {
-    return res.status(404).json({ success: false, error: 'Room not found.' });
+liveAndFeedbackRoutes.get(
+  '/live/room/:roomCode',
+  requireAuthOrGuestPreview,
+  searchRateLimiter,
+  (req: Request, res: Response) => {
+    const code = String(req.params.roomCode || '').trim().toUpperCase();
+    const room = liveRoomsStore.get(code);
+    if (!room) {
+      return res.status(404).json({ success: false, error: 'Room not found.' });
+    }
+    res.json({ success: true, session: room });
   }
-  res.json({ success: true, session: room });
-});
+);
 
 liveAndFeedbackRoutes.post('/live/create', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
@@ -82,7 +109,7 @@ liveAndFeedbackRoutes.post('/live/create', requireAuth, async (req: AuthRequest,
         updatedAt: Date.now(),
       })
     );
-    liveRoomsStore.set(code, cleanSession);
+    storeLiveRoom(code, cleanSession);
     res.json({ success: true, session: cleanSession });
   } catch (err) {
     res.status(500).json({ success: false, error: sanitizeErrorMessage(err, 'Failed to create room.') });
@@ -93,16 +120,40 @@ liveAndFeedbackRoutes.post('/live/join', requireAuth, async (req: AuthRequest, r
   try {
     const { roomCode, participant, fallbackSession } = req.body || {};
     const code = String(roomCode || '').trim().toUpperCase();
+    const safeId = req.user!.uid;
     let room = liveRoomsStore.get(code);
-    if (!room && fallbackSession && fallbackSession.roomCode && String(fallbackSession.roomCode).trim().toUpperCase() === code) {
+    if (
+      !room &&
+      fallbackSession &&
+      typeof fallbackSession === 'object' &&
+      fallbackSession.roomCode &&
+      String(fallbackSession.roomCode).trim().toUpperCase() === code &&
+      fallbackSession.quiz &&
+      Array.isArray(fallbackSession.quiz.questions)
+    ) {
+      const fallbackHostId =
+        typeof fallbackSession.hostId === 'string' && fallbackSession.hostId.trim()
+          ? sanitizeString(fallbackSession.hostId, 128)
+          : safeId;
       room = JSON.parse(
         JSON.stringify({
-          ...fallbackSession,
           id: code,
           roomCode: code,
+          hostId: fallbackHostId,
+          hostName: sanitizeString(fallbackSession.hostName, 80, 'Quiz Host'),
+          quiz: fallbackSession.quiz,
+          settings: fallbackSession.settings || {},
+          status: ['lobby', 'countdown', 'in_progress', 'question_review', 'finished'].includes(fallbackSession.status)
+            ? fallbackSession.status
+            : 'lobby',
+          currentQuestionIndex: clampInteger(fallbackSession.currentQuestionIndex, 0, 500, 0),
+          questionStartTime: Number(fallbackSession.questionStartTime) || Date.now(),
+          createdAt: Number(fallbackSession.createdAt) || Date.now(),
+          updatedAt: Date.now(),
+          participants: {},
         })
       );
-      liveRoomsStore.set(code, room);
+      storeLiveRoom(code, room);
     }
     if (!room) {
       return res.status(404).json({ success: false, error: 'Room not found. Please check the 6-digit PIN.' });
@@ -113,7 +164,6 @@ liveAndFeedbackRoutes.post('/live/join', requireAuth, async (req: AuthRequest, r
     if (!participant) {
       return res.status(400).json({ success: false, error: 'Invalid participant data.' });
     }
-    const safeId = req.user!.uid;
     room.participants = room.participants || {};
     room.participants[safeId] = {
       id: safeId,
@@ -130,7 +180,7 @@ liveAndFeedbackRoutes.post('/live/join', requireAuth, async (req: AuthRequest, r
       lastActive: Date.now(),
     };
     room.updatedAt = Date.now();
-    liveRoomsStore.set(code, room);
+    storeLiveRoom(code, room);
     res.json({ success: true, session: room });
   } catch (err) {
     res.status(500).json({ success: false, error: sanitizeErrorMessage(err, 'Failed to join room.') });

@@ -90,12 +90,9 @@ function getActor(req: AuthRequest): { uid: string; name: string; email?: string
       email: typeof req.user.email === 'string' ? req.user.email : undefined,
     };
   }
-  // Preview session only: allow explicit demo actor header for teacher/student RBAC testing
-  const headerUid = sanitizeString(req.headers['x-quizme-actor-id'], 128);
-  const headerName = sanitizeString(req.headers['x-quizme-actor-name'], 120);
   return {
-    uid: headerUid || 'preview_teacher',
-    name: headerName || 'Preview Educator',
+    uid: 'preview_teacher',
+    name: 'Preview Educator',
   };
 }
 
